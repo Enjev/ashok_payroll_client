@@ -1,0 +1,313 @@
+.overtime-report-container {
+  padding: 24px;
+  min-height: 100vh;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.page-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1f1f1f;
+  margin: 0;
+}
+
+/* Stat Cards */
+.stat-card {
+  border-radius: 12px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: white;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+  height: 100%;
+}
+
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.08);
+}
+
+.stat-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stat-icon-wrapper {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #8c8c8c;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #262626;
+  line-height: 1.1;
+}
+
+/* Color variations for icons */
+.icon-total { background: #e6f7ff; color: #1890ff; }
+.icon-approved { background: #f6ffed; color: #52c41a; }
+.icon-pending { background: #fffbe6; color: #faad14; }
+.icon-rejected { background: #fff1f0; color: #f5222d; }
+.icon-today { background: #f9f0ff; color: #722ed1; }
+
+/* Content Cards (Balances, Chart, History) */
+.content-card {
+  border-radius: 16px;
+  border: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  background: white;
+  height: 100%;
+}
+
+.content-card .ant-card-head {
+  border-bottom: 1px solid #f0f0f0;
+  padding: 16px 24px;
+}
+
+.content-card .ant-card-head-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+}
+
+/* Table Enhancements */
+.custom-table .ant-table-thead>tr>th {
+  background: #f5f7fa;
+  color: #2c3e50;
+  font-weight: 600;
+  font-size: 13px;
+  border-bottom: 1px solid #e8ecf1;
+  border-right: none;
+  border-left: none;
+  border-top: none;
+  padding: 16px 12px !important;
+}
+
+.custom-table .ant-table-tbody>tr>td {
+  border: none;
+  border-bottom: 1px solid #f0f0f0;
+  padding: 14px 12px !important;
+}
+
+.custom-table .ant-table-tbody>tr {
+  transition: all 0.2s ease;
+}
+
+.custom-table .ant-table-tbody>tr:hover>td {
+  background: #f9fbfd !important;
+}
+
+.custom-table .ant-table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.custom-table .ant-table-wrapper {
+  border: none;
+  border-radius: 8px;
+}
+
+.custom-table .ant-table-thead>tr>th {
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 12px;
+}
+
+.table-export-btn {
+  border-radius: 6px !important;
+  transition: all 0.2s;
+}
+
+.status-tag {
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  display: inline-block;
+  line-height: normal;
+}
+
+.status-approved {
+  background: #f6ffed;
+  border-color: #b7eb8f;
+  color: #52c41a;
+}
+
+.status-pending {
+  background: #ffffff;
+  border-color: #d9d9d9;
+  color: #595959;
+}
+
+.status-rejected {
+  background: #fff2f0;
+  border-color: #ffccc7;
+  color: #ff4d4f;
+}
+
+/* Filtration & Controls Design */
+.filter-card {
+  border-radius: 12px;
+  background: white !important;
+  border: 1px solid rgba(144, 144, 144, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02) !important;
+  margin-bottom: 24px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8c8c8c;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 2px;
+}
+
+.filter-control {
+  border-radius: 8px !important;
+  border: 1px solid #f0f0f0;
+  transition: all 0.3s;
+}
+
+.filter-control:hover {
+  border-color: #1890ff;
+}
+
+.search-wrapper {
+  flex: 1;
+  min-width: 280px;
+}
+
+.search-input {
+  border-radius: 8px !important;
+  padding: 6px 12px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid #f0f0f0;
+}
+
+.search-input:hover, .search-input:focus {
+  border-color: #1890ff !important;
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.08) !important;
+}
+
+.export-btn {
+  border-radius: 8px !important;
+  font-weight: 500;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #f0f0f0;
+  background: white;
+  transition: all 0.3s;
+}
+
+.export-btn:hover {
+  color: #1890ff;
+  border-color: #1890ff;
+  background: #f0f7ff;
+}
+
+.reset-btn {
+  border-radius: 8px !important;
+  background: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+  font-weight: 500;
+  height: 38px;
+  padding: 0 16px;
+  transition: all 0.3s;
+}
+
+.reset-btn:hover {
+  background: #f0f0f0 !important;
+  border-color: #bfbfbf !important;
+}
+
+.apply-btn {
+  border-radius: 8px !important;
+  height: 38px;
+  font-weight: 600;
+  padding: 0 28px;
+  background: #1890ff;
+  border: none;
+  color: white;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2);
+  transition: all 0.3s;
+}
+
+.apply-btn:hover {
+  background: #40a9ff;
+  box-shadow: 0 6px 18px rgba(24, 144, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Responsive Button Text */
+.btn-text {
+  display: inline;
+  margin-left: 6px;
+}
+
+/* ── Button Label (for hiding text on mobile) ──── */
+.btn-label {
+  display: inline;
+}
+
+/* Hide button text on screens smaller than 768px, show only icons */
+@media (max-width: 767px) {
+  .btn-text {
+    display: none;
+  }
+
+  .btn-label {
+    display: none;
+  }
+  
+  .reset-btn,
+  .apply-btn {
+    padding: 0 12px !important;
+    min-width: 38px !important;
+    width: 38px;
+  }
+}
+
+@media (max-width: 576px) {
+  .btn-label {
+    display: none;
+  }
+}

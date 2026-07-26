@@ -1,0 +1,3491 @@
+// Shared API client and utilities are in api.client.ts
+// This file contains domain-specific service objects only
+import { api, debounceEmployeeSearch } from "./api.client";
+
+/**
+ * Auth Service (Login, Logout, Register)
+ */
+const authService = {
+  /**
+   * Login API Call
+   * @param email - 
+   * @param password - User's password
+   */
+  login: async (email: string, password: string) => {
+    try {
+      const response = await api.post("/auth/login", { username: email, password });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Login failed";
+    }
+  },
+
+  /**
+   * Logout (Remove token)
+   */
+  logout: () => {
+    localStorage.removeItem("token");
+  },
+
+  /**
+   * Trigger forgot password email/sms
+   */
+  requestPasswordReset: async (email: string) => {
+    try {
+      const response = await api.post("auth/forgot-password", {
+        email,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to request reset link";
+    }
+  },
+
+  /**
+   * Reset password with token
+   */
+  resetPassword: async (resetToken: string, newPassword: string) => {
+    try {
+      const response = await api.post("auth/reset-password", {
+        resetToken,
+        newPassword,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reset password";
+    }
+  },
+
+  /**
+   * Change Password
+   */
+  changePassword: async (request: any) => {
+    try {
+      const response = await api.post("auth/change-password", request);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to change password";
+    }
+  },
+};
+
+/**
+ * User Service (Get User Details, Update Profile)
+ */
+const userService = {
+  /**
+   * Fetch Logged-in User Details
+   */
+  getUserProfile: async () => {
+    try {
+      const response = await api.get("auth/me");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch user profile";
+    }
+  },
+
+  /**
+   * Fetch Detailed Profile Information for the Logged-in User
+   */
+  getOwnProfile: async () => {
+    try {
+      const response = await api.get("users/profile");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch complete profile";
+    }
+  },
+
+  /**
+   * Get Navigation Access
+   */
+
+  checkUsernameAvailability: async (username: string) => {
+    try {
+      const response = await api.get(`users/check-username?username=${username}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check username availability";
+    }
+  },
+
+  getMainNavAccess: async () => {
+    try {
+      const response = await api.post("getMainNavAccess", {});
+      return response.data;
+    } catch (error: any) {
+      if (!error.response) {
+        throw new Error("Network error: Failed to fetch navigation access. Please check your connection.");
+      }
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to fetch navigation access";
+    }
+  },
+};
+
+const superAdmin = {
+  getShifts: async () => {
+    try {
+      const response = await api.get("master/shift/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch shifts";
+    }
+  },
+
+  // Machine Master
+  searchMachine: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/machine/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch machines";
+    }
+  },
+  getAllActiveMachines: async () => {
+    try {
+      const response = await api.get("master/machine/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active machines";
+    }
+  },
+  createMachine: async (data: any) => {
+    try {
+      const response = await api.post("master/machine", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create machine";
+    }
+  },
+  updateMachine: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/machine/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update machine";
+    }
+  },
+  deleteMachine: async (id: number) => {
+    try {
+      const response = await api.delete(`master/machine/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete machine";
+    }
+  },
+
+
+  // Job Detail Master
+  searchJobDetail: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/job-detail/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job details";
+    }
+  },
+  getAllActiveJobDetails: async () => {
+    try {
+      const response = await api.get("master/job-detail/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active job details";
+    }
+  },
+  createJobDetail: async (data: any) => {
+    try {
+      const response = await api.post("master/job-detail", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create job detail";
+    }
+  },
+  updateJobDetail: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/job-detail/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update job detail";
+    }
+  },
+
+  // Work Grade Master
+  searchWorkGrade: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/work-grade/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch work grades";
+    }
+  },
+  createWorkGrade: async (data: any) => {
+    try {
+      const response = await api.post("master/work-grade", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create work grade";
+    }
+  },
+  updateWorkGrade: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/work-grade/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update work grade";
+    }
+  },
+  getReportingManager: async (empNo: string) => {
+    try {
+      const response = await api.get(`employees/${empNo}/reporting-manager`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch reporting manager";
+    }
+  },
+
+  createPromotion: async (promotionData: any) => {
+    try {
+      const response = await api.post("promotions", promotionData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create promotion";
+    }
+  },
+
+  // Machine Assignment APIs
+  getUnassignedEmployeesForMachine: async (date: string) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/unassigned?date=${date}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unassigned employees";
+    }
+  },
+
+  getPendingPerformanceForMachine: async (date: string) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/pending-performance?date=${date}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending performance assignments";
+    }
+  },
+
+  getCompletedAssignmentsForMachine: async (date: string) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/completed?date=${date}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch completed assignments";
+    }
+  },
+  assignMachine: async (data: any) => {
+    try {
+      const response = await api.post("employee/machine-assignment", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign machine";
+    }
+  },
+  updateMachinePerformance: async (id: string, data: any) => {
+    try {
+      const response = await api.put(`employee/machine-assignment/${id}/performance`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update performance";
+    }
+  },
+  deleteMachineAssignment: async (id: string) => {
+    try {
+      const response = await api.delete(`employee/machine-assignment/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete assignment";
+    }
+  },
+
+  // Employees
+  getAllEmployees: async (request: any) => {
+    try {
+      const { 
+        gridProperties, search, departmentId, designationId, branchId, 
+        divisionId, categoryId, gender, status,
+        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly
+      } = request;
+      const params = new URLSearchParams({
+        page: String((gridProperties?.pageNumber || 1) - 1), // Backend uses 0-based pagination
+        size: String(gridProperties?.pageSize || 10),
+        sortBy: 'empNo',
+        sortDir: 'asc',
+        ...(search?.searchTerm && { searchTerm: search.searchTerm }),
+        ...(departmentId && { departmentId: String(departmentId) }),
+        ...(designationId && { designationId: String(designationId) }),
+        ...(branchId && { branchId: String(branchId) }),
+        ...(divisionId && { divisionId: String(divisionId) }),
+        ...(categoryId && { categoryId: String(categoryId) }),
+        ...(gender && { gender: String(gender) }),
+        ...(status && { status: String(status) }),
+        ...(countryId && { countryId: String(countryId) }),
+        ...(stateId && { stateId: String(stateId) }),
+        ...(districtId && { districtId: String(districtId) }),
+        ...(accommodationId && { accommodationId: String(accommodationId) }),
+        ...(shiftId && { shiftId: String(shiftId) }),
+        ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
+        ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
+      });
+      const response = await api.get(`employees?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch employees";
+    }
+  },
+
+  // Quick employee search for dropdowns/autocomplete
+  searchEmployeesQuick: async (query: string, deptId?: number | null, desigId?: number | null, branchId?: number | null, limit: number = 20) => {
+    try {
+      const params = new URLSearchParams();
+      if (query) params.set('query', query);
+      if (deptId && deptId !== -1) params.set('departmentId', String(deptId));
+      if (desigId && desigId !== -1) params.set('designationId', String(desigId));
+      if (branchId && branchId !== -1) params.set('branchId', String(branchId));
+      params.set('limit', String(Math.min(limit, 50)));
+      const response = await api.get(`employees/search?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to search employees';
+    }
+  },
+
+  // Debounced employee search with 3-char minimum validation
+  // Use this for autocomplete/search inputs to reduce server load
+  searchEmployeesQuickDebounced: async (
+    query: string,
+    deptId?: number | null,
+    desigId?: number | null,
+    branchId?: number | null,
+    limit: number = 20,
+    debounceMs: number = 500
+  ) => {
+    return debounceEmployeeSearch(
+      query,
+      deptId,
+      desigId,
+      branchId,
+      limit,
+      () => superAdmin.searchEmployeesQuick(query, deptId, desigId, branchId, limit),
+      debounceMs
+    );
+  },
+
+  // Get all employees who report to the current logged-in manager
+  // Used in approval pages to filter employees by manager/approver
+  getSubordinates: async () => {
+    try {
+      const response = await api.get('employees/subordinates');
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to fetch subordinates';
+    }
+  },
+
+  initiateExitProcess: async (empNo: string, exitData: any) => {
+    try {
+      const response = await api.post(`employees/${empNo}/resignations`, exitData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to initiate exit process";
+    }
+  },
+
+  // Approve resignation
+  approveResignation: async (exitId: number, approvalData: any) => {
+    try {
+      // DTO expects only approverEmpNo and approverRemarks
+      const response = await api.put(`employees/resignations/${exitId}/approve`, approvalData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve resignation";
+    }
+  },
+
+  // Reject resignation
+  rejectResignation: async (exitId: number, approvalData: any) => {
+    try {
+      // DTO expects only approverEmpNo and approverRemarks
+      const response = await api.put(`employees/resignations/${exitId}/reject`, approvalData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject resignation";
+    }
+  },
+
+  // Withdraw resignation
+  withdrawResignation: async (exitId: number, withdrawalData: any) => {
+    try {
+      const response = await api.put(`employees/resignations/${exitId}/withdraw`, {
+        empNo: withdrawalData.empNo,
+        withdrawalReason: withdrawalData.withdrawalReason || "Employee requested withdrawal"
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to withdraw resignation";
+    }
+  },
+
+  // Get pending resignations for approver
+  getPendingResignations: async (approverEmpNo: string) => {
+    try {
+      const response = await api.get(`employees/resignations/pending-approvals/${approverEmpNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending resignations";
+    }
+  },
+
+  // Get resignation history for employee
+  getResignationHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`employees/${empNo}/resignations`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch resignation history";
+    }
+  },
+
+  // Get resignation details
+  getResignationDetails: async (exitId: number) => {
+    try {
+      const response = await api.get(`employees/resignations/${exitId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch resignation details";
+    }
+  },
+
+  // Get resignations by status
+  getResignationsByStatus: async (status: string) => {
+    try {
+      const response = await api.get(`employees/resignations/status/${status}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch resignations";
+    }
+  },
+
+  getEmployeeById: async (employeeId: any) => {
+    try {
+      const empNo = employeeId.employeeId || employeeId;
+      const response = await api.get(`employees/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) {
+        throw { ...error.response.data, httpStatus: error.response.status };
+      }
+      throw error.response || error;
+    }
+  },
+
+  getActiveRoles: async () => {
+    try {
+      const response = await api.get('roles');
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to fetch roles';
+    }
+  },
+
+  // Master Data for Employee Forms
+  getMasterData: async (type: string) => {
+    try {
+      const response = await api.post(`masterData/${type}`, {});
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to fetch ${type} data`;
+    }
+  },
+
+  // Legacy master data endpoints (still used in settings screens)
+
+  getDesignations: async () => {
+    try {
+      const response = await api.post("designations", {});
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch designations";
+    }
+  },
+
+  getDivisions: async () => {
+    try {
+      const response = await api.get("master/common-lookup/divisions");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch divisions";
+    }
+  },
+
+  getDepartments: async () => {
+    try {
+      const response = await api.get("master/common-lookup/departments");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch departments";
+    }
+  },
+
+  getKycCategories: async () => {
+    try {
+      const response = await api.get("master/common-lookup", {
+        params: { categoryCode: "KYC_TYPE" },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch KYC types";
+    }
+  },
+
+  searchKycCategories: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup", {
+        params: { searchTerm, page, size, categoryCode: "KYC_TYPE" },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search KYC types";
+    }
+  },
+
+  searchCommonLookups: async (categoryCode: string, searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { searchTerm, page, size, categoryCode },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || `Failed to search ${categoryCode}`;
+    }
+  },
+
+
+  searchDesignations: async (searchTerm: string) => {
+    try {
+      const response = await api.post("designations/search", {
+        search: { searchTerm },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search designations";
+    }
+  },
+
+  searchSpecialSkills: async (searchTerm: string) => {
+    try {
+      const response = await api.post("skills/search", {
+        search: { searchTerm },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search special skills";
+    }
+  },
+
+  createGradeAssignment: async (data: any) => {
+    try {
+      const response = await api.post("employee/grade-assignment", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create grade assignment";
+    }
+  },
+  updateGradeAssignment: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`employee/grade-assignment/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update grade assignment";
+    }
+  },
+  getGradeAssignmentById: async (id: number) => {
+    try {
+      const response = await api.get(`employee/grade-assignment/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch grade assignment";
+    }
+  },
+  deleteGradeAssignment: async (id: number) => {
+    try {
+      const response = await api.delete(`employee/grade-assignment/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete grade assignment";
+    }
+  },
+  searchGradeAssignments: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("employee/grade-assignment/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search grade assignments";
+    }
+  },
+  // ==================== Leave Master API's ====================
+
+  // Get all active banks
+  getAllBanks: async () => {
+    try {
+      const response = await api.get("master/bank");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch banks";
+    }
+  },
+
+  // Search banks with pagination
+  searchBanks: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/bank/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search banks";
+    }
+  },
+
+  // Get bank by ID
+  getBankById: async (bankId: number) => {
+    try {
+      const response = await api.get(`master/bank/${bankId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bank";
+    }
+  },
+
+  // Create a new bank
+  createBank: async (bankData: { bankName: string; bankCode?: string; isActive?: boolean }) => {
+    try {
+      const response = await api.post("master/bank", bankData);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  // Update an existing bank
+  updateBank: async (bankId: number, bankData: { bankName: string; bankCode?: string; isActive?: boolean }) => {
+    try {
+      const response = await api.put(`master/bank/${bankId}`, bankData);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  // Delete a bank
+  deleteBank: async (bankId: number) => {
+    try {
+      const response = await api.delete(`master/bank/${bankId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete bank";
+    }
+  },
+
+  // Get branches by bank ID - returns all branches without filtering/sorting
+  getBranchesByBankId: async (bankId: number) => {
+    try {
+      const response = await api.get(`master/bank/${bankId}/branches`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch branches by bank ID";
+    }
+  },
+
+  // Search bank branches (fin-registry) with pagination
+  searchBankBranches: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/fin-registry/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search bank branches";
+    }
+  },
+
+  // Legacy method - get distinct bank names (kept for backward compatibility)
+  getBanks: async () => {
+    try {
+      const response = await api.get("master/fin-registry/bank-names");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch banks";
+    }
+  },
+
+  getKycTypes: async () => {
+    try {
+      const response = await api.post("kycTypes", {});
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch KYC types";
+    }
+  },
+
+  // Master (REST) – use these instead of legacy masterData posts
+  getCommonLookups: async (categoryCode?: string) => {
+    try {
+      const query = categoryCode ? `?categoryCode=${encodeURIComponent(categoryCode)}` : "";
+      const response = await api.get(`master/common-lookup${query}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to fetch ${categoryCode || "lookup"} data`;
+    }
+  },
+
+
+  getEduTree: async (nodeType?: string) => {
+    try {
+      const query = nodeType ? `?nodeType=${encodeURIComponent(nodeType)}` : "";
+      const response = await api.get(`master/edu-tree${query}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch educational data";
+    }
+  },
+
+  getInstitutions: async () => {
+    try {
+      const response = await api.get("master/edu-tree/institutions");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch institutions";
+    }
+  },
+
+  getUniversities: async () => {
+    try {
+      const response = await api.get("master/edu-tree/universities");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch universities";
+    }
+  },
+
+  searchUniversities: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/edu-tree/universities/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search universities";
+    }
+  },
+
+  createEduNode: async (eduData: {
+    eduNodeId?: number;
+    nodeName: string;
+    nodeType: string;
+    parentNodeId?: number | null;
+  }) => {
+    try {
+      const response = await api.post("master/edu-tree", eduData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateEduNode: async (
+    eduNodeId: number,
+    eduData: {
+      eduNodeId?: number;
+      nodeName: string;
+      nodeType: string;
+      parentNodeId?: number | null;
+    }
+  ) => {
+    try {
+      const response = await api.put(`master/edu-tree/${eduNodeId}`, eduData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  deleteEduNode: async (eduNodeId: number) => {
+    try {
+      const response = await api.delete(`master/edu-tree/${eduNodeId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete educational institution";
+    }
+  },
+
+  getFinRegistries: async () => {
+    try {
+      const response = await api.get("master/bank-branch");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bank branches";
+    }
+  },
+
+  createFinRegistry: async (registryData: any) => {
+    try {
+      const response = await api.post("master/bank-branch", registryData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateFinRegistry: async (registryId: number, registryData: any) => {
+    try {
+      const response = await api.put(`master/bank-branch/${registryId}`, registryData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateBankBranch: async (branchId: number, branchData: any) => {
+    try {
+      const response = await api.put(`master/bank-branch/${branchId}`, branchData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  deleteFinRegistry: async (registryId: number) => {
+    try {
+      const response = await api.delete(`master/bank-branch/${registryId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete bank branch";
+    }
+  },
+
+  // Company management methods (RESTful API - /api/v1/master/company)
+  getCompanies: async () => {
+    try {
+      const response = await api.get("master/company");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch companies";
+    }
+  },
+
+  searchCompanies: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/company/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search companies";
+    }
+  },
+
+  getActiveCompanies: async () => {
+    try {
+      const response = await api.get("master/company/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active companies";
+    }
+  },
+
+  getCompanyById: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/company/${companyId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch company";
+    }
+  },
+
+  getCompanyByCode: async (companyCode: string) => {
+    try {
+      const response = await api.get(`master/company/code/${companyCode}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch company";
+    }
+  },
+
+  createCompany: async (companyData: {
+    companyCode: string;
+    companyName: string;
+    companyRegNo?: string;
+    gstNo?: string;
+    panNo?: string;
+    cinNo?: string;
+    logo?: string;
+    website?: string;
+    email?: string;
+    phone?: string;
+    isActive?: boolean;
+  }) => {
+    try {
+      const response = await api.post("master/company", companyData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateCompany: async (companyId: number, companyData: {
+    companyId?: number;
+    companyCode: string;
+    companyName: string;
+    companyRegNo?: string;
+    gstNo?: string;
+    panNo?: string;
+    cinNo?: string;
+    logo?: string;
+    website?: string;
+    email?: string;
+    phone?: string;
+    isActive?: boolean;
+  }) => {
+    try {
+      const response = await api.put(`master/company/${companyId}`, companyData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateCompanyStatus: async (companyId: number, isActive: boolean) => {
+    try {
+      const response = await api.patch(`master/company/${companyId}/status?isActive=${isActive}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update company status";
+    }
+  },
+
+  deleteCompany: async (companyId: number) => {
+    try {
+      const response = await api.delete(`master/company/${companyId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete company";
+    }
+  },
+
+  // Branch management methods (RESTful API - /api/v1/master/branch)
+  getBranches: async () => {
+    try {
+      const response = await api.get("master/branch");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch branches";
+    }
+  },
+
+  searchBranches: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/branch/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search branches";
+    }
+  },
+
+  getActiveBranches: async () => {
+    try {
+      const response = await api.get("master/branch/active-list");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active branches";
+    }
+  },
+
+  getBranchById: async (branchId: number) => {
+    try {
+      const response = await api.get(`master/branch/${branchId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch branch";
+    }
+  },
+
+  getBranchByCode: async (branchCode: string) => {
+    try {
+      const response = await api.get(`master/branch/code/${branchCode}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch branch";
+    }
+  },
+
+  getBranchesByCompany: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/branch/company/${companyId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch branches for company";
+    }
+  },
+
+  getActiveBranchesByCompany: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/branch/company/${companyId}/active-list`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active branches for company";
+    }
+  },
+
+  createBranch: async (branchData: {
+    companyId: number;
+    branchCode: string;
+    branchName: string;
+    address?: string;
+    geoId?: number;
+    phone?: string;
+    email?: string;
+    isHeadOffice?: boolean;
+    isActive?: boolean;
+  }) => {
+    try {
+      const response = await api.post("master/branch", branchData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateBranch: async (branchId: number, branchData: {
+    branchId?: number;
+    companyId: number;
+    branchCode: string;
+    branchName: string;
+    address?: string;
+    geoId?: number;
+    phone?: string;
+    email?: string;
+    isHeadOffice?: boolean;
+    isActive?: boolean;
+  }) => {
+    try {
+      const response = await api.put(`master/branch/${branchId}`, branchData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateBranchStatus: async (branchId: number, isActive: boolean) => {
+    try {
+      const response = await api.patch(`master/branch/${branchId}/status?isActive=${isActive}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update branch status";
+    }
+  },
+
+  deleteBranch: async (branchId: number) => {
+    try {
+      const response = await api.delete(`master/branch/${branchId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete branch";
+    }
+  },
+
+  // Employee management methods
+  insertEmployee: async (employeeData: any) => {
+    try {
+      const response = await api.post("employees", employeeData);
+      return response.data; // Returns ApiResponse<T> from backend
+    } catch (error: any) {
+      // Preserve the full error response structure
+      if (error.response?.data) {
+        throw error.response.data; // Throw the ApiResponse with error status
+      }
+      throw new Error(error.message || "Failed to insert employee");
+    }
+  },
+  insertEmployeeDraft: async (employeeData: any) => {
+    try {
+      const response = await api.post("employees/draft", employeeData);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) {
+        throw error.response.data;
+      }
+      throw new Error(error.message || "Failed to save employee draft");
+    }
+  },
+
+  updateEmployee: async (employeeData: any) => {
+    try {
+      const empNo = employeeData.employeeNo || employeeData.empNo;
+      const response = await api.put(`employees/${empNo}`, employeeData);
+      return response.data; // Returns ApiResponse<T> from backend
+    } catch (error: any) {
+      // Preserve the full error response structure
+      if (error.response?.data) {
+        throw error.response.data; // Throw the ApiResponse with error status
+      }
+      throw new Error(error.message || "Failed to update employee");
+    }
+  },
+
+  updateEmployeeBasic: async (empNo: string, data: any) => {
+    try {
+      const response = await api.put(`employees/${empNo}/basic`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update basic info");
+    }
+  },
+
+  updateEmployeeJob: async (empNo: string, data: any) => {
+    try {
+      const response = await api.put(`employees/${empNo}/job`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update job info");
+    }
+  },
+
+  updateEmployeeBenefits: async (empNo: string, data: any) => {
+    try {
+      const response = await api.put(`employees/${empNo}/benefits`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update benefits info");
+    }
+  },
+
+  updateEmployeeContact: async (empNo: string, data: any[]) => {
+    try {
+      const response = await api.put(`employees/${empNo}/contact`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update contact info");
+    }
+  },
+
+  updateEmployeeFitness: async (empNo: string, data: any) => {
+    try {
+      const response = await api.put(`employees/${empNo}/fitness`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update fitness info");
+    }
+  },
+
+  updateEmployeeBank: async (empNo: string, data: any[]) => {
+    try {
+      const response = await api.put(`employees/${empNo}/bank`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update bank info");
+    }
+  },
+
+  updateEmployeeKyc: async (empNo: string, data: any[]) => {
+    try {
+      const response = await api.put(`employees/${empNo}/kyc`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update KYC info");
+    }
+  },
+
+  updateEmployeeEducation: async (empNo: string, data: any[]) => {
+    try {
+      const response = await api.put(`employees/${empNo}/education`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update education info");
+    }
+  },
+
+  updateEmployeeExperience: async (empNo: string, data: any[]) => {
+    try {
+      const response = await api.put(`employees/${empNo}/experience`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update experience info");
+    }
+  },
+
+  updateEmployeeFamily: async (empNo: string, data: any[]) => {
+    try {
+      const response = await api.put(`employees/${empNo}/family`, data);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.data) throw error.response.data;
+      throw new Error(error.message || "Failed to update family info");
+    }
+  },
+
+  // Geo Tree — fetch country/state/district nodes
+  // parentId filters children: e.g. states for a country, districts for a state
+  getGeoTree: async (nodeType: 'COUNTRY' | 'STATE' | 'DISTRICT', parentId?: number) => {
+    try {
+      const params: Record<string, any> = { nodeType };
+      if (parentId != null) params.parentId = parentId;
+      const response = await api.get('master/geo-tree', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to fetch ${nodeType.toLowerCase()} list`;
+    }
+  },
+
+  // Create a new geo node (State or District)
+  createGeoNode: async (nodeData: {
+    parentGeoId?: number;
+    nodeName: string;
+    nodeType: 'COUNTRY' | 'STATE' | 'DISTRICT';
+  }) => {
+    try {
+      const response = await api.post('master/geo-tree', nodeData);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  // Update an existing geo node
+  updateGeoNode: async (geoId: number, nodeData: {
+    parentGeoId?: number;
+    nodeName: string;
+    nodeType: 'COUNTRY' | 'STATE' | 'DISTRICT';
+  }) => {
+    try {
+      const response = await api.put(`master/geo-tree/${geoId}`, nodeData);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  deleteEmployee: async (empNo: string) => {
+    try {
+      const response = await api.delete(`employees/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete employee";
+    }
+  },
+
+  /**
+   * Check uniqueness of empNo, email, or name+DOB
+   */
+  checkUniqueness: async (params: {
+    empNo?: string;
+    email?: string;
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    dob?: string;
+    excludeEmpNo?: string;
+  }) => {
+    try {
+      const response = await api.get("employees/check-uniqueness", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Uniqueness check failed";
+    }
+  },
+
+  toggleUserAccess: async (empNo: string, enable: boolean, password?: string) => {
+    try {
+      const body = password ? { password } : {};
+      const response = await api.put(`employees/${empNo}/login-access`, body, {
+        params: { enable }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update user access";
+    }
+  },
+
+  adminChangePassword: async (userId: number, password: string) => {
+    try {
+      const response = await api.post(`users/${userId}/password`, { newPassword: password });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to change password";
+    }
+  },
+
+  // Variables
+  // Variables
+  getAllVariables: async () => {
+    try {
+      const response = await api.get("master/variable");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Variables";
+    }
+  },
+
+  createVariable: async (request: any) => {
+    try {
+      const response = await api.post("master/variable", request);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateVariable: async (id: number, request: any) => {
+    try {
+      const response = await api.put(`master/variable/${id}`, request);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  searchVariables: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/variable/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search variables";
+    }
+  },
+  // Master Salary Category APIs
+  getAllCategories: async () => {
+    try {
+      const response = await api.get("master/salary-category");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Salary Categories";
+    }
+  },
+
+  getCategoryById: async (id: number) => {
+    try {
+      const response = await api.get(`master/salary-category/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Salary Category";
+    }
+  },
+
+  /**
+   * Get a Salary Category with all its child variables, values, and types.
+   * Perfect for salary structure setup and employee salary assignments.
+   * 
+   * @param id The category ID
+   * @returns Category details with nested variables including names, values, types, and flags
+   */
+  getCategoryWithVariables: async (id: number) => {
+    try {
+      const response = await api.get(`master/salary-category/${id}/variables`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Category Variables";
+    }
+  },
+
+  createOrUpdateCategory: async (request: any) => {
+    try {
+      const response = await api.post("master/salary-category", request);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateSalaryCategory: async (id: number, request: any) => {
+    try {
+      const response = await api.put(`master/salary-category/${id}`, request);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  deleteSalaryCategory: async (id: number) => {
+    try {
+      const response = await api.delete(`master/salary-category/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete Salary Category";
+    }
+  },
+
+  searchCategories: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/salary-category/search", {
+        params: {
+          searchTerm,
+          page,
+          size,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search Salary Categories";
+    }
+  },
+
+  // Common Lookup API (RESTful, aligns with backend /api/v1/master/common-lookup)
+
+  getCommonLookupById: async (lookupId: number) => {
+    try {
+      const response = await api.get(`master/common-lookup/${lookupId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch common lookup";
+    }
+  },
+
+  createCommonLookup: async (lookupData: {
+    categoryCode: string;
+    lookupValue: string;
+    isActive?: boolean;
+  }) => {
+    try {
+      const response = await api.post("master/common-lookup", lookupData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateCommonLookup: async (
+    lookupId: number,
+    lookupData: {
+      categoryCode: string;
+      lookupValue: string;
+      isActive?: boolean;
+    }
+  ) => {
+    try {
+      const response = await api.put(`master/common-lookup/${lookupId}`, lookupData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  deleteCommonLookup: async (lookupId: number) => {
+    try {
+      const response = await api.delete(`master/common-lookup/${lookupId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete common lookup";
+    }
+  },
+
+  searchDepartments: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/departments/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search departments";
+    }
+  },
+
+  searchWorkCapacity: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/work-capacity/search", {
+        params: { search, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search work capacity";
+    }
+  },
+
+  createWorkCapacity: async (data: any) => {
+    try {
+      const response = await api.post("master/work-capacity", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to create work capacity";
+    }
+  },
+
+  updateWorkCapacity: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/work-capacity/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to update work capacity";
+    }
+  },
+
+  getAllActiveWorkCapacities: async () => {
+    try {
+      const response = await api.get("master/work-capacity/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active work capacities";
+    }
+  },
+
+  searchDivisions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/divisions/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search divisions";
+    }
+  },
+
+  searchLookupByCategory: async (categoryCode: string, searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode, searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search lookups";
+    }
+  },
+
+  // Shift management
+  getAllShifts: async () => {
+    try {
+      const response = await api.get("master/shift");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch shifts";
+    }
+  },
+
+  insertShift: async (shiftData: any) => {
+    try {
+      const response = await api.post("master/shift", shiftData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  updateShift: async (shiftId: number, shiftData: any) => {
+    try {
+      const response = await api.put(`master/shift/${shiftId}`, shiftData);
+      return response.data;
+    } catch (error: any) {
+      // Throw the full error object so components can access error.response.data.message
+      throw error;
+    }
+  },
+
+  searchShifts: async (searchTerm: string = "", page: number = 0, size: number = 10, isActive: boolean | null = null) => {
+    try {
+      const response = await api.get("master/shift/search", {
+        params: {
+          searchTerm,
+          page,
+          size,
+          ...(isActive !== null && { isActive }),
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search shifts";
+    }
+  },
+
+  // ===== Benefits Norms Master CRUD =====
+
+  /**
+   * Create or update benefits norms
+   * If data.id exists, it performs an update; otherwise creates new
+   * POST /api/v1/benefits-norms
+   */
+  createOrUpdateBenefitsNorms: async (data: any) => {
+    try {
+      const response = await api.post("benefits-norms", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  /**
+   * Get current active benefits norms (most recent)
+   * GET /api/v1/benefits-norms/active
+   */
+  getCurrentActiveBenefitsNorms: async () => {
+    try {
+      const response = await api.get("benefits-norms/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch current benefits norms";
+    }
+  },
+
+  /**
+   * Get all active benefits norms history (all versions)
+   * GET /api/v1/benefits-norms/history
+   */
+  getAllActiveBenefitsNormsHistory: async () => {
+    try {
+      const response = await api.get("benefits-norms/history");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch benefits norms history";
+    }
+  },
+
+  /**
+   * Get benefits norms by ID
+   * GET /api/v1/benefits-norms/{id}
+   */
+  getBenefitsNormsById: async (id: number) => {
+    try {
+      const response = await api.get(`benefits-norms/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch benefits norms";
+    }
+  },
+
+  /**
+   * Get benefits norms by benefit name
+   * GET /api/v1/benefits-norms/by-name/{name}
+   */
+  getBenefitsNormsByName: async (name: string) => {
+    try {
+      const response = await api.get(`benefits-norms/by-name/${encodeURIComponent(name)}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch benefits norms by name";
+    }
+  },
+
+  /**
+   * Get benefits norms effective on a specific date
+   * GET /api/v1/benefits-norms/by-date/{date}
+   * @param date - ISO date format (YYYY-MM-DD)
+   */
+  getBenefitsNormsByDate: async (date: string) => {
+    try {
+      const response = await api.get(`benefits-norms/by-date/${date}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch benefits norms by date";
+    }
+  },
+
+  /**
+   * Search benefits norms with pagination
+   * GET /api/v1/benefits-norms/search
+   */
+  searchBenefitsNorms: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("benefits-norms/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search benefits norms";
+    }
+  },
+
+  /**
+   * Get all benefits norms with pagination
+   * GET /api/v1/benefits-norms
+   */
+  getAllBenefitsNorms: async (page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("benefits-norms", {
+        params: { page, size, sortBy: "effectiveFrom", sortDir: "desc" },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch all benefits norms";
+    }
+  },
+
+  /**
+   * Deactivate (soft delete) benefits norms
+   * DELETE /api/v1/benefits-norms/{id}
+   */
+  deactivateBenefitsNorms: async (id: number) => {
+    try {
+      const response = await api.delete(`benefits-norms/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to deactivate benefits norms";
+    }
+  },
+};
+
+const Salary = {
+  getAllSalary: async (request: any) => {
+    try {
+      const response = await api.post("getAllSalary", request);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch salary data";
+    }
+  },
+
+  getAssignmentAuditHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/audit`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch salary audit history";
+    }
+  },
+
+// Allowance/Deduction Variable Assignments
+
+  getAllAssignments: async (params?: { 
+    page?: number; 
+    size?: number;
+    variableName?: string;
+    branchId?: string;
+    effectiveFromDate?: string;
+    payMonth?: string;
+    searchTerm?: string;
+    departmentId?: string;
+    designationId?: string;
+    divisionId?: string;
+    categoryId?: string;
+    gender?: string;
+    variableType?: string;
+    accommodation?: string;
+  }) => {
+    try {
+      const response = await api.get("salary/allowance-deduction/assignments", {
+        params: {
+          page: params?.page ?? 0,
+          size: params?.size ?? 10,
+          ...(params?.searchTerm && { searchTerm: params.searchTerm }),
+          ...(params?.variableName && { variableName: params.variableName }),
+          ...(params?.variableType && { variableType: params.variableType }),
+          ...(params?.branchId && { branchId: params.branchId }),
+          ...(params?.departmentId && { departmentId: params.departmentId }),
+          ...(params?.designationId && { designationId: params.designationId }),
+          ...(params?.divisionId && { divisionId: params.divisionId }),
+          ...(params?.categoryId && { categoryId: params.categoryId }),
+          ...(params?.gender && { gender: params.gender }),
+          ...(params?.accommodation && { accommodation: params.accommodation }),
+          ...(params?.effectiveFromDate && { effectiveFromDate: params.effectiveFromDate }),
+          ...(params?.payMonth && { payMonth: params.payMonth }),
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assignment batches";
+    }
+  },
+
+  getAssignmentById: async (assignmentId: number) => {
+    try {
+      const response = await api.get(`salary/allowance-deduction/assignments/${assignmentId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assignment details";
+    }
+  },
+
+  getAssignedEmployees: async (variableName: string, params?: { page?: number; size?: number }) => {
+    try {
+      const response = await api.get(`salary/allowance-deduction/assignments`, {
+        params: {
+          variableName,
+          page: params?.page ?? 0,
+          size: params?.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assigned employees";
+    }
+  },
+
+  assignEmployees: async (payload: {
+    variableType: string;
+    variableName: string;
+    variableId: number;
+    amount: number;
+    effectiveFromDate: string;
+    employees: Array<{
+      empNo: string;
+    }>;
+  }) => {
+    try {
+      const response = await api.post("salary/allowance-deduction/assign-employees", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign employees";
+    }
+  },
+
+  updateAssignment: async (assignmentId: number, payload: any) => {
+    try {
+      const response = await api.put(`salary/allowance-deduction/assignments/${assignmentId}`, payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update assignment";
+    }
+  },
+
+  removeAssignment: async (assignmentId: number) => {
+    try {
+      await api.delete(`salary/assignment/${assignmentId}`);
+      return { success: true };
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to remove assignment";
+    }
+  },
+
+  removeEmployeeFromAssignment: async (assignmentId: number, empNo: string) => {
+    try {
+      await api.delete(`salary/allowance-deduction/assignments/${assignmentId}/employees/${empNo}`);
+      return { success: true };
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to remove employee from assignment";
+    }
+  },
+
+  getAssignmentHistory: async (assignmentId: number, params?: { page?: number; size?: number }) => {
+    try {
+      const response = await api.get(`salary/allowance-deduction/assignments/${assignmentId}/history`, {
+        params: {
+          page: params?.page ?? 0,
+          size: params?.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assignment history";
+    }
+  },
+
+  // ===== Core Salary & Employee Specific Assignments =====
+
+  listAssignments: async (params: { empNo?: string; status?: string; branchId?: number; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("salary/assignment", {
+        params: {
+          empNo: params.empNo,
+          status: params.status,
+          branchId: params.branchId,
+          page: params.page ?? 0,
+          size: params.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch assignments";
+    }
+  },
+
+  getCurrentAssignment: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/current`);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  getEmployeeAssignmentHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/history`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch assignment history";
+    }
+  },
+
+  createAssignment: async (payload: any) => {
+    try {
+      const response = await api.post("salary/assignment", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to create assignment";
+    }
+  },
+
+  updateEmployeeAssignment: async (assignmentId: number, payload: any) => {
+    try {
+      const response = await api.put(`salary/assignment/${assignmentId}`, payload);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to update assignment";
+    }
+  },
+
+  approveAssignment: async (assignmentId: number) => {
+    try {
+      const response = await api.put(`salary/assignment/${assignmentId}/approve`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to approve assignment";
+    }
+  },
+
+  rejectAssignment: async (assignmentId: number, rejectionReason?: string) => {
+    try {
+      const response = await api.put(`salary/assignment/${assignmentId}/reject`, { rejectionReason });
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to reject assignment";
+    }
+  },
+
+  // ===== Salary Revisions & Adjustments =====
+
+  listRevisions: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/revision/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch revisions";
+    }
+  },
+
+  createRevision: async (payload: {
+    empNo: string;
+    revisionDate: string;
+    payoutMonth: string;
+    revisedMonthlyCtc: number;
+    remarks?: string;
+  }) => {
+    try {
+      const response = await api.post("salary/revision", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to create revision";
+    }
+  },
+
+  listAdjustments: async (params: { empNo?: string; payMonth?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("salary/adjustments", {
+        params: {
+          empNo: params.empNo,
+          payMonth: params.payMonth,
+          page: params.page ?? 0,
+          size: params.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch adjustments";
+    }
+  },
+
+  createAdjustment: async (payload: {
+    empNo: string;
+    variableId: number;
+    amount: number;
+    effectiveDate: string;
+    payMonth: string;
+    remarks?: string;
+  }) => {
+    try {
+      const response = await api.post("salary/adjustments", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to create adjustment";
+    }
+  },
+
+  // ===== Loans & Advances =====
+
+  listLoans: async (params: { empNo?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("salary/loans", {
+        params: {
+          empNo: params.empNo,
+          page: params.page ?? 0,
+          size: params.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch loans";
+    }
+  },
+
+  createLoan: async (payload: {
+    empNo: string;
+    loanTypeLookupId: number;
+    branchId: number;
+    principal: number;
+    sanctionedDate: string;
+    totalInstallments: number;
+    emiAmount: number;
+    interestRate?: number;
+    firstPayMonth: string;
+    remarks?: string;
+  }) => {
+    try {
+      const response = await api.post("salary/loans", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to create loan";
+    }
+  },
+
+  getLoanSchedule: async (loanId: number) => {
+    try {
+      const response = await api.get(`salary/loans/${loanId}/schedule`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch loan schedule";
+    }
+  },
+
+  closeLoan: async (loanId: number | string) => {
+    try {
+      const response = await api.put(`salary/loans/${loanId}/close`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to close loan";
+    }
+  },
+
+  recordManualRepayment: async (loanId: number | string, payload: any) => {
+    try {
+      const response = await api.put(`salary/loans/${loanId}/manual-repayment`, payload);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to record manual repayment";
+    }
+  },
+
+  // ===== Payslips & Reports =====
+
+  listPayslips: async (params: { empNo?: string; month?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("salary/payslips", {
+        params: {
+          empNo: params.empNo,
+          month: params.month,
+          page: params.page ?? 0,
+          size: params.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch payslips";
+    }
+  },
+
+  getPayslipByMonth: async (empNo: string, month: string) => {
+    try {
+      const response = await api.get(`salary/payslips/${empNo}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch payslip details";
+    }
+  },
+
+  getYtd: async (empNo: string, fy: string) => {
+    try {
+      const response = await api.get("salary/ytd", {
+        params: { empNo, fy },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch YTD report";
+    }
+  },
+};
+
+/**
+ * File Upload Service
+ * Dedicated service for handling file uploads (photos, documents, etc.)
+ */
+const fileUploadService = {
+  /**
+   * Upload a photo file (employee photo, ID proof, etc.)
+   * @param photoFile - The file to upload
+   * @param type - Type of photo: "employee" | "idProof"
+   * @param metadata - Optional metadata (kycType, side, etc.)
+   * @returns Response with photoId
+   */
+  uploadPhoto: async (
+    photoFile: File,
+    type: "employee" | "idProof",
+    metadata?: Record<string, string>
+  ) => {
+    try {
+      const formData = new FormData();
+      formData.append("file", photoFile);
+      formData.append("type", type);
+
+      // Add metadata if provided
+      if (metadata) {
+        Object.entries(metadata).forEach(([key, value]) => {
+          formData.append(key, String(value));
+        });
+      }
+
+      // Use main api instance - interceptor will handle FormData Content-Type automatically
+      const response = await api.post("files/upload", formData);
+
+      return response.data;
+    } catch (error: any) {
+      // Handle network errors
+      if (!error.response) {
+        throw new Error("Network error: Failed to upload photo. Please check your connection.");
+      }
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to upload photo";
+    }
+  },
+
+  /**
+   * Upload any file (generic file upload endpoint)
+   * @param file - The file to upload
+   * @param fileType - Type/category of file
+   * @param metadata - Optional metadata
+   * @returns Response with fileId or file URL
+   */
+  uploadFile: async (
+    file: File,
+    fileType: string,
+    metadata?: Record<string, string>
+  ) => {
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("fileType", fileType);
+
+      // Add metadata if provided
+      if (metadata) {
+        Object.entries(metadata).forEach(([key, value]) => {
+          formData.append(key, String(value));
+        });
+      }
+
+      // Use main api instance - interceptor will handle FormData Content-Type automatically
+      const response = await api.post("uploadFile", formData);
+
+      return response.data;
+    } catch (error: any) {
+      if (!error.response) {
+        throw new Error("Network error: Failed to upload file. Please check your connection.");
+      }
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to upload file";
+    }
+  },
+};
+
+/**
+ * Leave Management Service
+ * Handles leave types, holidays, balances, and leave requests
+ */
+const leaveService = {
+  // Leave Types
+  getAllLeaveTypes: async (params?: { search?: string; isActive?: boolean }) => {
+    try {
+      const response = await api.get("leave/types", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch leave types";
+    }
+  },
+
+  getActiveLeaveTypes: async () => {
+    try {
+      const response = await api.get("leave/types/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active leave types";
+    }
+  },
+
+  getLeaveTypeById: async (leaveTypeId: number) => {
+    try {
+      const response = await api.get(`leave/types/${leaveTypeId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch leave type";
+    }
+  },
+
+  createLeaveType: async (leaveTypeData: any) => {
+    try {
+      const response = await api.post("leave/types", leaveTypeData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create leave type";
+    }
+  },
+
+  updateLeaveType: async (leaveTypeId: number, leaveTypeData: any) => {
+    try {
+      const response = await api.put(`leave/types/${leaveTypeId}`, leaveTypeData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update leave type";
+    }
+  },
+
+  // Holidays
+  createHoliday: async (holidayData: any) => {
+    try {
+      const response = await api.post("leave/holidays", holidayData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create holiday";
+    }
+  },
+
+  updateHoliday: async (holidayId: number, holidayData: any) => {
+    try {
+      const response = await api.put(`leave/holidays/${holidayId}`, holidayData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update holiday";
+    }
+  },
+
+  deleteHoliday: async (holidayId: number) => {
+    try {
+      const response = await api.delete(`leave/holidays/${holidayId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete holiday";
+    }
+  },
+
+  getHolidaysByBranch: async (branchId: number) => {
+    try {
+      const response = await api.get(`leave/holidays/branch/${branchId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch holidays";
+    }
+  },
+
+  getHolidaysByBranchAndYear: async (branchId: number, year: number) => {
+    try {
+      const response = await api.get(`leave/holidays/branch/${branchId}/year/${year}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch holidays";
+    }
+  },
+
+  searchHolidays: async (params: { branchId: number; year: number; month?: number | null; search?: string }) => {
+    try {
+      const response = await api.get("leave/holidays/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search holidays";
+    }
+  },
+
+  // Leave Balance
+  getLeaveBalance: async (empNo: string, financialYear: string) => {
+    try {
+      const response = await api.get(`leave/balance/${empNo}`, {
+        params: { financialYear },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch leave balance";
+    }
+  },
+
+  initializeLeaveBalance: async (empNo: string, leaveTypeId: number, financialYear: string) => {
+    try {
+      const response = await api.post("leave/balance/initialize", null, {
+        params: { empNo, leaveTypeId, financialYear },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to initialize leave balance";
+    }
+  },
+
+  // Leave Requests
+  applyLeave: async (leaveRequest: any) => {
+    try {
+      const response = await api.post("leave-requests", leaveRequest);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to apply for leave";
+    }
+  },
+
+  approveLeave: async (headerId: number, approvalRequest: any) => {
+    try {
+      const response = await api.put(`leave-requests/${headerId}/approve`, approvalRequest);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve leave";
+    }
+  },
+
+  rejectLeave: async (headerId: number, approvalRequest: any) => {
+    try {
+      const response = await api.put(`leave-requests/${headerId}/reject`, approvalRequest);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject leave";
+    }
+  },
+
+  cancelLeave: async (headerId: number) => {
+    try {
+      const response = await api.put(`leave-requests/${headerId}/cancel`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to cancel leave";
+    }
+  },
+
+  withdrawLeave: async (headerId: number, empNo: string) => {
+    try {
+      const response = await api.put(`leave-requests/${headerId}/withdraw?empNo=${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to withdraw leave request";
+    }
+  },
+
+  getLeaveHistory: async (empNo: string, params?: any) => {
+    try {
+      const response = await api.get(`leave-requests/employee/${empNo}`, { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch leave history";
+    }
+  },
+
+  getTeamLeaveHistory: async (managerEmpNo: string, params?: any) => {
+    try {
+      const response = await api.get(`leave-requests/team/${managerEmpNo}`, { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch team leave history";
+    }
+  },
+
+  getLeaveReport: async (params: { branchId?: number; search?: string; status?: string; departmentId?: number } = {}) => {
+    try {
+      const response = await api.get(`leave-requests`, {
+        params: params,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch leave report data";
+    }
+  },
+
+  getApproverInfo: async (empNo: string) => {
+    try {
+      const response = await api.get(`leave-requests/employee/${empNo}/approver-info`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch approver information";
+    }
+  },
+
+  getPendingApprovals: async (approverEmpNo: string) => {
+    try {
+      const response = await api.get(`leave-requests/pending-approvals/${approverEmpNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending approvals";
+    }
+  },
+
+  getAllApprovals: async (
+    approverEmpNo: string,
+    params?: {
+      departmentId?: number;
+      startDate?: string;
+      endDate?: string;
+      search?: string;
+      leaveTypeId?: number;
+    }
+  ) => {
+    try {
+      const response = await api.get(`leave-requests/approvals/${approverEmpNo}`, {
+        params: params || {},
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch approval history";
+    }
+  },
+
+  getLeaveRequestById: async (headerId: number) => {
+    try {
+      const response = await api.get(`leave-requests/${headerId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch leave request";
+    }
+  },
+
+};
+
+/**
+ * Permission/On-Duty Service
+ * Handles employee permission and on-duty requests
+ */
+const permissionService = {
+  // Apply for permission/OD
+  applyPermission: async (permissionRequest: any) => {
+    try {
+      const response = await api.post("permission", permissionRequest);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to apply for permission";
+    }
+  },
+
+  // Approve permission
+  approvePermission: async (permId: number, approvalRequest: any) => {
+    try {
+      const response = await api.put(`permission/${permId}/approve`, approvalRequest);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve permission";
+    }
+  },
+
+  // Reject permission
+  rejectPermission: async (permId: number, approvalRequest: any) => {
+    try {
+      const response = await api.put(`permission/${permId}/reject`, approvalRequest);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject permission";
+    }
+  },
+
+  // Get permission history for employee
+  getPermissionHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`permission/employee/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permission history";
+    }
+  },
+
+  // Get permissions by date range
+  getPermissionByDateRange: async (empNo: string, startDate: string, endDate: string) => {
+    try {
+      const response = await api.get(`permission/employee/${empNo}/range`, {
+        params: { startDate, endDate },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permissions";
+    }
+  },
+
+  // Get pending approvals for approver
+  getPendingApprovals: async (approverEmpNo: string) => {
+    try {
+      const response = await api.get(`permission/pending-approvals/${approverEmpNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending approvals";
+    }
+  },
+
+  // Get all permission approvals (pending and processed) for an approver
+  getAllApprovals: async (approverEmpNo: string) => {
+    try {
+      const response = await api.get(`permission/approvals/${approverEmpNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch approval history";
+    }
+  },
+
+  // Get approver info for employee
+  getApproverInfo: async (empNo: string) => {
+    try {
+      const response = await api.get(`permission/employee/${empNo}/approver-info`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch approver information";
+    }
+  },
+
+  // Withdraw permission request
+  withdrawPermission: async (permId: number, empNo: string) => {
+    try {
+      const response = await api.put(`permission/${permId}/withdraw?empNo=${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to withdraw permission request";
+    }
+  },
+
+  // Get permission by ID
+  getPermissionById: async (permId: number) => {
+    try {
+      const response = await api.get(`permission/${permId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permission";
+    }
+  },
+
+  // Get monthly total approved minutes
+  getMonthlyTotalMinutes: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.get(`permission/employee/${empNo}/monthly-total`, {
+        params: { year, month },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch monthly total";
+    }
+  },
+
+  // Get monthly count of approved permissions
+  getMonthlyCount: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.get(`permission/employee/${empNo}/monthly-count`, {
+        params: { year, month },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch monthly count";
+    }
+  },
+
+  // Get permission/on-duty report
+  getPermissionReport: async (filters: any) => {
+    try {
+      const response = await api.get(`permission/report`, {
+        params: {
+          search: filters.search || undefined,
+          status: filters.status || undefined,
+          reqType: filters.reqType || undefined,
+          departmentId: filters.departmentId || undefined,
+          branchId: filters.branchId || undefined,
+          startDate: filters.startDate || undefined,
+          endDate: filters.endDate || undefined,
+          page: filters.page || 0,
+          size: filters.size || 20,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permission report";
+    }
+  },
+};
+
+// Overtime Service (TAMS - Time and Attendance Management System)
+const overtimeService = {
+  /**
+   * Create a new overtime request
+   * POST /api/v1/overtime
+   */
+  createOvertimeRequest: async (overtimeData: any) => {
+    try {
+      const response = await api.post("overtime", overtimeData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create overtime request";
+    }
+  },
+
+  /**
+   * Approve an overtime request
+   * PUT /api/v1/overtime/{overtimeId}/approve
+   */
+  approveOvertime: async (overtimeId: number, approvalData: {
+    approverEmpNo: string;
+    comments?: string;
+  }) => {
+    try {
+      const response = await api.put(`overtime/${overtimeId}/approve`, approvalData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve overtime";
+    }
+  },
+
+  /**
+   * Reject an overtime request
+   * PUT /api/v1/overtime/{overtimeId}/reject
+   */
+  rejectOvertime: async (overtimeId: number, rejectionData: {
+    approverEmpNo: string;
+    comments?: string;
+  }) => {
+    try {
+      const response = await api.put(`overtime/${overtimeId}/reject`, rejectionData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject overtime";
+    }
+  },
+
+  /**
+   * Get all overtime records for an employee
+   * GET /api/v1/overtime/employee/{empNo}
+   */
+  getEmployeeOvertimeHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`overtime/employee/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch overtime history";
+    }
+  },
+
+  /**
+   * Get overtime records for an employee within a date range
+   * GET /api/v1/overtime/employee/{empNo}/range
+   */
+  getOvertimeByDateRange: async (empNo: string, startDate: string, endDate: string) => {
+    try {
+      const response = await api.get(`overtime/employee/${empNo}/range?startDate=${startDate}&endDate=${endDate}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch overtime records";
+    }
+  },
+
+  /**
+   * Get pending overtime approvals for an approver
+   * GET /api/v1/overtime/pending-approvals/{approverEmpNo}
+   */
+  getPendingApprovals: async (approverEmpNo: string) => {
+    try {
+      const response = await api.get(`overtime/pending-approvals/${approverEmpNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending approvals";
+    }
+  },
+
+  /**
+   * Get all overtime approvals for an approver (history)
+   * GET /api/v1/overtime/approvals/{approverEmpNo}
+   */
+  getAllApprovals: async (approverEmpNo: string) => {
+    try {
+      const response = await api.get(`overtime/approvals/${approverEmpNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch approval history";
+    }
+  },
+
+  /**
+   * Get a specific overtime request by ID
+   * GET /api/v1/overtime/{overtimeId}
+   */
+  getOvertimeById: async (overtimeId: number) => {
+    try {
+      const response = await api.get(`overtime/${overtimeId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch overtime details";
+    }
+  },
+
+  /**
+   * Get total approved overtime minutes for a period
+   * GET /api/v1/overtime/employee/{empNo}/total
+   */
+  getTotalOvertimeMinutes: async (empNo: string, startDate: string, endDate: string) => {
+    try {
+      const response = await api.get(
+        `overtime/employee/${empNo}/total?startDate=${startDate}&endDate=${endDate}`
+      );
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch total overtime";
+    }
+  },
+
+  /**
+   * Withdraw an overtime request
+   * PUT /api/v1/overtime/{overtimeId}/withdraw
+   */
+  withdrawOvertime: async (overtimeId: number, empNo: string) => {
+    try {
+      const response = await api.put(`overtime/${overtimeId}/withdraw?empNo=${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to withdraw overtime request";
+    }
+  },
+
+  /**
+   * Get approver info for employee
+   * GET /api/v1/overtime/employee/{empNo}/approver-info
+   */
+  getApproverInfo: async (empNo: string) => {
+    try {
+      const response = await api.get(`overtime/employee/${empNo}/approver-info`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch approver information";
+    }
+  },
+
+  /**
+   * Get overtime report with filters
+   * GET /api/v1/overtime/report
+   */
+  getOvertimeReport: async (filters: {
+    branchId?: number;
+    departmentId?: number;
+    search?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+  } = {}) => {
+    try {
+      const response = await api.get("overtime/report", { params: filters });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch overtime report";
+    }
+  },
+};
+
+/**
+ * Shift Roster Management
+ */
+const shiftRosterService = {
+  getAllRosters: async (params: { page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+    try {
+      const response = await api.get("shifts/roster", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch shift roster";
+    }
+  },
+
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+    try {
+      const response = await api.get("shifts/roster/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search shift roster";
+    }
+  },
+
+  getRosterById: async (id: number) => {
+    try {
+      const response = await api.get(`shifts/roster/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch shift roster details";
+    }
+  },
+
+  createRoster: async (data: any) => {
+    try {
+      const response = await api.post("shifts/roster", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign shift";
+    }
+  },
+
+  updateRoster: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`shifts/roster/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update shift assignment";
+    }
+  },
+
+  deleteRoster: async (id: number) => {
+    try {
+      const response = await api.delete(`shifts/roster/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete shift assignment";
+    }
+  }
+};
+
+/**
+ * Attendance Service
+ * Covers:
+ *  B - Attendance Roster (/attendance/roster)
+ *  C - Punch Recording (/attendance/punch)
+ *  D - Attendance Summary & Reports (/attendance/summary, /monthly, /range)
+ */
+const attendanceService = {
+  // ── Section B: Attendance Roster ──────────────────────────────────────────
+
+  /**
+   * B1. POST /api/v1/attendance/roster
+   * Assign a shift roster to an employee (closes any existing active roster first).
+   */
+  assignRoster: async (data: {
+    empNo: string;
+    shiftId: number;
+    branchId: number;
+    effectiveFrom: string;
+    effectiveTo?: string | null;
+  }) => {
+    try {
+      const response = await api.post("attendance/roster", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign shift roster";
+    }
+  },
+
+  /**
+   * B2. GET /api/v1/attendance/roster/{empNo}/current
+   * Returns the currently active shift roster for the given employee as of today.
+   */
+  getCurrentRoster: async (empNo: string) => {
+    try {
+      const response = await api.get(`attendance/roster/${empNo}/current`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch current roster";
+    }
+  },
+
+  /**
+   * B3. GET /api/v1/attendance/roster/{empNo}/history
+   * Returns the complete shift roster history for an employee.
+   */
+  getRosterHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`attendance/roster/${empNo}/history`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch roster history";
+    }
+  },
+
+  // ── Section C: Punch Recording ────────────────────────────────────────────
+
+  /**
+   * C1. POST /api/v1/attendance/punch
+   * Records an attendance punch (IN or OUT).
+   * Backend validates for early punches and sets isEarlyPunch flag.
+   * 
+   * BACKEND VALIDATION:
+   * - Checks if IN punch is before shift start time
+   * - Sets isEarlyPunch = true in response if early
+   * - Logs early punch attempts for audit
+   * 
+   * Response includes:
+   * - punches[] array with all day's punches
+   * - Each punch has: punchTime, punchDirection, isEarlyPunch flag
+   * - firstInTime, lastOutTime, totalWorkHours
+   * - status (PRESENT, ABSENT, etc)
+   */
+  recordPunch: async (data: {
+    empNo: string;
+    branchId: number;
+    punchDirection: "IN" | "OUT";
+    punchTime?: string;       // ISO datetime, defaults to current time on server
+    deviceId?: string;
+    punchLocation?: string;
+  }) => {
+    try {
+      const response = await api.post("attendance/punch", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to record punch";
+    }
+  },
+
+  deletePunch: async (punchId: number) => {
+    try {
+      const response = await api.delete(`attendance/punch/${punchId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete punch";
+    }
+  },
+
+  /**
+   * C4. POST /api/v1/attendance/punch/validate
+   * Validates a punch request for conflicts (approved leave, holiday, weekoff)
+   * Returns validation result with conflict type and details if applicable
+   */
+  validatePunch: async (
+    empNo: string,
+    punchDate: string,
+    punchDirection: "IN" | "OUT"
+  ) => {
+    try {
+      const response = await api.post("attendance/punch/validate", {
+        empNo,
+        punchDate,
+        punchDirection,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to validate punch";
+    }
+  },
+
+  /**
+   * C5. POST /api/v1/attendance/punch/confirm
+   * Confirms a punch after conflict validation (leave/holiday/weekoff).
+   * UPDATED v1.099: Leave is NEVER cancelled — HR resolves conflicts separately.
+   * Pass requiresAction + actionType copied directly from validatePunch response.
+   */
+  confirmPunch: async (data: {
+    empNo: string;
+    branchId: number;
+    punchDirection: "IN" | "OUT";
+    punchTime?: string;
+    deviceId?: string;
+    punchLocation?: string;
+    requiresAction: boolean;  // Copied from validatePunch response
+    actionType: string;       // Copied from validatePunch response
+    reason?: string;
+  }) => {
+    try {
+      const response = await api.post("attendance/punch/confirm", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to confirm punch";
+    }
+  },
+
+  // ── Section D: Attendance Summary & Reports ───────────────────────────────
+
+  /**
+   * D1. GET /api/v1/attendance/summary/{empNo}?date=YYYY-MM-DD
+   * Returns the attendance summary for a specific employee on a specific date.
+   * Includes punch records, work hours, and status flags.
+   */
+  getDailySummary: async (empNo: string, date: string) => {
+    try {
+      const response = await api.get(`attendance/summary/${empNo}`, { params: { date } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch daily attendance summary";
+    }
+  },
+
+  /**
+   * D2. GET /api/v1/attendance/monthly/{empNo}?year=YYYY&month=M
+   * Returns all daily attendance summaries for the given employee in the specified month.
+   */
+  getMonthlySummary: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly/${empNo}`, { params: { year, month } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch monthly attendance";
+    }
+  },
+
+  /**
+   * D3. GET /api/v1/attendance/range/{empNo}?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+   * Returns attendance summaries for the employee within the specified date range.
+   */
+  getRangeSummary: async (empNo: string, startDate: string, endDate: string) => {
+    try {
+      const response = await api.get(`attendance/range/${empNo}`, { params: { startDate, endDate } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch attendance for date range";
+    }
+  },
+
+  /**
+   * D3a. GET /api/v1/attendance/all/range?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+   * Returns attendance summaries for all employees within the specified date range.
+   */
+  getAllAttendanceRange: async (startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null) => {
+    try {
+      const params = new URLSearchParams({ startDate, endDate });
+      if (departmentId && departmentId !== -1) params.append("departmentId", String(departmentId));
+      if (designationId && designationId !== -1) params.append("designationId", String(designationId));
+      if (categoryId && categoryId !== -1) params.append("categoryId", String(categoryId));
+      if (branchId && branchId !== -1) params.append("branchId", String(branchId));
+      const response = await api.get(`attendance/all/range?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch all attendance for date range";
+    }
+  },
+
+  /**
+   * D3b. GET /api/v1/attendance/reporting/range/{empNo}?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+   * Returns attendance summaries for employees reporting to the specified manager, plus the manager.
+   */
+  getReportingAttendanceRange: async (empNo: string, startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null) => {
+    try {
+      const params = new URLSearchParams({ startDate, endDate });
+      if (departmentId && departmentId !== -1) params.append("departmentId", String(departmentId));
+      if (designationId && designationId !== -1) params.append("designationId", String(designationId));
+      if (categoryId && categoryId !== -1) params.append("categoryId", String(categoryId));
+      if (branchId && branchId !== -1) params.append("branchId", String(branchId));
+      const response = await api.get(`attendance/reporting/range/${empNo}?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch reporting attendance for date range";
+    }
+  },
+
+  /**
+   * D4. POST /api/v1/attendance/summary/{empNo}/process?date=YYYY-MM-DD
+   * Recomputes the daily attendance summary for a given date.
+   * Useful for corrections after manual punch edits.
+   */
+  reprocessDailySummary: async (empNo: string, date: string) => {
+    try {
+      const response = await api.post(`attendance/summary/${empNo}/process`, null, { params: { date } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reprocess daily summary";
+    }
+  },
+
+  /**
+   * D5. POST /api/v1/attendance/import (multipart/form-data)
+   * Bulk import attendance punch records from a TXT, CSV, or Excel file.
+   * Format: Individual punches: empNo, punchDateTime, punchDirection[, branchId][, location]
+   */
+  importAttendance: async (file: File) => {
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await api.post("attendance/import", formData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to import attendance";
+    }
+  },
+
+  downloadTemplate: async () => {
+    try {
+      const response = await api.get("attendance/import/template", {
+        responseType: 'blob'
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download template";
+    }
+  },
+
+  // ── Section E: Allowance & Deduction Management ───────────────────────────────
+
+  /**
+   * E1. GET /api/v1/salary/allowance-deduction/assignments
+   * Get employees assigned to a variable
+   */
+  getAssignedEmployees: async (variableName: string, params?: { page?: number; size?: number }) => {
+    try {
+      const response = await api.get(`salary/allowance-deduction/assignments`, {
+        params: {
+          variableName,
+          page: params?.page ?? 0,
+          size: params?.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assigned employees";
+    }
+  },
+
+  /**
+   * E7. POST /api/v1/salary/allowance-deduction/assign-employees
+   * Assign employees to batch (batch assignment model)
+   */
+  assignEmployees: async (payload: {
+    variableType: string;
+    variableName: string;
+    variableId: number;
+    amount: number;
+    effectiveFromDate: string;
+    employees: Array<{
+      empNo: string;
+    }>;
+  }) => {
+    try {
+      const response = await api.post("salary/allowance-deduction/assign-employees", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign employees";
+    }
+  },
+
+  /**
+   * E8. PUT /api/v1/salary/allowance-deduction/assignments/{id}
+   * Update employee assignment
+   */
+  updateAssignment: async (
+    assignmentId: number,
+    payload: {
+      amount?: number;
+      effectiveFromDate?: string;
+      status?: "ACTIVE" | "INACTIVE";
+    }
+  ) => {
+    try {
+      const response = await api.put(`salary/allowance-deduction/assignments/${assignmentId}`, payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update assignment";
+    }
+  },
+
+  /**
+   * E9. DELETE /api/v1/salary/allowance-deduction/assignments/{id}
+   * Remove employee from assignment
+   */
+  removeAssignment: async (assignmentId: number) => {
+    try {
+      const response = await api.delete(`salary/allowance-deduction/assignments/${assignmentId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to remove assignment";
+    }
+  },
+
+  /**
+   * E10. GET /api/v1/salary/allowance-deduction/assignments/{id}/history
+   * Get assignment history
+   */
+  getAssignmentHistory: async (assignmentId: number, params?: { page?: number; size?: number }) => {
+    try {
+      const response = await api.get(`salary/allowance-deduction/assignments/${assignmentId}/history`, {
+        params: {
+          page: params?.page ?? 0,
+          size: params?.size ?? 10,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assignment history";
+    }
+  },
+};
+
+// ── Section F: Salary Calculation Management ───────────────────────────────
+const payrollCalculationService = {
+  calculatePreview: async (empIds: string[], payMonth: string) => {
+    try {
+      const response = await api.post("payroll/salary-calculation/preview", { empIds, payMonth });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to calculate salary preview";
+    }
+  },
+  processPayroll: async (empIds: string[], payMonth: string) => {
+    try {
+      const response = await api.post("payroll/salary-calculation/process", { empIds, payMonth });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to process payroll";
+    }
+  },
+  getProcessedEmployees: async (payMonth: string) => {
+    try {
+      const response = await api.get("payroll/salary-calculation/processed-status", { params: { payMonth } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch processed status";
+    }
+  }
+};
+
+const dashboardService = {
+  getSummary: async (month?: string) => {
+    try {
+      const response = await api.get("dashboard/summary", { params: month ? { month } : {} });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch summary";
+    }
+  },
+  getChartData: async (month?: string) => {
+    try {
+      const response = await api.get("dashboard/chart", { params: month ? { month } : {} });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch chart data";
+    }
+  },
+  getTopDeductions: async (month?: string) => {
+    try {
+      const response = await api.get("dashboard/top-deductions", { params: month ? { month } : {} });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch top deductions";
+    }
+  },
+  getRecentRuns: async () => {
+    try {
+      const response = await api.get("dashboard/recent-runs");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch recent runs";
+    }
+  }
+};
+
+const employeeTabsService = {
+  // ─── 1. Salary Details ────────────────────────────────────────────────────────
+  getSalaryAssignment: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/current`);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.status === 404 || error.response?.status === 400) {
+        return null; // Return null instead of throwing error when no assignment exists
+      }
+      throw error.response?.data?.message || "Failed to fetch salary details";
+    }
+  },
+
+  // ─── 2. Investments ───────────────────────────────────────────────────────────
+  getItDeclarations: async (empNo: string, fyYear: string) => {
+    try {
+      const response = await api.get("salary/it-declaration", { params: { empNo, fy: fyYear } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch IT declarations";
+    }
+  },
+  createOrGetDraftItDeclaration: async (empNo: string, fy: string) => {
+    try {
+      const response = await api.post("salary/it-declaration", null, { params: { empNo, fy } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create IT declaration draft";
+    }
+  },
+  getAllItDeclarations: async (fy: string) => {
+    try {
+      const response = await api.get("salary/it-declaration/all", { params: { fy } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch all IT declarations";
+    }
+  },
+  updateItDeclaration: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`salary/it-declaration/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update IT declaration";
+    }
+  },
+  submitItDeclaration: async (id: number) => {
+    try {
+      const response = await api.put(`salary/it-declaration/${id}/submit`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to submit IT declaration";
+    }
+  },
+  approveItDeclaration: async (id: number) => {
+    try {
+      const response = await api.put(`salary/it-declaration/${id}/approve`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve IT declaration";
+    }
+  },
+  rejectItDeclaration: async (id: number, remarks?: string) => {
+    try {
+      const response = await api.put(`salary/it-declaration/${id}/reject`, { remarks });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject IT declaration";
+    }
+  },
+  getPoi: async (empNo: string, fyYear: string) => {
+    try {
+      const response = await api.get("salary/poi", { params: { empNo, fy: fyYear } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Proof of Investments";
+    }
+  },
+  getAllPoi: async (fy: string) => {
+    try {
+      const response = await api.get("salary/poi/all", { params: { fy } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch all Proof of Investments";
+    }
+  },
+  uploadPoi: async (empNo: string, fy: string, section: string, amountClaimed: number, remarks: string, file: File, docTypeLookupId?: number, declarationId?: number) => {
+    try {
+      const formData = new FormData();
+      formData.append("empNo", empNo);
+      formData.append("fy", fy);
+      formData.append("section", section);
+      formData.append("amountClaimed", amountClaimed.toString());
+      if (docTypeLookupId) formData.append("docTypeLookupId", docTypeLookupId.toString());
+      if (declarationId) formData.append("declarationId", declarationId.toString());
+      if (remarks) formData.append("remarks", remarks);
+      formData.append("file", file);
+
+      const response = await api.post("salary/poi/upload", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to upload Proof of Investment";
+    }
+  },
+  verifyPoi: async (id: number) => {
+    try {
+      const response = await api.put(`salary/poi/${id}/verify`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to verify POI";
+    }
+  },
+  rejectPoi: async (id: number, remarks?: string) => {
+    try {
+      const response = await api.put(`salary/poi/${id}/reject`, { remarks });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject POI";
+    }
+  },
+
+  // ─── 3. Payslips & Forms ──────────────────────────────────────────────────────
+  getPayslips: async (page: number = 0, size: number = 10, search?: string) => {
+    try {
+      const response = await api.get("salary/payslips", { params: { page, size, search } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payslips";
+    }
+  },
+  getSinglePayslip: async (empNo: string, month: string) => {
+    try {
+      const response = await api.get(`salary/payslips/${empNo}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.status === 404 || error.response?.status === 400) {
+        return null;
+      }
+      throw error.response?.data?.message || "Failed to fetch payslip";
+    }
+  },
+
+  // ─── 4. Loans ─────────────────────────────────────────────────────────────────
+  getLoans: async (page: number = 0, size: number = 10, search?: string) => {
+    try {
+      const response = await api.get("salary/loans", { params: { page, size, search } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch loans";
+    }
+  },
+};
+
+/**
+ * Employee Excel Import Service
+ * Handles template download, validation, result Excel download, and confirm import
+ */
+const employeeImportService = {
+  /**
+   * Download the official Excel template with tooltips, dropdowns & instructions sheet
+   */
+  downloadTemplate: async (): Promise<Blob> => {
+    const response = await api.get("employees/import/template", {
+      responseType: "blob",
+    });
+    return response.data;
+  },
+
+  /**
+   * Phase 1: Upload Excel and get a row-by-row JSON validation report
+   */
+  validateImport: async (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const response = await api.post("employees/import/validate", formData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Validation failed";
+    }
+  },
+
+  /**
+   * Download the color-coded result Excel (GREEN = valid, RED = failed)
+   */
+  downloadResultExcel: async (file: File): Promise<Blob> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await api.post("employees/import/validate/result-excel", formData, {
+      responseType: "blob",
+    });
+    return response.data;
+  },
+
+  /**
+   * Phase 2: Confirm and save all valid rows using the token from validateImport
+   */
+  confirmImport: async (token: string): Promise<any> => {
+    try {
+      const response = await api.post(`employees/import/confirm/${token}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Import confirmation failed";
+    }
+  },
+};
+
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService };

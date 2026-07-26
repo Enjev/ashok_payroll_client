@@ -1,0 +1,28 @@
+/* Branch.css */
+
+.master-data-container {
+    padding: 24px;
+}
+
+.branch-head-office-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.branch-company-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.branch-company-code {
+    font-size: 11px;
+    color: #888;
+}
+
+@media (max-width: 768px) {
+    .master-data-container {
+        padding: 16px;
+    }
+}

@@ -1,0 +1,115 @@
+.overtime-approval-card {
+  border-radius: 8px;
+  transition: box-shadow 0.3s ease;
+}
+
+.overtime-approval-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.card-info-item {
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: #595959;
+}
+
+.overtime-approval-card {
+  border-radius: 8px;
+  transition: box-shadow 0.3s ease;
+}
+
+.overtime-approval-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.card-info-item {
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: #595959;
+}
+
+.card-info-item strong {
+  color: #262626;
+  margin-right: 4px;
+}
+
+/* ── Action Buttons Styling ────────────────── */
+.btn-approve {
+    border-radius: 6px !important;
+    background: linear-gradient(135deg, #2d83ec 0%, #1e6acc 100%) !important;
+    border: none !important;
+    color: white !important;
+    font-weight: 600 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+    box-shadow: 0 4px 10px rgba(45, 131, 236, 0.25) !important;
+    height: 32px !important;
+    min-width: 32px !important;
+}
+
+.btn-approve:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 8px 10px rgba(45, 131, 236, 0.3) !important;
+}
+
+.btn-reject {
+    border-radius: 6px !important;
+    background-color: #fff1f0 !important;
+    border: 1px solid #ffccc7 !important;
+    color: #ff4d4f !important;
+    font-weight: 600 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+    height: 32px !important;
+    min-width: 32px !important;
+}
+
+.btn-reject:hover {
+    background-color: #ff4d4f !important;
+    border-color: #ff4d4f !important;
+    color: white !important;
+    transform: translateY(-2px);
+}
+
+/* ── Optimized Search/Reset Buttons ──────────────── */
+.apply-btn, .reset-btn {
+  border-radius: 6px !important;
+  height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  font-weight: 600 !important;
+}
+
+.apply-btn {
+  background: #1890ff !important;
+  border: none !important;
+  color: white !important;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2) !important;
+  min-width: 32px;
+}
+
+.apply-btn:hover {
+  background: #40a9ff !important;
+  transform: translateY(-1px);
+}
+
+.reset-btn {
+  background: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+  min-width: 32px;
+}
+
+.reset-btn:hover {
+  background: #f0f0f0 !important;
+  border-color: #bfbfbf !important;
+  transform: translateY(-1px);
+}

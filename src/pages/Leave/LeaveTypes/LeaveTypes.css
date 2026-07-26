@@ -1,0 +1,127 @@
+.leave-types-container {
+  padding: 24px;
+  background: #f0f2f5;
+  min-height: 100vh;
+}
+
+.leave-types-container.mobile {
+  padding: 16px;
+}
+
+.leave-types-header-row {
+  margin-bottom: 24px;
+}
+
+.leave-types-header-wrapper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.leave-types-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.leave-types-title {
+  margin: 0 !important;
+}
+
+.leave-types-breadcrumb {
+  margin-top: 8px;
+}
+
+.leave-types-header-right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.leave-types-search-container {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.leave-types-search-input {
+  flex: 1;
+  max-width: 400px;
+}
+
+.leave-types-loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+.leave-types-card-container {
+  margin-bottom: 24px;
+}
+
+.leave-types-pagination-container {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (max-width: 768px) {
+  .leave-types-header-wrapper {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .leave-types-header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .leave-types-search-container {
+    flex-wrap: wrap;
+  }
+
+  .leave-types-search-input {
+    max-width: 100%;
+  }
+}
+
+/* ── Optimized Search/Reset Buttons ──────────────── */
+.apply-btn, .reset-btn {
+  border-radius: 6px !important;
+  height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  font-weight: 600 !important;
+}
+
+.apply-btn {
+  background: #1890ff !important;
+  border: none !important;
+  color: white !important;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2) !important;
+  min-width: 32px;
+}
+
+.apply-btn:hover {
+  background: #40a9ff !important;
+  transform: translateY(-1px);
+}
+
+.reset-btn {
+  background: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+  min-width: 32px;
+}
+
+.reset-btn:hover {
+  background: #f0f0f0 !important;
+  border-color: #bfbfbf !important;
+  transform: translateY(-1px);
+}

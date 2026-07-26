@@ -1,0 +1,118 @@
+.leave-history-container {
+  padding: 24px;
+  background: #f0f2f5;
+  min-height: 100vh;
+}
+
+.leave-history-container.mobile {
+  padding: 16px;
+}
+
+.leave-history-header-row {
+  margin-bottom: 24px;
+}
+
+.leave-history-header-wrapper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.leave-history-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.leave-history-title {
+  margin: 0 !important;
+}
+
+.leave-history-breadcrumb {
+  margin-top: 8px;
+}
+
+.leave-history-header-right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.leave-history-loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+@media (max-width: 768px) {
+  .leave-history-header-wrapper {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .leave-history-header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* ── Optimized Search/Reset Buttons ──────────────── */
+.apply-btn, .reset-btn {
+  border-radius: 6px !important;
+  height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  font-weight: 600 !important;
+}
+
+.apply-btn {
+  background: #1890ff !important;
+  border: none !important;
+  color: white !important;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2) !important;
+  min-width: 32px;
+}
+
+.apply-btn:hover {
+  background: #40a9ff !important;
+  transform: translateY(-1px);
+}
+
+.reset-btn {
+  background: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+  min-width: 32px;
+}
+
+.reset-btn:hover {
+  background: #f0f0f0 !important;
+  border-color: #bfbfbf !important;
+  transform: translateY(-1px);
+}
+
+/* Calendar Events */
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.events li {
+    margin-bottom: 4px;
+}
+.events .ant-badge-status {
+  width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ant-picker-calendar-date-content {
+    height: auto !important;
+    min-height: 80px;
+}

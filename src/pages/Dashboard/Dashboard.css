@@ -1,0 +1,233 @@
+/* Payroll Dashboard Component Styles */
+.payroll-dashboard-container {
+  padding: 24px 32px;
+  min-height: 100vh;
+  background: #ffffff;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.dashboard-main-title {
+  margin-top: 0 !important;
+  margin-bottom: 24px !important;
+  color: #1a1a1a !important;
+  font-weight: 700 !important;
+  font-size: 22px !important;
+}
+
+.summary-cards-row {
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+}
+
+.summary-card .ant-card-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 130px;
+}
+
+.summary-card-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+  margin-bottom: 12px;
+}
+
+.summary-card-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 12px;
+}
+
+.summary-card-footer {
+  font-size: 13px;
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+.charts-row {
+  margin-bottom: 24px;
+}
+
+.dashboard-card {
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  height: 100%;
+  border: 1px solid #e5e7eb;
+}
+
+.dashboard-card .ant-card-head {
+  border-bottom: none;
+  padding: 24px 24px 0 24px;
+  min-height: auto;
+}
+
+.card-header-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.dashboard-card .ant-card-body {
+  padding: 24px;
+}
+
+.chart-content-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 260px;
+}
+
+.pie-chart-container {
+  width: 45%;
+  height: 100%;
+}
+
+.custom-legend {
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.legend-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.legend-label {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  color: #4b5563;
+  font-weight: 600;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 14px;
+  display: inline-block;
+}
+
+.legend-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+
+/* Deductions List */
+.deductions-card .ant-list-item {
+  padding: 16px 0;
+  border-bottom: 1px dashed #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+}
+
+.deductions-card .ant-list-item:last-child {
+  border-bottom: none;
+}
+
+.deduction-title {
+  font-size: 14px;
+  color: #111827;
+  font-weight: 600;
+}
+
+.deduction-amount-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.view-all-link-container {
+  text-align: right;
+  margin-top: 16px;
+}
+
+.view-all-link {
+  color: #3b82f6;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.view-all-link:hover {
+  text-decoration: underline;
+}
+
+.table-header-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 0 4px;
+}
+
+/* Table */
+.recent-payroll-table {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.recent-payroll-table .ant-table {
+  background: transparent;
+}
+
+.recent-payroll-table .ant-table-thead > tr > th {
+  background-color: transparent;
+  color: #6b7280;
+  font-weight: 600;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 16px 24px;
+}
+
+.recent-payroll-table .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.recent-payroll-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid #e5e7eb;
+  color: #4b5563;
+  padding: 16px 24px;
+  font-weight: 600;
+}
+
+.recent-payroll-table .ant-table-tbody > tr:last-child > td {
+  border-bottom: none;
+}
+
+@media (max-width: 992px) {
+  .chart-content-wrapper {
+    flex-direction: column;
+    height: auto;
+    gap: 32px;
+  }
+  .pie-chart-container {
+    width: 100%;
+    height: 300px;
+  }
+  .custom-legend {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .payroll-dashboard-container {
+    padding: 16px;
+  }
+}

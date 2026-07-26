@@ -1,0 +1,360 @@
+import React, { useState, useEffect, useCallback } from "react";
+import { toast } from "react-toastify";
+import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox } from "antd";
+import type { MenuProps } from 'antd';
+import { MoreOutlined } from '@ant-design/icons';
+import type { Dayjs } from "dayjs";
+import dayjs from "dayjs";
+import { attendanceService } from "../../../services/api.services";
+
+interface DaySummary {
+    attendDate: string;
+    status: string;        // PRESENT | ABSENT | LATE | ON_DUTY | HALF_DAY | etc.
+    firstInTime: string | null;
+    lastOutTime: string | null;
+    totalWorkHours: number | null;
+    isLateEntry: boolean;
+    permissionMins: number;
+    onDutyMins: number;
+    overtimeMins: number;
+    onDutyLocation: string | null;
+    punches?: any[];
+}
+
+const statusBadge: Record<string, "success" | "error" | "warning" | "default" | "processing"> = {
+    PRESENT: "success",
+    ABSENT: "error",
+    LATE: "warning",
+    ON_DUTY: "processing",
+    HALF_DAY: "warning",
+};
+
+const AttendanceCalendar: React.FC = () => {
+    const [empNo, setEmpNo] = useState<string>("");
+    const [monthData, setMonthData] = useState<Record<string, DaySummary>>({});
+    const [loading, setLoading] = useState(false);
+    const [currentMonth, setCurrentMonth] = useState(dayjs());
+
+    const [actionModalVisible, setActionModalVisible] = useState(false);
+    const [actionModalData, setActionModalData] = useState<any>(null);
+    const [selectedPunchesToDelete, setSelectedPunchesToDelete] = useState<number[]>([]);
+
+    useEffect(() => {
+        const userData = localStorage.getItem("user");
+        if (userData) {
+            const user = JSON.parse(userData);
+            setEmpNo(user.empNo || user.username || "");
+        }
+    }, []);
+
+    const fetchMonth = useCallback(async (date: Dayjs) => {
+        if (!empNo) return;
+        setLoading(true);
+        try {
+            const res = await attendanceService.getMonthlySummary(
+                empNo,
+                date.year(),
+                date.month() + 1   // API expects 1-12
+            );
+            const rawList: DaySummary[] = Array.isArray(res?.data) ? res.data : [];
+            const map: Record<string, DaySummary> = {};
+            rawList.forEach((item) => {
+                map[item.attendDate] = item;
+            });
+            setMonthData(map);
+        } catch {
+            setMonthData({});
+        } finally {
+            setLoading(false);
+        }
+    }, [empNo]);
+
+    useEffect(() => {
+        if (empNo) fetchMonth(currentMonth);
+    }, [empNo, currentMonth, fetchMonth]);
+
+    const handleContextMenuClick = (key: string, dateStr: string, data: any) => {
+        if (key === 'delete') {
+            if (!data || !data.punches || data.punches.length === 0) {
+                toast.warn("No punches on this date to delete.");
+                return;
+            }
+            if (data.punches.length === 1) {
+                Modal.confirm({
+                    title: 'Delete Punch',
+                    content: `Are you sure you want to delete the punch at ${dayjs(`2000-01-01T${data.punches[0].punchTime.split('T')[1]}`).format('hh:mm A')}?`,
+                    okText: 'Yes, Delete',
+                    okType: 'danger',
+                    onOk: async () => {
+                        try {
+                            await attendanceService.deletePunch(data.punches[0].punchId);
+                            toast.success("Punch deleted successfully");
+                            fetchMonth(currentMonth);
+                        } catch (e: any) {
+                            toast.error(e || "Failed to delete punch");
+                        }
+                    }
+                });
+            } else {
+                setSelectedPunchesToDelete([]);
+                setActionModalData({ dateStr, data, type: 'delete' });
+                setActionModalVisible(true);
+            }
+        } else if (key === 'overwrite') {
+            setActionModalData({ dateStr, data, type: 'overwrite' });
+            setActionModalVisible(true);
+        }
+    };
+
+    const handleOverwriteSubmit = async (values: any) => {
+        if (!actionModalData) return;
+        const { dateStr, data } = actionModalData;
+        const { inTime, outTime } = values;
+
+        const branchId = data?.branchId || 1;
+
+        try {
+            setLoading(true);
+
+            if (data?.punches && data.punches.length > 0) {
+                for (const punch of data.punches) {
+                    await attendanceService.deletePunch(punch.punchId);
+                }
+            }
+
+            if (inTime) {
+                await attendanceService.recordPunch({
+                    empNo: empNo,
+                    branchId,
+                    punchDirection: "IN",
+                    punchTime: `${dateStr}T${inTime.format('HH:mm:ss')}`,
+                    punchLocation: "HR Override"
+                });
+            }
+
+            if (outTime) {
+                await attendanceService.recordPunch({
+                    empNo: empNo,
+                    branchId,
+                    punchDirection: "OUT",
+                    punchTime: `${dateStr}T${outTime.format('HH:mm:ss')}`,
+                    punchLocation: "HR Override"
+                });
+            }
+
+            toast.success("Punches overwritten successfully");
+            setActionModalVisible(false);
+            fetchMonth(currentMonth);
+        } catch (e: any) {
+            toast.error(e || "Failed to overwrite punches");
+            setLoading(false);
+        }
+    };
+
+    const handleBulkDeleteSubmit = async () => {
+        if (!selectedPunchesToDelete || selectedPunchesToDelete.length === 0) return;
+        try {
+            setLoading(true);
+            for (const punchId of selectedPunchesToDelete) {
+                await attendanceService.deletePunch(punchId);
+            }
+            toast.success(`${selectedPunchesToDelete.length} punch(es) deleted successfully`);
+            fetchMonth(currentMonth);
+            setActionModalVisible(false);
+            setSelectedPunchesToDelete([]);
+        } catch (e: any) {
+            toast.error(e || "Failed to delete punches");
+            setLoading(false);
+        }
+    };
+
+    const dateCellRender = (value: Dayjs) => {
+        // Don't show future dates
+        if (value.isAfter(dayjs(), "day")) return null;
+
+        const dateStr = value.format("YYYY-MM-DD");
+        const data = monthData[dateStr];
+
+        const hasPunches = data?.punches && data.punches.length > 0;
+        const menuItems: MenuProps['items'] = [
+            { key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' }
+        ];
+        if (hasPunches) {
+            menuItems.push({ type: 'divider' });
+            menuItems.push({ key: 'delete', label: 'Delete', danger: true });
+        }
+
+        if (!data) {
+            return (
+                <div style={{ position: 'absolute', inset: 0 }}>
+                    <Dropdown 
+                        menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }} 
+                        trigger={['click']}
+                    >
+                        <div style={{ position: 'absolute', bottom: 4, right: 4, cursor: 'pointer', padding: '2px 6px', zIndex: 2 }}>
+                            <MoreOutlined style={{ fontSize: '16px', color: '#aaa' }} />
+                        </div>
+                    </Dropdown>
+                </div>
+            );
+        }
+
+        const badgeStatus = statusBadge[data.status] || "default";
+        const fmt12 = (t: string | null) =>
+            t ? dayjs(`2000-01-01T${t}`).format("h:mm A") : null;
+
+        const tooltipContent = (
+            <div>
+                <div><strong>{data.status}</strong></div>
+                {data.firstInTime && <div>In: {fmt12(data.firstInTime)}</div>}
+                {data.lastOutTime && <div>Out: {fmt12(data.lastOutTime)}</div>}
+                {data.totalWorkHours != null && (
+                    <div>Hours: {data.totalWorkHours.toFixed(1)} h</div>
+                )}
+                {data.permissionMins > 0 && <div>Permission: {data.permissionMins}m</div>}
+                {data.onDutyMins > 0 && <div>On Duty: {data.onDutyMins}m {data.onDutyLocation ? `(${data.onDutyLocation})` : ""}</div>}
+                {data.isLateEntry && <div style={{ color: "#faad14" }}>Late Entry</div>}
+            </div>
+        );
+
+        const statusText = data.status.replace(/_/g, ' ');
+        const timeText = data.firstInTime && data.lastOutTime
+            ? `${fmt12(data.firstInTime)} – ${fmt12(data.lastOutTime)}`
+            : data.firstInTime ? `${fmt12(data.firstInTime)} – ?`
+                : null;
+
+
+
+        return (
+            <div style={{ height: '100%', minHeight: '80px', width: '100%', display: 'flex', flexDirection: 'column', paddingTop: 4, position: 'relative' }}>
+                <Tooltip title={tooltipContent}>
+                    <div style={{ width: '100%', height: '100%' }}>
+                        <Badge status={badgeStatus} text={<span style={{ fontSize: '13px', fontWeight: 500 }}>{statusText}</span>} />
+                        {timeText && <div style={{ color: 'rgba(0, 0, 0, 0.65)', fontSize: '12px', marginTop: 2, marginLeft: 14 }}>{timeText}</div>}
+                        {data.overtimeMins > 0 && <div style={{ color: '#52c41a', fontSize: '12px', fontWeight: 500, marginLeft: 14 }}>OT: {(data.overtimeMins / 60).toFixed(1)}h</div>}
+                    </div>
+                </Tooltip>
+                
+                <Dropdown
+                    menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }}
+                    trigger={['click']}
+                >
+                    <div style={{ position: 'absolute', bottom: 4, right: 4, cursor: 'pointer', padding: '2px 6px', zIndex: 2 }}>
+                        <MoreOutlined style={{ fontSize: '16px', color: '#888' }} />
+                    </div>
+                </Dropdown>
+            </div>
+        );
+    };
+
+    const handlePanelChange = (date: Dayjs) => {
+        setCurrentMonth(date);
+    };
+
+    return (
+        <div style={{ background: "#fff", padding: 24, borderRadius: 8 }}>
+            {loading && (
+                <div style={{ textAlign: "center", padding: 16 }}>
+                    <Spin />
+                </div>
+            )}
+            {!loading && (
+                <>
+                    <Calendar
+                        dateCellRender={dateCellRender}
+                        onPanelChange={handlePanelChange}
+                    />
+                    <div style={{ display: "flex", gap: 16, justifyContent: "center", padding: "12px 24px 0" }}>
+                        <Badge status="success" text="Present" />
+                        <Badge status="error" text="Absent" />
+                        <Badge status="warning" text="Late" />
+                        <Badge status="default" text="Off / No Data" />
+                    </div>
+                </>
+            )}
+
+            <Modal
+                title={actionModalData?.type === 'overwrite' ? `Overwrite Punches (${actionModalData?.dateStr})` : `Delete Punches (${actionModalData?.dateStr})`}
+                open={actionModalVisible}
+                onCancel={() => setActionModalVisible(false)}
+                footer={null}
+                destroyOnClose
+            >
+                {actionModalData?.type === 'overwrite' ? (
+                    <Form
+                        layout="vertical"
+                        onFinish={handleOverwriteSubmit}
+                        initialValues={{
+                            inTime: actionModalData.data?.firstInTime ? dayjs(`2000-01-01T${actionModalData.data.firstInTime}`) : null,
+                            outTime: actionModalData.data?.lastOutTime ? dayjs(`2000-01-01T${actionModalData.data.lastOutTime}`) : null,
+                        }}
+                    >
+                        <p style={{ marginBottom: 16, color: 'gray' }}>This will delete all existing punches for this date and create new IN and/or OUT punches.</p>
+                        <Form.Item label="IN Time" name="inTime">
+                            <TimePicker format="hh:mm A" use12Hours style={{ width: '100%' }} />
+                        </Form.Item>
+                        <Form.Item label="OUT Time" name="outTime">
+                            <TimePicker format="hh:mm A" use12Hours style={{ width: '100%' }} />
+                        </Form.Item>
+                        <Form.Item>
+                            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+                                <Button onClick={() => setActionModalVisible(false)}>Cancel</Button>
+                                <Button type="primary" htmlType="submit" loading={loading} danger>
+                                    Overwrite Punches
+                                </Button>
+                            </Space>
+                        </Form.Item>
+                    </Form>
+                ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <Checkbox.Group
+                            style={{ width: '100%' }}
+                            value={selectedPunchesToDelete}
+                            onChange={(checkedValues) => setSelectedPunchesToDelete(checkedValues as number[])}
+                        >
+                            <List
+                                dataSource={actionModalData?.data?.punches || []}
+                                renderItem={(item: any) => (
+                                    <List.Item>
+                                        <Checkbox value={item.punchId} style={{ width: '100%' }}>
+                                            <div style={{ marginLeft: 8 }}>
+                                                <div><Tag color={item.punchDirection === 'IN' ? 'blue' : 'purple'}>{item.punchDirection} PUNCH</Tag></div>
+                                                <div style={{ color: 'gray', marginTop: 4 }}>
+                                                    Time: {dayjs(`2000-01-01T${item.punchTime.split('T')[1]}`).format('hh:mm A')} | Location: {item.punchLocation || 'Unknown'}
+                                                </div>
+                                            </div>
+                                        </Checkbox>
+                                    </List.Item>
+                                )}
+                            />
+                        </Checkbox.Group>
+                        <div style={{ marginTop: 24, textAlign: 'right' }}>
+                            <Space>
+                                <Button onClick={() => setActionModalVisible(false)}>Cancel</Button>
+                                <Button
+                                    danger
+                                    type="primary"
+                                    disabled={selectedPunchesToDelete.length === 0}
+                                    loading={loading}
+                                    onClick={() => {
+                                        Modal.confirm({
+                                            title: 'Delete Selected Punches',
+                                            content: `Are you sure you want to delete ${selectedPunchesToDelete.length} selected punch(es)?`,
+                                            okText: 'Yes, Delete',
+                                            okType: 'danger',
+                                            onOk: handleBulkDeleteSubmit
+                                        });
+                                    }}
+                                >
+                                    Delete Selected
+                                </Button>
+                            </Space>
+                        </div>
+                    </div>
+                )}
+            </Modal>
+        </div>
+    );
+};
+
+export default AttendanceCalendar;

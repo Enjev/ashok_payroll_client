@@ -1,0 +1,763 @@
+/* AddEditEmployeeModal.css */
+
+/* ============================================================
+   VIEWPORT-BASED FULL-PAGE LAYOUT
+   ============================================================ */
+
+/* Outer container: fills the area given by the app layout */
+.add-employee-viewport {
+  display: flex;
+  flex-direction: column;
+  /* 100% of what ant-layout-content gives (it already accounts for the navbar) */
+  height: 100%;
+  min-height: 0; /* needed for flex children to shrink properly */
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ----- Header Zone 1 (breadcrumb + title) --------- */
+.add-employee-header {
+  flex-shrink: 0;
+  background: #ffffff;
+  padding: 16px 24px 8px 24px;
+  z-index: 101;
+}
+
+.add-employee-breadcrumb {
+  margin-top: 4px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+/* ----- Zone 2 (Step Icons Navigation - Now Scrolls) ------ */
+.add-employee-stepper-header {
+  background: #ffffff;
+  padding: 16px 0;
+  margin-bottom: 8px;
+}
+
+.add-employee-stepper {
+  margin-top: 0;
+}
+
+/* ----- Scrollable Form Body --------------------------------- */
+.add-employee-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  background: #ffffff;
+}
+
+/* Inner form wrapper — no card look, just a clean white area */
+.add-employee-form-card {
+  background: #ffffff;
+  padding: 8px 0;
+}
+
+/* ----- Fixed Footer (action buttons) ----------------------- */
+.add-employee-footer {
+  flex-shrink: 0;
+  background: #ffffff;
+  padding: 12px 24px;
+  border-top: 1px solid #f0f0f0;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+  z-index: 100;
+}
+
+/* Responsive: tighter padding on small screens */
+@media (max-width: 768px) {
+  .add-employee-header {
+    padding: 16px 16px 8px 16px;
+  }
+  .add-employee-stepper-header {
+    padding: 8px 16px;
+  }
+  .add-employee-body {
+    padding: 12px 16px;
+  }
+  .add-employee-form-card {
+    padding: 4px 0;
+  }
+  .add-employee-footer {
+    padding: 10px 16px;
+  }
+}
+
+/* --- Premium Modal Container --- */
+.employee-premium-modal .ant-modal-content {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  max-height: 95vh;
+  /* Ensure it fits in viewport */
+}
+
+.employee-premium-modal .ant-modal-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fff;
+  flex-shrink: 0;
+  /* Header doesn't shrink */
+}
+
+/* Scrollable Body Area */
+.employee-premium-modal .ant-modal-body {
+  padding: 0 !important;
+  /* Reset padding to handle scroll area */
+  overflow-y: hidden;
+  /* Main body wrapper hidden, inner scroll used */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.employee-modal-scroll-container {
+  overflow-y: auto;
+  padding: 16px;
+  /* Reduced from 24px */
+  max-height: calc(85vh - 120px);
+  height: auto;
+  background-color: #f8f9fa;
+  min-height: 200px;
+}
+
+.employee-premium-modal .ant-modal-footer {
+  padding: 12px 24px;
+  border-top: 1px solid #f0f0f0;
+  background: #fff;
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+
+/* Steps inside the fixed header: reduce bottom gap */
+.add-employee-stepper .premium-steps {
+  margin-bottom: 0;
+  box-shadow: none;
+  padding: 10px 0;
+  background: transparent;
+}
+
+.premium-steps .ant-steps-item-icon {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+  font-size: 16px;
+  border: none;
+  background: #f0f2f5;
+  color: #8c8c8c;
+  transition: all 0.3s ease;
+}
+
+.premium-steps .ant-steps-item-process .ant-steps-item-icon {
+  background: #e6f7ff;
+  color: #1890ff;
+  box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.1);
+  transform: scale(1.1);
+}
+
+/* Completed Step CSS */
+.premium-steps .ant-steps-item-finish .ant-steps-item-icon {
+  background: #22c55e;
+  color: #ffffff;
+  border-color: #22c55e;
+  transform: scale(1);
+}
+
+/* Animation for checkmark appearance */
+.step-icon-container.finish {
+  animation: scaleIn 0.3s ease-in-out;
+}
+
+@keyframes scaleIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Progress line turns green for completed steps */
+.premium-steps .ant-steps-item-finish > .ant-steps-item-container > .ant-steps-item-tail::after {
+  background-color: #22c55e !important;
+}
+
+/* Step text styles based on status */
+.step-title.process {
+  color: #1890ff;
+}
+
+.step-title.wait,
+.step-icon-container.wait {
+  color: #9ca3af;
+}
+
+.step-icon-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.premium-steps .ant-steps-item-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 36px;
+}
+
+/* --- Form Cards --- */
+.step-content-card {
+  background: #fff;
+  padding: 16px;
+  /* Reduced from 24px */
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  border: 1px solid #f0f0f0;
+  min-height: 59vh;
+}
+
+.employee-form .ant-form-item {
+  margin-bottom: 12px;
+  /* Reduced from default 24px */
+}
+
+/* --- Premium Inputs --- */
+.employee-premium-modal .ant-input,
+.employee-premium-modal .ant-select-selector,
+.employee-premium-modal .ant-picker,
+.employee-premium-modal .ant-input-number {
+  border-radius: 6px;
+  border-color: #d9d9d9;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  /* Taller inputs */
+  transition: all 0.2s;
+}
+
+.employee-premium-modal .ant-select-single .ant-select-selector {
+  height: 38px !important;
+  align-items: center;
+}
+
+.employee-premium-modal .ant-select-multiple .ant-select-selector {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  min-height: 38px !important;
+}
+
+/* Explicit override for week off select regardless of parent class */
+.week-off-select .ant-select-selector {
+  min-height: 38px !important;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+
+/* Make sure the tags inside are slightly smaller to prevent expanding the height */
+.week-off-select .ant-select-selection-item {
+  height: 22px !important;
+  line-height: 20px !important;
+  margin-top: 2px !important;
+  margin-bottom: 2px !important;
+}
+
+.employee-premium-modal .ant-form-item-label>label {
+  color: #595959;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+/* ============================================================
+   Reporting Managers Picker Modal (2 pane layout)
+   ============================================================ */
+.manager-picker-modal .ant-modal-body {
+  padding: 16px 20px 18px 20px !important;
+}
+
+.manager-picker-modal .ant-modal-close-x {
+  right: 12px;
+  top: 12px;
+}
+
+.manager-picker-col {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 6px 0;
+  min-height: 260px;
+}
+
+/* Single divider line between panes */
+.manager-picker-left {
+  position: relative;
+  padding-right: 16px;
+}
+.manager-picker-left::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 43px;
+  width: 1px;
+  background: #e2e8f0;
+}
+
+.manager-picker-right {
+  padding-left: 20px;
+}
+
+.manager-picker-col-title {
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.manager-picker-search {
+  margin-bottom: 10px;
+}
+
+.manager-picker-top-search {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.manager-picker-top-search .ant-input {
+  flex: 1;
+}
+
+.manager-picker-empty {
+  padding: 26px 0;
+}
+
+.manager-picker-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.manager-picker-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.manager-picker-modal .ant-list-item {
+  padding: 10px 12px !important;
+}
+
+.manager-picker-modal .ant-list {
+  border: none !important;
+}
+
+.manager-picker-modal .ant-list-item {
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.manager-picker-modal .ant-list-item:last-child {
+  border-bottom: none !important;
+}
+
+.manager-picker-modal .ant-list-item-action > li > span,
+.manager-picker-modal .ant-list-item-action > li > button {
+  margin: 0 !important;
+}
+
+/* Reduce gap between plus icon and manager name in manager picker modal */
+/* Fix plus icon overlap and align with name */
+
+/* Reporting manager picker modal table rows */
+.manager-picker-row {
+  cursor: pointer;
+}
+
+.manager-picker-row td {
+  user-select: none;
+}
+
+/* --- Minimal Photo Upload (Compact Side) --- */
+.compact-photo-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  /* Remove padding */
+  background: transparent;
+  /* Transparent background */
+  border: none;
+  /* Remove border */
+}
+
+.compact-photo-upload:hover {
+  border-color: transparent;
+}
+
+.compact-photo-wrapper {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #f0f0f0;
+}
+
+.compact-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.compact-upload-placeholder {
+  color: #bfbfbf;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+}
+
+.compact-upload-icon {
+  font-size: 20px;
+  margin-bottom: 4px;
+  color: #8c8c8c;
+}
+
+/* --- Premium List Item with top-left delete --- */
+.premium-list-item {
+  background: #ffffff;
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 32px 24px 16px 24px !important;
+  margin-bottom: 24px;
+  position: relative;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.premium-list-item:hover {
+  border-color: #d0e8fb;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.04);
+}
+
+.item-delete-btn {
+  position: absolute !important;
+  top: 12px !important;
+  right: 12px !important; /* Opposite side (right) */
+  z-index: 10;
+  color: #ff4d4f !important;
+  opacity: 0.6;
+  border-radius: 8px !important;
+  width: 32px !important;
+  height: 32px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.item-delete-btn:hover {
+  opacity: 1 !important;
+  color: #ff4d4f !important;
+  background: #fff1f0 !important;
+  transform: scale(1.1);
+}
+
+/* Maintain compatibility classes */
+.id-proof-card {
+  background: #ffffff;
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 32px 24px 16px 24px;
+  margin-bottom: 24px;
+  position: relative;
+}
+
+.remove-proof-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px; /* Opposite side (right) */
+  color: #ff4d4f;
+}
+
+/* Inline style replacements */
+.photo-form-item {
+  margin-bottom: 0;
+}
+
+.upload-placeholder-clickable {
+  cursor: pointer;
+}
+
+.emp-no-input {
+  width: 100%;
+}
+
+.hidden-col {
+  display: none;
+}
+
+.date-picker-full {
+  width: 100%;
+}
+
+.not-found-container {
+  padding: 8px;
+  text-align: center;
+}
+
+.not-found-text {
+  margin-bottom: 8px;
+}
+
+.account-setup-panel {
+  background: linear-gradient(135deg, #f0f7ff 0%, #e8f4fd 100%);
+  border: 1px solid #b3d9f7;
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  margin-top: 8px;
+}
+
+.account-setup-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  margin-left: 35px;
+}
+
+.account-setup-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a5fa8;
+}
+
+.account-setup-row {
+  margin-bottom: 20px;
+  margin-left: 33px;
+}
+
+.account-setup-label {
+  font-weight: 500;
+  color: #1a5fa8;
+}
+
+.minimal-form-item {
+  margin-bottom: 0;
+}
+
+/* Role assignment container */
+.role-assignment-container {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  border: 1px solid #d0e8fb;
+}
+
+.role-assignment-title {
+  margin-bottom: 12px;
+  font-weight: 500;
+  color: #1a5fa8;
+}
+
+.role-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.role-chip {
+  padding: 6px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 13px;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-chip--selected {
+  border: 1.5px solid #1677ff;
+  background: #e6f4ff;
+  color: #1677ff;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.15);
+}
+
+.role-chip--unselected {
+  border: 1.5px solid #d9d9d9;
+  background: #fafafa;
+  color: #555;
+  font-weight: 400;
+  box-shadow: none;
+}
+
+.role-chip-check {
+  font-size: 12px;
+}
+
+.role-chip-desc {
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+.role-chip-desc--selected {
+  color: #4096ff;
+}
+
+.role-chip-desc--unselected {
+  color: #aaa;
+}
+
+.role-loading-text {
+  color: #aaa;
+  font-size: 13px;
+}
+
+.role-warning-text {
+  margin-top: 10px;
+  color: #faad14;
+  font-size: 12px;
+}
+
+.password-alert {
+  margin-top: 14px;
+  padding: 8px 12px;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #8a6d00;
+}
+
+/* Manager picker styles */
+.manager-picker-btn {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.manager-list-container {
+  margin-top: 10px;
+}
+
+.manager-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.manager-tag {
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 999px;
+  line-height: 20px;
+  margin-inline-end: 0;
+}
+
+.no-managers-text {
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* Full-width input number */
+.input-number-full {
+  width: 100%;
+}
+
+/* Section titles (e.g., "Current Address") */
+.section-title {
+  margin-bottom: 16px;
+}
+
+/* Permanent same-as-current checkbox */
+.permanent-same-checkbox {
+  margin: 16px 0;
+}
+
+/* Upload label text (Front/Back) */
+.upload-label-text {
+  margin-top: 8px;
+}
+
+/* ID Proof Photo Upload Preview */
+.id-proof-photo-container {
+  position: relative;
+  width: 100%;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fafafa;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.id-proof-photo-preview {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.id-proof-photo-remove-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(255, 255, 255, 0.8) !important;
+  border-radius: 50% !important;
+}
+
+/* Fitness input numbers */
+.fitness-input-number {
+  width: 100%;
+}
+
+/* Header title area */
+.header-title-center {
+  text-align: center;
+  padding: 4px 0;
+}
+
+.header-title-inline {
+  margin: 0;
+}
+
+.header-step-label {
+  color: #1a5fa8;
+  font-weight: normal;
+}
+
+.header-step-label--mobile {
+  font-size: 14px;
+  margin-left: 8px;
+}
+
+.header-step-label--desktop {
+  font-size: 16px;
+  margin-left: 12px;
+}
+
+.header-title-row {
+  padding: 4px 0;
+}
+
+/* Breadcrumb clickable */
+.breadcrumb-link {
+  cursor: pointer;
+}
+
+/* Stepper clickable items */
+.step-clickable {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.step-default {
+  cursor: default;
+  transition: all 0.3s ease;
+}

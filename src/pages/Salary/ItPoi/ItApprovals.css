@@ -1,0 +1,81 @@
+/* ── Action Buttons Styling ────────────────── */
+.btn-approve {
+  border-radius: 6px !important;
+  background: linear-gradient(135deg, #2d83ec 0%, #1e6acc 100%) !important;
+  border: none !important;
+  color: white !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  box-shadow: 0 4px 10px rgba(45, 131, 236, 0.25) !important;
+  padding: 4px 12px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+}
+
+.btn-approve:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(45, 131, 236, 0.35) !important;
+}
+
+.btn-approve:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-reject {
+  border-radius: 6px !important;
+  background-color: #fff1f0 !important;
+  border: 1px solid #ffccc7 !important;
+  color: #ff4d4f !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  padding: 4px 12px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+}
+
+.btn-reject:hover:not(:disabled) {
+  background-color: #ff4d4f !important;
+  border-color: #ff4d4f !important;
+  color: white !important;
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(255, 77, 79, 0.2) !important;
+}
+
+.btn-reject:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-approve:disabled, .btn-reject:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none !important;
+}
+
+/* ── ItApprovals Page Layout ────────────────── */
+.it-approvals-container {
+  padding: 24px;
+}
+
+.it-approvals-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.it-approvals-title {
+  margin: 0;
+}
+
+.it-approvals-fy-select {
+  width: 120px;
+}

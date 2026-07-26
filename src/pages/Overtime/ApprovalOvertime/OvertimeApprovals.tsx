@@ -1,0 +1,815 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+    CheckOutlined,
+    CloseOutlined,
+    ReloadOutlined,
+    ArrowLeftOutlined,
+    HomeOutlined,
+    ClockCircleOutlined,
+    TableOutlined,
+    AppstoreOutlined,
+    SearchOutlined,
+} from "@ant-design/icons";
+import {
+    Button,
+    Grid,
+    Spin,
+    Table,
+    Tag,
+    Typography,
+    Modal,
+    Input,
+    Descriptions,
+    Flex,
+    Row,
+    Col,
+    Breadcrumb,
+    Select,
+    DatePicker,
+    Tabs,
+    Card,
+    Avatar,
+    Space,
+    Switch,
+} from "antd";
+import dayjs, { Dayjs } from "dayjs";
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+import advancedFormat from "dayjs/plugin/advancedFormat";
+import toastService from "../../../utils/toastService";
+import { overtimeService, superAdmin } from "../../../services/api.services";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+import "./OvertimeApprovals.css";
+
+dayjs.extend(quarterOfYear);
+dayjs.extend(weekOfYear);
+dayjs.extend(advancedFormat);
+
+const { Title } = Typography;
+const { TextArea } = Input;
+const { RangePicker } = DatePicker;
+const { useBreakpoint } = Grid;
+
+type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+interface OvertimeApprovalRow {
+    key: number;
+    overtimeId: number;
+    empNo: string;
+    empName: string;
+    overtimeDate: string;
+    otStartTime: string;
+    otEndTime: string;
+    otMinutes: number;
+    otRateMultiplier: number;
+    comments: string;
+    status: string;
+    createdDateTime: string;
+}
+
+// Helper: derive start/end dates from view mode selection
+const getDateRange = (
+    mode: ViewMode,
+    selectedDate: Dayjs,
+    dateRange: [Dayjs | null, Dayjs | null] | null
+): { startDate: string | null; endDate: string | null } => {
+    const fmt = "YYYY-MM-DD";
+    switch (mode) {
+        case "daily":
+            return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+        case "weekly":
+            return {
+                startDate: selectedDate.startOf("week").format(fmt),
+                endDate: selectedDate.endOf("week").format(fmt),
+            };
+        case "monthly":
+            return {
+                startDate: selectedDate.startOf("month").format(fmt),
+                endDate: selectedDate.endOf("month").format(fmt),
+            };
+        case "quarterly":
+            return {
+                startDate: selectedDate.startOf("quarter").format(fmt),
+                endDate: selectedDate.endOf("quarter").format(fmt),
+            };
+        case "custom":
+            // Handle null dateRange
+            if (!dateRange || !dateRange[0] || !dateRange[1]) {
+                return {
+                    startDate: null,
+                    endDate: null,
+                };
+            }
+            return {
+                startDate: dateRange[0].format(fmt),
+                endDate: dateRange[1].format(fmt),
+            };
+        default:
+            return {
+                startDate: selectedDate.format(fmt),
+                endDate: selectedDate.format(fmt),
+            };
+    }
+};
+
+const OvertimeApprovals: React.FC = () => {
+    const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
+    usePageTitle("Overtime Approvals");
+
+    const [approvals, setApprovals] = useState<OvertimeApprovalRow[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [approverEmpNo, setApproverEmpNo] = useState<string>("");
+    const [actionModalOpen, setActionModalOpen] = useState(false);
+    const [actionType, setActionType] = useState<"approve" | "reject">("approve");
+    const [selectedRecord, setSelectedRecord] = useState<OvertimeApprovalRow | null>(null);
+    const [remarks, setRemarks] = useState<string>("");
+
+    // Filter states
+    const [displayMode, setDisplayMode] = useState<ViewMode>("custom");
+    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+    const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
+    const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
+    const [filteredApprovals, setFilteredApprovals] = useState<OvertimeApprovalRow[]>([]);
+    const [activeTab, setActiveTab] = useState<string>("pending");
+    const [historyApprovals, setHistoryApprovals] = useState<OvertimeApprovalRow[]>([]);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [viewMode, setViewMode] = useState<"table" | "card">("table");
+    const [employees, setEmployees] = useState<{ label: string, value: string }[]>([]);
+    const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+    const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+    const [departments, setDepartments] = useState<any[]>([]);
+    const [selectedDept, setSelectedDept] = useState<number | null>(null);
+    const [designations, setDesignations] = useState<any[]>([]);
+    const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+
+    useEffect(() => {
+        const userData = localStorage.getItem("user");
+        if (userData) {
+            const user = JSON.parse(userData);
+            setApproverEmpNo(user.empNo || user.username);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (approverEmpNo) {
+            fetchApprovals();
+            fetchHistory();
+            fetchBranches();
+            fetchDepartments();
+            fetchDesignations();
+            fetchSubordinates();
+        }
+    }, [approverEmpNo]);
+
+    useEffect(() => {
+        const source = activeTab === "pending" ? approvals : historyApprovals;
+        let filtered = [...source];
+
+        // Filter by selected employee
+        if (selectedEmployeeNo) {
+            filtered = filtered.filter((item) => item.empNo === selectedEmployeeNo);
+        }
+
+        // Apply date range filter based on view mode
+        const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
+
+        if (startDate && endDate) {
+            const start = dayjs(startDate);
+            const end = dayjs(endDate);
+
+            filtered = filtered.filter((item) => {
+                const itemDate = dayjs(item.overtimeDate);
+                return itemDate.isSameOrAfter(start, 'day') && itemDate.isSameOrBefore(end, 'day');
+            });
+        }
+
+        setFilteredApprovals(filtered);
+    }, [approvals, historyApprovals, selectedEmployeeNo, selectedBranch, selectedDept, selectedDesig, displayMode, selectedDate, dateRange, activeTab]);
+
+    const mapRows = (data: any[]): OvertimeApprovalRow[] =>
+        data.map((row: any, index: number) => ({
+            key: row.overtimeId || index,
+            overtimeId: row.overtimeId,
+            empNo: row.empNo,
+            empName: row.empName,
+            overtimeDate: row.overtimeDate,
+            otStartTime: row.otStartTime,
+            otEndTime: row.otEndTime,
+            otMinutes: row.otMinutes,
+            otRateMultiplier: row.otRateMultiplier,
+            comments: row.comments,
+            status: row.status,
+            createdDateTime: row.createdDateTime,
+        }));
+
+    const fetchApprovals = async () => {
+        if (!approverEmpNo) return;
+        setLoading(true);
+        try {
+            const resp = await overtimeService.getPendingApprovals(approverEmpNo);
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+            const mappedRows = mapRows(raw);
+            setApprovals(mappedRows);
+        } catch (e: any) {
+            console.error("Error fetching pending approvals:", e);
+            setApprovals([]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchHistory = async () => {
+        if (!approverEmpNo) return;
+        setHistoryLoading(true);
+        try {
+            const resp = await overtimeService.getAllApprovals(approverEmpNo);
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+            const mappedRows = mapRows(raw);
+            setHistoryApprovals(mappedRows);
+        } catch (e: any) {
+            console.error("Error fetching approval history:", e);
+            setHistoryApprovals([]);
+        } finally {
+            setHistoryLoading(false);
+        }
+    };
+
+    const fetchSubordinates = async () => {
+        try {
+            const resp = await superAdmin.getSubordinates();
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+            const subordinatesList = raw.map((emp: any) => ({
+                label: `${emp.empName} (${emp.empNo})`,
+                value: emp.empNo,
+            }));
+            setEmployees(subordinatesList);
+        } catch (e: any) {
+            console.error("Error fetching subordinates:", e);
+            setEmployees([]);
+        }
+    };
+
+    const fetchBranches = async () => {
+        try {
+            const resp = await superAdmin.getActiveBranches();
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+            const branchList = raw.map((b: any) => ({
+                id: b.branchId || b.id,
+                name: b.branchName || b.name,
+            }));
+            setBranches(branchList);
+        } catch (e: any) {
+            console.error("Error fetching branches:", e);
+            setBranches([]);
+        }
+    };
+
+    const fetchDepartments = async () => {
+        try {
+            const resp = await superAdmin.getCommonLookups("DEPT");
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+            const deptList = raw.map((item: any) => ({
+                id: item.lookupId ?? item.id,
+                name: item.lookupValue ?? item.name
+            })).filter((item: any) => item.id != null && item.name != null);
+            setDepartments(deptList);
+        } catch (e: any) {
+            console.error("Error fetching departments:", e);
+            setDepartments([]);
+        }
+    };
+
+    const fetchDesignations = async () => {
+        try {
+            const resp = await superAdmin.getCommonLookups("DESG");
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+            const desigList = raw.map((item: any) => ({
+                id: item.lookupId ?? item.id,
+                name: item.lookupValue ?? item.name
+            })).filter((item: any) => item.id != null && item.name != null);
+            setDesignations(desigList);
+        } catch (e: any) {
+            console.error("Error fetching designations:", e);
+            setDesignations([]);
+        }
+    };
+
+    const handleReset = () => {
+        setSelectedEmployeeNo(undefined);
+        setSelectedBranch(null);
+        setSelectedDept(null);
+        setSelectedDesig(null);
+        setDisplayMode("custom");
+        setSelectedDate(dayjs());
+        setDateRange([null, null]);
+        fetchApprovals();
+        fetchHistory();
+    };
+
+    const handleOpenActionModal = (record: OvertimeApprovalRow, type: "approve" | "reject") => {
+        setSelectedRecord(record);
+        setActionType(type);
+        setRemarks("");
+        setActionModalOpen(true);
+    };
+
+    const handleSubmitAction = async () => {
+        if (!selectedRecord) return;
+        try {
+            const payload = { approverEmpNo, comments: remarks };
+            let resp;
+            if (actionType === "approve") {
+                resp = await overtimeService.approveOvertime(selectedRecord.overtimeId, payload);
+            } else {
+                resp = await overtimeService.rejectOvertime(selectedRecord.overtimeId, payload);
+            }
+
+            if (resp?.status === "success" || resp?.data) {
+                toastService.success(`Overtime ${actionType === "approve" ? "approved" : "rejected"} successfully`);
+                setActionModalOpen(false);
+                setSelectedRecord(null);
+                setRemarks("");
+                fetchApprovals();
+                fetchHistory();
+            } else {
+                toastService.error(resp?.message || `Failed to ${actionType} overtime`);
+            }
+        } catch (e: any) {
+            toastService.error(e.message || `Failed to ${actionType} overtime`);
+        }
+    };
+
+    const formatDuration = (minutes: number) => {
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        return `${hours}h ${mins}m`;
+    };
+
+    const getStatusColor = (status: string) => {
+        if (status === "APPROVED") return "green";
+        if (status === "REJECTED") return "red";
+        if (status === "PENDING") return "gold";
+        return "default";
+    };
+
+    const columns = [
+        {
+            title: "Date",
+            dataIndex: "overtimeDate",
+            width: 120,
+            render: (date: string) => dayjs(date).format("DD MMM YYYY"),
+        },
+        {
+            title: "Employee",
+            dataIndex: "empName",
+            width: 160,
+            render: (name: string, record: OvertimeApprovalRow) => (
+                <div>
+                    <div>{name}</div>
+                    <small style={{ color: "#8c8c8c" }}>{record.empNo}</small>
+                </div>
+            ),
+        },
+        {
+            title: "Time",
+            key: "time",
+            width: 160,
+            render: (_: any, record: OvertimeApprovalRow) => (
+                <Tag>{record.otStartTime} - {record.otEndTime}</Tag>
+            ),
+        },
+        {
+            title: "Duration",
+            dataIndex: "otMinutes",
+            width: 110,
+            render: (mins: number) => <Tag color="blue">{formatDuration(mins)}</Tag>,
+        },
+        {
+            title: "Multiplier",
+            dataIndex: "otRateMultiplier",
+            width: 100,
+            render: (multiplier: number) => <span>x{multiplier}</span>,
+        },
+        {
+            title: "Status",
+            dataIndex: "status",
+            width: 110,
+            render: (status: string) => <Tag color={getStatusColor(status)}>{status}</Tag>,
+        },
+        {
+            title: "Comments",
+            dataIndex: "comments",
+            width: 200,
+            ellipsis: true,
+        },
+        {
+            title: "Action",
+            key: "action",
+            width: 180,
+            fixed: "right" as const,
+            render: (_: any, record: OvertimeApprovalRow) => {
+                if (record.status !== "PENDING") return null;
+                return (
+                    <Space size="small">
+                        <Button
+                            className="btn-approve"
+                            size="small"
+                            icon={<CheckOutlined />}
+                            onClick={() => handleOpenActionModal(record, "approve")}
+                        >
+                            Approve
+                        </Button>
+                        <Button
+                            className="btn-reject"
+                            size="small"
+                            icon={<CloseOutlined />}
+                            onClick={() => handleOpenActionModal(record, "reject")}
+                        >
+                            Reject
+                        </Button>
+                    </Space>
+                );
+            },
+        },
+    ];
+
+    const getDatePicker = () => {
+        switch (displayMode) {
+            case "daily":
+                return (
+                    <DatePicker
+                        value={selectedDate}
+                        onChange={(d) => setSelectedDate(d || dayjs())}
+                        allowClear={false}
+                        style={{ width: 220 }}
+                    />
+                );
+            case "weekly":
+                return (
+                    <DatePicker
+                        picker="week"
+                        value={selectedDate}
+                        onChange={(d) => setSelectedDate(d || dayjs())}
+                        allowClear={false}
+                        style={{ width: 220 }}
+                    />
+                );
+            case "monthly":
+                return (
+                    <DatePicker
+                        picker="month"
+                        value={selectedDate}
+                        onChange={(d) => setSelectedDate(d || dayjs())}
+                        allowClear={false}
+                        style={{ width: 220 }}
+                    />
+                );
+            case "quarterly":
+                return (
+                    <DatePicker
+                        picker="quarter"
+                        value={selectedDate}
+                        onChange={(d) => setSelectedDate(d || dayjs())}
+                        allowClear={false}
+                        style={{ width: 220 }}
+                    />
+                );
+            case "custom":
+                return (
+                    <RangePicker
+                        value={dateRange && dateRange[0] && dateRange[1] ? (dateRange as [Dayjs, Dayjs]) : null}
+                        onChange={(dates) => setDateRange(dates ? (dates as [Dayjs, Dayjs]) : [null, null])}
+                        style={{ width: 260 }}
+                    />
+                );
+            default:
+                return null;
+        }
+    };
+
+    const renderCardView = (data: OvertimeApprovalRow[]) => {
+        if (data.length === 0) {
+            return (
+                <div style={{ textAlign: "center", padding: 48, color: "#8c8c8c" }}>
+                    No records found matching your filters.
+                </div>
+            );
+        }
+
+        return (
+            <Row gutter={[16, 16]} style={{ marginTop: 8 }}>
+                {data.map((record) => (
+                    <Col xs={24} sm={12} md={8} lg={6} key={record.key}>
+                        <Card
+                            hoverable
+                            size="small"
+                            title={
+                                <span style={{ fontWeight: 600 }}>{record.empName}</span>
+                            }
+                            extra={<Tag color={getStatusColor(record.status)}>{record.status}</Tag>}
+                            style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
+                            actions={
+                                record.status === "PENDING" ? [
+                                    <Button
+                                        key="approve"
+                                        className="btn-approve"
+                                        size="small"
+                                        icon={<CheckOutlined />}
+                                        onClick={() => handleOpenActionModal(record, "approve")}
+                                    >
+                                        Approve
+                                    </Button>,
+                                    <Button
+                                        key="reject"
+                                        className="btn-reject"
+                                        size="small"
+                                        icon={<CloseOutlined />}
+                                        onClick={() => handleOpenActionModal(record, "reject")}
+                                    >
+                                        Reject
+                                    </Button>
+                                ] : []
+                            }
+                        >
+                            <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
+                                <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
+                                <div><span style={{ color: '#8c8c8c' }}>Date:</span> {dayjs(record.overtimeDate).format("DD MMM YYYY")}</div>
+                                <div><span style={{ color: '#8c8c8c' }}>Time:</span> <Tag style={{ marginInlineEnd: 0 }}>{record.otStartTime} - {record.otEndTime}</Tag></div>
+                                <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
+                                    <Tag color="blue">{formatDuration(record.otMinutes)}</Tag>
+                                    <span style={{ color: '#8c8c8c', marginLeft: 6 }}>× {record.otRateMultiplier}</span>
+                                </div>
+                                {record.comments && (
+                                    <div style={{ marginTop: 6, color: '#595959', fontSize: 12 }}>
+                                        <ClockCircleOutlined style={{ marginRight: 4 }} />
+                                        {record.comments}
+                                    </div>
+                                )}
+                            </div>
+                        </Card>
+                    </Col>
+                ))}
+            </Row>
+        );
+    };
+
+    const isLoading = activeTab === 'pending' ? loading : historyLoading;
+
+    return (
+        <div style={{ padding: isMobile ? "16px" : "24px" }}>
+            {/* ── Header ──────────────────────────────── */}
+            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+                <Col xs={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span 
+                                    onClick={() => navigate(-1 as any)} 
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                            </Flex>
+                            <div style={{ textAlign: "center" }}>
+                                <Title level={3} style={{ margin: 0 }}>Overtime Approvals</Title>
+                                <Breadcrumb style={{ marginTop: 4, justifyContent: "center" }} items={[
+                                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                    { title: "Overtime" },
+                                    { title: "Approvals" },
+                                ]} />
+                            </div>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span 
+                                    onClick={() => navigate(-1 as any)} 
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>Overtime Approvals</Title>
+                                    <Breadcrumb style={{ marginTop: 4, cursor: "pointer" }} items={[
+                                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                        { title: "Overtime" },
+                                        { title: "Approvals" },
+                                    ]} />
+                                </div>
+                            </Flex>
+                            <Space>
+                                <TableOutlined />
+                                <Switch
+                                    checked={viewMode === "table"}
+                                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                                    checkedChildren="Table"
+                                    unCheckedChildren="Card"
+                                />
+                                <AppstoreOutlined />
+                            </Space>
+                        </Flex>
+                    )}
+                </Col>
+            </Row>
+
+            {/* ── Filter Card ─────────────────────────── */}
+            <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
+                    <div style={{ width: 100 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
+                        <Select
+                            value={displayMode}
+                            onChange={(value) => setDisplayMode(value as ViewMode)}
+                            style={{ width: '100%' }}
+                            options={[
+                                { label: 'Daily', value: 'daily' },
+                                { label: 'Weekly', value: 'weekly' },
+                                { label: 'Monthly', value: 'monthly' },
+                                { label: '3 Months', value: 'quarterly' },
+                                { label: 'Custom', value: 'custom' },
+                            ]}
+                        />
+                    </div>
+
+                    <div style={{ width: 260 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Select Period</div>
+                        {getDatePicker()}
+                    </div>
+
+                    <div style={{ width: 180 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
+                        <Select
+                            placeholder="Select Branch"
+                            value={selectedBranch}
+                            onChange={(value) => setSelectedBranch(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={branches.map(b => ({ label: b.name, value: b.id }))}
+                        />
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: '120px' }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee</div>
+                        <Select
+                            placeholder="Select employee..."
+                            value={selectedEmployeeNo}
+                            onChange={(value) => setSelectedEmployeeNo(value)}
+                            allowClear
+                            showSearch
+                            style={{ width: "100%" }}
+                            filterOption={(input, option) =>
+                                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+                            }
+                            options={employees}
+                        />
+                    </div>
+
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
+                        <Select
+                            placeholder="Select Department"
+                            value={selectedDept}
+                            onChange={(value) => setSelectedDept(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={departments.map(d => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
+                        <Select
+                            placeholder="Select Designation"
+                            value={selectedDesig}
+                            onChange={(value) => setSelectedDesig(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={designations.map(d => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    <Button
+                        type="primary"
+                        className="apply-btn"
+                        icon={<SearchOutlined />}
+                        onClick={() => {
+                            fetchApprovals();
+                            fetchHistory();
+                        }}
+                        style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+                    >
+                        {!isMobile && "Apply"}
+                    </Button>
+
+                    <Button
+                        className="reset-btn"
+                        icon={<ReloadOutlined />}
+                        onClick={handleReset}
+                        style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+                    >
+                        {!isMobile && "Reset"}
+                    </Button>
+                </div>
+            </Card>
+
+            {/* ── Tabs ────────────────────────────────── */}
+            <Tabs
+                activeKey={activeTab}
+                onChange={(key) => setActiveTab(key)}
+                items={[
+                    {
+                        key: "pending",
+                        label: (
+                            <span>
+                                Approvals
+                                {approvals.length > 0 && (
+                                    <Tag color="gold" style={{ marginLeft: 8 }}>{approvals.length}</Tag>
+                                )}
+                            </span>
+                        ),
+                    },
+                    {
+                        key: "history",
+                        label: (
+                            <span>
+                                History
+                            </span>
+                        ),
+                    },
+                ]}
+                tabBarStyle={{ background: "white", paddingLeft: 0 }}
+            />
+
+            {/* ── Content ─────────────────────────────── */}
+            {isLoading ? (
+                <div style={{ textAlign: "center", padding: 50 }}>
+                    <Spin size="large" />
+                </div>
+            ) : (
+                viewMode === "table" ? (
+                    <div style={{ overflowX: "auto" }}>
+                        <Table
+                            rowKey="key"
+                            columns={columns}
+                            dataSource={filteredApprovals}
+                            pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items` }}
+                            size="small"
+                            scroll={{ x: "max-content" }}
+                        />
+                    </div>
+                ) : (
+                    renderCardView(filteredApprovals)
+                )
+            )}
+
+            {/* ── Action Modal ─────────────────────────── */}
+            <Modal
+                title={actionType === "approve" ? "Approve Overtime" : "Reject Overtime"}
+                open={actionModalOpen}
+                onCancel={() => {
+                    setActionModalOpen(false);
+                    setSelectedRecord(null);
+                    setRemarks("");
+                }}
+                onOk={handleSubmitAction}
+                okText={actionType === "approve" ? "Approve" : "Reject"}
+                okButtonProps={{ danger: actionType === "reject" }}
+            >
+                {selectedRecord && (
+                    <>
+                        <Descriptions column={1} bordered size="small" style={{ marginBottom: 16 }}>
+                            <Descriptions.Item label="Employee">{selectedRecord.empName}</Descriptions.Item>
+                            <Descriptions.Item label="Date">{dayjs(selectedRecord.overtimeDate).format("DD MMM YYYY")}</Descriptions.Item>
+                            <Descriptions.Item label="Time">{selectedRecord.otStartTime} - {selectedRecord.otEndTime}</Descriptions.Item>
+                            <Descriptions.Item label="Duration">{formatDuration(selectedRecord.otMinutes)}</Descriptions.Item>
+                            <Descriptions.Item label="Multiplier">x{selectedRecord.otRateMultiplier}</Descriptions.Item>
+                            <Descriptions.Item label="Employee Note">{selectedRecord.comments}</Descriptions.Item>
+                        </Descriptions>
+
+                        <div>
+                            <label>Approver Remarks:</label>
+                            <TextArea
+                                rows={3}
+                                value={remarks}
+                                onChange={(e) => setRemarks(e.target.value)}
+                                placeholder="Enter your remarks (optional)"
+                                style={{ marginTop: 8 }}
+                            />
+                        </div>
+                    </>
+                )}
+            </Modal>
+        </div>
+    );
+};
+
+export default OvertimeApprovals;

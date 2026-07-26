@@ -1,0 +1,47 @@
+.calculation-stat-card {
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+}
+.calculation-stat-card .ant-statistic-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #595959;
+}
+.calculation-stat-card .ant-statistic-content {
+  font-weight: 600;
+}
+.details-drawer-header {
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+.pillar-card {
+  height: 100%;
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+  background-color: #fafafa;
+}
+.pillar-card .ant-card-head {
+  border-bottom: 1px dashed #d9d9d9;
+  min-height: 40px;
+  font-size: 14px;
+}
+.pillar-card .ant-card-body {
+  padding: 16px;
+}
+.summary-banner {
+  background: #e6f7ff;
+  border: 1px solid #91d5ff;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 24px;
+}
+.summary-value {
+  font-size: 20px;
+  font-weight: 600;
+}
+.net-pay-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #52c41a;
+}

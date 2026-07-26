@@ -1,0 +1,163 @@
+.profile-container {
+  padding: 24px;
+  width: 100%;
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+/* Spacing between stacked section cards */
+.employee-view-left-col,
+.employee-view-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.profile-hero-card {
+  margin-bottom: 24px;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  border: 1px solid #f0f0f0;
+}
+
+.profile-avatar {
+  background-color: #d9d9d9;
+  color: #fff;
+}
+
+.hero-name {
+  margin-top: 0;
+  margin-bottom: 8px !important;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.hero-subtext {
+  font-size: 13px;
+  color: #595959;
+}
+
+.hero-tag {
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 0 8px;
+  height: 24px;
+  line-height: 22px;
+}
+
+.hero-btn {
+  height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.contact-badge-email {
+  color: #1677ff;
+  background: #e6f4ff;
+  border: 1px solid #91caff;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.contact-badge-phone {
+  color: #52c41a;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.right-stat-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.right-stat-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #262626;
+}
+
+.role-badge {
+  background: #f9f0ff;
+  color: #722ed1;
+  border: 1px solid #d3adf7;
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+/* Tabs Styling */
+.custom-profile-tabs .ant-tabs-nav::before {
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.custom-profile-tabs .ant-tabs-tab {
+  padding: 12px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.custom-profile-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #1677ff !important;
+  font-weight: 500;
+}
+
+.custom-profile-tabs .ant-tabs-ink-bar {
+  background: #1677ff;
+  height: 3px !important;
+}
+
+/* Overview Cards */
+.overview-card {
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+  height: 100%;
+}
+
+.overview-card .ant-card-head {
+  border-bottom: 1px solid #f0f0f0;
+  min-height: 48px;
+  padding: 0 20px;
+}
+
+.overview-card .ant-card-head-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #262626;
+}
+
+.overview-card .ant-card-extra {
+  padding: 0;
+}
+
+.edit-icon-btn {
+  color: #1677ff;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+/* Custom layout for Descriptions */
+.custom-descriptions .ant-descriptions-item-label {
+  color: #595959;
+  font-weight: normal;
+  padding-bottom: 12px;
+}
+
+.custom-descriptions .ant-descriptions-item-content {
+  color: #262626;
+  font-weight: 500;
+  padding-bottom: 12px;
+}

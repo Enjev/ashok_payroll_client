@@ -1,0 +1,44 @@
+/* Release IT Declaration Drawer Styles */
+
+.release-it-drawer-footer {
+  float: right;
+}
+
+.release-it-drawer-alert {
+  margin-bottom: 20px;
+}
+
+.release-it-drawer-section-selector {
+  margin-bottom: 24px;
+}
+
+.release-it-drawer-section-select {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.release-it-drawer-dropdown-divider {
+  margin: 8px 0;
+}
+
+.release-it-drawer-dropdown-actions {
+  padding: 0 8px 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.release-it-drawer-section-card {
+  margin-bottom: 16px;
+}
+
+.release-it-drawer-section-hidden {
+  display: none;
+}
+
+.release-it-drawer-input {
+  width: 100%;
+}
+
+.release-it-drawer-hint {
+  font-size: 12px;
+}

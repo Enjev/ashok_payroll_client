@@ -1,0 +1,103 @@
+.leave-history-tab-content {
+  padding: 16px 0 24px 0;
+  background: #ffffff;
+  border-radius: 8px;
+}
+
+.leave-history-tab-content.mobile {
+  padding: 12px;
+}
+
+/* ── Loading State ──────────────── */
+.leave-history-loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px;
+}
+
+/* ── Optimized Search/Reset Buttons ──────────────── */
+.apply-btn, .reset-btn {
+  border-radius: 6px !important;
+  height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  font-weight: 600 !important;
+}
+
+.apply-btn {
+  background: #1890ff !important;
+  border: none !important;
+  color: white !important;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2) !important;
+}
+
+.apply-btn:hover {
+  background: #40a9ff !important;
+  transform: translateY(-1px);
+}
+
+.reset-btn {
+  background: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+}
+
+.reset-btn:hover {
+  background: #f0f0f0 !important;
+  border-color: #bfbfbf !important;
+  transform: translateY(-1px);
+}
+
+/* ── Card View Styling ──────────────── */
+.leave-history-tab-content .ant-card {
+  border-radius: 12px !important;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.leave-history-tab-content .ant-card:hover {
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
+  transform: translateY(-2px);
+}
+
+.leave-history-tab-content .ant-card-head {
+  background-color: #fafafa;
+  border-bottom: 1px solid #f0f0f0;
+  min-height: 48px;
+}
+
+.leave-history-tab-content .ant-card-actions {
+  background: #fafafa;
+  border-top: 1px solid #f0f0f0;
+}
+
+.leave-history-tab-content .ant-card-actions > li {
+  margin: 4px 0;
+}
+
+/* ── Results Summary ──────────────── */
+.results-summary {
+  margin-bottom: 16px;
+  color: #8c8c8c;
+  font-size: 13px;
+}
+
+/* ── Details Modal ──────────────── */
+.leave-details-modal .ant-descriptions-item-label {
+  font-weight: 600;
+  color: #262626;
+  width: 140px;
+}
+
+@media (max-width: 576px) {
+  .leave-history-tab-content {
+    padding: 12px !important;
+  }
+  
+  .leave-history-tab-content .ant-col {
+    width: 100% !important;
+  }
+}

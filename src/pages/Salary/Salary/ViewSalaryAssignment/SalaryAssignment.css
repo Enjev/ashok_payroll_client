@@ -1,0 +1,249 @@
+/* Salary Assignment Page Styles */
+
+.salary-assignment-container {
+  padding: 24px;
+}
+
+.salary-assignment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.salary-assignment-header h2 {
+  margin-bottom: 0;
+}
+
+.salary-assignment-filters {
+  margin-bottom: 24px;
+}
+
+.salary-assignment-table {
+  margin-top: 16px;
+}
+
+.salary-assignment-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Drawer Styles */
+.salary-assignment-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.drawer-section {
+  padding: 16px;
+  background-color: #fafafa;
+  border-radius: 4px;
+}
+
+.drawer-section h4 {
+  margin-bottom: 16px;
+  margin-top: 0;
+  font-weight: 600;
+  color: #262626;
+  font-size: 14px;
+}
+
+.drawer-section h5 {
+  margin-bottom: 12px;
+  margin-top: 0;
+  font-weight: 500;
+  color: #595959;
+  font-size: 13px;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.detail-item:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.detail-item.sub-item {
+  padding-left: 12px;
+  border-bottom: none;
+  margin-bottom: 8px;
+  padding-bottom: 0;
+}
+
+.detail-label {
+  font-weight: 500;
+  color: #666;
+  font-size: 13px;
+}
+
+.detail-value {
+  font-size: 14px;
+  color: #262626;
+  font-weight: 500;
+}
+
+.allowance-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #d9d9d9;
+}
+
+.deduction-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #d9d9d9;
+}
+
+/* Salary Summary Card */
+.salary-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  padding: 16px;
+  border-radius: 4px;
+  background-color: #fafafa;
+  border: 1px solid #f0f0f0;
+}
+
+.summary-card-label {
+  font-size: 12px;
+  color: #999;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.summary-card-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #262626;
+}
+
+/* Table Header Styles */
+.ant-table-thead > tr > th {
+  background-color: #fafafa;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+
+/* Responsive styles */
+@media (max-width: 768px) {
+  .salary-assignment-container {
+    padding: 16px;
+  }
+
+  .salary-assignment-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .salary-assignment-header h2 {
+    width: 100%;
+  }
+
+  .salary-assignment-header button {
+    width: 100%;
+  }
+
+  .salary-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .drawer-section {
+    padding: 12px;
+  }
+
+  .detail-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+/* Table Row Hover Effect */
+.ant-table tbody > tr:hover > td {
+  background-color: #f5f5f5;
+}
+
+/* Action Buttons Styling */
+.ant-btn-text {
+  color: #1890ff;
+}
+
+.ant-btn-text:hover {
+  color: #40a9ff;
+}
+
+.ant-btn-text.ant-btn-dangerous {
+  color: #ff4d4f;
+}
+
+.ant-btn-text.ant-btn-dangerous:hover {
+  color: #ff7875;
+}
+
+/* Filter Card Styling */
+.ant-card {
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02),
+    0 2px 4px 0 rgba(0, 0, 0, 0.02);
+  border: 1px solid #f0f0f0;
+}
+
+/* Empty State Styling */
+.ant-empty {
+  padding: 24px;
+}
+
+/* Salary Amount Colors */
+.salary-amount-positive {
+  color: #52c41a;
+  font-weight: 500;
+}
+
+.salary-amount-negative {
+  color: #f5222d;
+  font-weight: 500;
+}
+
+.salary-amount-net {
+  color: #1890ff;
+  font-weight: 600;
+}
+
+/* Uniform Filter Bar */
+.uniform-filter-bar .ant-select-selector,
+.uniform-filter-bar .ant-input-affix-wrapper,
+.uniform-filter-bar .ant-picker,
+.uniform-filter-bar .ant-btn {
+  height: 32px !important;
+  border-radius: 6px !important;
+}
+
+.uniform-filter-bar .ant-input-affix-wrapper {
+  padding: 0 11px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.uniform-filter-bar .ant-input-affix-wrapper > input.ant-input {
+  height: 100% !important;
+}
+
+.uniform-filter-bar .ant-form-item-label > label {
+  white-space: nowrap;
+}

@@ -1,0 +1,663 @@
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Flex,
+  Form,
+  Grid,
+  Input,
+  Row,
+  Select,
+  Table,
+  Typography,
+  Tooltip,
+  Switch,
+} from "antd";
+import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import dayjs from "dayjs";
+
+import { usePermissions } from "../../../../hooks/usePermission";
+import { superAdmin, Salary } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
+import "../ViewSalaryAssignment/SalaryAssignment.css";
+
+const { Title } = Typography;
+const { useBreakpoint } = Grid;
+
+interface Employee {
+  empNo: string;
+  empName: string;
+  department: string;
+  baseSalary?: number;
+  variableName?: string;
+  effectiveFromDate?: string;
+  reportingTo?: string;
+  [key: string]: any;
+}
+
+interface LookupItem {
+  id?: number | string;
+  lookupId?: number | string;
+  name?: string;
+  lookupValue?: string;
+  branchId?: number | string;
+  branchName?: string;
+}
+
+const AddSalaryAssignment: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const { hasPermission } = usePermissions();
+
+  const [loading, setLoading] = useState(false);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [selectedEmployees, setSelectedEmployees] = useState<React.Key[]>([]);
+  const [isPercentageMode, setIsPercentageMode] = useState<boolean>(true);
+  const [filterForm] = Form.useForm();
+
+  // Watch employee filter fields to enable/disable Apply button
+  const branchId = Form.useWatch("branchId", filterForm);
+  const salaryCategoryId = Form.useWatch("salaryCategoryId", filterForm);
+  const effectiveDate = Form.useWatch("effectiveDate", filterForm);
+
+  // Branch, Category, and Effective Date are MANDATORY for Apply button
+  const isApplyEnabled = !!(
+    branchId &&
+    salaryCategoryId &&
+    effectiveDate
+  );
+
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [departments, setDepartments] = useState<LookupItem[]>([]);
+  const [designations, setDesignations] = useState<LookupItem[]>([]);
+  const [branches, setBranches] = useState<LookupItem[]>([]);
+  const [divisions, setDivisions] = useState<LookupItem[]>([]);
+  const [categories, setCategories] = useState<LookupItem[]>([]);
+  const [genders, setGenders] = useState<LookupItem[]>([]);
+  const [accommodations, setAccommodations] = useState<LookupItem[]>([]);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState<any>(null);
+  const [allVariables, setAllVariables] = useState<any[]>([]);
+  const [variableTypes, setVariableTypes] = useState<LookupItem[]>([]);
+
+  // New state for category-based variables
+  const [categoryVariables, setCategoryVariables] = useState<any[]>([]);
+  const [selectedCategoryDetails, setSelectedCategoryDetails] = useState<any>(null);
+
+  useEffect(() => {
+    fetchLookups();
+    fetchVariables();
+  }, []);
+
+  // Fetch category details when category is selected
+  useEffect(() => {
+    if (salaryCategoryId) {
+      fetchCategoryDetails(salaryCategoryId);
+    } else {
+      setCategoryVariables([]);
+      setSelectedCategoryDetails(null);
+    }
+  }, [salaryCategoryId]);
+
+  const fetchVariables = async () => {
+    try {
+      const response = await superAdmin.searchVariables("", 0, 1000);
+      if (response.status && response.data) {
+        const variables = response.data.content || [];
+        setAllVariables(variables);
+
+        // Extract unique variable types
+        const uniqueTypesMap = new Map<string, string>();
+        variables.forEach((v: any) => {
+          if (v.variableType && !uniqueTypesMap.has(v.variableType)) {
+            uniqueTypesMap.set(v.variableType, v.variableType);
+          }
+        });
+
+        const types = Array.from(uniqueTypesMap.values()).map((type) => ({
+          lookupValue: type,
+          name: type,
+          lookupId: type,
+          id: type,
+        }));
+        setVariableTypes(types);
+      }
+    } catch (_error: any) {
+      // Silently fail - variables will be empty
+    }
+  };
+
+  const fetchLookups = async () => {
+    try {
+      const extractData = (res: any) => {
+        if (res.status && res.data) {
+          return Array.isArray(res.data) ? res.data : (res.data.content || []);
+        }
+        return [];
+      };
+
+      const [deptRes, desigRes, branchRes, divRes, catRes, genderRes, accomRes] = await Promise.all([
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
+      ]);
+
+      setDepartments(extractData(deptRes));
+      setDesignations(extractData(desigRes));
+      setBranches(extractData(branchRes));
+      setDivisions(extractData(divRes));
+      // Transform salary category data to match mapOptions structure
+      const categoriesData = extractData(catRes);
+      const transformedCategories = categoriesData.map((cat: any) => ({
+        ...cat,
+        lookupValue: cat.categoryName || cat.name,
+        lookupId: cat.id,
+      }));
+      setCategories(transformedCategories);
+      setGenders(extractData(genderRes));
+      setAccommodations(extractData(accomRes));
+    } catch (error: any) {
+      const msg = typeof error === "string" ? error : error?.message || "Failed to load filter options";
+      toastService.error(msg);
+    }
+  };
+
+  // Fetch category details to get variables and percentages
+  const fetchCategoryDetails = async (categoryId: number | string) => {
+    try {
+      const response = await superAdmin.getCategoryWithVariables(Number(categoryId));
+      const categoryData = response?.data || response;
+
+      if (categoryData) {
+        setSelectedCategoryDetails(categoryData);
+
+        // Extract variables from the new endpoint response
+        const variables = categoryData.variables || [];
+        setCategoryVariables(variables);
+      } else {
+        setCategoryVariables([]);
+      }
+    } catch (_error: any) {
+      toastService.error("Failed to load category variables");
+      setCategoryVariables([]);
+    }
+  };
+
+  // Calculate variable amounts based on base salary and percentages
+  const calculateVariableAmounts = (baseSal: number): Record<string, number> => {
+    const calculations: Record<string, number> = {};
+
+    categoryVariables.forEach((variable: any) => {
+      let amount = 0;
+      const variableId = variable.variableId || variable.id;
+      
+      if (baseSal && baseSal > 0) {
+        const value = parseFloat(variable.value || 0);
+        const valueType = variable.valueType || "PERCENTAGE"; // Default to PERCENTAGE for backward compatibility
+
+        if (valueType === "PERCENTAGE" || valueType === "FIXED" || !valueType) {
+          // Calculate as percentage of base salary because the Category configuration currently only supports percentages.
+          amount = (baseSal * value) / 100;
+        }
+      }
+
+      calculations[`calc_${variableId}`] = Math.round(amount * 100) / 100; // Round to 2 decimals
+    });
+
+    return calculations;
+  };
+
+  // Handle base salary change for a specific employee
+  const handleBaseSalaryChange = (empNo: string, newBaseSalary: string) => {
+    const salaryNum = parseFloat(newBaseSalary) || 0;
+
+    setEmployees((prevEmployees) =>
+      prevEmployees.map((emp) => {
+        if (emp.empNo === empNo) {
+          let updates: any = { baseSalary: salaryNum };
+          if (isPercentageMode) {
+            const calculations = calculateVariableAmounts(salaryNum);
+            updates = { ...updates, ...calculations };
+          }
+          return {
+            ...emp,
+            ...updates,
+          };
+        }
+        return emp;
+      })
+    );
+  };
+
+  const handleVariableChange = (empNo: string, variableId: string, newValue: string) => {
+    const valueNum = parseFloat(newValue) || 0;
+    setEmployees((prevEmployees) =>
+      prevEmployees.map((emp) => {
+        if (emp.empNo === empNo) {
+          return {
+            ...emp,
+            [`calc_${variableId}`]: valueNum,
+          };
+        }
+        return emp;
+      })
+    );
+  };
+
+  useEffect(() => {
+    if (isPercentageMode && employees.length > 0) {
+      setEmployees((prevEmployees) =>
+        prevEmployees.map((emp) => {
+          if (emp.baseSalary && emp.baseSalary > 0) {
+            const calculations = calculateVariableAmounts(emp.baseSalary);
+            return {
+              ...emp,
+              ...calculations,
+            };
+          }
+          return emp;
+        })
+      );
+    }
+  }, [isPercentageMode, categoryVariables]);
+
+  const fetchEmployees = async (page = 1, pageSize = 10) => {
+    if (!branchId || !salaryCategoryId || !effectiveDate) {
+      toastService.error("Branch, Category, and Effective Date are mandatory before applying filters.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const values = filterForm.getFieldsValue();
+      const response = await superAdmin.getAllEmployees({
+        gridProperties: { pageNumber: page, pageSize },
+        search: { searchTerm: values.searchTerm || "" },
+        departmentId: values.departmentId,
+        designationId: values.designationId,
+        branchId: values.branchId,
+        divisionId: values.divisionId,
+        categoryId: values.salaryCategoryId,
+        gender: values.gender,
+        accommodationId: values.accommodation,
+        unassignedSalaryOnly: true,
+      });
+
+      if (response.status && response.data) {
+        const dataContent = response.data.content || [];
+        if (dataContent.length === 0) {
+          toastService.info("No employees found matching your filters.");
+        }
+
+        const employeesWithFilters = dataContent.map((emp: any) => {
+          const result: any = {
+            ...emp,
+            baseSalary: 0, // Initialize with 0 - user will enter per employee
+          };
+
+          // Initialize calculated variable amounts as 0 for category variables only
+          categoryVariables.forEach((variable: any) => {
+            const variableId = variable.variableId || variable.id; // Support both new and legacy field names
+            result[`calc_${variableId}`] = 0;
+          });
+
+          return result;
+        });
+
+        setEmployees(employeesWithFilters);
+        setAppliedFilters(values);
+        setPagination({
+          current: (response.data.currentPage || 0) + 1,
+          pageSize: response.data.pageSize || pageSize,
+          total: response.data.totalElements || 0,
+        });
+      } else {
+        setEmployees([]);
+        toastService.info("No employees found matching your filters.");
+      }
+      setSelectedEmployees([]);
+    } catch (error: any) {
+      const msg = typeof error === "string" ? error : error?.message || "Failed to fetch employees";
+      toastService.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = () => {
+    filterForm.resetFields();
+    setEmployees([]);
+    setAppliedFilters(null);
+    setSelectedEmployees([]);
+    setPagination({ current: 1, pageSize: 10, total: 0 });
+  };
+
+  const handleSave = async () => {
+    if (selectedEmployees.length === 0) {
+      toastService.warning("Please select at least one employee");
+      return;
+    }
+
+    const effectiveDate = filterForm.getFieldValue("effectiveDate");
+    if (!effectiveDate) {
+      toastService.error("Please select an Effective Date before submitting");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // For each selected employee, create an assignment with their individual base salary
+      const createPromises = selectedEmployees.map(empNo => {
+        const employee = employees.find(emp => emp.empNo === empNo);
+
+        if (!employee || !employee.baseSalary || employee.baseSalary <= 0) {
+          throw new Error(`Employee ${empNo} does not have a valid base salary set`);
+        }
+
+        const payload = {
+          empNo: String(empNo),
+          basicSalary: parseFloat(String(employee.baseSalary)),
+          categoryId: Number(salaryCategoryId),
+          effectiveDate: effectiveDate.format("YYYY-MM-DD"),
+          isPercentageMode: isPercentageMode,
+          // Include calculated amounts for each variable
+          ...(categoryVariables.length > 0 && {
+            variableAssignments: categoryVariables.map((variable: any) => {
+              const variableId = variable.variableId || variable.id; // Support both new and legacy field names
+              return {
+                variableId: variableId,
+                variableName: variable.variableName || variable.name,
+                calculatedAmount: employee[`calc_${variableId}`] || 0,
+              };
+            }),
+          }),
+        };
+        return Salary.createAssignment(payload);
+      });
+
+      await Promise.all(createPromises);
+
+      toastService.success("Salary assignments submitted for approval");
+      handleReset();
+      navigate("/salary/assignment");
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || error?.message || "Failed to create assignments";
+      toastService.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const mapOptions = (list: LookupItem[]) =>
+    list.map((item) => ({
+      label: item.lookupValue || item.branchName || item.name,
+      value: item.lookupId || item.branchId || item.id,
+    }));
+
+  const departmentOptions = mapOptions(departments);
+  const designationOptions = mapOptions(designations);
+  const branchOptions = mapOptions(branches);
+  const divisionOptions = mapOptions(divisions);
+  const salaryCategoryOptions = mapOptions(categories);
+  const genderOptions = genders.map((g) => ({
+    label: g.lookupValue || g.name,
+    value: g.lookupValue || g.name, // Usually gender uses value
+  }));
+  const accommodationOptions = mapOptions(accommodations);
+
+
+
+  const employeeTableColumns = React.useMemo(() => {
+    const baseColumns = [
+      {
+        title: "Employee No",
+        dataIndex: "empNo",
+        key: "empNo",
+        width: 150,
+        fixed: "left" as const,
+      },
+      {
+        title: "Employee Name",
+        dataIndex: "empName",
+        key: "empName",
+        width: 200,
+        fixed: "left" as const,
+        render: (text: string, record: Employee) => (
+          <Flex align="center" gap="small">
+            <span>{text}</span>
+            {!record.reportingTo && (
+              <Tooltip title="Cannot assign salary: Employee has no reporting manager assigned">
+                <WarningOutlined style={{ color: "#faad14" }} />
+              </Tooltip>
+            )}
+          </Flex>
+        )
+      },
+      {
+        title: "Department",
+        dataIndex: "department",
+        key: "department",
+        width: 150,
+      },
+      {
+        title: "Base Salary",
+        dataIndex: "baseSalary",
+        key: "baseSalary",
+        width: 150,
+        render: (baseSalary: number, record: Employee) => (
+          <Input
+            type="number"
+            value={baseSalary || ""}
+            onChange={(e) => handleBaseSalaryChange(record.empNo, e.target.value)}
+            placeholder="Enter salary"
+            min={0}
+            step={0.01}
+            style={{ width: "100%" }}
+            disabled={!record.reportingTo}
+          />
+        ),
+      },
+    ];
+
+    // Display only selected category's variables - NO fallback to all variables
+    const variableColumns = categoryVariables.map((variable: any) => {
+      const variableId = variable.variableId || variable.id; // Support both new and legacy field names
+      return {
+        title: variable.variableName || variable.name,
+        dataIndex: `calc_${variableId}`,
+        key: `calc_${variableId}`,
+        width: 140,
+        render: (amount: number, record: Employee) => {
+          if (isPercentageMode) {
+            return amount > 0 ? `₹ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "-";
+          } else {
+            return (
+              <Input
+                type="number"
+                value={amount || ""}
+                onChange={(e) => handleVariableChange(record.empNo, variableId, e.target.value)}
+                placeholder="Enter amount"
+                min={0}
+                step={0.01}
+                style={{ width: "100%" }}
+                disabled={!record.reportingTo}
+              />
+            );
+          }
+        },
+      };
+    });
+
+    return [...baseColumns, ...variableColumns];
+  }, [categoryVariables, isPercentageMode]);
+
+  const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
+
+  if (!canCreate) {
+    return (
+      <div style={{ padding: 24 }}>
+        <Alert
+          message="Access Denied"
+          description="You do not have permission to create salary assignments."
+          type="error"
+          showIcon
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: 24 }}>
+      <Row style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span 
+                onClick={() => navigate("/salary/assignment")} 
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  New Salary Assignment
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Salary", onClick: () => navigate("/salary") },
+                    { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                    { title: "New Assignment" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
+
+      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
+        <Form form={filterForm} layout="vertical">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                <Input
+                  placeholder="No or Name"
+                  prefix={<SearchOutlined />}
+                  onPressEnter={() => fetchEmployees(1, pagination.pageSize)}
+                  style={{ width: "100%", height: "32px" }}
+                />
+              </Form.Item>
+              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="salaryCategoryId" label="Category" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
+                <Select placeholder="Category" allowClear showSearch optionFilterProp="label" options={salaryCategoryOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="effectiveDate" label="Effective Date" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
+                <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+              </Form.Item>
+              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+                <Button
+                  type="primary"
+                  onClick={() => fetchEmployees(1, pagination.pageSize)}
+                  icon={<SearchOutlined />}
+                  block
+                  loading={loading}
+                  disabled={!isApplyEnabled}
+                >
+                  Apply
+                </Button>
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+                <Button
+                  onClick={handleReset}
+                  icon={<ReloadOutlined />}
+                  block
+                >
+                  Reset
+                </Button>
+              </Form.Item>
+          </div>
+        </Form>
+      </Card>
+
+      <Card 
+        title={`Select Employees (${selectedEmployees.length} selected)`}
+        extra={
+          <Flex align="center" gap="small">
+            <Typography.Text strong>
+              {isPercentageMode ? "With Percentage" : "Without Percentage"}
+            </Typography.Text>
+            <Switch 
+              checked={isPercentageMode} 
+              onChange={setIsPercentageMode} 
+            />
+          </Flex>
+        }
+      >
+        <Table
+          rowSelection={{
+            selectedRowKeys: selectedEmployees,
+            onChange: (newSelectedRowKeys) => setSelectedEmployees(newSelectedRowKeys),
+            getCheckboxProps: (record: Employee) => ({
+              disabled: !record.reportingTo,
+            }),
+          }}
+          columns={employeeTableColumns}
+          dataSource={employees}
+          rowKey="empNo"
+          size="small"
+          loading={loading}
+          pagination={false}
+          scroll={{ x: 1200, y: 400 }}
+        />
+        <Row style={{ marginTop: 24 }} justify="end" gutter={16}>
+          <Col>
+            <Button onClick={() => navigate("/salary/assignment")}>
+              Cancel
+            </Button>
+          </Col>
+          <Col>
+            <Button
+              type="primary"
+              onClick={handleSave}
+              loading={submitting}
+              disabled={selectedEmployees.length === 0}
+            >
+              Submit for Approval ({selectedEmployees.length} selected)
+            </Button>
+          </Col>
+        </Row>
+      </Card>
+    </div>
+  );
+};
+
+export default AddSalaryAssignment;

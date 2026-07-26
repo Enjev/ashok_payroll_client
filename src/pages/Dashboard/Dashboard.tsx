@@ -1,0 +1,255 @@
+import React, { useEffect, useState } from "react";
+import { Card, Row, Col, Typography, Table, List, Button, DatePicker, message, Spin } from "antd";
+import { Pie } from "@ant-design/plots";
+import { useNavigate } from "react-router-dom";
+import dayjs from "dayjs";
+import "./Dashboard.css";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { dashboardService } from "../../services/api.services";
+
+const { Title, Text } = Typography;
+
+const Dashboard: React.FC = () => {
+  usePageTitle("Payroll Overview");
+  const navigate = useNavigate();
+
+  const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs());
+  const [loading, setLoading] = useState<boolean>(true);
+
+  // States for API data
+  const [summaryData, setSummaryData] = useState<any>(null);
+  const [pieData, setPieData] = useState<any[]>([]);
+  const [deductionsData, setDeductionsData] = useState<any[]>([]);
+  const [tableData, setTableData] = useState<any[]>([]);
+
+  const fetchDashboardData = async (monthDate: dayjs.Dayjs) => {
+    setLoading(true);
+    const monthStr = monthDate.format("YYYY-MM");
+    try {
+      const [summary, chart, deductions, runs] = await Promise.all([
+        dashboardService.getSummary(monthStr),
+        dashboardService.getChartData(monthStr),
+        dashboardService.getTopDeductions(monthStr),
+        dashboardService.getRecentRuns(),
+      ]);
+
+      setSummaryData(summary?.data || summary);
+      
+      const chartItems = chart?.data || chart || [];
+      // Assign default colors if not provided
+      const chartColors: Record<string, string> = {
+        "Fixed Pay": "#3b82f6",
+        "Allowances": "#10b981",
+        "Deductions": "#f59e0b",
+        "Overtime": "#ef4444"
+      };
+      setPieData(chartItems.map((item: any) => ({
+        type: item.type,
+        value: item.value,
+        color: item.color || chartColors[item.type] || "#888"
+      })));
+
+      setDeductionsData(deductions?.data || deductions || []);
+      setTableData(runs?.data || runs || []);
+    } catch (error) {
+      message.error("Failed to fetch dashboard data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData(selectedMonth);
+  }, [selectedMonth]);
+
+  const handleMonthChange = (date: dayjs.Dayjs | null) => {
+    if (date) {
+      setSelectedMonth(date);
+    }
+  };
+
+  // Summary Cards Format
+  const summaryCards = [
+    { 
+      title: "Total Employees", 
+      value: summaryData?.totalEmployees || 0, 
+      footer: "This Month" 
+    },
+    { 
+      title: "Total Payroll", 
+      value: `₹ ${(summaryData?.totalPayrollAmount || 0).toLocaleString()}`, 
+      footer: "This Month" 
+    },
+    { 
+      title: "Duty Processed", 
+      value: `${summaryData?.dutyProcessedDays || 0} Days`, 
+      footer: "This Month" 
+    },
+    {
+      title: "Payroll Status",
+      value: (
+        <span style={{ color: summaryData?.payrollStatus === "Completed" ? "#10b981" : "#f59e0b" }}>
+          {summaryData?.payrollStatus || "Pending"}
+        </span>
+      ),
+      footer: "This Month",
+    },
+  ];
+
+  const pieConfig = {
+    data: pieData,
+    angleField: "value",
+    colorField: "type",
+    innerRadius: 0.6,
+    radius: 0.9,
+    color: pieData.map((d) => d.color),
+    legend: false as const,
+    label: false as const,
+    tooltip: {
+      formatter: (datum: any) => {
+        return { name: datum.type, value: `₹ ${datum.value.toLocaleString()}` };
+      },
+    },
+    interactions: [
+      { type: "element-active" },
+    ],
+  };
+
+  const columns = [
+    { title: "Month", dataIndex: "month", key: "month" },
+    { title: "Payroll Date", dataIndex: "date", key: "date" },
+    { title: "Employees", dataIndex: "employees", key: "employees" },
+    { 
+      title: "Total Amount", 
+      dataIndex: "amount", 
+      key: "amount",
+      render: (val: number) => `₹ ${val ? val.toLocaleString() : 0}`
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (status: string) => {
+        return (
+          <Text
+            style={{
+              color: status === "Completed" ? "#10b981" : "#3b82f6",
+              fontWeight: 500,
+            }}
+          >
+            {status || "Pending"}
+          </Text>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div className="payroll-dashboard-container">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <Title level={3} className="dashboard-main-title" style={{ marginBottom: 0 }}>
+          Payroll Overview
+        </Title>
+        <div style={{ display: 'flex', gap: '16px' }}>
+          <DatePicker 
+            picker="month" 
+            value={selectedMonth} 
+            onChange={handleMonthChange} 
+            allowClear={false}
+          />
+          </div>
+      </div>
+
+      <Spin spinning={loading}>
+        <Row gutter={[24, 24]} className="summary-cards-row">
+          {summaryCards.map((card, index) => (
+            <Col xs={24} sm={12} lg={6} key={index}>
+              <Card variant="borderless" className="summary-card">
+                <div className="summary-card-title">{card.title}</div>
+                <div className="summary-card-value">{card.value}</div>
+                <div className="summary-card-footer">{card.footer}</div>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+
+        <Row gutter={[24, 24]} className="charts-row">
+          <Col xs={24} lg={14}>
+            <Card
+              variant="borderless"
+              className="dashboard-card chart-card"
+              title={<span className="card-header-title">Payroll Summary</span>}
+            >
+              <div className="chart-content-wrapper">
+                <div className="pie-chart-container">
+                  <Pie {...pieConfig} />
+                </div>
+                <div className="custom-legend">
+                  {pieData.map((item) => (
+                    <div className="legend-item" key={item.type}>
+                      <div className="legend-label">
+                        <span
+                          className="legend-dot"
+                          style={{ backgroundColor: item.color }}
+                        ></span>
+                        {item.type}
+                      </div>
+                      <div className="legend-value">
+                        ₹ {item.value ? item.value.toLocaleString() : 0}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          </Col>
+          <Col xs={24} lg={10}>
+            <Card
+              variant="borderless"
+              className="dashboard-card deductions-card"
+              title={<span className="card-header-title">Top Deductions</span>}
+            >
+              <List
+                dataSource={deductionsData}
+                renderItem={(item) => (
+                  <List.Item className="deduction-list-item">
+                    <span className="deduction-title">{item.title}</span>
+                    <span className="deduction-amount-text">₹ {item.amount ? item.amount.toLocaleString() : 0}</span>
+                  </List.Item>
+                )}
+                locale={{ emptyText: "No deductions found" }}
+              />
+              <div className="view-all-link-container">
+                <a href="#view-all-deductions" className="view-all-link">
+                  View all
+                </a>
+              </div>
+            </Card>
+          </Col>
+        </Row>
+
+        <Row className="table-row" style={{ marginTop: 24 }}>
+          <Col span={24}>
+            <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+              <span className="card-header-title" style={{ fontSize: 18, fontWeight: 600 }}>Recent Payroll Runs</span>
+              <a href="#view-all-runs" className="view-all-link">
+                View all runs {">"}
+              </a>
+            </div>
+            <Card variant="borderless" className="dashboard-card table-card">
+              <Table
+                rowKey="month"
+                columns={columns}
+                dataSource={tableData}
+                pagination={false}
+                className="recent-payroll-table"
+              />
+            </Card>
+          </Col>
+        </Row>
+      </Spin>
+    </div>
+  );
+};
+
+export default Dashboard;

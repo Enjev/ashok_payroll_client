@@ -1,0 +1,921 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Button,
+  Card,
+  Col,
+  Breadcrumb,
+  Flex,
+  Grid,
+  Input,
+  Pagination,
+  Switch,
+  Row,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  Spin,
+  Select,
+  Modal,
+} from "antd";
+import {
+  PlusOutlined,
+  EyeOutlined,
+  EditOutlined,
+  ArrowLeftOutlined,
+  SearchOutlined,
+  ReloadOutlined,
+  TableOutlined,
+  AppstoreOutlined,
+  HomeOutlined,
+  RiseOutlined,
+  FileExcelOutlined,
+} from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
+import "./Employee.css";
+import { superAdmin } from "../../services/api.services";
+import toastService from "../../utils/toastService";
+import { usePermissions } from "../../hooks/usePermission";
+
+import { usePageTitle } from "../../hooks/usePageTitle";
+import ExcelImportTab from "./AddEmployee/ExcelImportTab";
+
+const { Title } = Typography;
+const { useBreakpoint } = Grid;
+
+interface EmployeeRecord {
+  empNo: string; // Backend field name
+  empName: string; // Backend field name
+  email: string; // Backend field name
+  mobileNo?: string; // Backend field name
+  department?: string; // Backend field name
+  designation?: string; // Backend field name
+  branchName?: string; // Backend field name
+  gender?: string;
+  dob?: string;
+  dateOfJoining?: string;
+  // Legacy fields for backward compatibility
+  employeeId?: number;
+  employeeNo?: string;
+  employeeName?: string;
+  employeeMail?: string;
+  employeeDepartment?: string;
+  employeeDesignation?: string;
+  employeePhone?: string;
+  status?: string; // "DRAFT", "ACTIVE", "INACTIVE"
+}
+
+const initialMockData: EmployeeRecord[] = [];
+
+const Employee: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
+  const isMobile = !screens.md;
+  usePageTitle("Employees");
+  const [searchText, setSearchText] = useState("");
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  const [employees, setEmployees] = useState<EmployeeRecord[]>(initialMockData);
+  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [viewMode, setViewMode] = useState<"table" | "card">("table");
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+
+  const openEditModal = (record: EmployeeRecord) => {
+    if (!hasPermission("EMPLOYEE:UPDATE")) {
+      toastService.error("You do not have permission to edit employees");
+      return;
+    }
+    const identifier = record.empNo || record.employeeNo;
+    if (identifier) navigate(`/employee/view/${identifier}`);
+  };
+
+  useEffect(() => {
+    // Initial fetch
+    if (!isLoading && hasPermission("EMPLOYEE:VIEW_ALL")) {
+      fetchEmployees();
+      fetchLookups();
+    }
+  }, [isLoading]);
+
+  // Auto-search when search text is 3+ characters (Quick Search)
+  useEffect(() => {
+    if (isLoading || !hasPermission("EMPLOYEE:VIEW_ALL")) return;
+
+    const trimmedSearch = searchText.trim();
+    
+    // Only trigger API if search has 3+ characters
+    if (trimmedSearch.length >= 3) {
+      const timer = setTimeout(() => {
+        // Quick search resets to page 1
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+      }, 500); // Debounce 500ms
+
+      return () => clearTimeout(timer);
+    } else if (trimmedSearch.length === 0) {
+      // If search is cleared, reset to initial state
+      const timer = setTimeout(() => {
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+      }, 500);
+
+      return () => clearTimeout(timer);
+    }
+  }, [searchText]);
+  const fetchLookups = async () => {
+    try {
+      const results = await Promise.allSettled([
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getActiveBranches(),
+      ]);
+
+      const [deptResSettled, desigResSettled, branchResSettled] = results;
+
+      const extractApiData = (response: any) => {
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+        if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+        return response;
+      };
+
+      const processLookup = (res: any) => {
+        const raw = extractApiData(res);
+        return raw.map((item: any) => ({
+          id: item.lookupId ?? item.id ?? item.value,
+          name: item.lookupValue ?? item.name ?? item.label ?? item.value
+        })).filter((item: any) => item.id != null && item.name != null);
+      };
+
+      // Handle Department Response
+      if (deptResSettled.status === "fulfilled") {
+        const res = deptResSettled.value;
+        if (res.status) setDepartments(processLookup(res));
+        else toastService.error(res.errmessage || "Failed to fetch departments");
+      } else {
+        toastService.error("Unable to reach departments endpoint");
+      }
+
+      // Handle Designation Response
+      if (desigResSettled.status === "fulfilled") {
+        const res = desigResSettled.value;
+        if (res.status) setDesignations(processLookup(res));
+        else toastService.error(res.errmessage || "Failed to fetch designations");
+      } else {
+        toastService.error("Unable to reach designations endpoint");
+      }
+
+      // Handle Branch Response
+      if (branchResSettled.status === "fulfilled") {
+        const res = branchResSettled.value;
+        if (res.status) {
+          setBranches(extractApiData(res).map((b: any) => ({
+            id: b.branchId || b.id,
+            name: b.branchName || b.name
+          })));
+        } else {
+          toastService.error(res.errmessage || "Failed to fetch branches");
+        }
+      } else {
+        toastService.error("Unable to reach branches endpoint");
+      }
+    } catch (error) {
+      console.error("Error fetching lookups:", error);
+      toastService.error("An unexpected error occurred while fetching lookups");
+    }
+  };
+
+
+  // Fetch employees
+  const fetchEmployees = async (
+    page: number = 1,
+    size: number = 10,
+    deptId: number | null = null,
+    desigId: number | null = null,
+    branchId: number | null = null,
+    status: string | null = null
+  ) => {
+    if (!hasPermission("EMPLOYEE:VIEW_ALL")) return;
+    
+    // Validation: Ensure search text has at least 3 characters if provided
+    const trimmedSearch = searchText.trim();
+    if (trimmedSearch.length > 0 && trimmedSearch.length < 3) {
+      setLoading(false);
+      return; // Block API call silently
+    }
+    
+    setLoading(true);
+    try {
+      const request = {
+        gridProperties: { pageNumber: page, pageSize: size },
+        search: { searchTerm: trimmedSearch || undefined },
+        departmentId: deptId !== null ? (deptId === -1 ? undefined : deptId) : (selectedDept || undefined),
+        designationId: desigId !== null ? (desigId === -1 ? undefined : desigId) : (selectedDesig || undefined),
+        branchId: branchId !== null ? (branchId === -1 ? undefined : branchId) : (selectedBranch || undefined),
+        status: status !== null ? (status === "" ? undefined : status) : (selectedStatus || undefined),
+      };
+
+      const response = await superAdmin.getAllEmployees(request);
+
+      if (response.status && response.data) {
+        // Backend returns: { content, totalElements, totalPages, currentPage, pageSize }
+        setEmployees(response.data.content || []);
+        setPagination({
+          current: (response.data.currentPage || 0) + 1, // Convert 0-based to 1-based
+          pageSize: response.data.pageSize || size,
+          total: response.data.totalElements || 0,
+        });
+      } else {
+        toastService.error(response.errmessage || "Failed to fetch employees");
+      }
+    } catch (error: any) {
+      toastService.error(error || "Failed to fetch employees");
+      console.error("Error fetching employees:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Removed redundant fetchQuickSearch to unify with paginated fetchEmployees
+
+  const handleSearchClick = () => {
+    // Apply button triggers search with current filters + search text
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+  };
+
+  // Pagination
+  const handleTableChange = (page: number, pageSize?: number) => {
+    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+  };
+
+  const handleResetClick = () => {
+    setSearchText("");
+    setSelectedDept(null);
+    setSelectedDesig(null);
+    setSelectedBranch(null);
+    setSelectedStatus(null);
+    fetchEmployees(1, pagination.pageSize, null, null, null, null);
+  };
+
+  const openViewModal = (record: EmployeeRecord) => {
+    const identifier = record.empNo || record.employeeNo;
+    if (!identifier) {
+      toastService.error("Unable to load employee details.");
+      return;
+    }
+    navigate(`/employee/view/${identifier}`);
+  };
+
+  const handleAddEmployeeClick = () => {
+    navigate("/employee/add");
+  };
+
+  const handlePromoteEmployeeClick = () => {
+    navigate("/employee/promotion");
+  };
+
+
+
+  const statusColor = (status: number) => (status === 1 ? "success" : "error");
+
+  const getStatusText = (status: string): string => {
+    if (status === "DRAFT") return "Draft";
+    if (status === "INACTIVE") return "Inactive";
+    return "Active";
+  };
+
+  const formatPhone = (phone?: string) => {
+    if (!phone) return "-";
+    return phone;
+  };
+
+  const getFullName = (emp: Partial<EmployeeRecord>): string => {
+    // Backend returns empName as full name
+    return emp.empName || emp.employeeName || "";
+  };
+
+  // Transform backend API response to ViewEmployeeModal format
+  const transformEmployeeDataForView = (apiResponse: any) => {
+    if (!apiResponse) return null;
+
+    console.log('API Response for Transformation:', apiResponse);
+
+    // Helper to safely get nested properties, checking alternative names
+    const get = (obj: any, key: string, altKey?: string) => {
+      if (!obj) return undefined;
+      return obj[key] !== undefined ? obj[key] : (altKey ? obj[altKey] : undefined);
+    };
+
+    // Helper to extract list data regardless of naming (singular/plural)
+    const getList = (obj: any, key: string, altKey?: string) => {
+      const val = get(obj, key, altKey);
+      return Array.isArray(val) ? val : [];
+    };
+
+    // Helper to extract object data regardless of naming
+    const getObj = (obj: any, key: string, altKey?: string) => {
+      return get(obj, key, altKey) || {};
+    };
+
+    const contact = getObj(apiResponse, 'contactDetail', 'contactDetails');
+    const fitness = getObj(apiResponse, 'fitnessDetail', 'fitnessDetails');
+    const job = getObj(apiResponse, 'jobDetail', 'jobDetails');
+    const bank = getObj(apiResponse, 'bankDetail', 'bankDetails');
+    const benefit = getObj(apiResponse, 'benefitDetail', 'benefitDetails');
+
+    // Arrays - standard assumes plural in DTO, but we check singular just in case
+    const educationList = getList(apiResponse, 'educationDetails', 'educationDetail');
+    const experienceList = getList(apiResponse, 'experienceDetails', 'experienceDetail');
+    const familyList = getList(apiResponse, 'familyDetails', 'familyDetail');
+    const kycList = getList(apiResponse, 'kycDetails', 'kycDetail');
+    const addressList = contact.addressText ? [{
+      addressType: "Permanent",
+      address: contact.addressText || "",
+      townPostal: contact.pincode || "",
+      district: "",
+      state: contact.location || "",
+      nation: "",
+    }] : [];
+
+
+    const transformed = {
+      // Basic employee information
+      employee: {
+        employeeNo: apiResponse.empNo || "",
+        employeePhotoId: apiResponse.photo || "",
+        firstName: apiResponse.empName || "",
+        middleName: "", // Backend DTO doesn't have middle name
+        lastName: "",   // Backend DTO doesn't have separately
+        gender: apiResponse.gender || "",
+        dateOfBirth: apiResponse.dob || "",
+        emailId: contact.emailId || "",
+        mobileCountryCode: "",
+        mobile: contact.mobileNo || "",
+        altMobileCountryCode: "",
+        altMobile: contact.resMobileNo || "",
+        maritalStatus: apiResponse.maritalStatus || "",
+        nationality: apiResponse.nationality || "",
+        state: apiResponse.nativeState || "",
+        motherTongue: apiResponse.motherTongue || "",
+      },
+
+      // Fitness information
+      employeeFitness: {
+        bloodGroup: fitness.bloodGroup || "",
+        height: fitness.height || "",
+        weight: fitness.weight || "",
+        identificationMark1: fitness.idMark1 || "",
+        identificationMark2: fitness.idMark2 || "",
+        physicalChallenge: fitness.physicalChallenge ? "Yes" : "No",
+        handicapCategory: fitness.handicapCategory || "",
+      },
+
+      // Job information
+      employeeJob: {
+        dateOfJoining: job.dateOfJoining || "",
+        category: job.category || "",
+        division: job.division || "",
+        department: job.department || "",
+        designation: job.designation || "",
+      },
+
+      // Education details
+      employeeEducation: educationList.map((edu: any) => ({
+        qualification: edu.qualification || "",
+        score: edu.score || "",
+        department: edu.department || "",
+        institution: edu.institute || "",
+        universityBoard: edu.institute || "",
+        yearOfPass: edu.yearPass || "",
+      })),
+
+      // Experience details
+      employeeExperience: experienceList.map((exp: any) => ({
+        designation: exp.designation || "",
+        company: exp.company || "",
+        responsibility: exp.responsibility || "",
+        period: exp.period || "",
+        salary: exp.salary || "",
+        specialitySkill: exp.specialitySkill || "",
+      })),
+
+      // Benefits information
+      employeeBenefits: {
+        pf: benefit.isPf ? "Yes" : "No",
+        esi: benefit.isEsi ? "Yes" : "No",
+        voluntaryPfPercent: benefit.volPfPct || "",
+        travel: benefit.isTravel ? "Yes" : "No",
+        food: benefit.isFood ? "Yes" : "No",
+        residence: benefit.isResidence ? "Yes" : "No",
+      },
+
+      // Address information
+      employeeAddress: addressList,
+
+      // ID Proof / KYC details
+      employeeIdProof: kycList.map((kyc: any) => ({
+        kycType: kyc.kycType || "",
+        nameOnKYC: kyc.nameInKyc || "",
+        kycNo: kyc.kycNo || "",
+        expiryDate: kyc.expiryDate || "",
+      })),
+
+      // Bank account details
+      employeeBankAcc: bank.acNo ? [{
+        bankName: bank.bankName || "",
+        branchName: bank.branchName || "",
+        ifscCode: bank.ifscCode || "",
+        nameOnKYC: bank.nameInBank || "",
+        accountNo: bank.acNo || "",
+        status: bank.status || "",
+      }] : [],
+
+      // Family data
+      employeeFamilyData: familyList.map((family: any) => ({
+        relationName: family.relationName || "",
+        relationType: family.relationType || "",
+        dateOfBirth: family.dob || "",
+        mobileCountryCode: "",
+        mobile: family.mobileNo || "",
+        heirshipStatus: family.heirshipStatus ? "Yes" : "No",
+        heirshipPercent: family.heirshipPct || "",
+      })),
+    };
+
+    console.log('Transformed Data Result:', transformed);
+    return transformed;
+  };
+
+  const buildBasicViewData = (record: EmployeeRecord | null) => {
+    if (!record) return null;
+
+    return {
+      employee: {
+        employeeNo: record.empNo || record.employeeNo || "",
+        firstName: record.empName || record.employeeName || "",
+        middleName: "",
+        lastName: "",
+        gender: record.gender || "",
+        dateOfBirth: record.dob || "",
+        emailId: record.email || record.employeeMail || "",
+        mobile: record.mobileNo || record.employeePhone || "",
+        maritalStatus: "",
+        nationality: "",
+        state: record.department || record.employeeDepartment || "",
+        motherTongue: "",
+      },
+      employeeJob: {
+        department: record.department || record.employeeDepartment || "",
+        designation: record.designation || record.employeeDesignation || "",
+      },
+    };
+  };
+
+  const columns: ColumnsType<EmployeeRecord> = [
+    {
+      title: "EMP ID",
+      dataIndex: "empNo",
+      key: "empNo",
+      width: 100,
+    },
+    {
+      title: "NAME",
+      dataIndex: "empName",
+      key: "empName",
+    },
+    {
+      title: "EMAIL",
+      dataIndex: "email",
+      key: "email",
+    },
+    {
+      title: "PHONE",
+      dataIndex: "mobileNo",
+      key: "mobileNo",
+      render: (phone: string) => phone || '-',
+    },
+    {
+      title: "DEPARTMENT",
+      dataIndex: "department",
+      key: "department",
+      render: (dept: string) => dept || '-',
+    },
+    {
+      title: "DESIGNATION",
+      dataIndex: "designation",
+      key: "designation",
+      render: (desig: string) => desig || '-',
+    },
+    {
+      title: "BRANCH",
+      dataIndex: "branchName",
+      key: "branchName",
+      render: (branch: string) => branch || '-',
+    },
+    {
+      title: "STATUS",
+      dataIndex: "status",
+      key: "status",
+      render: (s: string) => {
+        if (s === "DRAFT") return <Tag color="warning">Draft</Tag>;
+        if (s === "INACTIVE") return <Tag color="default">Inactive</Tag>;
+        if (s === "RESIGNED" || s === "EXITED") return <Tag color="error">Resigned</Tag>;
+        if (s === "APPROVAL PENDING" || s === "PENDING") return <Tag color="processing">Approval Pending</Tag>;
+        if (s === "ACTIVE" || !s) return <Tag color="success">Active</Tag>;
+        return <Tag color="magenta">{s}</Tag>;
+      },
+    },
+    {
+      title: "Action",
+      key: "action",
+      width: 140,
+      render: (_, record) => (
+        <Space>
+          {hasPermission("EMPLOYEE:VIEW_ALL") && (
+            <Button
+              type="text"
+              icon={<EyeOutlined />}
+              onClick={() => openViewModal(record)}
+            />
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  const currentViewMode = isMobile ? "card" : viewMode;
+
+  return (
+    <div style={{ padding: isMobile ? 16 : 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col xs={24}>
+          {isMobile ? (
+            // Mobile Header Layout mirroring Operation
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                {hasPermission("EMPLOYEE:CREATE") && (
+                  <Space>
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      size="small"
+                      onClick={handleAddEmployeeClick}
+                    >
+                      Add Employee
+                    </Button>
+                    <Button
+                      type="default"
+                      icon={<RiseOutlined />}
+                      size="small"
+                      onClick={handlePromoteEmployeeClick}
+                    >
+                      Promote
+                    </Button>
+                    <Button
+                      type="default"
+                      icon={<FileExcelOutlined />}
+                      size="small"
+                      onClick={() => setIsImportModalOpen(true)}
+                    >
+                      Import Employees
+                    </Button>
+                  </Space>
+                )}
+              </Flex>
+              <div style={{ textAlign: "center" }}>
+                <Title level={3} style={{ margin: 0 }}>
+                  Employees
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4, justifyContent: "center" }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Employees" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            // Desktop Header Layout mirroring Operation
+            <Flex
+              justify="space-between"
+              align="center"
+              wrap="wrap"
+              gap="middle"
+            >
+              <Flex align="center" gap="large">
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Employees
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employees" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="middle" align="center" wrap="wrap">
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) =>
+                      setViewMode(checked ? "table" : "card")
+                    }
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+                {hasPermission("EMPLOYEE:CREATE") && (
+                  <Space>
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={handleAddEmployeeClick}
+                    >
+                      Add Employee
+                    </Button>
+                    <Button
+                      type="default"
+                      icon={<RiseOutlined />}
+                      onClick={handlePromoteEmployeeClick}
+                    >
+                      Promote Employee
+                    </Button>
+                    <Button
+                      type="default"
+                      icon={<FileExcelOutlined />}
+                      onClick={() => setIsImportModalOpen(true)}
+                    >
+                      Import Employees
+                    </Button>
+                  </Space>
+                )}
+              </Flex>
+            </Flex>
+          )}
+        </Col>
+      </Row>
+
+      {/* Search bar section */}
+      {hasPermission("EMPLOYEE:VIEW_ALL") && (
+        <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+            <div style={{ width: 220 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
+              <Select
+                placeholder="Select Branch"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedBranch}
+                onChange={(val) => {
+                  setSelectedBranch(val ?? null);
+                }}
+                options={branches.map(b => ({ label: b.name, value: b.id }))}
+              />
+            </div>
+
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
+              <Input
+                placeholder="Search employee name or ID... (minimum 3 characters)"
+                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                onPressEnter={handleSearchClick}
+                allowClear
+                style={{ width: "100%", height: "32px" }}
+              />
+            </div>
+
+            <div style={{ width: 220 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
+              <Select
+                placeholder="Select Department"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedDept}
+                onChange={(val) => {
+                  setSelectedDept(val ?? null);
+                }}
+                options={departments.map(d => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
+            <div style={{ width: 220 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
+              <Select
+                placeholder="Select Designation"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedDesig}
+                onChange={(val) => {
+                  setSelectedDesig(val ?? null);
+                }}
+                options={designations.map(d => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
+            <div style={{ width: 220 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Status</div>
+              <Select
+                placeholder="Select Status"
+                style={{ width: '100%' }}
+                allowClear
+                value={selectedStatus}
+                onChange={(val) => {
+                  setSelectedStatus(val ?? null);
+                }}
+                options={[
+                  { label: "Active", value: "ACTIVE" },
+                  { label: "Inactive", value: "INACTIVE" },
+                  { label: "Draft", value: "DRAFT" },
+                  { label: "Resigned", value: "RESIGNED" }
+                ]}
+              />
+            </div>
+
+            <div>
+              <Button 
+                type="primary" 
+                icon={<SearchOutlined />} 
+                onClick={handleSearchClick}
+                loading={loading}
+                style={{ height: '32px', width: isMobile ? '32px' : 'auto', padding: isMobile ? '0' : undefined }}
+              >
+                {!isMobile && "Apply"}
+              </Button>
+            </div>
+            
+            <div>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetClick}
+                title="Reset all filters"
+                style={{ height: '32px' }}
+              >
+                {!isMobile && "Reset"}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Content */}
+      {loading ? (
+        <div style={{ textAlign: "center", padding: 50 }}>
+          <Spin size="large" />
+        </div>
+      ) : currentViewMode === "table" ? (
+        <Table<EmployeeRecord>
+          rowKey={(r) => r.empNo || r.employeeNo || `row-${Math.random()}`}
+          columns={columns}
+          dataSource={employees}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showQuickJumper: false,
+            showTotal: (total, range) =>
+              `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: handleTableChange,
+            onShowSizeChange: handleTableChange,
+          }}
+          size="middle"
+          scroll={{ x: "max-content" }}
+        />
+      ) : (
+        <>
+          <Row gutter={[16, 16]}>
+            {employees.map((emp) => (
+              <Col xs={24} sm={12} md={8} lg={6} xl={6} key={emp.empNo || emp.employeeNo}>
+                <Card
+                  title={getFullName(emp)}
+                  size={isMobile ? "default" : "small"}
+                  extra={
+                    <Tag
+                      color={
+                        emp.status === "DRAFT"
+                          ? "warning"
+                          : emp.status === "INACTIVE"
+                            ? "default"
+                            : emp.status === "RESIGNED" || emp.status === "EXITED"
+                              ? "error"
+                              : emp.status === "APPROVAL PENDING" || emp.status === "PENDING"
+                                ? "processing"
+                                : "success"
+                      }
+                    >
+                      {emp.status === "DRAFT"
+                        ? "Draft"
+                        : emp.status === "INACTIVE"
+                          ? "Inactive"
+                          : emp.status === "RESIGNED" || emp.status === "EXITED"
+                            ? "Resigned"
+                            : emp.status === "APPROVAL PENDING" || emp.status === "PENDING"
+                              ? "Approval Pending"
+                              : "Active"}
+                    </Tag>
+                  }
+                  actions={[
+                    hasPermission("EMPLOYEE:VIEW_ALL") && (
+                      <EyeOutlined
+                        key="view"
+                        onClick={() => openViewModal(emp)}
+                      />
+                    ),
+                  ].filter(Boolean)}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "center",
+                      marginBottom: 8,
+                    }}
+                  >
+                    <img
+                      src="/images/user-profile.png"
+                      alt="Profile"
+                      style={{
+                        width: 64,
+                        height: 64,
+                        borderRadius: "50%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  </div>
+                  <div className="employee-card-line">
+                    {emp.empNo || emp.employeeNo || "-"}
+                  </div>
+                  <div className="employee-card-line">{emp.email || emp.employeeMail}</div>
+                  <div className="employee-card-line">
+                    {formatPhone(emp.mobileNo || emp.employeePhone)}
+                  </div>
+                  <div className="employee-card-line">
+                    {emp.department || emp.employeeDepartment}{" "}
+                    {(emp.designation || emp.employeeDesignation)
+                      ? `• ${emp.designation || emp.employeeDesignation}`
+                      : ""}
+                  </div>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+          <Flex justify="center" style={{ marginTop: "24px" }}>
+            <Pagination
+              current={pagination.current}
+              pageSize={pagination.pageSize}
+              total={pagination.total}
+              showSizeChanger={!isMobile}
+              showTotal={(total, range) =>
+                isMobile
+                  ? `${range[0]}-${range[1]} of ${total}`
+                  : `${range[0]}-${range[1]} of ${total} employees`
+              }
+              onChange={handleTableChange}
+              onShowSizeChange={handleTableChange}
+              size={isMobile ? "small" : "default"}
+            />
+          </Flex>
+        </>
+      )}
+
+      <Modal
+        open={isImportModalOpen}
+        onCancel={() => setIsImportModalOpen(false)}
+        footer={null}
+        width={1000}
+        destroyOnClose
+        style={{ top: 20 }}
+      >
+        <ExcelImportTab />
+      </Modal>
+
+    </div>
+  );
+};
+
+export default Employee;

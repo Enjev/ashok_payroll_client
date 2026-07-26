@@ -1,0 +1,282 @@
+/* Ant Design Sidebar Customization */
+.site-layout-background {
+    background: var(--bg-secondary) !important;
+    transition: var(--theme-transition);
+}
+
+.sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px;
+    padding-bottom: 18px;
+    background: var(--bg-primary);
+    transition: var(--theme-transition);
+}
+
+/* Header Logo Styling - Similar to Jeevan Tech */
+.header-logo {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #0ea5e9 0%, #f59e0b 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    position: relative;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity 0.35s ease-in-out, transform 0.35s ease-in-out;
+    white-space: nowrap;
+}
+
+.header-logo.fade-out {
+    opacity: 0;
+    transform: translateX(-20px);
+}
+
+.header-logo.fade-in {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.header-logo::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, #0ea5e9 0%, #f59e0b 100%);
+    border-radius: 1px;
+    opacity: 0.6;
+}
+
+.sidebar-title {
+    font-size: 18px;
+    font-weight: bold;
+    margin: 0;
+    color: var(--text-primary);
+    transition: var(--theme-transition);
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    overflow: hidden;
+    transition: all 0.3s ease-in-out;
+}
+
+.logo-container {
+    position: relative;
+    width: 100%;
+    height: 32px;
+    overflow: hidden;
+}
+
+/* Ant Design Sider transition override */
+.ant-layout-sider {
+    transition: all 0.35s ease-in-out !important;
+}
+
+.ant-layout-sider-collapsed .header-logo {
+    opacity: 0;
+    transform: translateX(-30px);
+}
+
+.trigger {
+    font-size: 18px;
+    line-height: 64px;
+    padding: 0 24px;
+    cursor: pointer;
+    transition: var(--theme-transition);
+    color: var(--text-primary) !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.trigger:hover {
+    color: var(--accent-primary) !important;
+    background: transparent !important;
+}
+
+/* Menu customization */
+.ant-menu-dark {
+    background: transparent;
+}
+
+.ant-menu-light {
+    background: transparent;
+}
+
+/* Hide scrollbar for SideNav menu but keep functionality */
+.ant-menu::-webkit-scrollbar {
+    width: 0px;
+    background: transparent;
+}
+.ant-menu {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+}
+
+.ant-menu-dark .ant-menu-item {
+    margin: 0;
+    padding: 0;
+}
+
+.ant-menu-dark .ant-menu-item a {
+    color: rgba(255, 255, 255, 0.85);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 40px;
+    padding: 0 24px;
+}
+
+.ant-menu-dark .ant-menu-item-selected a {
+    color: #1890ff;
+}
+
+.ant-menu-dark .ant-menu-item:hover a {
+    color: #1890ff;
+}
+
+/* Add spacing before first menu item (Dashboard) */
+.ant-menu-dark .ant-menu-item:first-child {
+    margin-top: 2px;
+}
+
+/* Mobile Navigation Container */
+.mobile-nav-container {
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-nav-container .mobile-sidebar-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.mobile-nav-container .header-logo-img {
+  height: 40px;
+  width: auto;
+  transition: transform 0.2s ease;
+}
+
+.mobile-nav-container .header-logo-link:hover .header-logo-img {
+  transform: scale(1.05);
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .ant-layout-sider {
+        position: relative !important;
+        z-index: auto !important;
+        height: auto !important;
+        border-right: none !important;
+    }
+    
+    .sidebar-header {
+        padding: 12px 16px;
+    }
+    
+    .ant-layout {
+        margin-left: 0 !important;
+    }
+    
+    .site-layout-header {
+        margin-left: 0 !important;
+    }
+}
+
+/* Header customization for mobile */
+.site-layout-header {
+    transition: margin-left 0.2s ease;
+}
+
+/* Responsive Design for Ant Design Components */
+@media (max-width: 768px) {
+    .ant-layout-sider-collapsed {
+        transform: translateX(-100%);
+    }
+}
+
+/* Mobile Navigation Drawer Styles */
+.mobile-nav-drawer .sidebar-header {
+    padding: 20px 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.mobile-nav-drawer .header-logo-img {
+    height: 35px;
+}
+
+.mobile-nav-drawer .ant-menu {
+    border-right: none !important;
+}
+
+.mobile-nav-drawer .ant-menu-item {
+    margin: 4px 8px !important;
+    border-radius: 6px;
+}
+
+.mobile-nav-drawer .ant-menu-item a {
+    padding: 12px 16px;
+    border-radius: 6px;
+}
+
+/* Ant Design Menu Item Overrides */
+.ant-menu-item-selected,
+.ant-menu-item-active {
+    background: rgba(24, 144, 255, 0.2) !important;
+}
+
+.ant-menu-item-selected a,
+.ant-menu-item-active a {
+    color: #1890ff !important;
+}
+
+/* Settings link styles */
+.side-nav-bottom-link {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.side-nav-link {
+  display: flex;
+  align-items: center;
+  padding: 10px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #1976d2;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+  font-size: 1.08rem;
+}
+
+.side-nav-link:hover,
+.side-nav-link.active {
+  background: #e3eafc;
+  color: #1565c0;
+}
+
+.side-nav-link-icon {
+  margin-right: 8px;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 900px) {
+  .side-nav-bottom-link {
+    position: static;
+    margin-top: 16px;
+    justify-content: flex-start;
+    padding-left: 12px;
+  }
+}

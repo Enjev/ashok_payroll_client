@@ -1,0 +1,246 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Notification Drawer — Enhanced UI
+═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Drawer root ─────────────────────────────────────────────────────────── */
+
+.notif-drawer .ant-drawer-content-wrapper {
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.12) !important;
+}
+
+.notif-drawer .ant-drawer-content {
+  border-radius: 0;
+  overflow: hidden;
+}
+
+/* ── Custom Header ───────────────────────────────────────────────────────── */
+
+.notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* Close button on the left */
+.notif-close-btn-left {
+  width: 24px !important;
+  height: 24px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border-radius: 4px !important;
+  color: #8c8c8c !important;
+}
+
+.notif-close-btn-left:hover {
+  background: #f5f5f5 !important;
+  color: #1a1a1a !important;
+}
+
+/* Header actions (right side) */
+.notif-mark-all-link {
+  color: #1890ff !important;
+  font-weight: 500 !important;
+}
+
+.notif-mark-all-link:hover {
+  color: #40a9ff !important;
+  text-decoration: underline !important;
+}
+
+/* ── Stats bar ───────────────────────────────────────────────────────────── */
+
+.notif-stats-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px;
+  background: #fafafa;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.notif-stat {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.notif-stat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.notif-stat-dot.unread {
+  background-color: #667eea;
+}
+
+.notif-stat-dot.read {
+  background-color: #d9d9d9;
+}
+
+.notif-stat-divider {
+  width: 1px;
+  height: 14px;
+  background: #e8e8e8;
+}
+
+/* ── Body scroll area ────────────────────────────────────────────────────── */
+
+.notif-body {
+  overflow-y: auto;
+  height: calc(100vh - 130px);
+}
+
+/* ── Notification list ───────────────────────────────────────────────────── */
+
+.notif-list {
+  padding: 8px 0;
+}
+
+/* ── Individual item ─────────────────────────────────────────────────────── */
+
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 20px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.notif-item:last-child {
+  border-bottom: none;
+}
+
+.notif-item--unread {
+  background: #ffffff;
+}
+
+.notif-item--unread:hover {
+  background: #f8f8ff;
+}
+
+.notif-item--read {
+  background: #fafafa;
+}
+
+.notif-item--read:hover {
+  background: #f5f5f5;
+}
+
+/* Left accent bar (only for unread) */
+.notif-item-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Icon bubble */
+.notif-item-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+  transition: background 0.2s, color 0.2s;
+}
+
+/* Text block */
+.notif-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.notif-item-title {
+  font-size: 13px !important;
+  color: #1a1a1a !important;
+  line-height: 1.45 !important;
+  display: block;
+}
+
+.notif-item-desc {
+  font-size: 12.5px !important;
+  color: #595959 !important;
+  line-height: 1.55 !important;
+  display: block;
+  word-break: break-word;
+}
+
+.notif-item-time {
+  font-size: 11.5px !important;
+  color: #bfbfbf !important;
+  margin-top: 4px;
+  display: block;
+}
+
+/* Small unread dot (top-right of title row) */
+.notif-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+/* ── Empty state icon bubble ─────────────────────────────────────────────── */
+
+.notif-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+/* ── Dismiss X button ────────────────────────────────────────────────────── */
+
+.notif-dismiss-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #bfbfbf;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.notif-dismiss-btn:hover {
+  background: #f0f0f0;
+  color: #595959;
+}
+
+.notif-item:hover .notif-dismiss-btn {
+  color: #8c8c8c;
+}

@@ -1,0 +1,687 @@
+import React, { useState, useEffect } from 'react';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic } from 'antd';
+import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
+import { useNavigate } from "react-router-dom";
+import toastService from '../../../utils/toastService';
+import dayjs from 'dayjs';
+import { superAdmin } from '../../../services/api.services';
+import './MachineAssignment.css';
+
+const { Title } = Typography;
+const { Option } = Select;
+
+interface MachineAssignmentData {
+  id: string;
+  division: string;
+  department: string;
+  empNo: string;
+  empName: string;
+  skill: string;
+  grade: string;
+  displayWorkCapacity: string;
+  displayJobDesc: string;
+  displayEfficiency: string;
+  punchInTime?: string;
+  shiftId?: number;
+  
+  // Assigned values
+  shiftName?: string;
+  assignedDepartment?: string;
+  machineNo?: string;
+  workCapacity?: string[];
+  jobDescription?: string[];
+
+  // Performance values
+  efficiencyText?: string;
+  workHours?: string;
+  performance?: string;
+}
+
+// State Data initialization
+const INITIAL_EMPLOYEES: MachineAssignmentData[] = [];
+
+
+const MachineAssignment: React.FC = () => {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("allotment");
+  const [unassignedEmployees, setUnassignedEmployees] = useState<MachineAssignmentData[]>(INITIAL_EMPLOYEES);
+  const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
+  const [completedAssignedEmployees, setCompletedAssignedEmployees] = useState<MachineAssignmentData[]>([]);
+  
+  const [searchText, setSearchText] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
+  const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [totalCompanyEmployees, setTotalCompanyEmployees] = useState<number>(0);
+
+  // Dropdown data states
+  const [branches, setBranches] = useState<any[]>([]);
+  const [deptList, setDeptList] = useState<any[]>([]);
+  const [divList, setDivList] = useState<any[]>([]);
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [machines, setMachines] = useState<any[]>([]);
+  const [workCapacities, setWorkCapacities] = useState<any[]>([]);
+  const [jobDescriptions, setJobDescriptions] = useState<any[]>([]);
+  const [performances, setPerformances] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetchFilterData();
+  }, []);
+
+  useEffect(() => {
+    fetchInitialData();
+  }, [selectedDate]);
+
+  const fetchFilterData = async () => {
+    try {
+      const wC = await superAdmin.getAllActiveWorkCapacities();
+      setWorkCapacities(wC?.data || wC || []);
+    } catch (e) {
+      console.error("Error fetching work capacities", e);
+    }
+    try {
+      const jD = await superAdmin.getAllActiveJobDetails();
+      setJobDescriptions(jD?.data || jD || []);
+    } catch (e) {
+      console.error("Error fetching job details", e);
+    }
+    try {
+      const branchesResp = await superAdmin.getActiveBranches();
+      const rawB = branchesResp?.data && Array.isArray(branchesResp.data) ? branchesResp.data : Array.isArray(branchesResp) ? branchesResp : [];
+      setBranches(rawB.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+    } catch (e) {
+      console.error("Error fetching branches", e);
+    }
+    try {
+      const deptResp = await superAdmin.getCommonLookups("DEPT");
+      const rawD = deptResp?.data && Array.isArray(deptResp.data) ? deptResp.data : [];
+      setDeptList(rawD.map((item: any) => ({ id: item.lookupId ?? item.id, name: item.lookupValue ?? item.name })).filter((item: any) => item.id != null && item.name != null));
+    } catch (e) {
+      console.error("Error fetching departments", e);
+    }
+    try {
+      const divResp = await superAdmin.getCommonLookups("DIV");
+      const rawDiv = divResp?.data && Array.isArray(divResp.data) ? divResp.data : [];
+      setDivList(rawDiv.map((item: any) => ({ id: item.lookupId ?? item.id, name: item.lookupValue ?? item.name })).filter((item: any) => item.id != null && item.name != null));
+    } catch (e) {
+      console.error("Error fetching divisions", e);
+    }
+  };
+
+  const getFilteredData = (data: MachineAssignmentData[]) => {
+    let filtered = [...data];
+    
+    if (selectedDept) {
+      const deptName = deptList.find(d => d.id === selectedDept)?.name;
+      if (deptName) {
+        filtered = filtered.filter(item => item.department === deptName);
+      }
+    }
+    
+    if (selectedDiv) {
+      const divName = divList.find(d => d.id === selectedDiv)?.name;
+      if (divName) {
+        filtered = filtered.filter(item => item.division === divName);
+      }
+    }
+
+    if (searchText) {
+      const lower = searchText.toLowerCase();
+      filtered = filtered.filter(item => 
+        (item.empNo && item.empNo.toLowerCase().includes(lower)) || 
+        (item.empName && item.empName.toLowerCase().includes(lower))
+      );
+    }
+    
+    return filtered;
+  };
+
+  const filteredUnassigned = getFilteredData(unassignedEmployees);
+  const pendingPerformance = getFilteredData(pendingAssignedEmployees);
+  const completedPerformance = getFilteredData(completedAssignedEmployees);
+
+  const fetchInitialData = async () => {
+    try {
+      const machRes = await superAdmin.getAllActiveMachines();
+      setMachines(machRes.data || []);
+      
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      
+      const unassignedRes = await superAdmin.getUnassignedEmployeesForMachine(dateStr);
+      setUnassignedEmployees(unassignedRes || []);
+
+      const pendingRes = await superAdmin.getPendingPerformanceForMachine(dateStr);
+      setPendingAssignedEmployees(pendingRes || []);
+
+      const completedRes = await superAdmin.getCompletedAssignmentsForMachine(dateStr);
+      setCompletedAssignedEmployees(completedRes || []);
+      
+      // Fetch total employees in the company
+      const allEmpResp = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } });
+      const total = typeof allEmpResp?.totalElements === 'number' 
+        ? allEmpResp.totalElements 
+        : (allEmpResp?.data?.totalElements || (Array.isArray(allEmpResp) ? allEmpResp.length : (Array.isArray(allEmpResp?.data) ? allEmpResp.data.length : 0)));
+      setTotalCompanyEmployees(total);
+
+    } catch (error) {
+      toastService.error("Failed to load initial data");
+    }
+  };
+
+
+  // Modal States
+  const [isPerformanceModalOpen, setIsPerformanceModalOpen] = useState(false);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [selectedEmp, setSelectedEmp] = useState<MachineAssignmentData | null>(null);
+  
+  const [performanceForm] = Form.useForm();
+  const [assignForm] = Form.useForm();
+
+
+  const handlePerformanceClick = (record: MachineAssignmentData) => {
+    setSelectedEmp(record);
+    performanceForm.resetFields();
+    if (record.efficiencyText || record.workHours || record.performance) {
+      performanceForm.setFieldsValue({
+        efficiencyText: record.efficiencyText,
+        workHours: record.workHours,
+        performance: record.performance
+      });
+    }
+    setIsPerformanceModalOpen(true);
+  };
+
+  const handleAssignClick = (record: MachineAssignmentData) => {
+    setSelectedEmp(record);
+    assignForm.resetFields();
+    setIsAssignModalOpen(true);
+  };
+
+  const handleSaveAssign = async () => {
+    try {
+      const values = await assignForm.validateFields();
+      if (selectedEmp) {
+        await superAdmin.assignMachine({
+          empNo: selectedEmp.empNo,
+          machineId: values.machineId,
+          shiftId: selectedEmp.shiftId,
+          workCapacityId: values.workCapacityId,
+          jobDetailId: values.jobDetailId
+        });
+        toastService.success("Machine assigned successfully");
+        setIsAssignModalOpen(false);
+        fetchInitialData();
+      }
+    } catch (e: any) {
+      if (typeof e === 'string') toastService.error(e);
+    }
+  };
+
+  const handleSavePerformance = async () => {
+    try {
+      const values = await performanceForm.validateFields();
+      if (selectedEmp) {
+        await superAdmin.updateMachinePerformance(selectedEmp.id, {
+          efficiencyText: values.efficiencyText,
+          workHours: values.workHours,
+          performance: values.performance
+        });
+        toastService.success("Performance recorded successfully");
+        setIsPerformanceModalOpen(false);
+        fetchInitialData();
+      }
+    } catch (e) {
+      // validation error
+    }
+  };
+
+  const handleDeleteAssignment = (record: MachineAssignmentData) => {
+    Modal.confirm({
+      title: 'Are you sure you want to delete this assignment?',
+      content: 'This will remove the machine assignment and any logged performance.',
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          await superAdmin.deleteMachineAssignment(record.id);
+          toastService.success("Assignment deleted successfully");
+          fetchInitialData();
+        } catch (e: any) {
+          if (typeof e === 'string') toastService.error(e);
+          else toastService.error("Failed to delete assignment");
+        }
+      }
+    });
+  };
+
+  const handleDeletePerformance = (record: MachineAssignmentData) => {
+    Modal.confirm({
+      title: 'Are you sure you want to delete this performance log?',
+      content: 'This will remove the performance metrics, but keep the machine assigned.',
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          await superAdmin.updateMachinePerformance(record.id, {
+            efficiencyText: null,
+            workHours: null,
+            performance: null
+          });
+          toastService.success("Performance log deleted successfully");
+          fetchInitialData();
+        } catch (e: any) {
+          if (typeof e === 'string') toastService.error(e);
+          else toastService.error("Failed to delete performance log");
+        }
+      }
+    });
+  };
+
+  const allotmentColumns = [
+    { title: 'Division', dataIndex: 'division', key: 'division' },
+    { title: 'Department', dataIndex: 'department', key: 'department' },
+    { title: 'Employee ID', dataIndex: 'empNo', key: 'empNo' },
+    { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
+    { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
+    {
+      title: 'Punch-In Time',
+      dataIndex: 'punchInTime',
+      key: 'punchInTime',
+      render: (val: string) => val ? <Tag color="green">{val}</Tag> : <Tag color="orange">Not Punched</Tag>
+    },
+    {
+      title: 'Action',
+      key: 'action',
+      render: (_: any, record: MachineAssignmentData) => (
+        <Button 
+          type="text" 
+          icon={<EditOutlined style={{ color: '#1890ff' }} />}
+          onClick={() => handleAssignClick(record)}
+        />
+      ),
+    },
+  ];
+
+  const performanceColumns = [
+    { title: 'Division', dataIndex: 'division', key: 'division' },
+    { title: 'Department', dataIndex: 'department', key: 'department' },
+    { title: 'Employee ID', dataIndex: 'empNo', key: 'empNo' },
+    { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
+    { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
+    { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
+    { 
+        title: 'Status', 
+        key: 'isLogged',
+        render: (_: any, record: MachineAssignmentData) => (
+          <Tag color="warning">Pending</Tag>
+        )
+    },
+    {
+      title: 'Action',
+      key: 'action',
+      render: (_: any, record: MachineAssignmentData) => (
+        <Space size="small">
+          <Button 
+            type="text" 
+            icon={<FormOutlined style={{ color: '#1890ff', fontSize: '18px' }} />}
+            onClick={() => handlePerformanceClick(record)}
+          />
+          <Button 
+            type="text" 
+            danger
+            icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
+            onClick={() => handleDeleteAssignment(record)}
+          />
+        </Space>
+      ),
+    },
+  ];
+
+  const completedColumns = [
+    { title: 'Division', dataIndex: 'division', key: 'division' },
+    { title: 'Department', dataIndex: 'department', key: 'department' },
+    { title: 'Employee ID', dataIndex: 'empNo', key: 'empNo' },
+    { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
+    { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
+    { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
+    { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
+    { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
+    { 
+        title: 'Performance', 
+        key: 'performance',
+        render: (_: any, record: MachineAssignmentData) => (
+          <Tag color="success">
+            {record.performance}
+          </Tag>
+        )
+    },
+    {
+      title: 'Action',
+      key: 'action',
+      render: (_: any, record: MachineAssignmentData) => (
+        <Space size="small">
+          <Button 
+            type="text" 
+            danger
+            icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
+            onClick={() => handleDeletePerformance(record)}
+          />
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div className="machine-assignment-container">
+      <Row className="header-row">
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <div>
+                <Title level={2} className="header-title">
+                  <ArrowLeftOutlined 
+                    className="back-icon" 
+                    onClick={() => navigate(-1)} 
+                  />
+                  Work Management
+                </Title>
+                <Breadcrumb
+                  className="breadcrumb-nav"
+                  items={[
+                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                    { title: "Work Management" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
+
+      {/* Metrics Section */}
+      <Row gutter={[16, 16]} className="metrics-section">
+        <Col xs={24} sm={12} md={4}>
+          <Card bordered={false} className="metric-card-total">
+            <Statistic 
+              title={<span className="metric-title-total">Total Employees</span>} 
+              value={totalCompanyEmployees} 
+              prefix={<UserOutlined />} 
+              valueStyle={{ color: '#1d39c4', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={5}>
+          <Card bordered={false} className="metric-card-total" style={{ background: 'linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%)' }}>
+            <Statistic 
+              title={<span className="metric-title-total">Punched In</span>} 
+              value={filteredUnassigned.length + pendingPerformance.length + completedPerformance.length} 
+              prefix={<CheckOutlined />} 
+              valueStyle={{ color: '#0958d9', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={5}>
+          <Card bordered={false} className="metric-card-unassigned">
+            <Statistic 
+              title={<span className="metric-title-unassigned">Unassigned</span>} 
+              value={filteredUnassigned.length} 
+              prefix={<ExclamationCircleOutlined />} 
+              valueStyle={{ color: '#d4380d', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={5}>
+          <Card bordered={false} className="metric-card-assigned">
+            <Statistic 
+              title={<span className="metric-title-assigned">Pending Performance</span>} 
+              value={pendingPerformance.length} 
+              prefix={<ExclamationCircleOutlined style={{ color: '#faad14' }} />} 
+              valueStyle={{ color: '#d48806', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={5}>
+          <Card bordered={false} className="metric-card-assigned" style={{ background: 'linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%)' }}>
+            <Statistic 
+              title={<span className="metric-title-assigned">Shift Completed</span>} 
+              value={completedPerformance.length} 
+              prefix={<CheckCircleOutlined />} 
+              valueStyle={{ color: '#389e0d', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Search bar section */}
+      <Card variant="borderless" className="filter-card">
+        <div className="filter-container">
+          
+          <div className="filter-item-200">
+            <div className="filter-label">Date</div>
+            <DatePicker 
+              style={{ width: '100%' }} 
+              value={selectedDate}
+              onChange={(date) => {
+                if (date) setSelectedDate(date);
+              }}
+              allowClear={false}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Branch</div>
+            <Select
+              placeholder="Select Branch"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedBranch}
+              onChange={(val) => setSelectedBranch(val ?? null)}
+              options={branches.map(b => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Department</div>
+            <Select
+              placeholder="Select Department"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDept}
+              onChange={(val) => setSelectedDept(val ?? null)}
+              options={deptList.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="Select Division"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDiv}
+              onChange={(val) => setSelectedDiv(val ?? null)}
+              options={divList.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-flex">
+            <div className="filter-label">Search</div>
+            <Input
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              allowClear
+              className="w-100 h-32"
+            />
+          </div>
+
+          <div className="filter-item-160">
+            <div className="filter-label">Status</div>
+            <Select
+              placeholder="Select Status"
+              className="w-100"
+              allowClear
+              value={selectedStatus}
+              onChange={(val) => setSelectedStatus(val ?? null)}
+              options={[
+                { label: "Active", value: "ACTIVE" },
+                { label: "Inactive", value: "INACTIVE" }
+              ]}
+            />
+          </div>
+
+          <div className="filter-actions">
+            <Button 
+              type="primary" 
+              icon={<SearchOutlined />} 
+              className="h-32"
+              onClick={fetchInitialData}
+            >
+              Apply
+            </Button>
+            <Button 
+              icon={<ReloadOutlined />} 
+              className="h-32"
+              onClick={() => {
+                setSearchText("");
+                setSelectedBranch(null);
+                setSelectedDept(null);
+                setSelectedDiv(null);
+                setSelectedStatus(null);
+              }}
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card variant="borderless" className="tabs-card">
+        <Tabs 
+          activeKey={activeTab} 
+          onChange={setActiveTab}
+          items={[
+            {
+              key: 'allotment',
+              label: `Machine Assign (Shift Starting)`,
+              children: (
+                <Table
+                  rowKey="empNo"
+                  columns={allotmentColumns}
+                  dataSource={filteredUnassigned}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: 'max-content' }}
+                />
+              )
+            },
+            {
+              key: 'performance',
+              label: `Work Performance (Shift Ending)`,
+              children: (
+                <Table
+                  rowKey="empNo"
+                  columns={performanceColumns}
+                  dataSource={pendingPerformance}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: 'max-content' }}
+                />
+              )
+            },
+            {
+              key: 'completed',
+              label: `Shift Complete`,
+              children: (
+                <Table
+                  rowKey="empNo"
+                  columns={completedColumns}
+                  dataSource={completedPerformance}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: 'max-content' }}
+                />
+              )
+            }
+          ]}
+        />
+      </Card>
+
+
+      {/* Performance Modal */}
+      <Modal
+        title={`Log Performance for ${selectedEmp?.empName}`}
+        open={isPerformanceModalOpen}
+        onCancel={() => setIsPerformanceModalOpen(false)}
+        onOk={handleSavePerformance}
+        destroyOnClose
+      >
+        <div style={{ marginBottom: 16 }}>
+          <p><strong>Machine:</strong> {selectedEmp?.machineNo || '-'}</p>
+          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
+          <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
+          <p><strong>Job Detail:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
+        </div>
+        <Form form={performanceForm} layout="vertical">
+            <Form.Item name="efficiencyText" label="Efficiency (Text)" rules={[{ required: true }]}>
+                <Input placeholder="Enter Efficiency" />
+            </Form.Item>
+            <Form.Item name="workHours" label="Work Hours" rules={[{ required: true }]}>
+                <Input placeholder="Enter Work Hours" />
+            </Form.Item>
+            <Form.Item name="performance" label="Performance Metrics" rules={[{ required: true }]}>
+                <Select placeholder="Select Performance">
+                    <Option value="Bad">Bad</Option>
+                    <Option value="Good">Good</Option>
+                    <Option value="Better">Better</Option>
+                </Select>
+            </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Assign Modal */}
+      <Modal
+        title={`Assign Machine for ${selectedEmp?.empName}`}
+        open={isAssignModalOpen}
+        onCancel={() => setIsAssignModalOpen(false)}
+        onOk={handleSaveAssign}
+        destroyOnClose
+      >
+        <div style={{ marginBottom: 16 }}>
+          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
+        </div>
+        <Form form={assignForm} layout="vertical">
+            <Form.Item name="machineId" label="Machine" rules={[{ required: true }]}>
+                <Select placeholder="Select Machine" showSearch optionFilterProp="label">
+                    {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
+                </Select>
+            </Form.Item>
+            <Form.Item name="workCapacityId" label="Work Capacity" rules={[{ required: true }]}>
+                <Select placeholder="Select Work Capacity" showSearch optionFilterProp="label">
+                    {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
+                </Select>
+            </Form.Item>
+            <Form.Item name="jobDetailId" label="Job Detail" rules={[{ required: true }]}>
+                <Select placeholder="Select Job Detail" showSearch optionFilterProp="label">
+                    {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
+                </Select>
+            </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+};
+
+export default MachineAssignment;

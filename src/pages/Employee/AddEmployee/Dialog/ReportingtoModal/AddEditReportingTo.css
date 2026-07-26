@@ -1,0 +1,260 @@
+/* AddEditReportingTo.css - Reusable Reporting Managers Picker Modal */
+
+/* ============================================================
+   Reporting Managers Picker Modal (2 pane layout)
+   ============================================================ */
+
+.manager-picker-modal .ant-modal-body {
+  padding: 16px 20px 18px 20px !important;
+}
+
+.manager-picker-modal .ant-modal-close-x {
+  right: 12px;
+  top: 12px;
+}
+
+/* Main row container */
+.manager-picker-modal .ant-row {
+  margin: 0 !important;
+}
+
+/* Equal-width columns (50% / 50%) */
+.manager-picker-col {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  min-height: 360px;
+}
+
+/* Left column with divider */
+.manager-picker-left {
+  position: relative;
+  padding-right: 16px;
+}
+
+.manager-picker-left::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 8px;
+  width: 1px;
+  background: #e0e0e0;
+}
+
+/* Right column */
+.manager-picker-right {
+  padding-left: 16px;
+}
+
+/* Section title */
+.manager-picker-col-title {
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+/* Scrollable container - minimal styling */
+.manager-picker-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+}
+
+/* Pagination styling */
+.manager-picker-pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #f0f0f0;
+}
+
+/* ====== List Items & Layout ====== */
+
+/* Empty state */
+.manager-picker-empty {
+  padding: 32px 12px;
+  text-align: center;
+}
+
+/* Available employees list */
+.manager-picker-modal .employee-list-item {
+  padding: 0 !important;
+  border-bottom: none !important;
+  margin-bottom: 8px;
+}
+
+.manager-picker-modal .employee-list-item:last-child {
+  margin-bottom: 0;
+}
+
+/* Employee row layout */
+.employee-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+/* Employee info column */
+.employee-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.employee-id {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #0f172a;
+}
+
+.employee-name {
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Action button for employees */
+.employee-action-btn {
+  padding: 0 !important;
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0;
+}
+
+/* ====== Selected Managers List ====== */
+
+.manager-picker-modal .selected-list-item {
+  padding: 0 !important;
+  border-bottom: none !important;
+  margin-bottom: 8px;
+  background: #fafafa;
+  padding: 8px 10px !important;
+  border-radius: 4px;
+}
+
+.manager-picker-modal .selected-list-item:last-child {
+  margin-bottom: 0;
+}
+
+/* Selected row layout */
+.selected-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+/* Selected info column */
+.selected-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.selected-id {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #0f172a;
+}
+
+.selected-name {
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Action button for selected */
+.selected-action-btn {
+  padding: 0 !important;
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0;
+}
+
+/* ====== List override ====== */
+
+.manager-picker-modal .ant-list {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.manager-picker-modal .ant-list-item {
+  border: none !important;
+}
+
+/* ====== Responsive ====== */
+
+@media (max-width: 768px) {
+  .manager-picker-col {
+    min-height: 280px;
+  }
+
+  .manager-picker-scroll {
+    max-height: 250px;
+  }
+
+  .manager-picker-left {
+    padding-right: 12px;
+  }
+
+  .manager-picker-left::after {
+    right: 6px;
+  }
+
+  .manager-picker-right {
+    padding-left: 12px;
+  }
+
+  .employee-row,
+  .selected-row {
+    gap: 4px;
+  }
+
+  .employee-id,
+  .selected-id {
+    font-size: 12px;
+  }
+
+  .employee-name,
+  .selected-name {
+    font-size: 11px;
+  }
+}

@@ -1,0 +1,19 @@
+.work-capacity-container {
+  padding: 24px;
+}
+
+.work-capacity-container .page-header {
+  margin-bottom: 24px;
+}
+
+.work-capacity-container .table-toolbar {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.custom-table .ant-table-thead > tr > th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+}

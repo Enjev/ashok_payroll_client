@@ -1,0 +1,110 @@
+.machine-assignment-container {
+    padding: 24px;
+}
+  
+.header-row {
+    margin-bottom: 24px;
+}
+  
+.header-title {
+    margin: 0 !important;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+  
+.back-icon {
+    font-size: 20px;
+    cursor: pointer;
+    color: #000;
+}
+  
+.breadcrumb-nav {
+    margin-top: 4px;
+}
+
+.tabs-card {
+    margin-top: 16px;
+}
+
+.metrics-section {
+  margin-bottom: 24px;
+}
+
+.metric-card-total {
+  background: linear-gradient(135deg, #f0f5ff 0%, #d6e4ff 100%);
+  border-radius: 12px;
+}
+
+.metric-title-total {
+  color: #2f54eb;
+  font-weight: 500;
+}
+
+.metric-card-assigned {
+  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  border-radius: 12px;
+}
+
+.metric-title-assigned {
+  color: #52c41a;
+  font-weight: 500;
+}
+
+.metric-card-unassigned {
+  background: linear-gradient(135deg, #fff2e8 0%, #ffd8bf 100%);
+  border-radius: 12px;
+}
+
+.metric-title-unassigned {
+  color: #fa541c;
+  font-weight: 500;
+}
+
+.filter-card {
+  margin-bottom: 24px;
+}
+
+.filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+.filter-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filter-item-200 {
+  width: 200px;
+}
+
+.filter-item-160 {
+  width: 160px;
+}
+
+.filter-item-flex {
+  flex: 1;
+  min-width: 200px;
+}
+
+.filter-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}
+
+.w-100 {
+  width: 100%;
+}
+
+.h-32 {
+  height: 32px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+}

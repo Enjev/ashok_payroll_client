@@ -1,0 +1,141 @@
+import axios from "axios";
+import toastService from "../utils/toastService";
+
+// Base URL - Uses environment variable for deployment flexibility
+// Local development: http://localhost:8080/api/v1/
+// Staging: https://stagingpayrollapi.techverseindia.com/api/v1/
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8080/api/v1/";
+
+// ===== Employee Search Debouncing Utility =====
+let employeeSearchTimeout: NodeJS.Timeout | null = null;
+let employeeSearchAbortController: AbortController | null = null;
+
+/**
+ * Debounced employee search with 3-char minimum validation
+ * Cancels previous requests if new query comes in
+ *
+ * IMPORTANT: Module-level variables persist across components:
+ * - Timeout reference maintained between renders
+ * - Multiple rapid calls properly cancel pending searches
+ * - 3-character minimum enforced BEFORE any API call
+ *
+ * @param query - Search query (min 3 characters)
+ * @param deptId - Department ID filter
+ * @param desigId - Designation ID filter
+ * @param branchId - Branch ID filter
+ * @param limit - Result limit (max 50)
+ * @param onSearch - Callback to execute search
+ * @param debounceMs - Debounce delay in milliseconds (default 500ms)
+ * @returns Promise that rejects with validation error if < 3 chars
+ */
+const debounceEmployeeSearch = (
+  query: string,
+  deptId: number | null | undefined,
+  desigId: number | null | undefined,
+  branchId: number | null | undefined,
+  limit: number,
+  onSearch: () => Promise<any>,
+  debounceMs: number = 500
+): Promise<any> => {
+  return new Promise((resolve, reject) => {
+    const trimmedQuery = (query || "").trim();
+
+    // Validation: Minimum 3 characters - REJECT immediately if not met
+    if (trimmedQuery.length < 3) {
+      // Clear any pending timeout on validation failure
+      if (employeeSearchTimeout) {
+        clearTimeout(employeeSearchTimeout);
+        employeeSearchTimeout = null;
+      }
+      reject({
+        validation: true,
+        message: 'Please enter at least 3 characters to search',
+      });
+      return;
+    }
+
+    // Cancel previous request if pending
+    if (employeeSearchAbortController) {
+      employeeSearchAbortController.abort();
+      employeeSearchAbortController = null;
+    }
+
+    // Clear existing timeout - prevents multiple searches from stacking
+    if (employeeSearchTimeout) {
+      clearTimeout(employeeSearchTimeout);
+    }
+
+    // Set new timeout for debounced search
+    employeeSearchTimeout = setTimeout(async () => {
+      try {
+        // Create new abort controller for this request
+        employeeSearchAbortController = new AbortController();
+        const result = await onSearch();
+        employeeSearchTimeout = null; // Clear after success
+        resolve(result);
+      } catch (error: any) {
+        employeeSearchTimeout = null; // Clear after error
+        // Only reject if not aborted
+        if (error.name !== 'AbortError') {
+          reject(error);
+        }
+      }
+    }, debounceMs);
+  });
+};
+
+// Create an Axios instance
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 30000,
+  headers: {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  },
+});
+
+// Attach Authorization Header if Token Exists
+// Industry standard: Add Bearer prefix to token
+api.interceptors.request.use(
+  (config: any) => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      // Add Bearer prefix following JWT industry standard
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // Handle FormData: Don't set Content-Type, let browser set it with boundary
+    if (config.data instanceof FormData) {
+      // Remove Content-Type header to let browser set it automatically with boundary
+      delete config.headers["Content-Type"];
+    }
+
+    return config;
+  },
+  (error: any) => Promise.reject(error)
+);
+
+// Response interceptor to handle 401 Unauthorized
+api.interceptors.response.use(
+  (response: any) => {
+    return response;
+  },
+  (error: any) => {
+    if (error.response && error.response.status === 401) {
+      // Skip global 401 handler for login requests to prevent page reload
+      if (error.config?.url?.includes("/auth/login")) {
+        return Promise.reject(error);
+      }
+
+      // Handle 401 without React hooks
+      localStorage.removeItem("token"); // Clear token
+      localStorage.removeItem("user"); // Clear user data
+
+      toastService.warning("Token Expired Logging you out.");
+      window.location.href = "/login"; // Redirect using plain JS
+    }
+    return Promise.reject(error);
+  }
+);
+
+export { api, API_BASE_URL, debounceEmployeeSearch };

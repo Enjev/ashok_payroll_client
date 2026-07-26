@@ -1,0 +1,102 @@
+:root {
+    --nf-primary: #004960;
+    --nf-accent: #00b7c7;
+    --nf-bg: #f4fbfc;
+    --nf-text: #1a1d23;
+    --nf-muted: #5c6572;
+    --nf-blue: #0a74ff;
+    --nf-blue-dark: #075cd1;
+}
+
+.not-found-page {
+    position: relative;
+    min-height: 100vh;
+    padding: 60px 44px 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at top, #e8f6ff 0%, #f9fbff 100%);
+    overflow: hidden;
+}
+
+.not-found-layout {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 56px;
+    align-items: center;
+    transform: translateY(-40px);
+}
+
+.not-found-illustration {
+    width: 100%;
+    height: auto;
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.not-found-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    text-align: left;
+}
+
+.not-found-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    font-size: 12px;
+    color: #111;
+    font-weight: 600;
+    margin: 0;
+}
+
+.not-found-heading {
+    font-size: clamp(32px, 4vw, 44px);
+    font-weight: 700;
+    color: #000;
+    margin: 0;
+}
+
+.not-found-text {
+    margin: 0;
+    color: var(--nf-muted);
+    line-height: 1.6;
+    font-size: 16px;
+}
+
+.not-found-actions {
+    margin-top: 12px;
+}
+
+.not-found-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 28px;
+    border-radius: 999px;
+    background: var(--nf-blue);
+    color: #fff;
+    font-weight: 600;
+    font-size: 16px;
+    text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 10px 30px rgba(10, 116, 255, 0.3);
+}
+
+.not-found-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 34px rgba(7, 92, 209, 0.4);
+    background: var(--nf-blue-dark);
+}
+
+@media (max-width: 768px) {
+    .not-found-copy {
+        text-align: center;
+        align-items: center;
+    }
+}

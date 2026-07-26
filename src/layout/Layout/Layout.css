@@ -1,0 +1,230 @@
+/* Layout Component Styles */
+
+/* Root layout */
+.layout-root {
+  min-height: 100vh;
+}
+
+/* Mobile Drawer Custom Header */
+.mobile-drawer-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mobile-drawer-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.mobile-drawer-close-btn {
+  background: #f3f4f6 !important;
+  border: 1px solid #d1d5db !important;
+  font-size: 16px !important;
+  cursor: pointer !important;
+  padding: 6px 10px !important;
+  border-radius: 6px !important;
+  color: #374151 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  font-weight: bold !important;
+}
+
+.mobile-drawer-close-btn:hover {
+  background: #e5e7eb !important;
+  border-color: #9ca3af !important;
+  color: #1f2937 !important;
+}
+
+/* Main layout positioning */
+.main-layout-transition {
+  background: #f8fafc;
+  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.35s ease-in-out !important;
+}
+
+.main-layout-collapsed {
+  margin-left: 80px;
+}
+
+.main-layout-expanded {
+  margin-left: 250px;
+}
+
+.main-layout-mobile {
+  margin-left: 0;
+}
+
+/* Main content area */
+.main-content-area {
+  flex: 1;
+  background: #ffffff;
+  transition: all 0.3s ease;
+  overflow-y: auto;
+  margin-top: 64px;
+  height: calc(100vh - 64px);
+}
+
+/* Ensure proper scrolling behavior */
+html, body {
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+#root {
+  height: 100vh;
+}
+
+/* Fixed sidebar styles */
+.ant-layout-sider-zero-width-trigger {
+  top: 64px; /* Position below header */
+}
+
+/* Mobile Navigation Drawer */
+.mobile-nav-drawer {
+  z-index: 1050 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-content {
+  z-index: 1051 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 16px 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  position: relative !important;
+  z-index: 1052 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-header-title {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+}
+
+.mobile-nav-drawer .ant-drawer-title {
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #1f2937 !important;
+  margin: 0 !important;
+  flex: 1 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-close {
+  color: #6b7280 !important;
+  font-size: 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 6px !important;
+  transition: all 0.2s ease !important;
+  position: relative !important;
+  z-index: 1053 !important;
+  background: transparent !important;
+  border: none !important;
+  cursor: pointer !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.mobile-nav-drawer .ant-drawer-close:hover {
+  color: #374151 !important;
+  background-color: #f3f4f6 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-close .anticon {
+  font-size: 16px !important;
+  color: inherit !important;
+}
+
+/* Force close button visibility */
+.mobile-nav-drawer .ant-drawer-close::before {
+  content: '✕' !important;
+  font-size: 16px !important;
+  color: #6b7280 !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  z-index: 1054 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-body {
+  padding: 0 !important;
+}
+
+.mobile-nav-drawer .ant-drawer-header {
+  display: none !important;
+}
+
+/* Mobile Drawer Overlay */
+.ant-drawer-mask {
+  z-index: 1002 !important;
+}
+
+.ant-drawer-content-wrapper {
+  z-index: 1003 !important;
+}
+
+/* Responsive header adjustments */
+@media (max-width: 768px) {
+  .site-layout-header {
+    height: 56px; /* Smaller header on mobile */
+    left: 0 !important; /* Override fixed positioning */
+  }
+  
+  .ant-layout-content {
+    margin-top: 56px !important;
+    min-height: calc(100vh - 56px) !important;
+  }
+
+  /* Hide desktop sidebar on mobile */
+  .ant-layout-sider {
+    display: none !important;
+  }
+}
+
+/* Custom scrollbar for main content */
+.ant-layout-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.ant-layout-content::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.ant-layout-content::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+.ant-layout-content::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* Override Drawer body padding and hide default header via CSS instead of inline styles prop */
+.mobile-nav-drawer .ant-drawer-body {
+  padding: 0;
+}
+
+.mobile-nav-drawer .ant-drawer-header {
+  display: none;
+}

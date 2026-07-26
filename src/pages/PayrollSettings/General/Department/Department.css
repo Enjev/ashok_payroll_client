@@ -1,0 +1,11 @@
+/* Department page styles */
+
+.master-data-container {
+    padding: 24px;
+}
+
+@media (max-width: 768px) {
+    .master-data-container {
+        padding: 16px;
+    }
+}

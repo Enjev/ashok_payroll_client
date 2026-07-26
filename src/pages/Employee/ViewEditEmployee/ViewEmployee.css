@@ -1,0 +1,364 @@
+.bank-inline-confirm .ant-modal-content {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.bank-inline-confirm .ant-modal-close {
+  top: 12px;
+  inset-inline-end: 12px;
+}
+
+.bank-inline-confirm .ant-modal-header {
+  border-bottom: none;
+  padding: 18px 20px 6px 20px;
+}
+
+.bank-inline-confirm .ant-modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.bank-confirm-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bank-confirm-icon {
+  font-size: 18px;
+  color: #faad14;
+}
+
+.bank-inline-confirm .ant-modal-body {
+  padding: 0 20px 14px 20px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.bank-inline-confirm .ant-modal-body p {
+  margin: 0;
+}
+
+.bank-inline-confirm .ant-modal-footer {
+  border-top: none;
+  padding: 10px 20px 18px 20px;
+}
+
+.bank-inline-confirm .ant-modal-footer .ant-btn+.ant-btn {
+  margin-inline-start: 10px;
+}
+
+.bank-inline-confirm .ant-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.bank-inline-confirm .ant-btn-default {
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+.bank-inline-confirm .ant-btn-primary {
+  background: #2563eb;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+}
+
+.bank-inline-confirm .ant-btn-primary:hover {
+  background: #1d4ed8 !important;
+}
+
+/* ─── InfoRow component ─── */
+.info-row {
+  margin-bottom: 12px;
+}
+
+.info-row-label {
+  color: #4969e1;
+}
+
+.info-row-value {
+  color: #262626;
+}
+
+/* ─── SectionCard component ─── */
+.section-card-title {
+  font-size: 16px;
+  color: #151b54 !important;
+}
+
+.section-card {
+  border-bottom: 2px solid #f0f0f0;
+}
+
+/* ─── EditableTitle component ─── */
+.editable-title-container {
+  width: 100%;
+}
+
+.editable-title-text {
+  font-size: 16px;
+  color: #151b54 !important;
+}
+
+.edit-title-icon {
+  color: #1890ff;
+}
+
+/* ─── Address section ─── */
+.address-section-title {
+  margin-bottom: 16px;
+}
+
+.permanent-same-checkbox {
+  margin: 16px 0;
+}
+
+.permanent-address-block {
+  margin-top: 24px;
+}
+
+/* ─── Status tag ─── */
+.status-tag {
+  font-size: 14px;
+  padding: 4px 12px;
+}
+
+/* ─── Status control ─── */
+.status-control-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.15);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.status-select {
+  width: 150px;
+}
+
+.status-saved-icon {
+  color: #52c41a;
+}
+
+.status-saved-text {
+  color: #52c41a;
+}
+
+.status-update-btn {
+  min-width: 60px;
+}
+
+.status-update-btn--saved {
+  min-width: 60px;
+  background: white;
+  border-color: #52c41a;
+}
+
+/* ─── Main layout ─── */
+.view-employee-container {
+  padding: 24px;
+}
+
+.page-header {
+  margin-bottom: 24px;
+  justify-content: space-between;
+}
+
+.header-divider {
+  height: 24px;
+  margin: 0;
+}
+
+.page-title {
+  margin: 0;
+}
+
+.more-actions-btn {
+  color: #000000;
+  opacity: 1;
+}
+
+/* ─── Loading spinner ─── */
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+/* ─── Profile header card ─── */
+.profile-header-card {
+  margin-bottom: 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.profile-avatar {
+  border: 4px solid white;
+}
+
+.profile-name {
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.profile-emp-no {
+  font-size: 16px;
+}
+
+.profile-contact-row {
+  margin-top: 12px;
+}
+
+.profile-contact-tag {
+  margin-right: 8px;
+  margin-bottom: 8px;
+}
+
+.profile-info-box {
+  text-align: center;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+
+.profile-info-box-title {
+  color: black;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.profile-role-tag {
+  margin: 0;
+}
+
+.profile-roles-wrapper {
+  max-width: 180px;
+}
+
+/* ─── Profile info boxes (Can Login / Password) ─── */
+.profile-login-switch {
+  margin-top: 8px;
+}
+
+.profile-login-switch--active {
+  background-color: #52c41a;
+}
+
+.profile-login-label-col {
+  margin-left: 1px;
+}
+
+.profile-stats-row {
+  margin-top: 30px;
+}
+
+/* ─── Reporting Manager section ─── */
+.reporting-manager-header {
+  width: 100%;
+}
+
+.reporting-manager-title {
+  font-size: 16px;
+  color: #151b54 !important;
+}
+
+.reporting-manager-entry {
+  margin-bottom: 12px;
+}
+
+.reporting-manager-entry:last-child {
+  margin-bottom: 0;
+}
+
+.reporting-manager-divider {
+  margin: 12px 0;
+}
+
+.reporting-manager-index {
+  color: #7813a2;
+  margin-bottom: 8px;
+  display: block;
+}
+
+/* ─── Bank entry section ─── */
+.bank-entry {
+  margin-bottom: 16px;
+}
+
+.bank-entry:last-child {
+  margin-bottom: 0;
+}
+
+.bank-entry-divider {
+  margin: 12px 0;
+}
+
+.bank-entry-title {
+  color: #7813a2;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.bank-primary-tag {
+  margin-left: 8px;
+}
+
+/* ─── Repeating entry patterns (experience, kyc, education) ─── */
+.detail-entry {
+  margin-bottom: 16px;
+}
+
+.detail-entry:last-child {
+  margin-bottom: 0;
+}
+
+.detail-entry-divider {
+  margin: 12px 0;
+}
+
+.detail-entry-title {
+  color: #7813a2;
+  display: block;
+  margin-bottom: 8px;
+}
+
+/* ─── Address display ─── */
+.address-display-title {
+  color: #4969e1;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.address-display-divider {
+  margin: 16px 0;
+}
+
+.address-permanent-header {
+  margin-bottom: 8px;
+}
+
+.address-permanent-label {
+  color: #4969e1;
+}
+
+.address-same-tag {
+  font-size: 10px;
+}
+
+/* ─── Tab content wrapper ─── */
+.tab-content-wrapper {
+  margin-top: 16px;
+}
+
+/* ─── Password modal title ─── */
+.password-modal-title {
+  margin: 0;
+  color: #111827;
+}
+

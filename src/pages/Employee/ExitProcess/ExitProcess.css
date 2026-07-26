@@ -1,0 +1,147 @@
+.exit-process-container {
+  padding: 24px;
+  background-color: white;
+  min-height: 100vh;
+}
+
+.exit-process-header {
+  margin-bottom: 24px;
+}
+
+.exit-process-content {
+  align-items: flex-start;
+}
+
+.exit-process-employee-summary {
+  margin-top: 8px;
+}
+
+.exit-process-employee-summary-fields {
+  margin-left: 2px;
+}
+
+.exit-process-header .back-icon:hover {
+  color: #1890ff;
+}
+
+.exit-process-card {
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  padding: 24px;
+}
+
+.exit-process-form {
+  margin-top: 16px;
+}
+
+.exit-process-form .ant-form-item {
+  margin-bottom: 20px;
+}
+
+.exit-process-form .ant-form-item-label > label {
+  font-weight: 600;
+  color: #262626;
+}
+
+.exit-process-form .ant-form-item-label > label .ant-form-item-required:before {
+  display: inline-block;
+  margin-inline-end: 4px;
+  color: #ff4d4f;
+  font-weight: bold;
+  content: "*";
+}
+
+.exit-process-form .ant-input,
+.exit-process-form .ant-input-number,
+.exit-process-form .ant-select-selector,
+.exit-process-form .ant-picker {
+  border-radius: 6px;
+  border: 1px solid #d9d9d9;
+  font-size: 14px;
+}
+
+.exit-process-form .ant-input:focus,
+.exit-process-form .ant-input-number:focus,
+.exit-process-form .ant-select-focused .ant-select-selector,
+.exit-process-form .ant-picker-focused .ant-picker-input {
+  border-color: #1890ff;
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+}
+
+.exit-process-form .ant-textarea {
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.exit-process-form .ant-textarea-focused {
+  border-color: #1890ff;
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+}
+
+/* Button Styles */
+.exit-process-form .ant-btn {
+  font-weight: 600;
+  border-radius: 6px;
+  min-width: 100px;
+}
+
+.exit-process-form .ant-btn-primary {
+  background-color: #1890ff;
+}
+
+.exit-process-form .ant-btn-primary:hover {
+  background-color: #0050b3;
+}
+
+.exit-process-form .ant-btn-default {
+  color: #262626;
+  border-color: #d9d9d9;
+}
+
+.exit-process-form .ant-btn-default:hover {
+  color: #1890ff;
+  border-color: #1890ff;
+}
+
+/* Divider */
+.exit-process-card .ant-divider {
+  border-color: #f0f0f0;
+}
+
+.exit-process-card .ant-divider-inner-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #262626;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .exit-process-container {
+    padding: 16px;
+  }
+
+  .exit-process-card {
+    padding: 16px;
+  }
+
+  .exit-process-header {
+    margin-bottom: 16px;
+  }
+
+  .exit-process-back-btn {
+    height: 40px;
+    width: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .exit-process-back-btn:hover {
+    color: #1890ff;
+  }
+
+  .exit-process-title-btn {
+    height: 40px;
+  }
+}

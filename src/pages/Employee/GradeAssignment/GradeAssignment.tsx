@@ -1,0 +1,711 @@
+import React, { useEffect, useState } from 'react';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic } from 'antd';
+import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined } from '@ant-design/icons';
+import { superAdmin } from '../../../services/api.services';
+import dayjs from 'dayjs';
+import { useNavigate } from "react-router-dom";
+import toastService from '../../../utils/toastService';
+import './GradeAssignment.css';
+
+const { Title } = Typography;
+
+interface GradeAssignmentData {
+  id: number;
+  empNo: string;
+  empName: string;
+  workGradeId: number;
+  gradeName: string;
+  effectiveDate: string;
+  status: string;
+  skill?: string;
+  additionalWorkGradeId?: number;
+  additionalGradeName?: string;
+  incrementSalary?: number;
+  totalSalary?: number;
+}
+
+const GradeAssignment: React.FC = () => {
+  const navigate = useNavigate();
+  const [assignments, setAssignments] = useState<GradeAssignmentData[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [activeTab, setActiveTab] = useState("assigned");
+  const [allAssignments, setAllAssignments] = useState<any[]>([]);
+
+  // Dialog state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editData, setEditData] = useState<GradeAssignmentData | null>(null);
+  const [form] = Form.useForm();
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+
+  // Lookups
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [workGrades, setWorkGrades] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [loadingLookups, setLoadingLookups] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const selectedEmpNos = Form.useWatch('empNo', form);
+  const selectedGrades = Form.useWatch('workGradeId', form);
+  const selectedSkill = Form.useWatch('skill', form);
+  const incrementSalary = Form.useWatch('incrementSalary', form);
+
+  const isMultipleGrades = Array.isArray(selectedGrades) && selectedGrades.length > 1;
+  const isExactlyTwoGrades = Array.isArray(selectedGrades) && selectedGrades.length === 2;
+  const canHaveMultipleGrades = selectedSkill === 'Multiskill';
+
+  const calculateTotalSalary = () => {
+    if (!isExactlyTwoGrades || !selectedSkill || selectedSkill !== 'Multiskill') return 0;
+    const firstGradeId = selectedGrades[0];
+    const firstGrade = workGrades.find(g => g.workGradeId === firstGradeId);
+    if (!firstGrade) return 0;
+    const base = firstGrade.salary || 0;
+    const inc = parseFloat(incrementSalary) || 0;
+    return base + inc;
+  };
+
+  const fetchAssignments = async (page = 1, size = pagination.pageSize, search = searchText) => {
+    setLoading(true);
+    try {
+      // Pass all filter params to the backend (backend may ignore them until updated)
+      const queryParams: any = { search, page: page - 1, size };
+      if (selectedBranch) queryParams.branchId = selectedBranch;
+      if (selectedDept) queryParams.departmentId = selectedDept;
+      if (selectedDiv) queryParams.divisionId = selectedDiv;
+      if (selectedStatus) queryParams.status = selectedStatus;
+
+      // Note: we need to update searchGradeAssignments in api.services to pass these queryParams if we want them to work
+      const response = await superAdmin.searchGradeAssignments(search, page - 1, size);
+      if (response && response.data && response.data.content) {
+        setAssignments(response.data.content);
+        setPagination({
+          current: (response.data.page ?? 0) + 1,
+          pageSize: response.data.size ?? size,
+          total: response.data.totalElements ?? 0,
+        });
+      } else {
+        setAssignments([]);
+        setPagination({ current: 1, pageSize: 10, total: 0 });
+      }
+    } catch (error) {
+      console.error('Failed to fetch grade assignments:', error);
+      toastService.error('Failed to load grade assignments');
+      setAssignments([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchLookups = async () => {
+    setLoadingLookups(true);
+    try {
+      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes] = await Promise.allSettled([
+        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1000 } }),
+        superAdmin.searchWorkGrade("", 0, 1000),
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getDivisions(),
+        superAdmin.searchGradeAssignments("", 0, 1000) // Fetch all for metrics
+      ]);
+
+      if (empRes.status === "fulfilled" && empRes.value?.data?.content) {
+        setEmployees(empRes.value.data.content);
+      }
+      
+      if (gradeRes.status === "fulfilled" && gradeRes.value?.data?.content) {
+        setWorkGrades(gradeRes.value.data.content);
+      }
+
+      const extractApiData = (res: any) => {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        if (res.data !== undefined && Array.isArray(res.data)) return res.data;
+        if (res.data !== undefined && res.data.content !== undefined && Array.isArray(res.data.content)) return res.data.content;
+        return res;
+      };
+
+      if (branchRes.status === "fulfilled") {
+         setBranches(extractApiData(branchRes.value).map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+      }
+      if (deptRes.status === "fulfilled") {
+         setDepartments(extractApiData(deptRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
+      }
+      if (divRes.status === "fulfilled") {
+         setDivisions(extractApiData(divRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
+      }
+      if (assignmentsRes.status === "fulfilled" && assignmentsRes.value?.data?.content) {
+         setAllAssignments(assignmentsRes.value.data.content);
+      }
+    } catch (error) {
+      console.error("Failed to load lookups", error);
+    } finally {
+      setLoadingLookups(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAssignments();
+    fetchLookups();
+  }, []);
+
+  const handleSearch = () => {
+    fetchAssignments(1, pagination.pageSize, searchText);
+  };
+
+  const handleReset = () => {
+    setSearchText("");
+    setSelectedBranch(null);
+    setSelectedDept(null);
+    setSelectedDiv(null);
+    setSelectedStatus(null);
+    // When we reset, we should pass null for everything if backend is updated
+    fetchAssignments(1, pagination.pageSize, "");
+  };
+
+  const handleTableChange = (page: number, pageSize: number) => {
+    fetchAssignments(page, pageSize, searchText);
+  };
+
+  const handleAdd = (preselectedEmpNo?: string) => {
+    setEditData(null);
+    form.resetFields();
+    form.setFieldsValue({ 
+       status: 'ACTIVE', 
+       effectiveDate: dayjs(),
+       ...(preselectedEmpNo && { empNo: [preselectedEmpNo] })
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleEdit = (record: GradeAssignmentData) => {
+    setEditData(record);
+    form.setFieldsValue({
+      empNo: [record.empNo],
+      workGradeId: record.additionalWorkGradeId ? [record.workGradeId, record.additionalWorkGradeId] : [record.workGradeId],
+      effectiveDate: dayjs(record.effectiveDate),
+      status: record.status,
+      skill: record.skill,
+      incrementSalary: record.incrementSalary,
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = (id: number) => {
+    Modal.confirm({
+      title: 'Are you sure you want to delete this assignment?',
+      okText: 'Yes',
+      okType: 'danger',
+      cancelText: 'No',
+      onOk: async () => {
+        try {
+          await superAdmin.deleteGradeAssignment(id);
+          toastService.success('Assignment deleted successfully');
+          fetchAssignments(pagination.current);
+        } catch (error: any) {
+          toastService.error(error.message || 'Failed to delete assignment');
+        }
+      },
+    });
+  };
+
+  const handleModalSubmit = async (values: any) => {
+    setSubmitting(true);
+    try {
+      if (editData && editData.id) {
+        const singleEmpNo = Array.isArray(values.empNo) ? values.empNo[0] : values.empNo;
+        const gradeIds = Array.isArray(values.workGradeId) ? values.workGradeId : [values.workGradeId];
+        const payload = {
+          empNo: singleEmpNo,
+          workGradeId: gradeIds[0],
+          additionalWorkGradeId: gradeIds.length > 1 ? gradeIds[1] : null,
+          incrementSalary: values.incrementSalary,
+          effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
+          status: values.status,
+          skill: values.skill,
+        };
+        await superAdmin.updateGradeAssignment(editData.id, payload);
+        toastService.success('Assignment updated successfully');
+      } else {
+        const empNos = Array.isArray(values.empNo) ? values.empNo : [values.empNo];
+        const gradeIds = Array.isArray(values.workGradeId) ? values.workGradeId : [values.workGradeId];
+        
+        const promises: Promise<any>[] = [];
+        empNos.forEach((empNo: string) => {
+            promises.push(superAdmin.createGradeAssignment({
+              empNo: empNo,
+              workGradeId: gradeIds[0],
+              additionalWorkGradeId: gradeIds.length > 1 ? gradeIds[1] : null,
+              incrementSalary: values.incrementSalary,
+              effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
+              status: values.status,
+              skill: values.skill,
+            }));
+        });
+        await Promise.all(promises);
+        toastService.success(`Assignments created for ${empNos.length} employee(s)`);
+      }
+      setIsModalOpen(false);
+      fetchAssignments(pagination.current);
+      fetchLookups(); // Refresh metrics after save
+    } catch (error: any) {
+      toastService.error(typeof error === 'string' ? error : 'Failed to save assignment');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Metrics computation
+  const assignedEmpNos = new Set(allAssignments.map(a => a.empNo));
+  const unassignedEmployees = employees.filter(emp => !assignedEmpNos.has(emp.empNo));
+  const filteredUnassigned = unassignedEmployees.filter(emp => 
+    !searchText || 
+    (emp.empNo && emp.empNo.toLowerCase().includes(searchText.toLowerCase())) ||
+    (emp.empName && emp.empName.toLowerCase().includes(searchText.toLowerCase())) ||
+    (emp.employeeName && emp.employeeName.toLowerCase().includes(searchText.toLowerCase()))
+  );
+
+  const totalCount = employees.length;
+  const assignedCount = assignedEmpNos.size;
+  const unassignedCount = unassignedEmployees.length;
+
+  const columns = [
+    {
+      title: 'Employee No',
+      dataIndex: 'empNo',
+      key: 'empNo',
+    },
+    {
+      title: 'Employee Name',
+      dataIndex: 'empName',
+      key: 'empName',
+    },
+    {
+      title: 'Work Grade',
+      dataIndex: 'gradeName',
+      key: 'gradeName',
+      render: (text: string) => <Tag color="blue">{text}</Tag>
+    },
+    {
+      title: 'Skill',
+      dataIndex: 'skill',
+      key: 'skill',
+      render: (text: string) => {
+        if (!text) return '-';
+        const colorMap: Record<string, string> = {
+          'Skilled': 'cyan',
+          'Semiskilled': 'orange',
+          'Multiskill': 'magenta'
+        };
+        return <Tag color={colorMap[text] || 'purple'}>{text}</Tag>;
+      }
+    },
+    {
+      title: 'Total Salary',
+      dataIndex: 'totalSalary',
+      key: 'totalSalary',
+      render: (text: number) => text != null ? `₹${text}` : '-'
+    },
+    {
+      title: 'Effective Date',
+      dataIndex: 'effectiveDate',
+      key: 'effectiveDate',
+      render: (date: string) => dayjs(date).format('DD-MMM-YYYY')
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status: string) => (
+        <Tag color={status === 'ACTIVE' ? 'success' : 'error'}>{status}</Tag>
+      ),
+    },
+    {
+      title: 'Action',
+      key: 'action',
+      render: (_: any, record: GradeAssignmentData) => (
+        <Flex gap="small">
+          <Button
+            type="text"
+            icon={<EditOutlined className="edit-icon" />}
+            onClick={() => handleEdit(record)}
+          />
+          <Button
+            type="text"
+            icon={<DeleteOutlined className="delete-icon" />}
+            onClick={() => handleDelete(record.id)}
+          />
+        </Flex>
+      ),
+    },
+  ];
+
+  const unassignedColumns = [
+    {
+      title: 'Employee No',
+      dataIndex: 'empNo',
+      key: 'empNo',
+    },
+    {
+      title: 'Employee Name',
+      key: 'empName',
+      render: (_: any, record: any) => record.empName || record.employeeName || ''
+    },
+    {
+      title: 'Gender',
+      dataIndex: 'gender',
+      key: 'gender',
+    },
+    {
+      title: 'Action',
+      key: 'action',
+      render: (_: any, record: any) => (
+        <Button 
+          type="primary" 
+          className="assign-grade-table-btn"
+          icon={<CheckOutlined />}
+          onClick={() => handleAdd(record.empNo)}
+        >
+          Assign Grade
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="grade-assignment-container">
+      <Row className="header-row">
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <div>
+                <Title level={2} className="header-title">
+                  <ArrowLeftOutlined 
+                    className="back-icon" 
+                    onClick={() => navigate(-1)} 
+                  />
+                  Grade Assignment
+                </Title>
+                <Breadcrumb
+                  className="breadcrumb-nav"
+                  items={[
+                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                    { title: "Grade Assignment" },
+                  ]}
+                />
+              </div>
+            </Flex>
+            <Flex gap="middle" align="center" wrap="wrap">
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()}>
+                Assign Grade
+              </Button>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
+
+      {/* Metrics Section */}
+      <Row gutter={[16, 16]} className="metrics-section">
+        <Col xs={24} sm={8}>
+          <Card bordered={false} className="metric-card-total">
+            <Statistic 
+              title={<span className="metric-title-total">Total Employees</span>} 
+              value={totalCount} 
+              prefix={<UserOutlined />} 
+              valueStyle={{ color: '#1d39c4', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Card bordered={false} className="metric-card-assigned">
+            <Statistic 
+              title={<span className="metric-title-assigned">Assigned Grades</span>} 
+              value={assignedCount} 
+              prefix={<CheckCircleOutlined />} 
+              valueStyle={{ color: '#389e0d', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Card bordered={false} className="metric-card-unassigned">
+            <Statistic 
+              title={<span className="metric-title-unassigned">Unassigned Grades</span>} 
+              value={unassignedCount} 
+              prefix={<ExclamationCircleOutlined />} 
+              valueStyle={{ color: '#d4380d', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Search bar section */}
+      <Card variant="borderless" className="filter-card">
+        <div className="filter-container">
+          
+          <div className="filter-item-200">
+            <div className="filter-label">Branch</div>
+            <Select
+              placeholder="Select Branch"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedBranch}
+              onChange={(val) => setSelectedBranch(val ?? null)}
+              options={branches.map(b => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Department</div>
+            <Select
+              placeholder="Select Department"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDept}
+              onChange={(val) => setSelectedDept(val ?? null)}
+              options={departments.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="Select Division"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDiv}
+              onChange={(val) => setSelectedDiv(val ?? null)}
+              options={divisions.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-flex">
+            <div className="filter-label">Search</div>
+            <Input
+              placeholder="Search by Emp No or Grade..."
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              className="w-100 h-32"
+            />
+          </div>
+
+          <div className="filter-item-160">
+            <div className="filter-label">Status</div>
+            <Select
+              placeholder="Select Status"
+              className="w-100"
+              allowClear
+              value={selectedStatus}
+              onChange={(val) => setSelectedStatus(val ?? null)}
+              options={[
+                { label: "Active", value: "ACTIVE" },
+                { label: "Inactive", value: "INACTIVE" }
+              ]}
+            />
+          </div>
+
+          <div className="filter-actions">
+            <Button 
+              type="primary" 
+              icon={<SearchOutlined />} 
+              onClick={handleSearch}
+              loading={loading}
+              className="h-32"
+            >
+              Apply
+            </Button>
+            <Button 
+              icon={<ReloadOutlined />} 
+              onClick={handleReset}
+              className="h-32"
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card variant="borderless">
+        <Tabs 
+          activeKey={activeTab} 
+          onChange={setActiveTab}
+          items={[
+            {
+              key: 'assigned',
+              label: `Assigned Employees (${pagination.total})`,
+              children: (
+                <Table
+                  rowKey="id"
+                  columns={columns}
+                  dataSource={assignments}
+                  loading={loading}
+                  pagination={{
+                    current: pagination.current,
+                    pageSize: pagination.pageSize,
+                    total: pagination.total,
+                    showSizeChanger: true,
+                    onChange: handleTableChange,
+                    onShowSizeChange: handleTableChange,
+                  }}
+                />
+              )
+            },
+            {
+              key: 'unassigned',
+              label: `Unassigned Employees (${filteredUnassigned.length})`,
+              children: (
+                <Table
+                  rowKey="empNo"
+                  columns={unassignedColumns}
+                  dataSource={filteredUnassigned}
+                  loading={loadingLookups}
+                  pagination={{
+                    pageSize: 10,
+                    showSizeChanger: true,
+                  }}
+                />
+              )
+            }
+          ]}
+        />
+
+      <Modal
+        title={editData ? "Edit Grade Assignment" : "Assign Grade"}
+        open={isModalOpen}
+        onCancel={() => setIsModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Form form={form} layout="vertical" onFinish={handleModalSubmit}>
+          <Form.Item
+            label="Employee"
+            name="empNo"
+            rules={[{ required: true, message: 'Please select an employee' }]}
+          >
+            <Select 
+              mode="multiple"
+              showSearch
+              placeholder="Select Employee(s)" 
+              loading={loadingLookups}
+              disabled={!!editData}
+              optionFilterProp="children"
+            >
+              {employees.map((emp) => (
+                <Select.Option key={emp.empNo} value={emp.empNo} label={`${emp.empNo} - ${emp.empName || emp.employeeName || ''}`}>
+                  {emp.empNo} - {emp.empName || emp.employeeName || ''}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            label="Skill"
+            name="skill"
+            rules={[{ required: true, message: 'Please select a skill' }]}
+          >
+            <Select placeholder="Select Skill">
+              <Select.Option value="Trainee">Trainee</Select.Option>
+              <Select.Option value="Semiskilled">Semiskilled</Select.Option>
+              <Select.Option value="Skilled">Skilled</Select.Option>
+              <Select.Option value="Multiskill">Multiskill</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            label="Work Grade"
+            name="workGradeId"
+            rules={[{ required: true, message: 'Please select a grade' }]}
+          >
+            <Select 
+              mode={canHaveMultipleGrades ? "multiple" : undefined}
+              maxTagCount={2}
+              placeholder="Select Grade(s)" 
+              loading={loadingLookups}
+            >
+              {workGrades.map((grade) => (
+                <Select.Option 
+                  key={grade.workGradeId} 
+                  value={grade.workGradeId}
+                  disabled={canHaveMultipleGrades && selectedGrades?.length >= 2 && !selectedGrades.includes(grade.workGradeId)}
+                >
+                  {grade.grade} (Eff: {grade.efficiency}%, Sal: {grade.salary})
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          {canHaveMultipleGrades && isExactlyTwoGrades && (
+            <Row gutter={16}>
+              <Col span={12}>
+                <Form.Item
+                  label="Increment Salary"
+                  name="incrementSalary"
+                  rules={[{ required: true, message: 'Please enter increment salary' }]}
+                >
+                  <Input type="number" prefix="₹" placeholder="Enter amount" />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item
+                  label="Total Salary (Auto-calculated)"
+                >
+                  <Input 
+                    readOnly 
+                    prefix="₹" 
+                    value={calculateTotalSalary()}
+                    style={{ backgroundColor: '#f5f5f5' }}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          )}
+
+          <Form.Item
+            label="Effective Date"
+            name="effectiveDate"
+            rules={[{ required: true, message: 'Please select effective date' }]}
+          >
+            <DatePicker className="w-100" format="DD-MM-YYYY" />
+          </Form.Item>
+
+          <Form.Item
+            label="Status"
+            name="status"
+            rules={[{ required: true, message: 'Please select status' }]}
+          >
+            <Select>
+              <Select.Option value="ACTIVE">Active</Select.Option>
+              <Select.Option value="INACTIVE">Inactive</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item className="modal-footer">
+            <Button onClick={() => setIsModalOpen(false)} className="modal-cancel-btn">
+              Cancel
+            </Button>
+            <Button type="primary" htmlType="submit" loading={submitting}>
+              {editData ? 'Update' : 'Save'}
+            </Button>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+    </div>
+  );
+};
+
+export default GradeAssignment;

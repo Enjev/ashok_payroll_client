@@ -1,0 +1,470 @@
+import React, { useState, useEffect } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { usePermissions } from "../../hooks/usePermission"; // Import usePermissions
+import { Layout, Menu, Button, Badge } from "antd";
+import { useApprovalBadges } from "../../contexts/ApprovalBadgeContext";
+import {
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  DashboardOutlined,
+  UserOutlined,
+  SettingOutlined,
+  ScheduleOutlined,
+  DollarOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
+  FieldTimeOutlined,
+  CarryOutOutlined,
+  BarChartOutlined,
+} from "@ant-design/icons";
+import "./SideNav.css"; // Import styles
+import logo from "../../assets/images/site-logo.png";
+const { Sider } = Layout;
+
+interface SideNavProps {
+  collapsed: boolean;
+  onToggle: () => void;
+  isMobile?: boolean;
+  onNavigate?: () => void;
+}
+const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavigate }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [showLogo, setShowLogo] = useState(!collapsed);
+  const [logoVisible, setLogoVisible] = useState(!collapsed);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+
+  const { hasAnyPermission, hasPermission } = usePermissions();
+  const { overtimeCount, leaveCount, permissionCount } = useApprovalBadges();
+
+  const getMenuItems = () => {
+    const baseItems = [];
+
+    // Dashboard - Requires DASHBOARD:VIEW_ALL permission
+    if (hasPermission('DASHBOARD:VIEW_ALL')) {
+      baseItems.push({
+        key: "/",
+        icon: <DashboardOutlined />,
+        label: "Dashboard",
+        path: "/",
+      });
+    }
+
+    // Shift Management
+    if (hasAnyPermission(['SHIFT:VIEW_ALL'])) {
+      const shiftChildren = [
+        { key: "/payrollsettings/shift", label: "Shift Settings", path: "/payrollsettings/shift" },
+        { key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" }
+      ];
+
+      baseItems.push({
+        key: "/shift",
+        icon: <CarryOutOutlined />,
+        label: "Shift Management",
+        children: shiftChildren,
+      });
+    }
+
+    // Employee Module
+    const employeeChildren = [];
+    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+      employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
+    }
+
+    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+      employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
+      employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
+    }
+
+    if (employeeChildren.length > 0) {
+      if (employeeChildren.length === 1 && employeeChildren[0].key === '/employee') {
+        baseItems.push({
+          key: "/employee",
+          icon: <UserOutlined />,
+          label: "Employee",
+          path: "/employee",
+        });
+      } else {
+        baseItems.push({
+          key: "/employee-module",
+          icon: <UserOutlined />,
+          label: "Employee",
+          children: employeeChildren,
+        });
+      }
+    }
+
+    // Attendance Module
+    // My Attendance → ATTENDANCE:VIEW_OWN (Employee)
+    // Attendance Register → ATTENDANCE:VIEW_ALL (HR/Admin/higher)
+    // Manual Punch → ATTENDANCE:ADMIN (HR/Admin/higher)
+    const attendanceChildren = [];
+    if (hasPermission('ATTENDANCE:VIEW_OWN')) {
+      attendanceChildren.push({ key: "/attendance", label: "My Attendance", path: "/attendance" });
+    }
+    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'ATTENDANCE:ADMIN'])) {
+      attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
+      attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
+    }
+    if (hasPermission('ATTENDANCE:ADMIN')) {
+      attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Punch", path: "/attendance/manual-punch" });
+    }
+
+    if (attendanceChildren.length > 0) {
+      baseItems.push({
+        key: "/attendance-module",
+        icon: <ScheduleOutlined />,
+        label: "Attendance",
+        children: attendanceChildren,
+      });
+    }
+
+    // Overtime Module
+    const overtimeChildren = [];
+    if (hasAnyPermission(['OVERTIME:VIEW_OWN', 'OVERTIME:APPLY', 'OVERTIME:VIEW_ALL'])) {
+      overtimeChildren.push({ key: "/overtime", label: "My Overtime", path: "/overtime" });
+    }
+    if (hasPermission('OVERTIME:APPROVE')) {
+      overtimeChildren.push({
+        key: "/overtime/approvals",
+        label: overtimeCount > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Overtime Approvals">Overtime Approvals</span>
+            <Badge count={overtimeCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+          </div>
+        ) : "Overtime Approvals",
+        path: "/overtime/approvals"
+      });
+    }
+
+    if (overtimeChildren.length > 0) {
+      baseItems.push({
+        key: "/overtime-module",
+        icon: <ClockCircleOutlined />,
+        label: overtimeCount > 0 && !openKeys.includes("/overtime-module") ? (
+          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Overtime">Overtime</span>
+            <Badge count={overtimeCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+          </div>
+        ) : "Overtime",
+        children: overtimeChildren,
+      });
+    }
+
+    // Leave Module
+    // Validation: Any leave related permission
+    const leaveChildren = [];
+    if (hasPermission('LEAVE:APPLY')) {
+      leaveChildren.push({ key: "/leave/apply", label: "Leave Apply", path: "/leave/apply" });
+    }
+    if (hasPermission('LEAVE:APPROVE')) {
+      leaveChildren.push({
+        key: "/leave/approvals",
+        label: leaveCount > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Leave Approvals">Leave Approvals</span>
+            <Badge count={leaveCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+          </div>
+        ) : "Leave Approvals",
+        path: "/leave/approvals"
+      });
+    }
+    if (hasPermission('LEAVE:VIEW_OWN')) {
+      // Calendar usually requires viewing own data
+      leaveChildren.push({ key: "/leave/calendar", label: "Leave Calendar", path: "/leave/calendar" });
+    }
+    if (hasPermission('HOLIDAY:VIEW_ALL')) {
+      leaveChildren.push({ key: "/leave/holidays", label: "Holiday Calendar", path: "/leave/holidays" });
+    }
+    // Leave Settings usually requires managing leave types
+    if (hasAnyPermission(['LEAVE_TYPE:CREATE', 'LEAVE_TYPE:UPDATE', 'LEAVE_TYPE:DELETE'])) {
+      leaveChildren.push({ key: "/leave/settings", label: "Leave Settings", path: "/leave/settings" });
+    }
+
+    if (leaveChildren.length > 0) {
+      baseItems.push({
+        key: "/leave",
+        icon: <CalendarOutlined />,
+        label: leaveCount > 0 && !openKeys.includes("/leave") ? (
+          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Leave">Leave</span>
+            <Badge count={leaveCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+          </div>
+        ) : "Leave",
+        children: leaveChildren,
+      });
+    }
+
+    // Permission / OD Module
+    const permissionChildren = [];
+    if (hasAnyPermission(['ON_DUTY:VIEW_OWN', 'ON_DUTY:APPLY', 'ON_DUTY:VIEW_ALL'])) {
+      permissionChildren.push({ key: "/permission", label: "My Permission / OD", path: "/permission" });
+    }
+    if (hasPermission('ON_DUTY:APPROVE')) {
+      permissionChildren.push({
+        key: "/permission/approvals",
+        label: permissionCount > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Permission & OD Approvals">Permission & OD Approvals</span>
+            <Badge count={permissionCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+          </div>
+        ) : "Permission & OD Approvals",
+        path: "/permission/approvals"
+      });
+    }
+
+    if (permissionChildren.length > 0) {
+      if (permissionChildren.length === 1) {
+        baseItems.push({
+          key: permissionChildren[0].key,
+          icon: <ClockCircleOutlined />,
+          label: permissionCount > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Permission / On-Duty">Permission / On-Duty</span>
+              <Badge count={permissionCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+            </div>
+          ) : "Permission / On-Duty",
+          path: permissionChildren[0].path,
+        });
+      } else {
+        baseItems.push({
+          key: "/permission-module",
+          icon: <ClockCircleOutlined />,
+          label: permissionCount > 0 && !openKeys.includes("/permission-module") ? (
+            <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Permission / On-Duty">Permission / On-Duty</span>
+              <Badge count={permissionCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
+            </div>
+          ) : "Permission / On-Duty",
+          children: permissionChildren,
+        });
+      }
+    }
+
+    // Salary Module
+    const hasSalaryModuleAccess = hasAnyPermission([
+      'SALARY_ASSIGNMENT:VIEW_ALL',
+      'SALARY_ASSIGNMENT:VIEW_OWN',
+      'LOAN:VIEW_ALL',
+      'LOAN:VIEW_OWN',
+      'PAYSLIP:VIEW_ALL',
+      'PAYSLIP:VIEW_OWN',
+      'ALLOWANCE_DEDUCTION:VIEW_ALL',
+    ]);
+
+    const salaryChildren = [];
+    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
+      salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
+    }
+    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
+      salaryChildren.push({ key: "/salary/assignment", label: "Apply", path: "/salary/assignment" });
+    }
+    if (hasAnyPermission(['SALARY_ASSIGNMENT:APPROVE', 'SALARY_ASSIGNMENT:VIEW_ALL'])) {
+      salaryChildren.push({ key: "/salary/assignment/approvals", label: "Approvals", path: "/salary/assignment/approvals" });
+      salaryChildren.push({ key: "/salary/it-declaration-approvals", label: "IT Approvals", path: "/salary/it-declaration-approvals" });
+    }
+    if (hasAnyPermission(['LOAN:VIEW_ALL', 'LOAN:VIEW_OWN'])) {
+      salaryChildren.push({ key: "/salary/loans", label: "Loans", path: "/salary/loans" });
+    }
+    if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PAYSLIP:VIEW_OWN'])) {
+      salaryChildren.push({ key: "/salary/payslips", label: "Payslips", path: "/salary/payslips" });
+    }
+    if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
+      salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
+    }
+
+    if (hasSalaryModuleAccess && salaryChildren.length > 0) {
+      baseItems.push({
+        key: "/salary-module",
+        icon: <DollarOutlined />,
+        label: "Salary",
+        children: salaryChildren,
+      });
+    }
+
+    // Reports Module
+    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'OVERTIME:VIEW_ALL', 'LEAVE:VIEW_ALL', 'ON_DUTY:VIEW_ALL'])) {
+      baseItems.push({
+        key: "/reports",
+        icon: <BarChartOutlined />,
+        label: "Reports",
+        path: "/reports",
+      });
+    }
+
+    // Payroll Settings
+    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+      baseItems.push({
+        key: "/payrollsettings",
+        icon: <SettingOutlined />,
+        label: "Payroll Settings",
+        path: "/payrollsettings",
+      });
+    }
+
+    return baseItems;
+  };
+
+  const menuItems = getMenuItems();
+  return (
+    <>
+      {isMobile ? (
+        <div
+          className="mobile-nav-container"
+          style={{
+            height: "100%",
+            background: "#ffffff",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <Menu
+            theme="light"
+            mode="inline"
+            onOpenChange={(keys) => setOpenKeys(keys)}
+            selectedKeys={[location.pathname]}
+            items={menuItems.map(item => {
+              if (item.children) {
+                return {
+                  key: item.key,
+                  icon: item.icon,
+                  label: item.label,
+                  children: item.children.map(child => ({
+                    key: child.key,
+                    label: (
+                      <NavLink
+                        to={child.path}
+                        onClick={() => {
+                          if (isMobile && onNavigate) {
+                            onNavigate();
+                          }
+                        }}
+                      >
+                        {child.label}
+                      </NavLink>
+                    ),
+                  })),
+                };
+              }
+              return {
+                key: item.key,
+                icon: item.icon,
+                label: (
+                  <NavLink
+                    to={item.path}
+                    onClick={() => {
+                      if (isMobile && onNavigate) {
+                        onNavigate();
+                      }
+                    }}
+                  >
+                    {item.label}
+                  </NavLink>
+                ),
+              };
+            })}
+            style={{
+              borderRight: 0,
+              background: "#ffffff",
+              flex: 1,
+              overflowY: "auto",
+              paddingBottom: "20px",
+            }}
+          />
+        </div>
+      ) : (
+        <Sider
+          trigger={null}
+          collapsible
+          collapsed={collapsed}
+          className="site-layout-background"
+          width={250}
+          collapsedWidth={80}
+          style={{
+            overflow: "hidden",
+            height: "100vh",
+            position: "fixed",
+            left: 0,
+            top: 0,
+            zIndex: 900,
+            background: "#ffffff",
+            borderRight: "1px solid #e2e8f0",
+          }}
+        >
+          <div className="sidebar-header">
+            <div className="logo">
+              <div className="logo-container">
+                {showLogo && (
+                  <div className={`header-logo ${logoVisible ? 'fade-in' : 'fade-out'}`}>
+                    Pay<span style={{ color: '#f59e0b' }}>roll</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <Button
+              type="text"
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={onToggle}
+              className="trigger"
+            />
+          </div>
+          <Menu
+            theme="light"
+            mode="inline"
+            onOpenChange={(keys) => setOpenKeys(keys)}
+            selectedKeys={[location.pathname]}
+            items={menuItems.map(item => {
+              if (item.children) {
+                return {
+                  key: item.key,
+                  icon: item.icon,
+                  label: item.label,
+                  children: item.children.map(child => ({
+                    key: child.key,
+                    label: (
+                      <NavLink
+                        to={child.path}
+                        onClick={() => {
+                          if (isMobile && onNavigate) {
+                            onNavigate();
+                          }
+                        }}
+                      >
+                        {child.label}
+                      </NavLink>
+                    ),
+                  })),
+                };
+              }
+              return {
+                key: item.key,
+                icon: item.icon,
+                label: (
+                  <NavLink
+                    to={item.path}
+                    onClick={() => {
+                      if (isMobile && onNavigate) {
+                        onNavigate();
+                      }
+                    }}
+                  >
+                    {item.label}
+                  </NavLink>
+                ),
+              };
+            })}
+            style={{
+              borderRight: 0,
+              background: "#ffffff",
+              overflowY: "auto",
+              height: "calc(100vh - 65px)",
+              paddingBottom: "20px",
+            }}
+          />
+        </Sider>
+      )}
+    </>
+  );
+};
+
+export default SideNav;

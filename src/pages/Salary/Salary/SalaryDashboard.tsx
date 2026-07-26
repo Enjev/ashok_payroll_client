@@ -1,0 +1,120 @@
+import React from "react";
+import { Breadcrumb, Card, Col, Row, Typography } from "antd";
+import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import { usePermissions } from "../../../hooks/usePermission";
+import "./SalaryDashboard.css";
+
+const { Title, Text } = Typography;
+
+const SalaryDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const { hasAnyPermission } = usePermissions();
+
+  const cards = [
+    {
+      key: "calculation",
+      title: "Salary Calculation",
+      description: "Run monthly payroll and calculate gross/net payouts.",
+      path: "/salary/calculation",
+      icon: <ControlOutlined />,
+      color: "#eb2f96",
+      bgColor: "#fff0f6",
+      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]),
+    },
+    {
+      key: "assignment",
+      title: "Salary Apply",
+      description: "Create contract salary, revisions, and one-off adjustments.",
+      path: "/salary/assignment",
+      icon: <CalculatorOutlined />,
+      color: "#1890ff",
+      bgColor: "#e6f7ff",
+      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]),
+    },
+    {
+      key: "loans",
+      title: "Loans",
+      description: "Manage employee loans and view auto-generated EMI schedules.",
+      path: "/salary/loans",
+      icon: <BankOutlined />,
+      color: "#fa8c16",
+      bgColor: "#fff7e6",
+      allow: hasAnyPermission(["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]),
+    },
+    {
+      key: "payslips",
+      title: "Payslips",
+      description: "View payslip history and YTD summary by financial year.",
+      path: "/salary/payslips",
+      icon: <FileTextOutlined />,
+      color: "#52c41a",
+      bgColor: "#f6ffed",
+      allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]),
+    },
+    {
+      key: "allowance-deduction",
+      title: "Allowance & Deductions",
+      description: "Manage allowances and deductions assignments for employees.",
+      path: "/salary/allowance-deduction/add-assign",
+      icon: <DollarOutlined />,
+      color: "#722ed1",
+      bgColor: "#f9f0ff",
+      allow: hasAnyPermission(["ALLOWANCE_DEDUCTION:VIEW_ALL"]),
+    },
+    {
+      key: "it-approvals",
+      title: "IT Approvals",
+      description: "Manage and approve employee Income Tax declarations.",
+      path: "/salary/it-declaration-approvals",
+      icon: <CheckSquareOutlined />,
+      color: "#13c2c2",
+      bgColor: "#e6fffb",
+      allow: hasAnyPermission(["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]),
+    },
+  ].filter((item) => item.allow);
+
+  return (
+    <div className="salary-dashboard-container">
+      <div style={{ marginBottom: 50 }}>
+        <Title level={2} style={{ margin: 0 }}>Salary Module</Title>
+        <Breadcrumb
+          style={{ marginTop: 8 }}
+          items={[
+            { title: <HomeOutlined />, onClick: () => navigate("/") },
+            { title: "Salary" },
+          ]}
+        />
+      </div>
+
+      {cards.length > 0 ? (
+        <Row gutter={[24, 24]}>
+          {cards.map((card) => (
+            <Col xs={24} sm={12} lg={8} xl={6} key={card.key}>
+              <Card
+                className="salary-card"
+                onClick={() => navigate(card.path)}
+                styles={{ body: { padding: 24 } }}
+              >
+                <div
+                  className="salary-icon-container"
+                  style={{ backgroundColor: card.bgColor, color: card.color }}
+                >
+                  {card.icon}
+                </div>
+                <Title level={4} style={{ marginBottom: 8 }}>{card.title}</Title>
+                <Text type="secondary">{card.description}</Text>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      ) : (
+        <div style={{ textAlign: 'center', padding: '40px 0' }}>
+            <Text type="secondary">No Salary pages are available for your current permissions.</Text>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SalaryDashboard;

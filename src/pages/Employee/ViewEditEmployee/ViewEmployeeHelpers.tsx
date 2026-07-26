@@ -1,0 +1,240 @@
+import React, { useState, useEffect } from "react";
+import {
+  Card,
+  Row,
+  Col,
+  Typography,
+  Tooltip,
+  Button,
+  Flex,
+  Spin,
+  Select,
+  Input,
+  Checkbox,
+  Divider,
+  Form,
+} from "antd";
+import { EditOutlined } from "@ant-design/icons";
+import { superAdmin } from "../../../services/api.services";
+
+const { Title, Text } = Typography;
+
+// ─── InfoRow ────────────────────────────────────────────────────────────────
+
+export const InfoRow = ({ label, value }: { label: string; value: any }) => (
+  <Row className="info-row">
+    <Col span={10}>
+      <Text strong className="info-row-label">{label}</Text>
+    </Col>
+    <Col span={14}>
+      <Text className="info-row-value">{value || "-"}</Text>
+    </Col>
+  </Row>
+);
+
+// ─── SectionCard ────────────────────────────────────────────────────────────
+
+export interface SectionCardProps {
+  title: React.ReactNode;
+  children: React.ReactNode;
+  extra?: React.ReactNode;
+  style?: React.CSSProperties;
+}
+
+export const SectionCard = ({ title, children, style, loading }: SectionCardProps & { loading?: boolean }) => (
+  <Card
+    title={<Text strong className="section-card-title">{title}</Text>}
+    className="section-card"
+    style={style}
+    styles={{ body: { padding: "16px 24px" } }}
+  >
+    <Spin spinning={loading || false}>
+      {children}
+    </Spin>
+  </Card>
+);
+
+// ─── Editable Section Title ─────────────────────────────────────────────────
+
+export interface EditableTitleProps {
+  label: string;
+  section: string;
+  canEdit: boolean;
+  onEdit: (s: string) => void;
+}
+
+export const EditableTitle = ({
+  label,
+  section,
+  canEdit,
+  onEdit,
+}: EditableTitleProps) => {
+  return (
+    <Flex align="center" justify="space-between" className="editable-title-container">
+      <Text strong className="editable-title-text">{label}</Text>
+      {canEdit && (
+        <Tooltip title={`Edit ${label}`}>
+          <Button
+            type="text"
+            size="small"
+            icon={<EditOutlined className="edit-title-icon" />}
+            onClick={() => onEdit(section)}
+          />
+        </Tooltip>
+      )}
+    </Flex>
+  );
+};
+
+// ─── Address Edit Form Sub-component ────────────────────────────────────────
+
+export const AddressEditForm = ({ form, geoCountries }: any) => {
+  // ── Current address geo states ──
+  const [currentStates, setCurrentStates] = React.useState<any[]>([]);
+  const [currentDistricts, setCurrentDistricts] = React.useState<any[]>([]);
+  const [currentStatesLoading, setCurrentStatesLoading] = React.useState(false);
+  const [currentDistrictsLoading, setCurrentDistrictsLoading] = React.useState(false);
+
+  // ── Permanent address geo state ──
+  const [permStates, setPermStates] = React.useState<any[]>([]);
+  const [permDistricts, setPermDistricts] = React.useState<any[]>([]);
+  const [permStatesLoading, setPermStatesLoading] = React.useState(false);
+  const [permDistrictsLoading, setPermDistrictsLoading] = React.useState(false);
+
+  const nation = Form.useWatch('nation', form);
+  const contactState = Form.useWatch('contactState', form);
+  const permanentNation = Form.useWatch('permanentNation', form);
+  const permanentState = Form.useWatch('permanentState', form);
+  const permanentSameAsCurrent = Form.useWatch('permanentSameAsCurrent', form);
+
+  const mapGeoNodes = (res: any): any[] => {
+    const raw = res?.data ?? res?.result ?? res ?? [];
+    const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.content) ? raw.content : []);
+    return arr.map((n: any) => ({
+      id: Number(n.geoId ?? n.id),
+      name: n.nodeName ?? n.name,
+      parentId: n.parentGeoId ?? n.parentId ?? null,
+    }));
+  };
+
+  // Fetch states when current country changes or is pre-filled
+  React.useEffect(() => {
+    if (!nation) { setCurrentStates([]); setCurrentDistricts([]); return; }
+    setCurrentStatesLoading(true);
+    superAdmin.getGeoTree('STATE', Number(nation))
+      .then((res: any) => setCurrentStates(mapGeoNodes(res)))
+      .catch(() => setCurrentStates([]))
+      .finally(() => setCurrentStatesLoading(false));
+  }, [nation]);
+
+  // Fetch districts when current state changes or is pre-filled
+  React.useEffect(() => {
+    if (!contactState) { setCurrentDistricts([]); return; }
+    setCurrentDistrictsLoading(true);
+    superAdmin.getGeoTree('DISTRICT', Number(contactState))
+      .then((res: any) => setCurrentDistricts(mapGeoNodes(res)))
+      .catch(() => setCurrentDistricts([]))
+      .finally(() => setCurrentDistrictsLoading(false));
+  }, [contactState]);
+
+  // Fetch states when permanent country changes or is pre-filled
+  React.useEffect(() => {
+    if (!permanentNation) { setPermStates([]); setPermDistricts([]); return; }
+    setPermStatesLoading(true);
+    superAdmin.getGeoTree('STATE', Number(permanentNation))
+      .then((res: any) => setPermStates(mapGeoNodes(res)))
+      .catch(() => setPermStates([]))
+      .finally(() => setPermStatesLoading(false));
+  }, [permanentNation]);
+
+  // Fetch districts when permanent state changes or is pre-filled
+  React.useEffect(() => {
+    if (!permanentState) { setPermDistricts([]); return; }
+    setPermDistrictsLoading(true);
+    superAdmin.getGeoTree('DISTRICT', Number(permanentState))
+      .then((res: any) => setPermDistricts(mapGeoNodes(res)))
+      .catch(() => setPermDistricts([]))
+      .finally(() => setPermDistrictsLoading(false));
+  }, [permanentState]);
+
+  return (
+    <Form form={form} layout="vertical">
+      <Title level={5} className="address-section-title">Current Address</Title>
+      <Form.Item name="address" label="Street Name / House No" rules={[{ required: true }]}><Input.TextArea rows={2} placeholder="Enter current address" /></Form.Item>
+      <Row gutter={[24, 0]}>
+        <Col span={6}><Form.Item name="townPostal" label="Town/Postal"><Input placeholder="Pincode" /></Form.Item></Col>
+        <Col span={6}>
+          <Form.Item name="nation" label="Country" rules={[{ required: true, message: 'Country is required' }]}>
+            <Select showSearch placeholder="Select country" filterOption={(i, o) => (o?.label as string)?.toLowerCase().includes(i.toLowerCase())}
+              onChange={() => form.resetFields(['contactState', 'district'])}
+              options={geoCountries.map((o: any) => ({ value: o.id, label: o.name }))} />
+          </Form.Item>
+        </Col>
+        <Col span={6}>
+          <Form.Item name="contactState" label="State" rules={[{ required: true, message: 'State is required' }]}>
+            <Select showSearch
+              placeholder={nation ? "Select state" : "Select Country first"}
+              disabled={!nation}
+              loading={currentStatesLoading}
+              filterOption={(i, o) => (o?.label as string)?.toLowerCase().includes(i.toLowerCase())}
+              onChange={() => form.resetFields(['district'])}
+              options={currentStates.map((o: any) => ({ value: o.id, label: o.name }))} />
+          </Form.Item>
+        </Col>
+        <Col span={6}>
+          <Form.Item name="district" label="District" rules={[{ required: true, message: 'District is required' }]}>
+            <Select showSearch
+              placeholder={contactState ? "Select district" : "Select State first"}
+              disabled={!contactState}
+              loading={currentDistrictsLoading}
+              filterOption={(i, o) => (o?.label as string)?.toLowerCase().includes(i.toLowerCase())}
+              options={currentDistricts.map((o: any) => ({ value: o.id, label: o.name }))} />
+          </Form.Item>
+        </Col>
+      </Row>
+
+      <Form.Item name="permanentSameAsCurrent" valuePropName="checked" className="permanent-same-checkbox">
+        <Checkbox>Permanent Address is same as Current</Checkbox>
+      </Form.Item>
+
+      {!permanentSameAsCurrent && (
+        <div className="permanent-address-block">
+          <Divider />
+          <Title level={5} className="address-section-title">Permanent Address</Title>
+          <Form.Item name="permanentAddress" label="Street Name / House No" rules={[{ required: true }]}><Input.TextArea rows={2} placeholder="Enter permanent address" /></Form.Item>
+          <Row gutter={[24, 0]}>
+            <Col span={6}><Form.Item name="permanentTownPostal" label="Town/Postal"><Input placeholder="Pincode" /></Form.Item></Col>
+            <Col span={6}>
+              <Form.Item name="permanentNation" label="Country" rules={[{ required: true, message: 'Country is required' }]}>
+                <Select showSearch placeholder="Select country" filterOption={(i, o) => (o?.label as string)?.toLowerCase().includes(i.toLowerCase())}
+                  onChange={() => form.resetFields(['permanentState', 'permanentDistrict'])}
+                  options={geoCountries.map((o: any) => ({ value: o.id, label: o.name }))} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="permanentState" label="State" rules={[{ required: true, message: 'State is required' }]}>
+                <Select showSearch
+                  placeholder={permanentNation ? "Select state" : "Select Country first"}
+                  disabled={!permanentNation}
+                  loading={permStatesLoading}
+                  filterOption={(i, o) => (o?.label as string)?.toLowerCase().includes(i.toLowerCase())}
+                  onChange={() => form.resetFields(['permanentDistrict'])}
+                  options={permStates.map((o: any) => ({ value: o.id, label: o.name }))} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="permanentDistrict" label="District" rules={[{ required: true, message: 'District is required' }]}>
+                <Select showSearch
+                  placeholder={permanentState ? "Select district" : "Select State first"}
+                  disabled={!permanentState}
+                  loading={permDistrictsLoading}
+                  filterOption={(i, o) => (o?.label as string)?.toLowerCase().includes(i.toLowerCase())}
+                  options={permDistricts.map((o: any) => ({ value: o.id, label: o.name }))} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </div>
+      )}
+    </Form>
+  );
+};

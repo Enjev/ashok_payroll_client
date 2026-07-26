@@ -1,0 +1,151 @@
+.grade-assignment-container {
+  padding: 24px;
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+.header-row {
+  margin-bottom: 16px;
+}
+
+.header-title {
+  margin: 0;
+}
+
+.back-icon {
+  margin-right: 12px;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.breadcrumb-nav {
+  margin-top: 4px;
+  margin-left: 32px;
+}
+
+.metrics-section {
+  margin-bottom: 24px;
+}
+
+.metric-card-total {
+  background: linear-gradient(135deg, #f0f5ff 0%, #d6e4ff 100%);
+  border-radius: 12px;
+}
+
+.metric-title-total {
+  color: #2f54eb;
+  font-weight: 500;
+}
+
+.metric-card-assigned {
+  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  border-radius: 12px;
+}
+
+.metric-title-assigned {
+  color: #52c41a;
+  font-weight: 500;
+}
+
+.metric-card-unassigned {
+  background: linear-gradient(135deg, #fff2e8 0%, #ffd8bf 100%);
+  border-radius: 12px;
+}
+
+.metric-title-unassigned {
+  color: #fa541c;
+  font-weight: 500;
+}
+
+.filter-card {
+  margin-bottom: 24px;
+}
+
+/* AntD allows overriding body style via class but standard Card allows bodyStyle or styles={{body: ...}}.
+   To move styles={{body: ...}} to CSS, we can target the ant-card-body inside .filter-card */
+.filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+.filter-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filter-item-200 {
+  width: 200px;
+}
+
+.filter-item-160 {
+  width: 160px;
+}
+
+.filter-item-flex {
+  flex: 1;
+  min-width: 200px;
+}
+
+.filter-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}
+
+.w-100 {
+  width: 100%;
+}
+
+.h-32 {
+  height: 32px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.edit-icon {
+  color: #1890ff;
+}
+
+.delete-icon {
+  color: #ff4d4f;
+}
+
+.modal-footer {
+  margin-bottom: 0;
+  text-align: right;
+}
+
+.modal-cancel-btn {
+  margin-right: 8px;
+}
+
+.assign-grade-table-btn {
+  border-radius: 6px !important;
+  background: linear-gradient(135deg, #2d83ec 0%, #1e6acc 100%) !important;
+  border: none !important;
+  color: white !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  box-shadow: 0 4px 10px rgba(45, 131, 236, 0.25) !important;
+  padding: 4px 12px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+}
+
+.assign-grade-table-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(45, 131, 236, 0.35) !important;
+}
+
+.assign-grade-table-btn:active {
+  transform: translateY(0) scale(0.98);
+}

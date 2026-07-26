@@ -1,0 +1,901 @@
+import React, { useState, useCallback, useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { Card, Typography, Row, Col, DatePicker, Button, Table, Space, Input, Select, Tooltip, Breadcrumb, Flex, Modal, Divider, Tag, Grid } from "antd";
+import { SearchOutlined, ReloadOutlined, FileExcelOutlined, FilePdfOutlined, UserOutlined, ArrowLeftOutlined, HomeOutlined, AuditOutlined, TeamOutlined, CheckCircleFilled, ClockCircleFilled, CloseCircleFilled } from "@ant-design/icons";
+import dayjs, { Dayjs } from "dayjs";
+import { Pie, Column } from "@ant-design/plots";
+import "./PermissionReport.css";
+import { permissionService, superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
+import { useAuth } from "../../../route/AppContext";
+import * as ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+import advancedFormat from "dayjs/plugin/advancedFormat";
+
+import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
+import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
+
+dayjs.extend(quarterOfYear);
+dayjs.extend(weekOfYear);
+dayjs.extend(advancedFormat);
+dayjs.extend(isSameOrBefore);
+dayjs.extend(isSameOrAfter);
+
+const { Title, Text } = Typography;
+const { RangePicker } = DatePicker;
+const { useBreakpoint } = Grid;
+
+type ViewMode = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'custom';
+
+interface PermissionFilters {
+  search: string;
+  status?: string;
+  reqType?: string;
+  branchId?: number;
+  departmentId?: number;
+  designationId?: number;
+}
+
+const initialFilters: PermissionFilters = {
+  search: "",
+  status: undefined,
+  reqType: undefined,
+  branchId: undefined,
+  departmentId: undefined,
+  designationId: undefined
+};
+
+const PermissionReport: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const [viewMode, setViewMode] = useState<ViewMode>('monthly');
+  const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().startOf('month'), dayjs()]);
+  
+  const [selectedFilters, setSelectedFilters] = useState<PermissionFilters>(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState<PermissionFilters>(initialFilters);
+  
+  const [branches, setBranches] = useState<{ label: string, value: number }[]>([]);
+  const [departments, setDepartments] = useState<{ label: string, value: number, parentId?: number, divisionName?: string }[]>([]);
+  const [designations, setDesignations] = useState<{ label: string, value: number }[]>([]);
+  const reportTableRef = useRef<HTMLDivElement>(null);
+  const durationChartRef = useRef<any>(null);
+  const typeChartRef = useRef<any>(null);
+  const statusChartRef = useRef<any>(null);
+
+  const { user, isLoadingPermissions, hasPermission } = useAuth();
+  const isFetchingRef = useRef(false);
+
+  const [selectedRecord, setSelectedRecord] = useState<any>(null);
+  const [detailsVisible, setDetailsVisible] = useState(false);
+
+  const canViewReport = hasPermission("ON_DUTY:VIEW_ALL");
+
+  const [loading, setLoading] = useState(false);
+  const [permissionHistory, setPermissionHistory] = useState<any[]>([]);
+  const [filteredReport, setFilteredReport] = useState<any[]>([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    pendingDuration: 0
+  });
+
+  const fetchMetaData = useCallback(async () => {
+    try {
+      const branchResp = await superAdmin.getActiveBranches();
+      const branchData = branchResp?.data || (Array.isArray(branchResp) ? branchResp : []);
+      if (branchData) {
+        setBranches(branchData.map((b: any) => ({ label: b.branchName, value: b.branchId })));
+      }
+
+      const deptResp = await superAdmin.getCommonLookups('DEPT');
+      const deptData = deptResp?.data || (Array.isArray(deptResp) ? deptResp : []);
+      if (deptData) {
+        setDepartments(deptData.map((d: any) => ({ 
+          label: d.lookupValue || d.name || d.label, 
+          value: d.lookupId || d.id || d.value, 
+          parentId: d.parentId || d.parentLookupId || d.divId || d.divisionId || d.parentLookup?.lookupId,
+          divisionName: d.divisionName || d.divName || d.parentLookup?.lookupValue
+        })));
+      }
+
+      const desigResp = await superAdmin.getCommonLookups('DESG');
+      const desigData = desigResp?.data || (Array.isArray(desigResp) ? desigResp : []);
+      if (desigData) {
+        setDesignations(desigData.map((d: any) => ({
+          label: d.lookupValue || d.name || d.label,
+          value: d.lookupId || d.id || d.value,
+        })));
+      }
+    } catch (e) {
+      console.error("Error fetching metadata:", e);
+    }
+  }, []);
+
+  const calculateSummary = useCallback((data: any[]) => {
+    const stats = {
+      total: data.length,
+      pending: data.filter(i => i.status === 'PENDING').length,
+      approved: data.filter(i => i.status === 'APPROVED').length,
+      rejected: data.filter(i => i.status === 'REJECTED').length,
+      pendingDuration: data.filter(i => i.status === 'PENDING').reduce((sum, i) => sum + (parseFloat(i.durationHours) || 0), 0)
+    };
+    setSummary(stats);
+  }, []);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const resp = await permissionService.getPermissionReport({ 
+        branchId: appliedFilters.branchId, 
+        search: appliedFilters.search,
+        status: appliedFilters.status,
+        reqType: appliedFilters.reqType,
+        departmentId: appliedFilters.departmentId,
+        designationId: appliedFilters.designationId
+      });
+      
+      let data: any[] = [];
+      if (resp?.data?.content && Array.isArray(resp.data.content)) {
+        data = resp.data.content;
+      } else if (resp && Array.isArray(resp.data)) {
+        data = resp.data;
+      } else if (Array.isArray(resp)) {
+        data = resp;
+      }
+
+      const mapped = data.map((row: any, idx: number) => ({
+        key: row.permId || row.id || idx,
+        empId: row.empNo,
+        empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
+        department: row.deptName || (row.department ? row.department.deptName : "N/A"),
+        reqDate: row.reqDate ? dayjs(row.reqDate).format('DD MMM YYYY') : "N/A",
+        reqType: row.reqType || "N/A",
+        fromTime: row.fromTime || "N/A",
+        toTime: row.toTime || "N/A",
+        durationHours: row.durationFormatted || row.durationMins ? (row.durationMins / 60).toFixed(2) : "0",
+        status: row.status,
+        approver: row.approverName || "Pending",
+        departmentId: row.departmentId || row.department?.lookupId,
+        id: row.id || row.permId,
+        clientName: row.clientName || "N/A",
+        reason: row.reason || "N/A",
+        approverRemarks: row.comments || "N/A",
+        createdDateTime: row.createdDateTime || "N/A"
+      }));
+
+      setPermissionHistory(mapped);
+      setFilteredReport(mapped);
+      calculateSummary(mapped);
+
+      if ((appliedFilters.search || appliedFilters.branchId || appliedFilters.departmentId) && reportTableRef.current) {
+        reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch (e: any) {
+      toastService.error(e.message || "Failed to fetch report data");
+    } finally {
+      setLoading(false);
+    }
+  }, [appliedFilters, calculateSummary]);
+
+  React.useEffect(() => {
+    if (isLoadingPermissions || !canViewReport) {
+      return;
+    }
+
+    if (isFetchingRef.current) {
+        return;
+    }
+
+    const loadAllData = async () => {
+        isFetchingRef.current = true;
+        try {
+            await Promise.all([
+                fetchMetaData(),
+                fetchData()
+            ]);
+        } finally {
+            isFetchingRef.current = false;
+        }
+    };
+
+    loadAllData();
+  }, [fetchMetaData, fetchData, selectedDate, dateRange, viewMode, isLoadingPermissions, canViewReport]);
+
+  const filteredDepartments = departments;
+
+  const handleApplyFilters = () => {
+    setAppliedFilters(selectedFilters);
+  };
+
+  const handleResetFilters = () => {
+    setSelectedFilters(initialFilters);
+    setAppliedFilters(initialFilters);
+  };
+
+  const durationChartData = useMemo(() => {
+    const dist = filteredReport.reduce((acc: any, curr: any) => {
+      acc[curr.department] = (acc[curr.department] || 0) + parseFloat(curr.durationHours);
+      return acc;
+    }, {});
+    return Object.keys(dist)
+      .filter(key => key !== 'undefined' && key !== 'N/A')
+      .map(key => ({ org: key, count: parseFloat(dist[key].toFixed(2)) }));
+  }, [filteredReport]);
+
+  const typeChartData = useMemo(() => {
+    const dist = filteredReport.reduce((acc: any, curr: any) => {
+      acc[curr.reqType] = (acc[curr.reqType] || 0) + 1;
+      return acc;
+    }, {});
+    return Object.keys(dist).map(key => ({ type: key, value: dist[key] }));
+  }, [filteredReport]);
+
+  const statusChartData = useMemo(() => {
+    const dist = filteredReport.reduce((acc: any, curr: any) => {
+      acc[curr.status] = (acc[curr.status] || 0) + 1;
+      return acc;
+    }, {});
+    return Object.keys(dist).map(key => ({ status: key, value: dist[key] }));
+  }, [filteredReport]);
+
+  const getDatePicker = () => {
+    switch (viewMode) {
+      case 'daily':
+        return <DatePicker value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} />;
+      case 'weekly':
+        return <DatePicker picker="week" value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} />;
+      case 'monthly':
+        return <DatePicker picker="month" value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} />;
+      case 'quarterly':
+        return <DatePicker picker="quarter" value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} />;
+      case 'custom':
+        return <RangePicker value={dateRange} onChange={(dates) => setDateRange([dates?.[0] || null, dates?.[1] || null])} style={{ width: "100%" }} />;
+      default:
+        return null;
+    }
+  };
+
+  const handleExportExcel = async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Permission Report');
+
+    worksheet.columns = [
+      { header: 'Emp ID', key: 'empId', width: 12 },
+      { header: 'Employee', key: 'empName', width: 18 },
+      { header: 'Department', key: 'department', width: 18 },
+      { header: 'Request Date', key: 'reqDate', width: 14 },
+      { header: 'Type', key: 'reqType', width: 12 },
+      { header: 'Duration', key: 'durationHours', width: 12 },
+      { header: 'Status', key: 'status', width: 12 },
+      { header: 'Approver', key: 'approver', width: 18 },
+      { header: 'Created', key: 'createdDateTime', width: 16 },
+    ];
+
+    worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    worksheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1890FF' } };
+
+    filteredReport.forEach((row) => {
+      worksheet.addRow({
+        empId: row.empId,
+        empName: row.empName,
+        department: row.department,
+        reqDate: row.reqDate,
+        reqType: row.reqType,
+        durationHours: row.durationHours,
+        status: row.status,
+        approver: row.approver,
+        createdDateTime: row.createdDateTime,
+      });
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    saveAs(new Blob([buffer]), `Permission_Report_${dayjs().format('YYYY-MM-DD')}.xlsx`);
+    toastService.success('Excel exported successfully');
+  };
+
+  const handleExportPDF = async () => {
+    const pdf = new jsPDF();
+    const pageWidth = pdf.internal.pageSize.getWidth();
+
+    // Title
+    pdf.setFontSize(18);
+    pdf.text('Permission & On-Duty Report', pageWidth / 2, 15, { align: 'center' as const });
+    pdf.setFontSize(11);
+    pdf.text(`Generated on: ${dayjs().format('DD MMM YYYY HH:mm')}`, pageWidth / 2, 22, { align: 'center' as const });
+
+    // Summary section
+    let yPos = 32;
+    const summaryBoxWidth = 40;
+    const summaryBoxHeight = 18;
+    const summaryStartX = 15;
+
+    const drawSummaryBox = (label: string, value: number, bgColor: [number, number, number], x: number) => {
+      pdf.setFillColor(...bgColor);
+      pdf.rect(x, yPos, summaryBoxWidth, summaryBoxHeight, 'F');
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFontSize(9);
+      pdf.text(label, x + summaryBoxWidth / 2, yPos + 7, { align: 'center' as const });
+      pdf.setFontSize(12);
+      pdf.text(value.toString(), x + summaryBoxWidth / 2, yPos + 14, { align: 'center' as const });
+      pdf.setFontSize(9);
+      pdf.setTextColor(0, 0, 0);
+    };
+
+    drawSummaryBox('Total', summary.total, [200, 220, 255], summaryStartX);
+    drawSummaryBox('Pending', summary.pending, [220, 220, 220], summaryStartX + 45);
+    drawSummaryBox('Approved', summary.approved, [200, 255, 200], summaryStartX + 90);
+    drawSummaryBox('Rejected', summary.rejected, [255, 200, 200], summaryStartX + 135);
+
+    yPos += 25;
+
+    // Export table data
+    const tableData = filteredReport.map(row => [
+      row.empId,
+      row.empName,
+      row.department,
+      row.reqDate,
+      row.reqType,
+      row.durationHours,
+      row.status,
+      row.approver
+    ]);
+
+    autoTable(pdf, {
+      startY: yPos,
+      head: [['Emp ID', 'Employee', 'Dept', 'Date', 'Type', 'Duration', 'Status', 'Approver']],
+      body: tableData,
+      headStyles: { fillColor: [24, 144, 255], textColor: 255, fontStyle: 'bold' },
+      bodyStyles: { textColor: 50 },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      margin: { left: 10, right: 10 },
+      columnStyles: {
+        0: { cellWidth: 15 },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 20 },
+        3: { cellWidth: 18 },
+        4: { cellWidth: 15 },
+        5: { cellWidth: 15 },
+        6: { cellWidth: 15 },
+        7: { cellWidth: 25 }
+      },
+    });
+
+    pdf.save(`Permission_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
+    toastService.success('PDF exported successfully');
+  };
+
+  const showDetails = (record: any) => {
+    setSelectedRecord(record);
+    setDetailsVisible(true);
+  };
+
+  const getStatusColor = (status: string): string => {
+    switch (status?.toUpperCase()) {
+      case 'PENDING':
+        return 'gold';
+      case 'APPROVED':
+        return 'green';
+      case 'REJECTED':
+        return 'red';
+      case 'WITHDRAWN':
+        return 'orange';
+      default:
+        return 'blue';
+    }
+  };
+
+  const columns = [
+    { title: 'Emp ID', dataIndex: 'empId', key: 'empId', width: 100 },
+    { title: 'Employee', dataIndex: 'empName', key: 'empName', width: 150 },
+    { title: 'Department', dataIndex: 'department', key: 'department', width: 140 },
+    { title: 'Date', dataIndex: 'reqDate', key: 'reqDate', width: 120 },
+    { title: 'Type', dataIndex: 'reqType', key: 'reqType', width: 100, render: (text: string) => <Tag color={text === 'PERMISSION' ? 'blue' : 'cyan'}>{text}</Tag> },
+    { title: 'Duration', dataIndex: 'durationHours', key: 'durationHours', width: 100, align: 'right' as const, render: (duration: string) => <Tag>{duration || '0:00'}</Tag> },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 120,
+      render: (status: string) => (
+        <Tag color={getStatusColor(status)} style={{ borderRadius: '6px' }}>
+          {status?.toUpperCase()}
+        </Tag>
+      )
+    },
+    { title: 'Approver', dataIndex: 'approver', key: 'approver', width: 150 },
+    {
+      title: 'Action',
+      width: 90,
+      align: 'center' as const,
+      render: (_: any, record: any) => (
+        <Tooltip title="View Details">
+          <Button type="link" size="small" onClick={() => showDetails(record)}>View</Button>
+        </Tooltip>
+      ),
+    },
+  ];
+
+  if (!isLoadingPermissions && !canViewReport) {
+    return (
+      <div className="permission-report-container">
+        <Row justify="center" align="middle" style={{ minHeight: '400px' }}>
+          <Col>
+            <CloseCircleFilled style={{ fontSize: 60, color: '#ff4d4f', marginBottom: 20 }} />
+            <Typography.Title level={3}>Access Denied</Typography.Title>
+            <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
+              You do not have the necessary permissions (ON_DUTY:VIEW_ALL) to view this report. 
+              Please contact your administrator if you believe this is an error.
+            </Typography.Text>
+            <Button type="primary" onClick={() => navigate("/")}>Go to Dashboard</Button>
+          </Col>
+        </Row>
+      </div>
+    );
+  }
+
+  return (
+    <div className="permission-report-container">
+      {/* Breadcrumb & Header */}
+      <Row style={{ marginBottom: 32 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="flex-start">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+              <Button 
+                type="text" 
+                icon={<ArrowLeftOutlined />} 
+                onClick={() => navigate(-1)}
+                style={{ padding: 0, color: '#000000' }}
+              >
+                Back
+              </Button>
+              <div style={{ marginLeft: '16px' }}>
+                <Title level={4} style={{ margin: 0, marginBottom: 4 }}>Permission & On-Duty Report</Title>
+                <Breadcrumb
+                  style={{ marginTop: "4px" }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => { } },
+                    { title: "Permission" },
+                    { title: "Report" },
+                  ]}
+                />
+              </div>
+            </div>
+            <Flex align="center" gap="middle">
+              <div style={{ color: "#8c8c8c", fontSize: 12 }}>Organization-wide analytics</div>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
+
+      {/* Filters */}
+      <div className="permission-report-filter-section">
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">View Mode</div>
+          <Select
+            value={viewMode}
+            onChange={(value) => setViewMode(value)}
+            style={{ width: "100%" }}
+            options={[
+              { value: 'daily', label: 'Daily' },
+              { value: 'weekly', label: 'Weekly' },
+              { value: 'monthly', label: 'Monthly' },
+              { value: 'quarterly', label: '3 Months' },
+              { value: 'custom', label: 'Custom' },
+            ]}
+          />
+        </div>
+
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">Period</div>
+          <div style={{ width: "100%" }}>
+            {getDatePicker()}
+          </div>
+        </div>
+
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">Branch</div>
+          <Select
+            placeholder="All Branches"
+            style={{ width: "100%" }}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedFilters.branchId}
+            onChange={(val) => setSelectedFilters(prev => ({ ...prev, branchId: val }))}
+            options={branches}
+            dropdownStyle={{ maxHeight: '300px', overflowY: 'auto' }}
+          />
+        </div>
+
+        <div className="permission-report-filter-item large">
+          <div className="permission-report-filter-label">Employee Search</div>
+          <Input
+            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+            placeholder="Search by Name..."
+            value={selectedFilters.search}
+            onChange={e => setSelectedFilters(prev => ({ ...prev, search: e.target.value }))}
+            style={{ width: "100%", height: "32px" }}
+          />
+        </div>
+
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">Department</div>
+          <Select
+            placeholder="All Departments"
+            style={{ width: "100%" }}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedFilters.departmentId}
+            onChange={(val) => setSelectedFilters(prev => ({ ...prev, departmentId: val }))}
+            options={filteredDepartments}
+          />
+        </div>
+
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">Designation</div>
+          <Select
+            placeholder="All Designations"
+            style={{ width: "100%" }}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedFilters.designationId}
+            onChange={(val) => setSelectedFilters(prev => ({ ...prev, designationId: val }))}
+            options={designations}
+          />
+        </div>
+
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">Request Type</div>
+          <Select
+            placeholder="All Types"
+            style={{ width: "100%" }}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedFilters.reqType}
+            onChange={(val) => setSelectedFilters(prev => ({ ...prev, reqType: val }))}
+            options={[
+              { value: 'PERMISSION', label: 'Permission' },
+              { value: 'ON_DUTY', label: 'On-Duty' },
+            ]}
+          />
+        </div>
+
+        <div className="permission-report-filter-item">
+          <div className="permission-report-filter-label">Status</div>
+          <Select
+            placeholder="All Status"
+            style={{ width: "100%" }}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedFilters.status}
+            onChange={(val) => setSelectedFilters(prev => ({ ...prev, status: val }))}
+            options={[
+              { value: 'PENDING', label: 'Pending' },
+              { value: 'APPROVED', label: 'Approved' },
+              { value: 'REJECTED', label: 'Rejected' },
+              { value: 'WITHDRAWN', label: 'Withdrawn' },
+            ]}
+          />
+        </div>
+
+        <div className="permission-report-filter-buttons">
+          <Tooltip title="Apply Filters">
+            <Button 
+              type="primary" 
+              className="apply-btn"
+              icon={<SearchOutlined />}
+              onClick={handleApplyFilters}
+              style={{ whiteSpace: 'nowrap', minWidth: 'auto' }}
+            >
+              {!isMobile && <span className="btn-label">Apply</span>}
+            </Button>
+          </Tooltip>
+          <Tooltip title="Reset all filters">
+            <Button 
+              className="reset-btn"
+              icon={<ReloadOutlined />} 
+              onClick={handleResetFilters}
+              style={{ whiteSpace: 'nowrap', minWidth: 'auto' }}
+            >
+              {!isMobile && <span className="btn-label">Reset</span>}
+            </Button>
+          </Tooltip>
+          <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
+          <Tooltip title="Export to PDF">
+            <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
+          </Tooltip>
+        </div>
+      </div>
+
+      <br />
+
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
+          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
+            <div className="stat-content">
+              <div className="stat-icon-wrapper icon-total">
+                <AuditOutlined />
+              </div>
+              <div className="stat-info">
+                <Text className="stat-label">Total Requests</Text>
+                <Text className="stat-value">{summary.total}</Text>
+              </div>
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
+          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
+            <div className="stat-content">
+              <div className="stat-icon-wrapper icon-approved">
+                <CheckCircleFilled />
+              </div>
+              <div className="stat-info">
+                <Text className="stat-label">Approved</Text>
+                <Text className="stat-value" style={{ color: '#52c41a' }}>{summary.approved}</Text>
+              </div>
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
+          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
+            <div className="stat-content">
+              <div className="stat-icon-wrapper icon-pending">
+                <ClockCircleFilled />
+              </div>
+              <div className="stat-info">
+                <Text className="stat-label">Pending</Text>
+                <Text className="stat-value" style={{ color: '#faad14' }}>{summary.pending}</Text>
+              </div>
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
+          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
+            <div className="stat-content">
+              <div className="stat-icon-wrapper icon-rejected">
+                <CloseCircleFilled />
+              </div>
+              <div className="stat-info">
+                <Text className="stat-label">Rejected</Text>
+                <Text className="stat-value" style={{ color: '#f5222d' }}>{summary.rejected}</Text>
+              </div>
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
+          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
+            <div className="stat-content">
+              <div className="stat-icon-wrapper icon-today">
+                <TeamOutlined />
+              </div>
+              <div className="stat-info">
+                <Text className="stat-label">Pending Hours</Text>
+                <Text className="stat-value" style={{ color: '#722ed1' }}>{summary.pendingDuration.toFixed(2)}</Text>
+              </div>
+            </div>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} md={12} lg={8}>
+          <Card title="Duration by Department" variant="borderless" styles={{ body: { height: 320, padding: '10px 20px' } }}>
+            {durationChartData.length > 0 ? (
+              <Column
+                data={durationChartData}
+                onReady={(chart) => durationChartRef.current = chart}
+                xField="org"
+                yField="count"
+                legend={false}
+                label={{
+                  position: 'top',
+                  style: { fill: '#8c8c8c', opacity: 0.8 },
+                }}
+                columnStyle={{
+                  radius: [6, 6, 0, 0]
+                }}
+                animation={{ appear: { animation: 'path-in', duration: 1000 } }}
+              />
+            ) : (
+              <Flex align="center" justify="center" style={{ height: '100%' }}>
+                <Text type="secondary">No departmental data</Text>
+              </Flex>
+            )}
+          </Card>
+        </Col>
+
+        <Col xs={24} md={12} lg={8}>
+          <Card title="Request Type Distribution" variant="borderless" styles={{ body: { height: 320, padding: '10px 0' } }}>
+            {typeChartData.length > 0 ? (
+              <Pie
+                data={typeChartData}
+                onReady={(chart) => typeChartRef.current = chart}
+                angleField="value"
+                colorField="type"
+                radius={0.8}
+                innerRadius={0.6}
+                label={{
+                  text: (datum: any) => {
+                    const sum = typeChartData.reduce((s: number, item: any) => s + item.value, 0);
+                    const percentage = ((datum.value / sum) * 100).toFixed(0);
+                    return `${percentage}%`;
+                  },
+                  position: 'inside',
+                  style: { fontSize: 12, fill: '#fff', textAlign: 'center' },
+                }}
+                statistic={{
+                  title: {
+                    offsetY: 4,
+                    content: 'Total',
+                    style: { fontSize: '14px' },
+                  },
+                  content: {
+                    offsetY: 4,
+                    style: { fontSize: '22px' },
+                    content: `${typeChartData.reduce((s, item) => s + item.value, 0)}`,
+                  },
+                }}
+              />
+            ) : (
+              <Flex align="center" justify="center" style={{ height: '100%' }}>
+                <Text type="secondary">No type data</Text>
+              </Flex>
+            )}
+          </Card>
+        </Col>
+
+        <Col xs={24} md={12} lg={8}>
+          <Card title="Request Status" variant="borderless" styles={{ body: { height: 320, padding: '10px 0' } }}>
+            {statusChartData.length > 0 ? (
+              <Pie
+                data={statusChartData}
+                onReady={(chart) => statusChartRef.current = chart}
+                angleField="value"
+                colorField="status"
+                radius={0.8}
+                label={{
+                  text: (datum: any) => {
+                    const sum = statusChartData.reduce((s: number, item: any) => s + item.value, 0);
+                    const percentage = ((datum.value / sum) * 100).toFixed(0);
+                    return `${percentage}%`;
+                  },
+                  position: 'inside',
+                  style: { fontSize: 12, fill: '#fff', textAlign: 'center' },
+                }}
+                statistic={{
+                  title: {
+                    offsetY: 4,
+                    content: 'Total',
+                    style: { fontSize: '14px' },
+                  },
+                  content: {
+                    offsetY: 4,
+                    style: { fontSize: '22px' },
+                    content: `${statusChartData.reduce((s, item) => s + item.value, 0)}`,
+                  },
+                }}
+              />
+            ) : (
+              <Flex align="center" justify="center" style={{ height: '100%' }}>
+                <Text type="secondary">No status data</Text>
+              </Flex>
+            )}
+          </Card>
+        </Col>
+      </Row>
+
+      <div ref={reportTableRef}>
+        <Card 
+          title="Permission & On-Duty Requests" 
+          variant="borderless"
+          extra={
+            <Tooltip title="Export to Excel">
+              <Button type="default" size="small" icon={<FileExcelOutlined style={{ color: '#31a24c' }} />} onClick={handleExportExcel} className="table-export-btn">
+                Export Excel
+              </Button>
+            </Tooltip>
+          }
+        >
+          <Table
+            className="custom-table"
+            columns={columns}
+            dataSource={permissionHistory}
+            loading={loading}
+            pagination={{ pageSize: 20, showSizeChanger: true, showTotal: (total) => `Total ${total} records` }}
+            scroll={{ x: 1200 }}
+            size="small"
+          />
+        </Card>
+      </div>
+
+      <Modal
+        title="Permission Details"
+        open={detailsVisible}
+        onCancel={() => setDetailsVisible(false)}
+        footer={[<Button key="close" onClick={() => setDetailsVisible(false)}>Close</Button>]}
+        width={700}
+      >
+        {selectedRecord && (
+          <div>
+            <Row gutter={[16, 16]}>
+              <Col xs={24} sm={12}>
+                <Text strong>Employee ID:</Text> {selectedRecord.empId}
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>Employee Name:</Text> {selectedRecord.empName}
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>Department:</Text> {selectedRecord.department}
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>Request Date:</Text> {selectedRecord.reqDate}
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>Request Type:</Text> {selectedRecord.reqType}
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>Duration:</Text> {selectedRecord.durationHours} hours
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>From Time:</Text> {selectedRecord.fromTime}
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>To Time:</Text> {selectedRecord.toTime}
+              </Col>
+              <Col xs={24}>
+                <Text strong>Reason:</Text>
+                <div style={{ marginTop: 8, padding: '8px', backgroundColor: '#f5f5f5', borderRadius: 4 }}>
+                  {selectedRecord.reason}
+                </div>
+              </Col>
+              {selectedRecord.reqType === 'ON_DUTY' && (
+                <>
+                  <Col xs={24} sm={12}>
+                    <Text strong>Client Name:</Text> {selectedRecord.clientName}
+                  </Col>
+                </>
+              )}
+              <Col xs={24} sm={12}>
+                <Text strong>Status:</Text>
+                <span style={{ marginLeft: 8 }} className={`status-badge ${
+                  selectedRecord.status === 'APPROVED' ? 'status-approved' :
+                  selectedRecord.status === 'PENDING' ? 'status-pending' :
+                  selectedRecord.status === 'REJECTED' ? 'status-rejected' : ''
+                }`}>
+                  {selectedRecord.status}
+                </span>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Text strong>Approver:</Text> {selectedRecord.approver}
+              </Col>
+              <Col xs={24}>
+                <Text strong>Approver Remarks:</Text>
+                <div style={{ marginTop: 8, padding: '8px', backgroundColor: '#f5f5f5', borderRadius: 4 }}>
+                  {selectedRecord.approverRemarks}
+                </div>
+              </Col>
+              <Col xs={24}>
+                <Text strong>Created Date:</Text> {selectedRecord.createdDateTime}
+              </Col>
+            </Row>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default PermissionReport;

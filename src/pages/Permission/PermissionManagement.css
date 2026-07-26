@@ -1,0 +1,82 @@
+.permission-management-container {
+  padding: 0;
+  background: #f0f2f5;
+  min-height: 100vh;
+}
+
+.permission-management-container.mobile {
+  padding: 16px;
+}
+
+.permission-management-header-row {
+  margin-bottom: 0;
+  padding: 24px;
+  background: white;
+}
+
+.permission-management-header-wrapper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.permission-management-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.permission-management-title {
+  margin: 0 !important;
+}
+
+.permission-management-breadcrumb {
+  margin-top: 8px;
+}
+
+.permission-management-tabs-card {
+  background: white;
+  border-radius: 0;
+  margin: 0;
+}
+
+/* Tab content wrapper */
+.permission-management-container .ant-tabs-content {
+  background: white;
+  padding: 24px;
+  min-height: calc(100vh - 200px);
+}
+
+.permission-management-container .ant-tabs-tabpane > div[class*="-tab-content"] {
+  padding: 0;
+  background: transparent;
+  min-height: auto;
+}
+
+.permission-management-tabs-card .ant-tabs-content-holder {
+  padding: 0;
+}
+
+/* Remove nested container padding since tabs provide the wrapper */
+.permission-management-tabs-card .ant-tabs-tabpane > div[class*="-container"] {
+  padding: 0;
+  background: transparent;
+  min-height: auto;
+}
+
+.permission-management-tabs-card .ant-tabs-tabpane > div[class*="-header-row"] {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .permission-management-header-wrapper {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .permission-management-tabs-card .ant-tabs-nav {
+    overflow-x: auto;
+  }
+}

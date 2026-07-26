@@ -1,0 +1,113 @@
+/* Ensure action buttons fit and align left in table cell */
+.ant-table-cell .ant-btn {
+  margin-right: 4px;
+  min-width: 70px;
+  padding-left: 0;
+  padding-right: 0;
+  display: inline-flex;
+  justify-content: flex-start;
+}
+
+/* Left align the Action column header and cell */
+th.ant-table-cell, td.ant-table-cell {
+  text-align: left !important;
+}
+/* ── Main Container ────────────────────────── */
+.permission-approvals-page {
+  padding: 24px;
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+.permission-approvals-page.mobile {
+  padding: 16px;
+}
+
+/* ── Approval Card Styling ────────────────── */
+.approval-card {
+  border-radius: 12px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid #f0f0f0;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  background: #ffffff;
+}
+
+.approval-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+  border-color: #1890ff;
+}
+
+.approval-card .ant-card-head {
+  border-bottom: 1px solid #f0f0f1;
+  background: #fafafa;
+  padding: 0 16px;
+  min-height: 48px;
+}
+
+.approval-card .ant-card-body {
+  padding: 16px;
+}
+
+.approval-card .ant-card-actions {
+  background: #ffffff;
+  border-top: 1px solid #f0f0f0;
+  padding: 4px 0;
+}
+
+.approval-card .ant-card-actions > li {
+  margin: 4px 0;
+  padding: 0 8px;
+}
+
+.approval-card .ant-card-actions span {
+  font-size: 13px;
+}
+
+/* ── Modern Card Specifics ────────────────── */
+.leave-approval-card-modern {
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.leave-approval-card-modern:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.1) !important;
+  border-color: #1890ff !important;
+}
+
+/* ── Animation for Content ────────────────── */
+.ant-table-wrapper, .approval-card, .leave-approval-card-modern {
+  animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Filters Styling ──────────────────────── */
+.filter-section {
+  border-top: 1px solid #f0f0f0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.filter-control {
+  border: none;
+  background: #f9f9f9;
+  border-radius: 6px;
+}
+
+.filter-control:hover, .filter-control:focus {
+  background: #fff;
+}
+
+/* ── Responsive ───────────────────────────── */
+@media (max-width: 576px) {
+  .permission-approvals-page {
+    padding: 12px;
+  }
+}

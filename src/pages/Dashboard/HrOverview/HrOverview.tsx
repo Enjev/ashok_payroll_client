@@ -1,0 +1,610 @@
+import React, { useState, useEffect } from "react";
+import {
+  Card, Row, Col, Typography, Table, Select, Button, Space, Input, AutoComplete,
+  Tag, Empty, message, DatePicker,
+} from "antd";
+import { useNavigate } from "react-router-dom";
+import {
+  SearchOutlined, FilterOutlined, EyeOutlined, DownloadOutlined,
+  PhoneOutlined, ReloadOutlined,
+} from "@ant-design/icons";
+import dayjs, { Dayjs } from "dayjs";
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+import { superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
+
+dayjs.extend(quarterOfYear);
+
+const { Title, Text } = Typography;
+const { RangePicker } = DatePicker;
+
+type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+const getDateRange = (
+  mode: ViewMode,
+  selectedDate: Dayjs,
+  dateRange: [Dayjs | null, Dayjs | null]
+): { startDate: string; endDate: string } => {
+  const fmt = "YYYY-MM-DD";
+  switch (mode) {
+    case "daily":
+      return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+    case "weekly":
+      return { startDate: selectedDate.startOf("week").format(fmt), endDate: selectedDate.endOf("week").format(fmt) };
+    case "monthly":
+      return { startDate: selectedDate.startOf("month").format(fmt), endDate: selectedDate.endOf("month").format(fmt) };
+    case "quarterly":
+      return { startDate: selectedDate.startOf("quarter").format(fmt), endDate: selectedDate.endOf("quarter").format(fmt) };
+    case "custom":
+      return {
+        startDate: dateRange[0]?.format(fmt) || dayjs().subtract(7, "d").format(fmt),
+        endDate: dateRange[1]?.format(fmt) || dayjs().format(fmt),
+      };
+    default:
+      return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+  }
+};
+
+const HrOverview: React.FC = () => {
+  usePageTitle("HR Operations Overview");
+  const navigate = useNavigate();
+
+  // ─── Filter State ────────────────────────────────────────────────────────────
+  const [viewMode, setViewMode] = useState<ViewMode>("daily");
+  const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().subtract(7, "d"), dayjs()]);
+
+  const [selectedCountry, setSelectedCountry] = useState<number | null>(null);
+  const [selectedState, setSelectedState] = useState<number | null>(null);
+  const [selectedDistrict, setSelectedDistrict] = useState<number | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+  const [selectedShift, setSelectedShift] = useState<number | null>(null);
+  const [searchText, setSearchText] = useState<string>("");
+  const [downloadFormat, setDownloadFormat] = useState<string>("excel");
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (value: string) => {
+    setSearchText(value);
+    if (value.length >= 3) {
+      try {
+        const res = await superAdmin.searchEmployeesQuickDebounced(value);
+        if (res && res.data) {
+          setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
+        }
+      } catch {}
+    } else {
+      setEmpOptions([]);
+    }
+  };
+
+  // ─── Dropdown Options (from API) ─────────────────────────────────────────────
+  const [countries, setCountries] = useState<{ id: number; name: string }[]>([]);
+  const [states, setStates] = useState<{ id: number; name: string }[]>([]);
+  const [districts, setDistricts] = useState<{ id: number; name: string }[]>([]);
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
+  const [shifts, setShifts] = useState<{ id: number; name: string }[]>([]);
+  const [lookupsLoading, setLookupsLoading] = useState(false);
+  const [statesLoading, setStatesLoading] = useState(false);
+  const [districtsLoading, setDistrictsLoading] = useState(false);
+
+  // ─── Table State ──────────────────────────────────────────────────────────────
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────────
+  const extractArray = (res: any): any[] => {
+    if (!res) return [];
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res.data)) return res.data;
+    if (Array.isArray(res.data?.content)) return res.data.content;
+    return [];
+  };
+
+  const toLookup = (res: any) =>
+    extractArray(res)
+      .map((item: any) => ({ id: item.lookupId ?? item.id ?? item.categoryId ?? null, name: item.lookupValue ?? item.name ?? item.label ?? item.categoryName ?? null }))
+      .filter((x: any) => x.id != null && x.name != null);
+
+  // ─── Load Dropdowns on Mount ──────────────────────────────────────────────────
+  useEffect(() => {
+    fetchLookups();
+  }, []); // only load dropdowns on mount — employees load on Apply
+
+  // ─── Load States when Country changes ───────────────────────────────────────
+  useEffect(() => {
+    setSelectedState(null);
+    setSelectedDistrict(null);
+    setStates([]);
+    setDistricts([]);
+    if (!selectedCountry) return;
+    setStatesLoading(true);
+    superAdmin
+      .getGeoTree("STATE", selectedCountry)
+      .then((res: any) => {
+        const data = extractArray(res);
+        setStates(data.map((s: any) => ({ id: s.geoId ?? s.id, name: s.nodeName ?? s.name })));
+      })
+      .catch(() => {})
+      .finally(() => setStatesLoading(false));
+  }, [selectedCountry]); // run when country changes
+
+  // ─── Load Districts when State changes ───────────────────────────────────────
+  useEffect(() => {
+    setSelectedDistrict(null);
+    setDistricts([]);
+    if (!selectedState) return;
+    setDistrictsLoading(true);
+    superAdmin
+      .getGeoTree("DISTRICT", selectedState)
+      .then((res: any) => {
+        const data = extractArray(res);
+        setDistricts(data.map((d: any) => ({ id: d.geoId ?? d.id, name: d.nodeName ?? d.name })));
+      })
+      .catch(() => {})
+      .finally(() => setDistrictsLoading(false));
+  }, [selectedState]); // run when state changes
+
+  const fetchLookups = async () => {
+    setLookupsLoading(true);
+    try {
+      const [branchRes, deptRes, desigRes, divRes, catRes, accomRes, shiftRes, countryRes] = await Promise.allSettled([
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getDivisions(),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("ACCOMMODATION"),   // correct code from AddEmployee
+        superAdmin.getAllShifts(),
+        superAdmin.getGeoTree("COUNTRY"),
+      ]);
+
+      if (branchRes.status === "fulfilled") {
+        const data = extractArray(branchRes.value);
+        setBranches(data.map((b: any) => ({ id: b.branchId ?? b.id, name: b.branchName ?? b.name })));
+      }
+      if (deptRes.status === "fulfilled") setDepartments(toLookup(deptRes.value));
+      if (desigRes.status === "fulfilled") setDesignations(toLookup(desigRes.value));
+      if (divRes.status === "fulfilled") {
+        const data = extractArray(divRes.value);
+        setDivisions(data.map((d: any) => ({ id: d.lookupId ?? d.id, name: d.lookupValue ?? d.name })).filter((d: any) => d.id != null && d.name));
+      }
+      if (catRes.status === "fulfilled") setCategories(toLookup(catRes.value));
+      if (accomRes.status === "fulfilled") setAccommodations(toLookup(accomRes.value));
+      if (shiftRes.status === "fulfilled") {
+        const data = extractArray(shiftRes.value);
+        setShifts(data.map((s: any) => ({ id: s.shiftId ?? s.id, name: s.shiftName ?? s.name })).filter((s: any) => s.id != null && s.name));
+      }
+      if (countryRes.status === "fulfilled") {
+        const data = extractArray(countryRes.value);
+        setCountries(data.map((c: any) => ({ id: c.geoId ?? c.id, name: c.nodeName ?? c.name })));
+      }
+    } catch (err) {
+      console.error("Failed to load lookups:", err);
+    } finally {
+      setLookupsLoading(false);
+    }
+  };
+
+  // ─── Fetch Employees (server-side for supported params) ───────────────────────
+  const fetchEmployees = async (
+    page: number, size: number,
+    branchId: number | null, deptId: number | null, desigId: number | null,
+    divisionId: number | null, categoryId: number | null,
+    gender: string | null, status: string | null, search: string,
+    countryId: number | null, stateId: number | null, districtId: number | null, accommodationId: number | null,
+    shiftId: number | null
+  ) => {
+    const trimmed = search.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) return;
+    setLoading(true);
+    try {
+      const request = {
+        gridProperties: { pageNumber: page, pageSize: size },
+        search: { searchTerm: trimmed || undefined },
+        branchId: branchId || undefined,
+        departmentId: deptId || undefined,
+        designationId: desigId || undefined,
+        divisionId: divisionId || undefined,
+        categoryId: categoryId || undefined,
+        gender: gender || undefined,
+        status: status || undefined,
+        countryId: countryId || undefined,
+        stateId: stateId || undefined,
+        districtId: districtId || undefined,
+        accommodationId: accommodationId || undefined,
+        shiftId: shiftId || undefined,
+      };
+      const response = await superAdmin.getAllEmployees(request);
+      if (response.status && response.data) {
+        setEmployees(response.data.content || []);
+        setPagination({
+          current: (response.data.currentPage ?? 0) + 1,
+          pageSize: response.data.pageSize ?? size,
+          total: response.data.totalElements ?? 0,
+        });
+      } else {
+        toastService.error(response.errmessage || "Failed to fetch employees");
+      }
+    } catch (err: any) {
+      toastService.error(err || "Failed to fetch employees");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ─── Handlers ─────────────────────────────────────────────────────────────────
+  const handleApply = () => {
+    fetchEmployees(
+      1, pagination.pageSize,
+      selectedBranch, selectedDepartment, selectedDesignation,
+      selectedDivision, selectedCategory, selectedGender, selectedStatus, searchText,
+      selectedCountry, selectedState, selectedDistrict, selectedAccommodation,
+      selectedShift
+    );
+  };
+
+  const handleReset = () => {
+    setSelectedCountry(null);
+    setSelectedState(null);
+    setSelectedDistrict(null);
+    setSelectedBranch(null);
+    setSelectedDepartment(null);
+    setSelectedDesignation(null);
+    setSelectedDivision(null);
+    setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedStatus(null);
+    setSelectedAccommodation(null);
+    setSelectedShift(null);
+    setSearchText("");
+    setEmployees([]);
+    setPagination({ current: 1, pageSize: 10, total: 0 });
+  };
+
+  const handleTableChange = (page: number, pageSize?: number) => {
+    fetchEmployees(
+      page, pageSize || pagination.pageSize,
+      selectedBranch, selectedDepartment, selectedDesignation,
+      selectedDivision, selectedCategory, selectedGender, selectedStatus, searchText,
+      selectedCountry, selectedState, selectedDistrict, selectedAccommodation,
+      selectedShift
+    );
+  };
+
+  const handleDownload = () => {
+    if (employees.length === 0) {
+      message.warning("No data to download. Please apply filters first.");
+      return;
+    }
+
+    const headers = ["Emp ID", "Name", "Department", "Designation", "Branch", "Gender", "Phone", "Status"];
+    const rows = employees.map((e) => [
+      e.empNo || "", e.empName || "", e.department || "",
+      e.designation || "", e.branchName || "", e.gender || "",
+      e.mobileNo || "", e.status || "",
+    ]);
+
+    if (downloadFormat === "excel") {
+      // ── CSV Download ──────────────────────────────────────────────────────────
+      const csv = [headers.join(","), ...rows.map((r) => r.map((c) => `"${c}"`).join(","))].join("\n");
+      const el = document.createElement("a");
+      el.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      el.download = `HR_Report_${new Date().toISOString().split("T")[0]}.csv`;
+      document.body.appendChild(el);
+      el.click();
+      document.body.removeChild(el);
+      message.success("Excel (CSV) report downloaded!");
+    } else {
+      // ── PDF Download via jspdf ────────────────────────────────────────────────
+      const doc = new jsPDF({ orientation: "landscape" });
+      doc.setFontSize(14);
+      doc.text("HR Operations Report", 14, 15);
+      doc.setFontSize(9);
+      doc.setTextColor(100);
+      doc.text(`Generated: ${new Date().toLocaleString()}   |   Total: ${employees.length} employees`, 14, 22);
+
+      autoTable(doc, {
+        startY: 28,
+        head: [["Emp ID", "Name", "Department", "Designation", "Branch", "Gender", "Phone", "Status"]],
+        body: rows,
+        styles: { fontSize: 8, cellPadding: 3 },
+        headStyles: { fillColor: [22, 119, 255], textColor: 255, fontStyle: "bold" },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+      });
+
+      doc.save(`HR_Report_${new Date().toISOString().split("T")[0]}.pdf`);
+      message.success("PDF report downloaded!");
+    }
+  };
+
+  // ─── Date Picker by View Mode ─────────────────────────────────────────────────
+  const renderDatePicker = () => {
+    switch (viewMode) {
+      case "daily":
+        return <DatePicker value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} size="large" />;
+      case "weekly":
+        return <DatePicker picker="week" value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} size="large" />;
+      case "monthly":
+        return <DatePicker picker="month" value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} size="large" />;
+      case "quarterly":
+        return <DatePicker picker="quarter" value={selectedDate} onChange={(d) => setSelectedDate(d || dayjs())} allowClear={false} style={{ width: "100%" }} size="large" />;
+      case "custom":
+        return <RangePicker value={dateRange} onChange={(dates) => setDateRange(dates as any)} style={{ width: "100%" }} size="large" />;
+      default:
+        return null;
+    }
+  };
+
+  const getStatusTag = (status: string) => {
+    if (status === "DRAFT") return <Tag color="warning">Draft</Tag>;
+    if (status === "INACTIVE") return <Tag color="default">Inactive</Tag>;
+    if (status === "RESIGNED" || status === "EXITED") return <Tag color="error">Resigned</Tag>;
+    if (status === "APPROVAL PENDING" || status === "PENDING") return <Tag color="processing">Pending</Tag>;
+    return <Tag color="success">Active</Tag>;
+  };
+
+  // ─── Table Columns ────────────────────────────────────────────────────────────
+  const columns = [
+    { title: "Emp ID", dataIndex: "empNo", key: "empNo", width: 100, render: (v: string) => <span style={{ fontWeight: 600 }}>{v || "-"}</span> },
+    { title: "Employee Name", dataIndex: "empName", key: "empName", width: 160, render: (v: string) => <b>{v || "-"}</b> },
+    { title: "Department", dataIndex: "department", key: "department", width: 130, render: (v: string) => v ? <Tag color="blue" style={{ borderRadius: "6px" }}>{v}</Tag> : "-" },
+    { title: "Designation", dataIndex: "designation", key: "designation", width: 130, render: (v: string) => v || "-" },
+    { title: "Branch", dataIndex: "branchName", key: "branchName", width: 140, render: (v: string) => v || "-" },
+    { title: "Gender", dataIndex: "gender", key: "gender", width: 90, render: (v: string) => v || "-" },
+    {
+      title: "Contact", dataIndex: "mobileNo", key: "mobileNo", width: 150,
+      render: (v: string) => (
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <PhoneOutlined style={{ color: "#6366f1" }} /><span>{v || "-"}</span>
+        </div>
+      ),
+    },
+    { title: "Status", dataIndex: "status", key: "status", width: 100, render: (v: string) => getStatusTag(v) },
+    {
+      title: "Actions", key: "action", width: 90,
+      render: (_: any, record: any) => (
+        <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => navigate(`/employee/view/${record.empNo}`)} style={{ color: "#6366f1", padding: "4px 0" }}>
+          View
+        </Button>
+      ),
+    },
+  ];
+
+  const FL = ({ text }: { text: string }) => (
+    <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px", color: "#0f172a" }}>{text}</label>
+  );
+
+  // ─── Render ───────────────────────────────────────────────────────────────────
+  return (
+    <div style={{ backgroundColor: "#ffffff", minHeight: "100vh", padding: "24px" }}>
+      {/* Header */}
+      <div style={{ marginBottom: "32px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <Title level={2} style={{ margin: "0 0 8px 0", color: "#0f172a" }}>Custom Reports</Title>
+          <Text type="secondary" style={{ fontSize: "14px" }}>Monitor workforce distribution across all regions.</Text>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div style={{ marginBottom: "24px", padding: "16px", backgroundColor: "#ffffff", borderRadius: "8px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
+
+        {/* Row 1: Branch | Search | Country | State | District | Dept | Desg */}
+        <Row gutter={[12, 12]} align="middle">
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Branch" />
+            <Select
+              value={selectedBranch} onChange={setSelectedBranch} style={{ width: "100%" }} size="large"
+              placeholder="Branch" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={24} md={5}>
+            <FL text="Search Employee" />
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val) => { setSearchText(val); }}
+              value={searchText}
+              onChange={(val) => setSearchText(val)}
+              style={{ width: "100%" }}
+              size="large"
+              placeholder="Name or ID"
+              allowClear
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleApply();
+              }}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Country" />
+            <Select
+              value={selectedCountry} onChange={setSelectedCountry} style={{ width: "100%" }} size="large"
+              placeholder="Country" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={countries.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="State" />
+            <Select
+              value={selectedState} onChange={setSelectedState} style={{ width: "100%" }} size="large"
+              placeholder="State" allowClear showSearch optionFilterProp="label" 
+              loading={statesLoading} disabled={!selectedCountry}
+              options={states.map((s) => ({ label: s.name, value: s.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="District" />
+            <Select
+              value={selectedDistrict} onChange={setSelectedDistrict} style={{ width: "100%" }} size="large"
+              placeholder="District" allowClear showSearch optionFilterProp="label"
+              loading={districtsLoading} disabled={!selectedState}
+              options={districts.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Department" />
+            <Select
+              value={selectedDepartment} onChange={setSelectedDepartment} style={{ width: "100%" }} size="large"
+              placeholder="Dept" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={4}>
+            <FL text="Designation" />
+            <Select
+              value={selectedDesignation} onChange={setSelectedDesignation} style={{ width: "100%" }} size="large"
+              placeholder="Designation" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </Col>
+        </Row>
+
+        {/* Row 2: Division | Category | Gender | Status | Accommodation | Shift | Apply/Reset */}
+        <Row gutter={[12, 12]} align="middle" style={{ marginTop: "12px" }}>
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Division" />
+            <Select
+              value={selectedDivision} onChange={setSelectedDivision} style={{ width: "100%" }} size="large"
+              placeholder="Division" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Salary Category" />
+            <Select
+              value={selectedCategory} onChange={setSelectedCategory} style={{ width: "100%" }} size="large"
+              placeholder="Category" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Gender" />
+            <Select
+              value={selectedGender} onChange={setSelectedGender} style={{ width: "100%" }} size="large"
+              placeholder="Gender" allowClear showSearch optionFilterProp="label"
+              options={[{ label: "Male", value: "Male" }, { label: "Female", value: "Female" }, { label: "Other", value: "Other" }]}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Status" />
+            <Select
+              value={selectedStatus} onChange={setSelectedStatus} style={{ width: "100%" }} size="large"
+              placeholder="Status" allowClear
+              options={[
+                { label: "Active", value: "ACTIVE" },
+                { label: "Inactive", value: "INACTIVE" },
+                { label: "Draft", value: "DRAFT" },
+                { label: "Resigned", value: "RESIGNED" },
+              ]}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Accommodation" />
+            <Select
+              value={selectedAccommodation} onChange={setSelectedAccommodation} style={{ width: "100%" }} size="large"
+              placeholder="Accom" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={3}>
+            <FL text="Shift" />
+            <Select
+              value={selectedShift} onChange={setSelectedShift} style={{ width: "100%" }} size="large"
+              placeholder="Shift" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={shifts.map((s) => ({ label: s.name, value: s.id }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={24} md={6} style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+            <Button type="primary" icon={<FilterOutlined />} size="large" style={{ borderRadius: "6px", flex: 1 }} onClick={handleApply} loading={loading}>
+              Apply
+            </Button>
+            <Button type="default" icon={<ReloadOutlined />} size="large" style={{ borderRadius: "6px", flex: 1 }} onClick={handleReset}>
+              Reset
+            </Button>
+          </Col>
+        </Row>
+      </div>
+
+      {/* Employee Table */}
+      <Card
+        bordered={false}
+        title={
+          <span style={{ fontSize: "16px", fontWeight: 600, color: "#0f172a" }}>
+            Employee Directory
+            {pagination.total > 0 && (
+              <Text type="secondary" style={{ fontSize: "13px", fontWeight: 400, marginLeft: "10px" }}>
+                ({pagination.total} employees)
+              </Text>
+            )}
+          </span>
+        }
+        extra={
+          <Space>
+            <Select style={{ width: "110px" }} value={downloadFormat} onChange={setDownloadFormat} size="middle"
+              options={[{ label: "Excel", value: "excel" }, { label: "PDF", value: "pdf" }]}
+            />
+            <Button onClick={handleDownload} type="primary" icon={<DownloadOutlined />} size="middle" style={{ borderRadius: "6px" }}>
+              Download
+            </Button>
+          </Space>
+        }
+        style={{ borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}
+      >
+        {employees.length > 0 || loading ? (
+          <Table
+            rowKey={(r) => r.empNo || Math.random().toString()}
+            columns={columns}
+            dataSource={employees}
+            loading={loading}
+            pagination={{
+              current: pagination.current,
+              pageSize: pagination.pageSize,
+              total: pagination.total,
+              showSizeChanger: true,
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+              onChange: handleTableChange,
+              onShowSizeChange: handleTableChange,
+            }}
+            scroll={{ x: 1100 }}
+            size="middle"
+          />
+        ) : (
+          <Empty
+            description="Use the filters above and click Apply to search for employees"
+            style={{ padding: "48px 0" }}
+          />
+        )}
+      </Card>
+    </div>
+  );
+};
+
+export default HrOverview;

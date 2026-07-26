@@ -1,0 +1,98 @@
+/* Benefits Norms Container */
+.benefits-norms-container {
+  padding: 20px;
+  background-color: white;
+  min-height: 100vh;
+}
+
+/* Breadcrumb */
+.benefits-norms-breadcrumb {
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  background-color: white;
+  border-radius: 4px;
+}
+
+/* Header */
+.benefits-norms-header {
+  margin-bottom: 24px;
+}
+
+.benefits-norms-header h2 {
+  margin: 0;
+  color: #1890ff;
+  font-weight: 600;
+}
+
+/* Loading */
+.benefits-norms-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+/* Card */
+.benefits-norms-card {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  border: 1px solid #e8e8e8;
+}
+
+/* Card Header */
+.benefits-norms-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.benefits-norms-card-header h3 {
+  margin: 0;
+  color: #262626;
+  font-weight: 600;
+}
+
+/* Descriptions */
+.benefits-norms-descriptions {
+  margin-top: 16px;
+}
+
+.benefits-norms-descriptions .ant-descriptions-item-label {
+  font-weight: 600;
+  color: #666;
+  background-color: #fafafa;
+}
+
+.benefits-norms-descriptions .ant-descriptions-item-content {
+  color: #262626;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .benefits-norms-container {
+    padding: 12px;
+  }
+
+  .benefits-norms-breadcrumb {
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  .benefits-norms-header h2 {
+    font-size: 18px;
+  }
+
+  .benefits-norms-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .benefits-norms-card-header h3 {
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,17 @@
+.overtime-history-tab-content {
+    padding: 24px;
+}
+
+.overtime-history-loading-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 100px 0;
+}
+
+.overtime-history-header {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 24px;
+    gap: 8px;
+}

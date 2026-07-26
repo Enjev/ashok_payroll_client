@@ -1,0 +1,673 @@
+import React from "react";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { HomeScreen } from "../pages/Home/Home";
+import NotFound from "../pages/NotFound/NotFound";
+import ForgotPassword from "../pages/Auth/ForgotPassword/ForgotPassword";
+import ResetPassword from "../pages/Auth/ResetPassword/ResetPassword";
+import { LoginGuard } from "./LoginGuard";
+import Unauthorized from "../pages/Unauthorized/Unauthorized";
+import Layout from "../layout/Layout/Layout";
+import Dashboard from "../pages/Dashboard/Dashboard";
+import HrOverview from "../pages/Dashboard/HrOverview/HrOverview";
+import Profile from "../pages/Profile/Profile";
+import ChangePassword from "../pages/Auth/ChangePassword/ChangePassword";
+import Employee from "../pages/Employee/Employee";
+import AddEmployeeModal from "../pages/Employee/AddEmployee/AddEmployee";
+import ViewEmployee from "../pages/Employee/ViewEditEmployee/ViewEmployee";
+import { ExitProcess } from "../pages/Employee/ExitProcess/ExitProcess";
+import ApplyResignation from "../pages/Employee/ExitProcess/ApplyResignation/ApplyResignation";
+import ResignationApprovals from "../pages/Employee/ExitProcess/ResignationApprovals/ResignationApprovals";
+import Promotion from "../pages/Employee/Promotion/Promotion";
+import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
+import MachineAssignment from "../pages/Employee/MachineAssignment/MachineAssignment";
+import VariablePage from "../pages/PayrollSettings/Salary/Variable/Variable";
+import Shift from "../pages/Shift/Shift";
+import SalaryDashboard from "../pages/Salary/Salary/SalaryDashboard";
+import SalaryAssignment from "../pages/Salary/Salary/ViewSalaryAssignment/SalaryAssignment";
+import Loans from "../pages/Salary/Loans/Loans";
+import RecordLoan from "../pages/Salary/Loans/RecordLoan";
+import ManageLoanTypes from "../pages/Salary/Loans/ManageLoanTypes";
+import RecordManualPayment from "../pages/Salary/Loans/RecordManualPayment";
+import Payslips from "../pages/Salary/Salary/Payslips";
+import AllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AllowanceAndDeduction";
+import AssignAllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AssignAllowanceAndDeduction/AssignAllowanceAndDeduction";
+import AddSalaryAssignment from "../pages/Salary/Salary/CreateSalaryAssignment/AddSalaryAssignment";
+import AddSalaryIncrement from "../pages/Salary/Salary/SalaryIncrement/AddSalaryIncrement";
+import SalaryAuditLogs from "../pages/Salary/Salary/SalaryAudit/SalaryAuditLogs";
+import SalaryAssignmentApprovals from "../pages/Salary/Salary/SalaryApproval/SalaryAssignmentApprovals";
+import SalaryCalculation from "../pages/Salary/Salary/SalaryCalculation/SalaryCalculation";
+import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
+
+import Overtime from "../pages/Overtime/Overtime";
+import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprovals";
+import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
+import PayrollSettings from "../pages/PayrollSettings/Settings/PayrollSettings";
+import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/SalaryCategory";
+import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
+import WorkCapacityPage from "../pages/PayrollSettings/GradeMaster/WorkCapacity/WorkCapacity";
+import DesignationPage from "../pages/PayrollSettings/General/Designation/Designation";
+import DivisionPage from "../pages/PayrollSettings/General/Division/Division";
+import EducationalInstitutionPage from "../pages/PayrollSettings/General/Universities/EducationalInstitution/EducationalInstitution";
+import UniversitiesPage from "../pages/PayrollSettings/General/Universities/University/Universities";
+import KycCategoryPage from "../pages/PayrollSettings/General/KycCategory/KycCategory";
+import MachinePage from "../pages/PayrollSettings/GradeMaster/Machine/Machine";
+import BankListingPage from "../pages/PayrollSettings/General/Bank/BankListing";
+import BankBranchPage from "../pages/PayrollSettings/General/Bank/BankBranch/BankBranch";
+import CompanyPage from "../pages/PayrollSettings/Organization/Company/Company";
+import BranchPage from "../pages/PayrollSettings/Organization/Branch/Branch";
+import AccommodationPage from "../pages/PayrollSettings/General/Accommodation/Accommodation";
+import BenefitsNormsPage from "../pages/PayrollSettings/Salary/BenefitsNorms/BenefitsNorms";
+import JobDetail from "../pages/PayrollSettings/GradeMaster/JobDetail/JobDetail";
+import WorkGrade from "../pages/PayrollSettings/GradeMaster/WorkGrade/WorkGrade";
+import RequiredManPowerPage from "../pages/PayrollSettings/GradeMaster/RequiredManPower/RequiredManPower";
+
+// Leave Management
+import LeaveApply from "../pages/Leave/LeaveApply/LeaveApply";
+import LeaveBalances from "../pages/Leave/LeaveBalance/LeaveBalance";
+import LeaveCalendar from "../pages/Leave/LeaveCalendar/LeaveCalendar";
+import HolidayCalendar from "../pages/Leave/Holiday/Holidays";
+import LeaveSettings from "../pages/Leave/LeaveTypes/LeaveTypes";
+import Attendance from "../pages/Attendance/Attendance";
+import AttendanceRegister from "../pages/Attendance/AttendanceRegister";
+import ShiftRoster from "../pages/Shift/ShiftRoster";
+import BulkAssignShift from "../pages/Shift/BulkAssignShift";
+import LeaveReport from "../pages/Leave/LeaveReport/LeaveReport";
+import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
+import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
+import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
+import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+
+// Permission/On-Duty
+import PermissionManagement from "../pages/Permission/PermissionManagement";
+import PermissionApprovals from "../pages/Permission/PermissionApproval/PermissionApprovals";
+import PermissionReport from "../pages/Permission/PermissionReport/PermissionReport";
+import ReportsOverview from "../pages/ReportsOverview/Reports";
+
+
+import { LoginScreen } from "../pages/Auth/Login/Login";
+import { ProtectedRoute } from "./ProtectedRoute";
+import { PermissionRoute } from "./PermissionRoute";
+
+export function AppRoutes() {
+  const router = createBrowserRouter([
+    {
+      element: <LoginGuard />,
+      children: [
+        { path: "login", element: <LoginScreen /> },
+        { path: "forgot-password", element: <ForgotPassword /> },
+        { path: "reset-password", element: <ResetPassword /> },
+      ],
+    },
+    { path: "home", element: <HomeScreen /> },
+    { path: "unauthorized", element: <Unauthorized /> },
+    {
+      element: <ProtectedRoute />,
+      children: [
+        {
+          element: <Layout />,
+          children: [
+            {
+              path: "",
+              element: (
+                <PermissionRoute permission="DASHBOARD:VIEW_ALL">
+                  <Dashboard />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "hr-overview",
+              element: (
+                <PermissionRoute permission="HR_OVERVIEW:VIEW_ALL">
+                  <HrOverview />
+                </PermissionRoute>
+              ),
+            },
+            { path: "profile", element: <Profile /> },
+            { path: "change-password", element: <ChangePassword /> },
+            {
+              path: "reports",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL"]}>
+                  <ReportsOverview />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <Employee />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/add",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:CREATE">
+                  <AddEmployeeModal />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/view/:empNo",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <ViewEmployee />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/:employeeId/exit-process",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <ExitProcess />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/exitprocess/apply-resignation",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:UPDATE_OWN">
+                  <ApplyResignation />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/exitprocess/resignation-approvals",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <ResignationApprovals />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/promotion",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:UPDATE">
+                  <Promotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/grade-assignment",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <GradeAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/work-management",
+              element: (
+                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                  <MachineAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <PayrollSettings />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/job-detail",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <JobDetail />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/work-grade",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <WorkGrade />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/required-man-power",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <RequiredManPowerPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/division",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <DivisionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/department",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <DepartmentPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/work-capacity",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <WorkCapacityPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/designation",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <DesignationPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/variable",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <VariablePage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/shift",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <Shift />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/salarycategory",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <SalaryCategoryPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/educational-institutions",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <EducationalInstitutionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/universities",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <UniversitiesPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/universities/:universityId/institutions",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <EducationalInstitutionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/kyc-category",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <KycCategoryPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/machine",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <MachinePage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/banklisting",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <BankListingPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/banks/:bankId/branches",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <BankBranchPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/company",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <CompanyPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/branch",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <BranchPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/accommodation",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <AccommodationPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/benefits-norms",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <BenefitsNormsPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                  <SalaryDashboard />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/assignment",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                  <SalaryAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/assignment/add",
+              element: (
+                <PermissionRoute permission="SALARY_ASSIGNMENT:CREATE">
+                  <AddSalaryAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/assignment/increment",
+              element: (
+                <PermissionRoute permission="SALARY_ASSIGNMENT:CREATE">
+                  <AddSalaryIncrement />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/assignment/audit",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                  <SalaryAuditLogs />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/assignment/approvals",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]}>
+                  <SalaryAssignmentApprovals />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/it-declaration-approvals",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]}>
+                  <ItApprovals />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/calculation",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                  <SalaryCalculation />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/loans",
+              element: (
+                <PermissionRoute permissionsAny={["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]}>
+                  <Loans />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/loans/record",
+              element: (
+                <PermissionRoute permission="LOAN:CREATE">
+                  <RecordLoan />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/loans/types",
+              element: (
+                <PermissionRoute permissionsAny={["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]}>
+                  <ManageLoanTypes />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/loans/record-payment/:id",
+              element: (
+                <PermissionRoute permissionsAny={["LOAN:CREATE", "LOAN:VIEW_ALL"]}>
+                  <RecordManualPayment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/payslips",
+              element: (
+                <PermissionRoute permissionsAny={["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]}>
+                  <Payslips />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/allowance-deduction",
+              element: (
+                <PermissionRoute permission="ALLOWANCE_DEDUCTION:VIEW_ALL">
+                  <AllowanceAndDeduction />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/allowance-deduction/add-assign",
+              element: (
+                <PermissionRoute permission="ALLOWANCE_DEDUCTION:CREATE">
+                  <AssignAllowanceAndDeduction />
+                </PermissionRoute>
+              ),
+            },
+
+
+            {
+              path: "overtime",
+              element: (
+                <PermissionRoute permission="OVERTIME:VIEW_OWN">
+                  <Overtime />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "overtime/approvals",
+              element: (
+                <PermissionRoute permission="OVERTIME:VIEW_ALL">
+                  <OvertimeApprovals />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "overtime/report",
+              element: (
+                <PermissionRoute permission="OVERTIME:VIEW_ALL">
+                  <OvertimeReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/apply",
+              element: (
+                <PermissionRoute permission="LEAVE:APPLY">
+                  <LeaveApply />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/balances",
+              element: (
+                <PermissionRoute permission="LEAVE:VIEW_OWN">
+                  <LeaveBalances />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/approvals",
+              element: (
+                <PermissionRoute permission="LEAVE:APPROVE">
+                  <LeaveApprovalsPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/calendar",
+              element: (
+                <PermissionRoute permission="LEAVE:VIEW_OWN">
+                  <LeaveCalendar />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/holidays",
+              element: (
+                <PermissionRoute permission="HOLIDAY:VIEW_ALL">
+                  <HolidayCalendar />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/settings",
+              element: (
+                <PermissionRoute permission="LEAVE_TYPE:CREATE">
+                  <LeaveSettings />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/report",
+              element: (
+                <PermissionRoute permission="LEAVE:VIEW_OWN">
+                  <LeaveReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance",
+              element: (
+                <PermissionRoute permission="ATTENDANCE:VIEW_OWN">
+                  <Attendance />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/register",
+              element: (
+                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                  <AttendanceRegister />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/details/:empId",
+              element: (
+                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                  <EmployeeAttendanceDetails />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/manual-punch",
+              element: (
+                <PermissionRoute permission="ATTENDANCE:ADMIN">
+                  <ManualPunchAdmin />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/manual-punch/bulk",
+              element: (
+                <PermissionRoute permission="ATTENDANCE:ADMIN">
+                  <BulkManualPunchAdmin />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "permission",
+              element: (
+                <PermissionRoute permission="ON_DUTY:APPLY">
+                  <PermissionManagement />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "permission/approvals",
+              element: (
+                <PermissionRoute permission="ON_DUTY:APPROVE">
+                  <PermissionApprovals />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "permission/report",
+              element: (
+                <PermissionRoute permission="ON_DUTY:VIEW_ALL">
+                  <PermissionReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "shift/roster",
+              element: (
+                <PermissionRoute permission="SHIFT:VIEW_ALL">
+                  <ShiftRoster />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "shift/bulk-assign",
+              element: (
+                <PermissionRoute permission="SHIFT:CREATE">
+                  <BulkAssignShift />
+                </PermissionRoute>
+              ),
+            },
+          ],
+        },
+      ],
+    },
+    { path: "*", element: <NotFound /> },
+  ]);
+
+  return <RouterProvider router={router} />;
+};

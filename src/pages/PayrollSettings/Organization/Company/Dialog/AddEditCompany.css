@@ -1,0 +1,10 @@
+/* AddEditCompany.css */
+
+.ant-modal-header {
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.ant-modal-title {
+    font-weight: 600;
+    color: #262626;
+}

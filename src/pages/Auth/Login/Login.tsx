@@ -1,0 +1,257 @@
+import React, { useRef } from "react";
+import "./Login.css";
+import logoFull from "../../../assets/logo/logo.png";
+import logo from "../../../assets/logo/jeevan-tech-logo.svg";
+import { Form, Input, Button, Typography } from "antd";
+import {
+  UserOutlined,
+  LockOutlined,
+  DollarOutlined,
+  TeamOutlined,
+  BarChartOutlined,
+  SafetyCertificateOutlined
+} from "@ant-design/icons";
+import { authService, userService } from "../../../services/api.services";
+import { useAuth } from "../../../route/AppContext";
+import { useNavigate } from "react-router-dom";
+import toastService from "../../../utils/toastService";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+
+const LoginScreen: React.FC = () => {
+  const { login, setPermissions } = useAuth();
+  const navigate = useNavigate();
+  const [form] = Form.useForm();
+  const modalRef = useRef<HTMLElement | null>(null);
+  const overlayLogoRef = useRef<HTMLImageElement | null>(null);
+  usePageTitle("Login");
+
+  const triggerSuccessAnimation = () => {
+    const node = modalRef.current;
+    if (!node) return;
+    node.classList.remove("login-modal--animating");
+    // Force reflow so animation restarts even if class was already there
+    void node.offsetWidth;
+    node.classList.add("login-modal--animating");
+    overlayLogoRef.current?.classList.remove("login-logo--active");
+    void overlayLogoRef.current?.offsetWidth;
+    overlayLogoRef.current?.classList.add("login-logo--active");
+    document.body.classList.add("login-success-anim");
+    setTimeout(() => {
+      node.classList.remove("login-modal--animating");
+      document.body.classList.remove("login-success-anim");
+    }, 3000);
+  };
+
+  const handleFinish = async (values: any) => {
+    try {
+      // Original API call for other users
+      const response = await authService.login(values.email, values.password);
+
+      // Handle new response structure: { status, message, data: { accessToken, ... } }
+      const accessToken = response?.data?.accessToken;
+
+      if (accessToken) {
+        triggerSuccessAnimation();
+        // Store the access token without Bearer prefix (industry standard)
+        localStorage.setItem("token", accessToken);
+
+        // Use userInfo from login response directly
+        const userInfo = response?.data?.user;
+        console.log('User info from login:', userInfo);
+
+        if (userInfo?.username || userInfo?.empNo) {
+          const userDetails = {
+            user_id: userInfo.userId || userInfo.id,
+            org_id: 0,
+            first_name: userInfo.username ? userInfo.username.split('@')[0] : values.email.split('@')[0],
+            last_name: '',
+            email: userInfo.username || values.email,
+            empNo: userInfo.empNo,
+          };
+          login(userDetails as any);
+
+          // Use roles/permissions from the login response if available
+          // (Backend mapToUserResponse puts roles in 'roles' array)
+          if (userInfo.roles && Array.isArray(userInfo.roles)) {
+            console.log('Setting roles/permissions from login response:', userInfo.roles);
+            // In current backend, roles are returned. 
+            // If we need permissions specifically, we might need to fetch them or assume roles map to permissions.
+            // For now, setting whatever string array came back (likely roles)
+            setPermissions(userInfo.roles);
+          } else {
+            // Fallback or fetch permissions via permissionService if needed
+            // But since we want to avoid extra calls if possible, we'll try to rely on what's here.
+            // If permissions are absolutely needed and not in login response, we might still need to fetch permissions.
+            // But let's stick to cleaning up the getUserProfile call first.
+            console.warn('No roles/permissions in login response');
+            setPermissions([]);
+          }
+        } else {
+          // Fallback
+          const user = {
+            user_id: 0,
+            org_id: 0,
+            first_name: values.email.split('@')[0],
+            last_name: '',
+            email: values.email,
+            username: values.email,
+            empNo: response?.data?.user?.empNo
+          };
+          login(user as any);
+          setPermissions([]);
+        }
+
+        toastService.success("Login successful!");
+        setTimeout(() => navigate("/"), 3000);
+      } else {
+        modalRef.current?.classList.remove("login-modal--animating");
+        toastService.error("Invalid credentials or login failed.");
+      }
+    } catch (error: any) {
+      modalRef.current?.classList.remove("login-modal--animating");
+      console.error("Login error:", error);
+      const errorMessage = error?.response?.data?.message || error?.message || "Login failed. Please try again.";
+      toastService.error(errorMessage);
+    }
+  };
+  return (
+    <main className="login-page">
+      <div className="login-page__backdrop" aria-hidden />
+      <section
+        className="login-modal"
+        role="region"
+        aria-label="Payroll login"
+        ref={modalRef}
+      >
+        {/* Left Side - Brand & Info */}
+        <div className="login-brand-section">
+          <div className="brand-content">
+            <div className="brand-logo-container">
+              <img src={logo} alt="JeevanTech Payroll" className="brand-logo" />
+            </div>
+            <Typography.Title level={1} className="brand-heading" style={{ color: "white", marginBottom: 24 }}>
+              Smart Payroll Management
+            </Typography.Title>
+            <Typography.Paragraph className="brand-subtext" style={{ color: "rgba(255,255,255,0.9)", fontSize: 16 }}>
+              Streamline your HR operations, automate salary processing, and manage employee data efficiently with our comprehensive solution.
+            </Typography.Paragraph>
+
+            <div className="feature-grid">
+              <div className="feature-item">
+                <div className="feature-icon"><DollarOutlined /></div>
+                <span>Salary Automation</span>
+              </div>
+              <div className="feature-item">
+                <div className="feature-icon"><TeamOutlined /></div>
+                <span>Employee Mgmt</span>
+              </div>
+              <div className="feature-item">
+                <div className="feature-icon"><BarChartOutlined /></div>
+                <span>Smart Reports</span>
+              </div>
+              <div className="feature-item">
+                <div className="feature-icon"><SafetyCertificateOutlined /></div>
+                <span>Secure Data</span>
+              </div>
+            </div>
+          </div>
+          <div className="brand-pattern"></div>
+        </div>
+
+        {/* Right Side - Login Form */}
+        <div className="login-form-section">
+          <div className="form-container">
+            <div className="mobile-logo">
+              <img src={logo} alt="Payroll" />
+            </div>
+
+            <div className="form-header">
+              <Typography.Title level={2} style={{ marginBottom: 8, color: "var(--text-primary)" }}>
+                Welcome Back
+              </Typography.Title>
+              <Typography.Text type="secondary" style={{ fontSize: 16 }}>
+                Please log in to your account
+              </Typography.Text>
+            </div>
+
+              <Form
+              form={form}
+              layout="vertical"
+              onFinish={handleFinish}
+              onFinishFailed={() => toastService.warning("Please check the form for errors and try again.")}
+              initialValues={{ rememberMe: false }}
+              className="login-form"
+            >
+              <Form.Item
+                name="email"
+                rules={[
+                  { required: true, message: "Please enter your username" },
+                ]}
+              >
+                <Input
+                  size="large"
+                  placeholder="Username"
+                  autoComplete="username"
+                  prefix={<UserOutlined />}
+                />
+              </Form.Item>
+
+              <Form.Item
+                name="password"
+                rules={[{ required: true, message: "Please enter your password" }]}
+              >
+                <Input.Password
+                  size="large"
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  prefix={<LockOutlined />}
+                />
+              </Form.Item>
+
+              <div className="login-form__links">
+                <Button
+                  type="link"
+                  className="login-form__link"
+                  onClick={() => navigate("/forgot-password")}
+                  style={{ color: "var(--button-bg)", padding: 0 }}
+                >
+                  Forgot Password?
+                </Button>
+              </div>
+
+              <Button
+                type="primary"
+                htmlType="submit"
+                className="login-btn"
+                size="large"
+                block
+              >
+                LOG IN
+              </Button>
+            </Form>
+
+          </div>
+        </div>
+
+        <div className="login-modal__veil" aria-hidden="true">
+          <div className="login-loader-container">
+            <div className="login-loader-spinner"></div>
+            <img
+              src={logoFull}
+              alt="Jeevan Tech logo animation"
+              className="login-modal__overlayLogo"
+              ref={overlayLogoRef}
+            />
+          </div>
+        </div>
+      </section>
+      <footer className="login-page__footer">
+        <Typography.Text type="secondary">
+          © 2025, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
+        </Typography.Text>
+      </footer>
+    </main>
+  );
+};
+
+export { LoginScreen };

@@ -1,0 +1,36 @@
+/* FileDropzone Ant Design styles */
+
+.file-dropzone {
+  border: 2px dashed #ddd;
+  border-radius: 12px;
+  padding: 32px;
+  text-align: center;
+  background-color: #f9f9ff;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: background-color 0.2s;
+}
+
+.file-dropzone--active {
+  background-color: #f0faff;
+}
+
+.file-dropzone__label {
+  font-weight: bold;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.file-dropzone__selected {
+  margin-top: 8px;
+}
+
+.file-dropzone__existing {
+  margin-top: 8px;
+  font-size: 0.95em;
+}
+
+.file-dropzone__error {
+  color: #ff4d4f;
+  margin-top: 8px;
+}
