@@ -132,28 +132,50 @@ jobs:
     environment: ${{ needs.setup.outputs.environment }}
 
     steps:
+      - name: Wait for registry propagation
+        run: |
+          echo "Waiting 15s for Docker Hub to fully propagate the new image..."
+          sleep 15
+
       - name: Trigger Coolify webhook
         run: |
           echo "Webhook URL (masked): $(echo "${{ secrets.COOLIFY_WEBHOOK }}" | sed 's|//.*@|//***@|; s|/deploy/.*|/deploy/***|')"
-          HTTP_STATUS=$(curl --silent --show-error --output /tmp/coolify_response.txt --write-out "%{http_code}" \
-            --request GET \
-            --url "${{ secrets.COOLIFY_WEBHOOK }}" \
-            --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            --header "Content-Type: application/json" \
-            --connect-timeout 10 \
-            --max-time 30)
 
-          echo "HTTP Status: $HTTP_STATUS"
-          echo "Response:"
-          cat /tmp/coolify_response.txt
-          echo ""
+          MAX_RETRIES=3
+          RETRY_DELAY=10
+          ATTEMPT=1
 
-          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
-            echo "✅ Coolify deployment triggered successfully for ${{ needs.setup.outputs.env_tag }}."
-          else
-            echo "❌ Coolify webhook failed with status $HTTP_STATUS"
-            exit 1
-          fi
+          while [ $ATTEMPT -le $MAX_RETRIES ]; do
+            echo "--- Attempt $ATTEMPT of $MAX_RETRIES ---"
+            HTTP_STATUS=$(curl --silent --show-error --output /tmp/coolify_response.txt --write-out "%{http_code}" \
+              --request GET \
+              --url "${{ secrets.COOLIFY_WEBHOOK }}" \
+              --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
+              --header "Content-Type: application/json" \
+              --connect-timeout 10 \
+              --max-time 30)
+
+            echo "HTTP Status: $HTTP_STATUS"
+            echo "Response:"
+            cat /tmp/coolify_response.txt
+            echo ""
+
+            if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+              echo "✅ Coolify deployment triggered successfully for ${{ needs.setup.outputs.env_tag }}."
+              exit 0
+            fi
+
+            echo "⚠️ Attempt $ATTEMPT failed (HTTP $HTTP_STATUS)"
+            if [ $ATTEMPT -lt $MAX_RETRIES ]; then
+              echo "Retrying in ${RETRY_DELAY}s..."
+              sleep $RETRY_DELAY
+              RETRY_DELAY=$((RETRY_DELAY * 2))
+            fi
+            ATTEMPT=$((ATTEMPT + 1))
+          done
+
+          echo "❌ Coolify webhook failed after $MAX_RETRIES attempts"
+          exit 1
 
       - name: Deployment summary
         if: success()
