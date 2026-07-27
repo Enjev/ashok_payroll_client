@@ -30,12 +30,11 @@ import type { ColumnsType } from "antd/es/table";
 import toastService from "../../../../utils/toastService";
 import AddEditMachine, { MachineData } from "./Dialog/AddEditMachine";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { superAdmin } from "../../../../services/api.services";
 import "./Machine.css";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
-
-import { superAdmin } from "../../../../services/api.services";
 
 const MachinePage: React.FC = () => {
   const navigate = useNavigate();

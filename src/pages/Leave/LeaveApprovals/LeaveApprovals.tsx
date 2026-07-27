@@ -47,13 +47,13 @@ import toastService from "../../../utils/toastService";
 import { leaveService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
+import "./LeaveApprovals.css";
 
 dayjs.extend(weekOfYear);
 dayjs.extend(quarterOfYear);
 dayjs.extend(advancedFormat);
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
-import "./LeaveApprovals.css";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
