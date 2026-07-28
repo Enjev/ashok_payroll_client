@@ -3488,4 +3488,84 @@ const employeeImportService = {
   },
 };
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService };
+/**
+ * Attendance Device Service (Face Recognition Kiosk Management)
+ */
+const deviceService = {
+  getDevices: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("attendance-devices", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch devices";
+    }
+  },
+
+  getDeviceById: async (deviceId: number) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch device";
+    }
+  },
+
+  registerDevice: async (data: {
+    deviceName: string;
+    deviceUsername: string;
+    password: string;
+    pin: string;
+    locationId?: number;
+    branchId?: number;
+  }) => {
+    try {
+      const response = await api.post("attendance-devices", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to register device";
+    }
+  },
+
+  updateDevice: async (deviceId: number, data: {
+    deviceName?: string;
+    locationId?: number;
+    branchId?: number;
+    isActive?: boolean;
+  }) => {
+    try {
+      const response = await api.put(`attendance-devices/${deviceId}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update device";
+    }
+  },
+
+  toggleDeviceStatus: async (deviceId: number, isActive: boolean) => {
+    try {
+      const response = await api.patch(`attendance-devices/${deviceId}/status`, { isActive });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update device status";
+    }
+  },
+
+  resetDevicePassword: async (deviceId: number, newPassword: string) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/reset-password`, { password: newPassword });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reset device password";
+    }
+  },
+
+  getDeviceLogs: async (deviceId: number, page: number = 0, size: number = 20) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/logs`, { params: { page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch device logs";
+    }
+  },
+};
+
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };

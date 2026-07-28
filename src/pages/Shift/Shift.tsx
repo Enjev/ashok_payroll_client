@@ -32,7 +32,7 @@ import { useAuth } from "../../route/AppContext";
 import toastService from "../../utils/toastService";
 import { superAdmin } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
-import AddEditShiftModal, { ShiftRow } from "./Dialogs/AddEditShiftModal";
+import AddEditShiftModal, { ShiftRow } from "./dialogs/AddEditShiftModal";
 import './Shift.css';
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
