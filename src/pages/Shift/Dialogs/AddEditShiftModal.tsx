@@ -46,19 +46,29 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
   const startTime = Form.useWatch('startTime', form);
   const endTime = Form.useWatch('endTime', form);
 
-  // Auto-calculate Work Duration (Minutes)
-  // Backend now handles work duration calculation
-  // useEffect(() => {
-  //   if (startTime && endTime) {
-  //     let diff = endTime.diff(startTime, 'minute');
-  //     if (diff < 0) {
-  //       diff += 24 * 60;
-  //     }
-  //     form.setFieldsValue({
-  //       workDurationMins: diff,
-  //     });
-  //   }
-  // }, [startTime, endTime, form]);
+  const isNextDay = Form.useWatch('isNextDay', form);
+  const breakDurationMins = Form.useWatch('breakDurationMins', form);
+
+  // Live preview for UI only (Backend recalculates autoritatively)
+  useEffect(() => {
+    if (startTime && endTime) {
+      let diff = endTime.diff(startTime, 'minute');
+      
+      // If Next Day is checked, or if time wraps around past midnight, add 24 hours
+      if (isNextDay || diff < 0) {
+        diff += 24 * 60;
+      }
+
+      let netWorkMins = diff - (breakDurationMins || 0);
+      if (netWorkMins < 0) netWorkMins = 0;
+
+      form.setFieldsValue({
+        workDurationMins: netWorkMins,
+      });
+    } else {
+      form.setFieldsValue({ workDurationMins: null });
+    }
+  }, [startTime, endTime, isNextDay, breakDurationMins, form]);
 
   useEffect(() => {
     if (open) {
