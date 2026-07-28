@@ -44,11 +44,11 @@ import toastService from "../../../utils/toastService";
 import { permissionService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
+import "./PermissionApprovals.css";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
 dayjs.extend(advancedFormat);
-import "./PermissionApprovals.css";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;

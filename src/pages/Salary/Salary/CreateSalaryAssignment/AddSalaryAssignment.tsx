@@ -551,7 +551,7 @@ const AddSalaryAssignment: React.FC = () => {
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
-              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }} rules={[{ required: true, message: "Branch is required" }]}>
                 <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
               </Form.Item>
               <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
