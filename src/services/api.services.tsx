@@ -3542,7 +3542,7 @@ const deviceService = {
 
   toggleDeviceStatus: async (deviceId: number, isActive: boolean) => {
     try {
-      const response = await api.patch(`attendance-devices/${deviceId}/status`, { isActive });
+      const response = await api.put(`attendance-devices/${deviceId}`, { isActive });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to update device status";
