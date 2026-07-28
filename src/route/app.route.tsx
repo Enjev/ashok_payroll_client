@@ -176,7 +176,7 @@ export function AppRoutes() {
             {
               path: "employee/exitprocess/resignation-approvals",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permission="EMPLOYEE:APPROVE">
                   <ResignationApprovals />
                 </PermissionRoute>
               ),
