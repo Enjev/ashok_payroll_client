@@ -165,11 +165,11 @@ const LoginScreen: React.FC = () => {
               <img src={logo} alt="Payroll" />
             </div>
 
-            <div className="form-header">
-              <Typography.Title level={2} style={{ marginBottom: 8, color: "var(--text-primary)" }}>
+            <div className="form-header" style={{ textAlign: "center" }}>
+              <Typography.Title level={2} style={{ marginBottom: 8, color: "var(--text-primary)", textAlign: "center" }}>
                 Welcome Back
               </Typography.Title>
-              <Typography.Text type="secondary" style={{ fontSize: 16 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 16, display: "block", textAlign: "center" }}>
                 Please log in to your account
               </Typography.Text>
             </div>

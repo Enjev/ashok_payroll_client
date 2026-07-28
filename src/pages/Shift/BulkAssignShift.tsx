@@ -78,56 +78,83 @@ const BulkAssignShift: React.FC = () => {
     }, []);
 
     const loadFilters = async () => {
+        const extractApiData = (response: any) => {
+            if (!response) return [];
+            if (Array.isArray(response)) return response;
+            if (response.data !== undefined) {
+                if (Array.isArray(response.data)) return response.data;
+                if (response.data.result !== undefined && Array.isArray(response.data.result)) return response.data.result;
+                if (response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+            }
+            if (response.result !== undefined && Array.isArray(response.result)) return response.result;
+            if (response.content !== undefined && Array.isArray(response.content)) return response.content;
+            return [];
+        };
+
+        const processLookup = (res: any) => {
+            const raw = extractApiData(res);
+            return raw.map((item: any) => ({
+                id: item.lookupId ?? item.id ?? item.value,
+                name: item.lookupValue ?? item.categoryName ?? item.name ?? item.label ?? item.value
+            })).filter((item: any) => item.id != null && item.name != null);
+        };
+
+        const processBranches = (res: any) => {
+            const raw = extractApiData(res);
+            return raw.map((b: any) => ({
+                id: b.branchId ?? b.id ?? b.value,
+                name: b.branchName ?? b.name ?? b.label
+            })).filter((item: any) => item.id != null && item.name != null);
+        };
+
+        const processShifts = (res: any) => {
+            const raw = extractApiData(res);
+            return raw.map((s: any) => ({
+                id: s.shiftId ?? s.id ?? s.value,
+                name: s.shiftName ?? s.name ?? s.label
+            })).filter((item: any) => item.id != null && item.name != null);
+        };
+
         try {
-            const [brRes, deptRes, desigRes, catRes, divRes, shiftRes] = await Promise.all([
-                superAdmin.getBranches(),
-                superAdmin.getCommonLookups("DEPT"),
-                superAdmin.getCommonLookups("DESG"),
-                superAdmin.getAllSalaryCategories(),
-                superAdmin.getCommonLookups("DIV"),
-                superAdmin.getAllShifts(),
-            ]);
-
-            const extractApiData = (response: any) => {
-                if (!response) return [];
-                if (Array.isArray(response)) return response;
-                if (response.data !== undefined && Array.isArray(response.data)) return response.data;
-                if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
-                return [];
-            };
-
-            const processLookup = (res: any) => {
-                const raw = extractApiData(res);
-                return raw.map((item: any) => ({
-                    id: item.lookupId ?? item.id ?? item.value,
-                    name: item.lookupValue ?? item.categoryName ?? item.name ?? item.label ?? item.value
-                })).filter((item: any) => item.id != null && item.name != null);
-            };
-
-            const processBranches = (res: any) => {
-                const raw = extractApiData(res);
-                return raw.map((b: any) => ({
-                    id: b.branchId || b.id,
-                    name: b.branchName || b.name
-                })).filter((item: any) => item.id != null && item.name != null);
-            };
-
-            const processShifts = (res: any) => {
-                const raw = extractApiData(res);
-                return raw.map((s: any) => ({
-                    id: s.shiftId || s.id,
-                    name: s.shiftName || s.name
-                })).filter((item: any) => item.id != null && item.name != null);
-            };
-
+            const brRes = await superAdmin.getActiveBranches();
             setBranches(processBranches(brRes));
+        } catch (_err) {
+            console.error("Error fetching branches", _err);
+        }
+
+        try {
+            const deptRes = await superAdmin.getCommonLookups("DEPT");
             setDepartments(processLookup(deptRes));
+        } catch (_err) {
+            console.error("Error fetching departments", _err);
+        }
+
+        try {
+            const desigRes = await superAdmin.getCommonLookups("DESG");
             setDesignations(processLookup(desigRes));
+        } catch (_err) {
+            console.error("Error fetching designations", _err);
+        }
+
+        try {
+            const catRes = await superAdmin.getAllCategories();
             setCategories(processLookup(catRes));
+        } catch (_err) {
+            console.error("Error fetching categories", _err);
+        }
+
+        try {
+            const divRes = await superAdmin.getCommonLookups("DIV");
             setDivisions(processLookup(divRes));
+        } catch (_err) {
+            console.error("Error fetching divisions", _err);
+        }
+
+        try {
+            const shiftRes = await superAdmin.getAllShifts();
             setShifts(processShifts(shiftRes));
         } catch (_err) {
-            // Silently fail - filters will be empty
+            console.error("Error fetching shifts", _err);
         }
     };
 
@@ -266,6 +293,9 @@ const BulkAssignShift: React.FC = () => {
                                 <Select
                                     placeholder="Branch"
                                     allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
                                     options={branches.map(b => ({ label: b.name, value: b.id }))}
                                 />
                             </Form.Item>
@@ -286,6 +316,9 @@ const BulkAssignShift: React.FC = () => {
                                 <Select
                                     placeholder="Department"
                                     allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
                                     options={departments.map(d => ({ label: d.name, value: d.id }))}
                                 />
                             </Form.Item>
@@ -295,15 +328,21 @@ const BulkAssignShift: React.FC = () => {
                                 <Select
                                     placeholder="Designation"
                                     allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
                                     options={designations.map(d => ({ label: d.name, value: d.id }))}
                                 />
                             </Form.Item>
                         </Col>
                         <Col span={3}>
-                            <Form.Item name="categoryId" label="Category">
+                            <Form.Item name="categoryId" label="Salary Category">
                                 <Select
                                     placeholder="Category"
                                     allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
                                     options={categories.map(c => ({ label: c.name, value: c.id }))}
                                 />
                             </Form.Item>
@@ -313,6 +352,9 @@ const BulkAssignShift: React.FC = () => {
                                 <Select
                                     placeholder="Division"
                                     allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
                                     options={divisions.map(d => ({ label: d.name, value: d.id }))}
                                 />
                             </Form.Item>
@@ -353,6 +395,9 @@ const BulkAssignShift: React.FC = () => {
                             <Form.Item name="shiftId" label="Shift" rules={[{ required: true, message: "Select a shift" }]}>
                                 <Select
                                     placeholder="Select Shift"
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
                                     options={shifts.map(s => ({ label: s.name, value: s.id }))}
                                 />
                             </Form.Item>

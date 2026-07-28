@@ -3660,47 +3660,7 @@ export const AddEmployeeModal: React.FC = () => {
                 <DatePicker className="date-picker-full" placeholder="Select joining date" />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="category" label="Job Nature">
-                <Select
-                  placeholder="Select job nature"
-                  loading={apiLoading || searchLoading}
-                  showSearch
-                  filterOption={false}
-                  onSearch={handleCategorySearch}
-                  notFoundContent={
-                    searchLoading ? <Spin size="small" /> : (
-                      <div className="not-found-container">
-                        <div className="not-found-text">No category found</div>
-                        <Button
-                          type="primary"
-                          size="small"
-                          icon={<PlusOutlined />}
-                          onClick={() => {
-                            setNewLookupValue(categorySearch);
-                            setActiveLookupCategory("CATEGORY");
-                            setIsAddLookupModalOpen(true);
-                          }}
-                        >
-                          Add "{categorySearch}"
-                        </Button>
-                      </div>
-                    )
-                  }
-                  allowClear
-                >
-                  {filteredCategories.map((category: any) => {
-                    const id = category.id;
-                    const name = category.name;
-                    return (
-                      <Option key={id} value={id}>
-                        {name}
-                      </Option>
-                    );
-                  })}
-                </Select>
-              </Form.Item>
-            </Col>
+
             <Col xs={24} md={12}>
               <Form.Item
                 name="salaryCategoryId"

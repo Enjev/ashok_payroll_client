@@ -53,6 +53,7 @@ const MachineAssignment: React.FC = () => {
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
+  const [selectedShift, setSelectedShift] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [totalCompanyEmployees, setTotalCompanyEmployees] = useState<number>(0);
 
@@ -109,6 +110,13 @@ const MachineAssignment: React.FC = () => {
     } catch (e) {
       console.error("Error fetching divisions", e);
     }
+    try {
+      const shiftResp = await superAdmin.getAllShifts();
+      const rawS = shiftResp?.data && Array.isArray(shiftResp.data) ? shiftResp.data : Array.isArray(shiftResp) ? shiftResp : [];
+      setShifts(rawS.map((s: any) => ({ id: s.shiftId || s.id, name: s.shiftName || s.name })).filter((item: any) => item.id != null && item.name != null));
+    } catch (e) {
+      console.error("Error fetching shifts", e);
+    }
   };
 
   const getFilteredData = (data: MachineAssignmentData[]) => {
@@ -126,6 +134,10 @@ const MachineAssignment: React.FC = () => {
       if (divName) {
         filtered = filtered.filter(item => item.division === divName);
       }
+    }
+
+    if (selectedShift) {
+      filtered = filtered.filter(item => item.shiftId === selectedShift || (item.shiftName && shifts.find(s => s.id === selectedShift)?.name === item.shiftName));
     }
 
     if (searchText) {
@@ -516,6 +528,20 @@ const MachineAssignment: React.FC = () => {
             />
           </div>
 
+          <div className="filter-item-200">
+            <div className="filter-label">Shift</div>
+            <Select
+              placeholder="Select Shift"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedShift}
+              onChange={(val) => setSelectedShift(val ?? null)}
+              options={shifts.map(s => ({ label: s.name, value: s.id }))}
+            />
+          </div>
+
           <div className="filter-item-flex">
             <div className="filter-label">Search</div>
             <Input
@@ -560,6 +586,7 @@ const MachineAssignment: React.FC = () => {
                 setSelectedBranch(null);
                 setSelectedDept(null);
                 setSelectedDiv(null);
+                setSelectedShift(null);
                 setSelectedStatus(null);
               }}
             >

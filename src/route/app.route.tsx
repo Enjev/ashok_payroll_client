@@ -76,6 +76,7 @@ import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
 import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
 import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
 import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 
 // Permission/On-Duty
 import PermissionManagement from "../pages/Permission/PermissionManagement";
@@ -381,6 +382,14 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "payrollsettings/devices",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <DeviceManagement />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "salary",
               element: (
                 <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
@@ -651,6 +660,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="SHIFT:VIEW_ALL">
                   <ShiftRoster />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/devices",
+              element: (
+                <PermissionRoute permission="ATTENDANCE_DEVICE:VIEW">
+                  <DeviceManagement />
                 </PermissionRoute>
               ),
             },
