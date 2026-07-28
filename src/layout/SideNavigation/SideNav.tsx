@@ -71,8 +71,11 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
     }
 
-    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+    if (hasAnyPermission(['EMPLOYEE:APPROVE_EXIT'])) {
       employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
+    }
+
+    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL', 'EMPLOYEE:CREATE', 'EMPLOYEE:UPDATE'])) {
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
     }
 
