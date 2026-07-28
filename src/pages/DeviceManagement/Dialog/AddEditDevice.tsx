@@ -172,16 +172,16 @@ const AddEditDevice: React.FC<AddEditDeviceProps> = ({
               label="Admin PIN"
               rules={[
                 { required: true, message: "Please enter a PIN" },
-                { len: 4, message: "PIN must be exactly 4 digits" },
+                { len: 6, message: "PIN must be exactly 6 digits" },
                 {
-                  pattern: /^\d{4}$/,
+                  pattern: /^\d{6}$/,
                   message: "PIN must contain only digits",
                 },
               ]}
             >
               <Input.Password
-                placeholder="4-digit PIN"
-                maxLength={4}
+                placeholder="6-digit PIN"
+                maxLength={6}
                 iconRender={(visible) =>
                   visible ? <EyeTwoTone /> : <EyeInvisibleOutlined />
                 }
