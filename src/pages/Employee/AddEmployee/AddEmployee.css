@@ -392,8 +392,8 @@
 }
 
 .compact-photo-wrapper {
-  width: 80px;
-  height: 80px;
+  width: 90px;
+  height: 90px;
   border-radius: 50%;
   overflow: hidden;
   position: relative;
@@ -401,7 +401,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #f0f0f0;
+  border: 2px solid #1890ff;
 }
 
 .compact-photo-img {
@@ -411,15 +411,32 @@
 }
 
 .compact-upload-placeholder {
-  color: #bfbfbf;
+  color: #8c8c8c;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   font-size: 10px;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 2px dashed #d9d9d9;
+  background: #fafafa;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.compact-upload-placeholder:hover {
+  border-color: #1890ff;
+  background: #e6f4ff;
+  color: #1890ff;
+}
+
+.compact-upload-placeholder:hover .compact-upload-icon {
+  color: #1890ff;
 }
 
 .compact-upload-icon {
-  font-size: 20px;
+  font-size: 22px;
   margin-bottom: 4px;
   color: #8c8c8c;
 }

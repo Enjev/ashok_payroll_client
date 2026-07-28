@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Typography, Breadcrumb, Flex } from "antd";
-import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined, MobileOutlined } from "@ant-design/icons";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./PayrollSettings.css";
@@ -52,6 +52,14 @@ const categories = [
     links: [
       { name: "Company", path: "/payrollsettings/company" },
       { name: "Branch", path: "/payrollsettings/branch" },
+    ],
+  },
+  {
+    title: "Attendance",
+    icon: <MobileOutlined />,
+    color: "#eb2f96", // Pink
+    links: [
+      { name: "Device Management", path: "/payrollsettings/devices" },
     ],
   },
 ];

@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from "react";
 import {
   Card, Row, Col, Typography, Table, Select, Button, Space, Input, AutoComplete,
-  Tag, Empty, message, DatePicker,
+  Tag, Empty, message, DatePicker, Breadcrumb,
 } from "antd";
 import { useNavigate } from "react-router-dom";
 import {
   SearchOutlined, FilterOutlined, EyeOutlined, DownloadOutlined,
-  PhoneOutlined, ReloadOutlined,
+  PhoneOutlined, ReloadOutlined, HomeOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -397,7 +397,14 @@ const HrOverview: React.FC = () => {
       <div style={{ marginBottom: "32px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <Title level={2} style={{ margin: "0 0 8px 0", color: "#0f172a" }}>Custom Reports</Title>
-          <Text type="secondary" style={{ fontSize: "14px" }}>Monitor workforce distribution across all regions.</Text>
+          <Breadcrumb
+            style={{ marginTop: 4 }}
+            items={[
+              { title: <HomeOutlined />, onClick: () => navigate("/"), className: "cursor-pointer" },
+              { title: "Dashboard", onClick: () => navigate("/"), className: "cursor-pointer" },
+              { title: "Custom Reports" },
+            ]}
+          />
         </div>
       </div>
 

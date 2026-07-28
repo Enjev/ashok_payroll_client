@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
-import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox } from "antd";
+import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox, Select } from "antd";
 import type { MenuProps } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { attendanceService } from "../../../services/api.services";
+import { usePermissions } from "../../../hooks/usePermission";
 
 interface DaySummary {
     attendDate: string;
@@ -34,6 +35,7 @@ const AttendanceCalendar: React.FC = () => {
     const [monthData, setMonthData] = useState<Record<string, DaySummary>>({});
     const [loading, setLoading] = useState(false);
     const [currentMonth, setCurrentMonth] = useState(dayjs());
+    const { hasAnyPermission } = usePermissions();
 
     const [actionModalVisible, setActionModalVisible] = useState(false);
     const [actionModalData, setActionModalData] = useState<any>(null);
@@ -176,15 +178,18 @@ const AttendanceCalendar: React.FC = () => {
         const data = monthData[dateStr];
 
         const hasPunches = data?.punches && data.punches.length > 0;
-        const menuItems: MenuProps['items'] = [
-            { key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' }
-        ];
-        if (hasPunches) {
-            menuItems.push({ type: 'divider' });
+        const menuItems: MenuProps['items'] = [];
+        
+        if (hasAnyPermission(['ATTENDANCE:EDIT', 'ATTENDANCE:ADMIN'])) {
+            menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
+        }
+        
+        if (hasPunches && hasAnyPermission(['ATTENDANCE:DELETE', 'ATTENDANCE:ADMIN'])) {
+            if (menuItems.length > 0) menuItems.push({ type: 'divider' });
             menuItems.push({ key: 'delete', label: 'Delete', danger: true });
         }
 
-        if (!data) {
+        if (!data || menuItems.length === 0) {
             return (
                 <div style={{ position: 'absolute', inset: 0 }}>
                     <Dropdown 
@@ -261,8 +266,50 @@ const AttendanceCalendar: React.FC = () => {
             {!loading && (
                 <>
                     <Calendar
+                        mode="month"
                         dateCellRender={dateCellRender}
                         onPanelChange={handlePanelChange}
+                        headerRender={({ value, onChange }) => {
+                            const year = value.year();
+                            const month = value.month();
+                            const months = [];
+                            for (let i = 0; i < 12; i++) {
+                                months.push(value.clone().month(i).format("MMM"));
+                            }
+                            const yearOptions = [];
+                            for (let i = year - 10; i <= year + 10; i++) {
+                                yearOptions.push({ label: `${i}`, value: i });
+                            }
+                            const monthOptions = months.map((m, index) => ({
+                                label: m,
+                                value: index,
+                            }));
+
+                            return (
+                                <div style={{ padding: '8px 0 16px', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                                    <Select
+                                        size="small"
+                                        dropdownMatchSelectWidth={false}
+                                        value={year}
+                                        options={yearOptions}
+                                        onChange={(newYear) => {
+                                            const now = value.clone().year(newYear);
+                                            onChange(now);
+                                        }}
+                                    />
+                                    <Select
+                                        size="small"
+                                        dropdownMatchSelectWidth={false}
+                                        value={month}
+                                        options={monthOptions}
+                                        onChange={(newMonth) => {
+                                            const now = value.clone().month(newMonth);
+                                            onChange(now);
+                                        }}
+                                    />
+                                </div>
+                            );
+                        }}
                     />
                     <div style={{ display: "flex", gap: 16, justifyContent: "center", padding: "12px 24px 0" }}>
                         <Badge status="success" text="Present" />

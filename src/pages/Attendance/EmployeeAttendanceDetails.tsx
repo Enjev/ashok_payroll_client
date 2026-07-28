@@ -45,6 +45,7 @@ import type { MenuProps } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { attendanceService } from '../../services/api.services';
+import { usePermissions } from '../../hooks/usePermission';
 
 const { Text, Title } = Typography;
 
@@ -69,6 +70,7 @@ const EmployeeAttendanceDetails: React.FC = () => {
     const [currentEmpNo, setCurrentEmpNo] = useState<string>(empId || '');
     const [showCalendar, setShowCalendar] = useState(true);
     const [activeTab, setActiveTab] = useState('attendance');
+    const { hasAnyPermission } = usePermissions();
 
     // Roster
     const [rosterLoading, setRosterLoading] = useState(false);
@@ -277,15 +279,18 @@ const EmployeeAttendanceDetails: React.FC = () => {
         const data = monthData[dateStr];
 
         const hasPunches = data?.punches && data.punches.length > 0;
-        const menuItems: MenuProps['items'] = [
-            { key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' }
-        ];
-        if (hasPunches) {
-            menuItems.push({ type: 'divider' });
+        const menuItems: MenuProps['items'] = [];
+        
+        if (hasAnyPermission(['ATTENDANCE:EDIT', 'ATTENDANCE:ADMIN'])) {
+            menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
+        }
+        
+        if (hasPunches && hasAnyPermission(['ATTENDANCE:DELETE', 'ATTENDANCE:ADMIN'])) {
+            if (menuItems.length > 0) menuItems.push({ type: 'divider' });
             menuItems.push({ key: 'delete', label: 'Delete', danger: true });
         }
 
-        if (!data) {
+        if (!data || menuItems.length === 0) {
             return (
                 <div style={{ position: 'absolute', inset: 0 }}>
                     <Dropdown
