@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
-import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox } from "antd";
+import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox, Select } from "antd";
 import type { MenuProps } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { Dayjs } from "dayjs";
@@ -261,8 +261,50 @@ const AttendanceCalendar: React.FC = () => {
             {!loading && (
                 <>
                     <Calendar
+                        mode="month"
                         dateCellRender={dateCellRender}
                         onPanelChange={handlePanelChange}
+                        headerRender={({ value, onChange }) => {
+                            const year = value.year();
+                            const month = value.month();
+                            const months = [];
+                            for (let i = 0; i < 12; i++) {
+                                months.push(value.clone().month(i).format("MMM"));
+                            }
+                            const yearOptions = [];
+                            for (let i = year - 10; i <= year + 10; i++) {
+                                yearOptions.push({ label: `${i}`, value: i });
+                            }
+                            const monthOptions = months.map((m, index) => ({
+                                label: m,
+                                value: index,
+                            }));
+
+                            return (
+                                <div style={{ padding: '8px 0 16px', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                                    <Select
+                                        size="small"
+                                        dropdownMatchSelectWidth={false}
+                                        value={year}
+                                        options={yearOptions}
+                                        onChange={(newYear) => {
+                                            const now = value.clone().year(newYear);
+                                            onChange(now);
+                                        }}
+                                    />
+                                    <Select
+                                        size="small"
+                                        dropdownMatchSelectWidth={false}
+                                        value={month}
+                                        options={monthOptions}
+                                        onChange={(newMonth) => {
+                                            const now = value.clone().month(newMonth);
+                                            onChange(now);
+                                        }}
+                                    />
+                                </div>
+                            );
+                        }}
                     />
                     <div style={{ display: "flex", gap: 16, justifyContent: "center", padding: "12px 24px 0" }}>
                         <Badge status="success" text="Present" />
