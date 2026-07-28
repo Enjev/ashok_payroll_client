@@ -3,8 +3,8 @@ name: Build & Deploy to Coolify
 on:
   push:
     branches:
-      - production
-      - staging
+      - deploy/production
+      - deploy/staging
     paths:
       - 'src/**'
       - 'public/**'
@@ -37,7 +37,7 @@ jobs:
       - name: Resolve target environment
         id: resolve
         run: |
-          if [[ "${{ github.ref_name }}" == "production" ]]; then
+          if [[ "${{ github.ref_name }}" == "deploy/production" ]]; then
             echo "environment=production" >> "$GITHUB_OUTPUT"
             echo "env_tag=production" >> "$GITHUB_OUTPUT"
           else
