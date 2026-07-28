@@ -4,7 +4,7 @@ import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutline
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
-import AddEditShiftRosterModal from "./dialogs/AddEditShiftRosterModal";
+import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
 import './Shift.css';

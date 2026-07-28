@@ -62,7 +62,7 @@ const AddEditDevice: React.FC<AddEditDeviceProps> = ({
 
   const fetchBranches = async () => {
     try {
-      const response = await superAdmin.getAllActiveBranches?.() || { data: [] };
+      const response = await superAdmin.getActiveBranches();
       if (response?.status && response.data) {
         setBranches(Array.isArray(response.data) ? response.data : response.data.content || []);
       }
