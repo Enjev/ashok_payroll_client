@@ -20,12 +20,8 @@ export interface ShiftRow {
   workDurationMins?: number; // Expected work duration in minutes
   breakDurationMins?: number; // Break duration in minutes
   earlyInMins?: number; // Minutes before shift start that punch-in is allowed
-  earlyOutMins?: number; // Minutes before shift end that punch-out is allowed
-  // Legacy fields (still supported by backend)
-  inPunchTime?: string; // HH:mm format - legacy
-  outPunchTime?: string; // HH:mm format - legacy
-  shiftInMinutes?: number; // Legacy
-  status?: number; // Legacy status field
+  lateOutMins?: number; // Minutes after shift end that punch-out is allowed
+  isNextDay?: boolean; // True if shift ends on next calendar day
   isActive: boolean; // Active/Inactive flag - primary status field
   createdBy?: string;
   createdDateTime?: string;
@@ -49,35 +45,20 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
 
   const startTime = Form.useWatch('startTime', form);
   const endTime = Form.useWatch('endTime', form);
-  
-  const inPunchTime = Form.useWatch('inPunchTime', form);
-  const outPunchTime = Form.useWatch('outPunchTime', form);
 
   // Auto-calculate Work Duration (Minutes)
-  useEffect(() => {
-    if (startTime && endTime) {
-      let diff = endTime.diff(startTime, 'minute');
-      if (diff < 0) {
-        diff += 24 * 60;
-      }
-      form.setFieldsValue({
-        workDurationMins: diff,
-      });
-    }
-  }, [startTime, endTime, form]);
-
-  // Auto-calculate Shift Duration (Legacy)
-  useEffect(() => {
-    if (inPunchTime && outPunchTime) {
-      let diff = outPunchTime.diff(inPunchTime, 'minute');
-      if (diff < 0) {
-        diff += 24 * 60;
-      }
-      form.setFieldsValue({
-        shiftInMinutes: diff,
-      });
-    }
-  }, [inPunchTime, outPunchTime, form]);
+  // Backend now handles work duration calculation
+  // useEffect(() => {
+  //   if (startTime && endTime) {
+  //     let diff = endTime.diff(startTime, 'minute');
+  //     if (diff < 0) {
+  //       diff += 24 * 60;
+  //     }
+  //     form.setFieldsValue({
+  //       workDurationMins: diff,
+  //     });
+  //   }
+  // }, [startTime, endTime, form]);
 
   useEffect(() => {
     if (open) {
@@ -100,18 +81,16 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
           workDurationMins: data.workDurationMins,
           breakDurationMins: data.breakDurationMins || 0,
           earlyInMins: data.earlyInMins ?? null,
-          earlyOutMins: data.earlyOutMins ?? null,
-          // Legacy fields
-          inPunchTime: data.inPunchTime ? parseTime(data.inPunchTime) : null,
-          outPunchTime: data.outPunchTime ? parseTime(data.outPunchTime) : null,
-          shiftInMinutes: data.shiftInMinutes,
+          lateOutMins: data.lateOutMins ?? null,
           isActive: data.isActive,
+          isNextDay: data.isNextDay ?? false,
         });
       } else {
         // For add mode, reset all fields
         form.resetFields();
         form.setFieldsValue({
           isActive: true, // Set default to active
+          isNextDay: false, // Default same day
           breakDurationMins: 0, // Default break duration
         });
       }
@@ -136,12 +115,10 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
         workDurationMins: values.workDurationMins ? Number(values.workDurationMins) : null,
         breakDurationMins: values.breakDurationMins ? Number(values.breakDurationMins) : 0,
         earlyInMins: values.earlyInMins != null ? Number(values.earlyInMins) : null,
-        earlyOutMins: values.earlyOutMins != null ? Number(values.earlyOutMins) : null,
+        lateOutMins: values.lateOutMins != null ? Number(values.lateOutMins) : null,
+        status: values.isActive !== undefined ? (values.isActive ? 1 : 0) : 1,
         isActive: values.isActive !== undefined ? values.isActive : true,
-        // Legacy fields (still supported by backend)
-        inPunchTime: formatTime(values.inPunchTime),
-        outPunchTime: formatTime(values.outPunchTime),
-        shiftInMinutes: values.shiftInMinutes ? Number(values.shiftInMinutes) : null,
+        isNextDay: values.isNextDay !== undefined ? values.isNextDay : false,
       };
 
       let response;
@@ -236,9 +213,14 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
         </Row>
 
         <Row gutter={16}>
-          <Col span={24}>
+          <Col span={12}>
             <Form.Item label="Active Status" name="isActive" valuePropName="checked" initialValue={true}>
               <Switch checkedChildren="Active" unCheckedChildren="Inactive" />
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item label="Ends on Next Day" name="isNextDay" valuePropName="checked" initialValue={false} tooltip="Enable if the shift crosses midnight (e.g. 10:00 PM to 06:00 AM)">
+              <Switch checkedChildren="Next Day" unCheckedChildren="Same Day" />
             </Form.Item>
           </Col>
         </Row>
@@ -251,7 +233,7 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
               rules={[{ required: true, message: "Select start time" }]}
               tooltip="Official shift start time"
             >
-              <TimePicker format="HH:mm" style={{ width: "100%" }} placeholder="09:00" />
+              <TimePicker use12Hours format="hh:mm A" style={{ width: "100%" }} placeholder="09:00 AM" />
             </Form.Item>
           </Col>
           <Col span={8}>
@@ -261,43 +243,39 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
               rules={[{ required: true, message: "Select end time" }]}
               tooltip="Official shift end time"
             >
-              <TimePicker format="HH:mm" style={{ width: "100%" }} placeholder="18:00" />
+              <TimePicker use12Hours format="hh:mm A" style={{ width: "100%" }} placeholder="06:00 PM" />
             </Form.Item>
           </Col>
           <Col span={8}>
             <Form.Item
               label="Work Duration (Minutes)"
               name="workDurationMins"
-              rules={[{ required: true, message: "Please enter work duration" }]}
-              tooltip="Expected working hours in minutes (e.g., 480 = 8 hours)"
+              tooltip="Calculated automatically by the system upon saving."
             >
-              <InputNumber style={{ width: "100%" }} min={0} placeholder="e.g., 480" />
+              <InputNumber style={{ width: "100%" }} placeholder="Auto-calculated" disabled={true} />
             </Form.Item>
           </Col>
         </Row>
 
         <Row gutter={16}>
-          <Col span={12}>
+          <Col span={8}>
             <Form.Item
               label="Grace In Time"
               name="graceInTime"
               tooltip="Employees are NOT marked late if they punch in before this time (e.g., 09:15)"
             >
-              <TimePicker format="HH:mm" style={{ width: "100%" }} placeholder="Optional" />
+              <TimePicker use12Hours format="hh:mm A" style={{ width: "100%" }} placeholder="Optional" />
             </Form.Item>
           </Col>
-          <Col span={12}>
+          <Col span={8}>
             <Form.Item
               label="Grace Out Time"
               name="graceOutTime"
               tooltip="Employees are NOT marked for early exit if they punch out after this time (e.g., 17:45)"
             >
-              <TimePicker format="HH:mm" style={{ width: "100%" }} placeholder="Optional" />
+              <TimePicker use12Hours format="hh:mm A" style={{ width: "100%" }} placeholder="Optional" />
             </Form.Item>
           </Col>
-        </Row>
-
-        <Row gutter={16}>
           <Col span={8}>
             <Form.Item
               label="Break Duration (Minutes)"
@@ -308,7 +286,10 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
               <InputNumber style={{ width: "100%" }} min={0} placeholder="e.g., 60" />
             </Form.Item>
           </Col>
-          <Col span={8}>
+        </Row>
+
+        <Row gutter={16}>
+          <Col span={12}>
             <Form.Item
               label="Early Punch-In (Minutes)"
               name="earlyInMins"
@@ -317,54 +298,18 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
               <InputNumber style={{ width: "100%" }} min={0} placeholder="e.g., 30" />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          <Col span={12}>
             <Form.Item
-              label="Early Punch-Out (Minutes)"
-              name="earlyOutMins"
-              tooltip="How many minutes BEFORE shift end an employee can punch out. Leave empty for no restriction."
+              label="Late Punch-Out (Minutes)"
+              name="lateOutMins"
+              tooltip="How many minutes AFTER shift end an employee can punch out. Leave empty for no restriction."
             >
               <InputNumber style={{ width: "100%" }} min={0} placeholder="e.g., 15" />
             </Form.Item>
           </Col>
         </Row>
 
-        {/* Legacy Fields - Keep for backward compatibility */}
-        <Row gutter={16} style={{ marginTop: 16 }}>
-          <Col span={24}>
-            <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
-              <strong>Legacy Fields (Required):</strong>
-            </Typography.Text>
-          </Col>
-        </Row>
-        <Row gutter={16}>
-          <Col span={8}>
-            <Form.Item
-              label="In Punch Time (Legacy)"
-              name="inPunchTime"
-              rules={[{ required: true, message: "Please select in punch time" }]}
-            >
-              <TimePicker format="HH:mm" style={{ width: "100%" }} placeholder="HH:mm" />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item
-              label="Out Punch Time (Legacy)"
-              name="outPunchTime"
-              rules={[{ required: true, message: "Please select out punch time" }]}
-            >
-              <TimePicker format="HH:mm" style={{ width: "100%" }} placeholder="HH:mm" />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item
-              label="Shift Duration (Legacy)"
-              name="shiftInMinutes"
-              rules={[{ required: true, message: "Please enter shift duration" }]}
-            >
-              <InputNumber style={{ width: "100%" }} min={0} placeholder="e.g., 480" />
-            </Form.Item>
-          </Col>
-        </Row>
+
       </Form>
     </Modal>
   );
