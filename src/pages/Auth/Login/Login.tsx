@@ -102,7 +102,8 @@ const LoginScreen: React.FC = () => {
         }
 
         toastService.success("Login successful!");
-        setTimeout(() => navigate("/"), 3000);
+        const hasDashboardPerm = userInfo?.roles?.includes("DASHBOARD:VIEW_ALL");
+        setTimeout(() => navigate(hasDashboardPerm ? "/" : "/attendance"), 3000);
       } else {
         modalRef.current?.classList.remove("login-modal--animating");
         toastService.error("Invalid credentials or login failed.");
