@@ -3103,6 +3103,9 @@ const attendanceService = {
       const response = await api.post("attendance/import", formData);
       return response.data;
     } catch (error: any) {
+      if (error.response?.data?.data) {
+        throw error.response.data;
+      }
       throw error.response?.data?.message || "Failed to import attendance";
     }
   },
