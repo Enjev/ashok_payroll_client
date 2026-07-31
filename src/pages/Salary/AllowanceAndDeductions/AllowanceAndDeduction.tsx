@@ -409,7 +409,7 @@ const AllowanceAndDeduction: React.FC = () => {
         <Form form={filterForm} layout="vertical">
           <Row gutter={[16, 16]}>
             {/* Row 1 */}
-            <Col span={3}>
+            <Col span={4}>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Branch"
@@ -417,11 +417,11 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={branchOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col span={4}>
               <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Division"
@@ -429,7 +429,7 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={divisionOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
@@ -441,11 +441,11 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={salaryCategoryOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
-            <Col span={2}>
+            <Col span={4}>
               <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Gender"
@@ -453,7 +453,7 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={genderOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
@@ -465,11 +465,11 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={accommodationOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col span={4}>
               <Form.Item name="variableType" label="Variable Type" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Variable Type"
@@ -477,12 +477,14 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={variableTypeOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                   onChange={() => filterForm.setFieldValue("variableName", undefined)}
                 />
               </Form.Item>
             </Col>
-            <Col span={2}>
+
+            {/* Row 2 */}
+            <Col span={4}>
               <Form.Item name="variableName" label="Variable Name" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Variable Name"
@@ -490,11 +492,11 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={variableNameOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col span={4}>
               <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Department"
@@ -502,17 +504,15 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={departmentOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
-
-            {/* Row 2 */}
             <Col span={4}>
               <Form.Item name="payMonth" label="Pay Month" style={{ marginBottom: 0 }}>
                 <DatePicker
                   picker="month"
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                   format="YYYY-MM"
                   allowClear
                 />
@@ -526,7 +526,7 @@ const AllowanceAndDeduction: React.FC = () => {
                   showSearch
                   optionFilterProp="label"
                   options={designationOptions}
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
@@ -536,11 +536,11 @@ const AllowanceAndDeduction: React.FC = () => {
                   placeholder="No or Name"
                   prefix={<SearchOutlined />}
                   onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
-                  style={{ width: "100%", height: "32px" }}
+                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col span={2}>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
                 <Button
                   type="primary"
@@ -548,19 +548,23 @@ const AllowanceAndDeduction: React.FC = () => {
                   icon={<SearchOutlined />}
                   block
                   loading={loading}
+                  style={{ height: "38px" }}
+                  title="Apply"
                 >
-                  Apply
+                  {screens.xl ? "Apply" : null}
                 </Button>
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col span={2}>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
                 <Button
                   onClick={handleReset}
                   icon={<ReloadOutlined />}
                   block
+                  style={{ height: "38px" }}
+                  title="Reset"
                 >
-                  Reset
+                  {screens.xl ? "Reset" : null}
                 </Button>
               </Form.Item>
             </Col>
