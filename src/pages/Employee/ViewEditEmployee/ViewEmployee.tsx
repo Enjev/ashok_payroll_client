@@ -538,7 +538,6 @@ export default function ViewEmployee() {
       } else if (section === "job") {
         jobForm.setFieldsValue({
           dateOfJoining: job.dateOfJoining ? dayjs(job.dateOfJoining) : null,
-          categoryId: job.categoryId || null,
           divisionId: job.divisionId || null,
           departmentId: job.departmentId || null,
           designationId: job.designationId || null,
@@ -817,7 +816,6 @@ export default function ViewEmployee() {
       } else if (section === "job") {
         await superAdmin.updateEmployeeJob(empNo, {
           dateOfJoining: fv.dateOfJoining,
-          categoryId: fv.categoryId,
           divisionId: fv.divisionId,
           departmentId: fv.departmentId,
           designationId: fv.designationId,
@@ -1137,7 +1135,6 @@ export default function ViewEmployee() {
           ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
           ["Department", job.departmentName || "-"],
           ["Designation", job.designationName || "-"],
-          ["Category", job.categoryName || "-"],
           ["Division", job.divisionName || "-"],
           ["Branch", job.branchName || "-"],
         ];
@@ -1779,7 +1776,6 @@ export default function ViewEmployee() {
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
                         <InfoRow label="Date of Joining" value={job.dateOfJoining} />
-                        <InfoRow label="Job Type" value={job.category} />
                         <InfoRow label="Salary Category" value={job.salaryCategoryName} />
                         <InfoRow label="Division" value={job.division} />
                         <InfoRow label="Branch" value={job.branchName} />
@@ -2158,7 +2154,6 @@ export default function ViewEmployee() {
             setRefreshingSection("reportingManager");
             await superAdmin.updateEmployeeJob(empNoVal, {
               dateOfJoining: job.dateOfJoining,
-              categoryId: job.categoryId,
               divisionId: job.divisionId,
               departmentId: job.departmentId,
               designationId: job.designationId,

@@ -243,12 +243,7 @@ export function JobInfoModal({
               <Form.Item name="dateOfJoining" label="Date of Joining" rules={[{ required: true, message: "Please select a date" }]} style={{ marginBottom: 8 }}>
                 <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" placeholder="Select date" />
               </Form.Item>
-              <Form.Item name="categoryId" label="Job Type" style={{ marginBottom: 8 }}>
-                <Select
-                  placeholder="Select type"
-                  options={catOptions.map((o) => ({ value: o.id, label: o.name }))}
-                />
-              </Form.Item>
+
               <Form.Item
                 name="divisionId"
                 label="Division"

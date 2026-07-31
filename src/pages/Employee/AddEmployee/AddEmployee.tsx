@@ -3094,7 +3094,6 @@ export const AddEmployeeModal: React.FC = () => {
 
         jobDetail: {
           dateOfJoining: allFormValues.dateOfJoining ? dayjs(allFormValues.dateOfJoining).format('YYYY-MM-DD') : null,
-          categoryId: allFormValues.category ?? null,
           divisionId: allFormValues.division ?? null,
           departmentId: allFormValues.department ?? null,
           designationId: allFormValues.designation ?? null,
