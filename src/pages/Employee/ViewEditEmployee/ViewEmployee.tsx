@@ -1102,15 +1102,21 @@ export default function ViewEmployee() {
         doc.text(title, 14, currentY + 2);
         currentY += 10;
 
+        const isKeyValue = tableData[0][0] === "Field" || tableData[0][0] === "Benefit";
+
         autoTable(doc, {
           startY: currentY,
-          head: [tableData[0]],
+          head: isKeyValue ? [] : [tableData[0]],
           body: tableData.slice(1),
           margin: { left: 14, right: 14 },
-          columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: "auto" } },
+          columnStyles: isKeyValue 
+            ? { 0: { cellWidth: 60, fontStyle: "bold", fillColor: [245, 247, 250] } } 
+            : {},
           headStyles: { fillColor: [102, 126, 234], textColor: [255, 255, 255] },
           bodyStyles: { textColor: [0, 0, 0] },
-          alternateRowStyles: { fillColor: [245, 245, 245] },
+          alternateRowStyles: { fillColor: [249, 250, 252] },
+          theme: "grid",
+          styles: { fontSize: 9, cellPadding: 4, lineColor: [230, 230, 230] },
         });
 
         // Get the final Y position from the table

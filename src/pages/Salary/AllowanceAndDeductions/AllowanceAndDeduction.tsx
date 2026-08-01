@@ -409,7 +409,7 @@ const AllowanceAndDeduction: React.FC = () => {
         <Form form={filterForm} layout="vertical">
           <Row gutter={[16, 16]}>
             {/* Row 1 */}
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Branch"
@@ -421,7 +421,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Division"
@@ -433,7 +433,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Category"
@@ -445,7 +445,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Gender"
@@ -457,7 +457,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Accommodation"
@@ -469,7 +469,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="variableType" label="Variable Type" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Variable Type"
@@ -484,7 +484,7 @@ const AllowanceAndDeduction: React.FC = () => {
             </Col>
 
             {/* Row 2 */}
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="variableName" label="Variable Name" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Variable Name"
@@ -496,7 +496,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Department"
@@ -508,7 +508,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="payMonth" label="Pay Month" style={{ marginBottom: 0 }}>
                 <DatePicker
                   picker="month"
@@ -518,7 +518,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Designation"
@@ -530,7 +530,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
                 <Input
                   placeholder="No or Name"
@@ -540,7 +540,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={2}>
+            <Col xs={12} sm={6} md={4} lg={3}>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
                 <Button
                   type="primary"
@@ -555,7 +555,7 @@ const AllowanceAndDeduction: React.FC = () => {
                 </Button>
               </Form.Item>
             </Col>
-            <Col span={2}>
+            <Col xs={12} sm={6} md={4} lg={3}>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
                 <Button
                   onClick={handleReset}

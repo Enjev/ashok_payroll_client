@@ -14,6 +14,7 @@ import {
     Input,
     Space,
     Grid,
+    Switch,
 } from "antd";
 import {
     EditOutlined,
@@ -126,32 +127,25 @@ const StatePage: React.FC = () => {
             dataIndex: "nodeName",
             key: "nodeName",
             width: "50%",
-            render: (text) => <strong>{text}</strong>,
         },
         {
-            title: "Actions",
-            key: "actions",
-            width: "50%",
+            title: "VIEW DISTRICTS",
+            key: "viewDistricts",
+            width: "25%",
             render: (_, record) => (
-                <Space size="middle">
-                    <Button
-                        type="primary"
-                        ghost
-                        size="small"
-                        icon={<BuildOutlined />}
-                        onClick={() => handleView(record)}
-                    >
-                        View Districts
-                    </Button>
-                    <Button
-                        type="default"
-                        size="small"
-                        icon={<EditOutlined />}
-                        onClick={() => handleEdit(record)}
-                    >
-                        Edit
-                    </Button>
-                </Space>
+                <Button type="link" onClick={() => handleView(record)}>
+                    <BuildOutlined />
+                </Button>
+            ),
+        },
+        {
+            title: "ACTION",
+            key: "actions",
+            width: "25%",
+            render: (_, record) => (
+                <Button type="link" onClick={() => handleEdit(record)}>
+                    <EditOutlined />
+                </Button>
             ),
         },
     ];
@@ -186,41 +180,19 @@ const StatePage: React.FC = () => {
                         />
                     </div>
                 </Flex>
-                {!isMobile && (
-                    <Space>
-                        <Button
-                            type={viewMode === "table" ? "primary" : "default"}
-                            icon={<TableOutlined />}
-                            onClick={() => setViewMode("table")}
-                        />
-                        <Button
-                            type={viewMode === "card" ? "primary" : "default"}
-                            icon={<AppstoreOutlined />}
-                            onClick={() => setViewMode("card")}
-                        />
-                    </Space>
-                )}
-            </Flex>
-
-            <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-                <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                    <Space size="middle" wrap>
-                        <Input
-                            placeholder="Search states..."
-                            prefix={<SearchOutlined />}
-                            value={searchText}
-                            onChange={(e) => setSearchText(e.target.value)}
-                            onPressEnter={handleSearch}
-                            style={{ width: 250 }}
-                            allowClear
-                        />
-                        <Button type="primary" onClick={handleSearch}>
-                            Search
-                        </Button>
-                        <Button icon={<ReloadOutlined />} onClick={handleReset}>
-                            Reset
-                        </Button>
-                    </Space>
+                <Flex align="center" gap="middle">
+                    {!isMobile && (
+                        <Space>
+                            <TableOutlined />
+                            <Switch
+                                checked={viewMode === "table"}
+                                onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                                checkedChildren="Table"
+                                unCheckedChildren="Card"
+                            />
+                            <AppstoreOutlined />
+                        </Space>
+                    )}
                     <Button
                         type="primary"
                         icon={<PlusOutlined />}
@@ -229,7 +201,29 @@ const StatePage: React.FC = () => {
                         Add State
                     </Button>
                 </Flex>
-            </Card>
+            </Flex>
+
+            <Flex gap="small" style={{ marginBottom: 16 }}>
+                <Input
+                    placeholder="Search states..."
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    onPressEnter={handleSearch}
+                    allowClear
+                    style={{ height: '32px' }}
+                />
+                <Button
+                    type="primary"
+                    icon={<SearchOutlined />}
+                    onClick={handleSearch}
+                    style={{ height: '32px' }}
+                >
+                    {!isMobile && "Search"}
+                </Button>
+                <Button icon={<ReloadOutlined />} onClick={handleReset} style={{ height: '32px' }}>
+                    {!isMobile && "Reset"}
+                </Button>
+            </Flex>
 
             <Spin spinning={loading}>
                 {currentViewMode === "table" ? (
@@ -239,7 +233,7 @@ const StatePage: React.FC = () => {
                             dataSource={states}
                             rowKey="geoId"
                             pagination={{
-                                pageSize: 10,
+                                pageSize: 30,
                                 showSizeChanger: true,
                             }}
                             scroll={{ x: 'max-content' }}
