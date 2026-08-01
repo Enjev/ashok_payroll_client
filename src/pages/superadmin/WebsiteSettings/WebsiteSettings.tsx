@@ -53,15 +53,6 @@ const modules = [
     description: "Map entities to operations",
   },
   {
-    name: "Access Roles",
-    title: "Access Roles",
-    path: "/superadmin/access-roles",
-    color: "#eb2f96",
-    bgColor: "#fff0f6",
-    icon: <SafetyCertificateOutlined />,
-    description: "Set access roles for users",
-  },
-  {
     name: "Role Permissions",
     title: "Role Permissions",
     path: "/superadmin/role-permissions-again",
