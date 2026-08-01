@@ -4266,9 +4266,9 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'company']} label="Company" rules={[]}>
+                        <Form.Item {...restField} name={[name, 'company']} label="Previous Employer/Company" rules={[]}>
                           <Select optionFilterProp="children"
-                            placeholder="Select company (optional)"
+                            placeholder="Select previous employer/company (optional)"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}

@@ -1218,7 +1218,7 @@ export default function ViewEmployee() {
       const experience = data?.employeeExperience || [];
       if (experience.length > 0) {
         const experienceInfo = [
-          ["Designation", "Company", "Period", "Salary"],
+          ["Designation", "Previous Employer/Company", "Period", "Salary"],
           ...experience.map((exp: any) => [
             exp.designation || "-",
             exp.company || "-",
