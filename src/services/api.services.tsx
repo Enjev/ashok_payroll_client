@@ -57,6 +57,18 @@ const authService = {
   },
 
   /**
+   * Validate reset token
+   */
+  validateResetToken: async (resetToken: string) => {
+    try {
+      const response = await api.get(`auth/validate-reset-token?token=${resetToken}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to validate token";
+    }
+  },
+
+  /**
    * Change Password
    */
   changePassword: async (request: any) => {
