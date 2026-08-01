@@ -240,14 +240,12 @@ const Roles: React.FC = () => {
             // Mobile Header Layout
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center">
-                <Button
-                  type="text"
-                  icon={<ArrowLeftOutlined />}
+                <span
+                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
                   onClick={() => navigate("/superadmin/website-settings")}
-                  size="small"
                 >
-                  Back
-                </Button>
+                  <ArrowLeftOutlined /> Back
+                </span>
                 {hasPermission('WEBSITE_SETTINGS:CREATE') && (
                   <Button
                     type="primary"
@@ -297,13 +295,12 @@ const Roles: React.FC = () => {
               gap="middle"
             >
               <Flex align="center" gap="large">
-                <Button
-                  type="text"
-                  icon={<ArrowLeftOutlined />}
+                <span
+                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
                   onClick={() => navigate("/superadmin/website-settings")}
                 >
-                  Back
-                </Button>
+                  <ArrowLeftOutlined /> Back
+                </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
                     Roles
@@ -322,7 +319,7 @@ const Roles: React.FC = () => {
                             <span>Settings</span>
                           </>
                         ),
-                        onClick: () => navigate("/superadmin"),
+                        onClick: () => navigate("/superadmin/website-settings"),
                       },
                       {
                         title: "Roles",

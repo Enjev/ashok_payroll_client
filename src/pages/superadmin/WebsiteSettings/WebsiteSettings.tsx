@@ -1,44 +1,73 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
+import { Row, Col, Card, Typography, Breadcrumb } from "antd";
+import {
+  IdcardOutlined,
+  AppstoreOutlined,
+  ControlOutlined,
+  NodeIndexOutlined,
+  SafetyCertificateOutlined,
+  KeyOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
+} from "@ant-design/icons";
 import "./WebsiteSettings.css";
+
+const { Title, Text } = Typography;
 
 const modules = [
   {
     name: "Roles",
+    title: "Roles",
     path: "/superadmin/roles",
-    //path:"/api/v1/getAllRoles",
-    color: "#1976d2",
+    color: "#1890ff",
+    bgColor: "#e6f7ff", // Using Antd light blue matching Reports
+    icon: <IdcardOutlined />,
     description: "Manage user roles and permissions",
   },
   {
     name: "Entity",
+    title: "Entity",
     path: "/superadmin/entity",
-    color: "#388e3c",
+    color: "#fa8c16",
+    bgColor: "#fff7e6",
+    icon: <AppstoreOutlined />,
     description: "Define entities for your system",
   },
   {
     name: "Operation",
+    title: "Operation",
     path: "/superadmin/operation",
-    color: "#f57c00",
+    color: "#52c41a",
+    bgColor: "#f6ffed",
+    icon: <ControlOutlined />,
     description: "Configure operations for entities",
   },
   {
     name: "Entity And Operation",
+    title: "Entity And Operation",
     path: "/superadmin/entity-and-operation",
-    color: "#7b1fa2",
+    color: "#722ed1",
+    bgColor: "#f9f0ff",
+    icon: <NodeIndexOutlined />,
     description: "Map entities to operations",
   },
   {
     name: "Access Roles",
+    title: "Access Roles",
     path: "/superadmin/access-roles",
-    color: "#c62828",
+    color: "#eb2f96",
+    bgColor: "#fff0f6",
+    icon: <SafetyCertificateOutlined />,
     description: "Set access roles for users",
   },
-  
   {
     name: "Role Permissions",
+    title: "Role Permissions",
     path: "/superadmin/role-permissions-again",
-    color: "#6a1b9a",
+    color: "#13c2c2",
+    bgColor: "#e6fffb",
+    icon: <KeyOutlined />,
     description: "Set permissions for each role",
   },
 ];
@@ -47,39 +76,38 @@ const WebsiteSettings: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="dashboard-container">
-      <div className="dashboard-header-paper">
-        <h1 className="dashboard-title">Website Settings</h1>
-        <p className="dashboard-subtitle">
-          Superadmin: Manage all website settings and permissions.
-        </p>
+    <div className="website-settings-container">
+      <div style={{ marginBottom: 50 }}>
+        <Title level={2} style={{ margin: 0 }}>Website Settings</Title>
+        <Breadcrumb
+          style={{ marginTop: 8 }}
+          items={[
+            { title: <HomeOutlined />, onClick: () => navigate("/") },
+            { title: "Website Settings" },
+          ]}
+        />
       </div>
-      <div className="website-settings-grid">
-        {modules.map((mod) => (
-          <div
-            className="website-settings-module-card"
-            key={mod.name}
-            style={{ borderColor: mod.color }}
-            onClick={() => navigate(mod.path)}
-          >
-            <div className="dashboard-module-content">
+
+      <Row gutter={[24, 24]}>
+        {modules.map((mod, index) => (
+          <Col xs={24} sm={12} lg={8} xl={6} key={index}>
+            <Card
+              className="website-settings-card"
+              onClick={() => navigate(mod.path)}
+              styles={{ body: { padding: 24 } }}
+            >
               <div
-                className="dashboard-module-icon"
-                style={{ color: mod.color, fontSize: 40 }}
+                className="website-settings-icon-container"
+                style={{ backgroundColor: mod.bgColor, color: mod.color }}
               >
-                {/* You can add icons here if desired */}
-                <span style={{ fontWeight: 700, fontSize: 32 }}>
-                  {mod.name[0]}
-                </span>
+                {mod.icon}
               </div>
-              <div className="dashboard-module-title">{mod.name}</div>
-              <div className="dashboard-module-description">
-                {mod.description}
-              </div>
-            </div>
-          </div>
+              <Title level={4} style={{ marginBottom: 8 }}>{mod.title}</Title>
+              <Text type="secondary">{mod.description}</Text>
+            </Card>
+          </Col>
         ))}
-      </div>
+      </Row>
     </div>
   );
 };

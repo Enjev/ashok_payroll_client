@@ -381,13 +381,12 @@ const RolePermission: React.FC = () => {
         <Col xs={24}>
           <div className="role-permission-header-wrapper">
             <div className="role-permission-header-left">
-              <Button
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                onClick={() => navigate("/superadmin/")}
+              <span
+                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
+                onClick={() => navigate("/superadmin/website-settings")}
               >
-                Back
-              </Button>
+                <ArrowLeftOutlined /> Back
+              </span>
               <div>
                 <Title level={2} className="role-permission-title">
                   Role Permissions
@@ -403,7 +402,7 @@ const RolePermission: React.FC = () => {
                           <span>Settings</span>
                         </>
                       ),
-                      onClick: () => navigate("/superadmin/"),
+                      onClick: () => navigate("/superadmin/website-settings"),
                     },
                     { title: "Role Permissions" },
                   ]}
