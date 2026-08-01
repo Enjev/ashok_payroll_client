@@ -1,0 +1,102 @@
+/* Styles for WebsiteSettings page */
+
+/* Dashboard-style container */
+.dashboard-container {
+  padding: 24px 0;
+  min-height: 100vh;
+  background: transparent;
+}
+
+.dashboard-header-paper {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px 32px 16px 32px;
+  margin-bottom: 32px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.dashboard-title {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+  color: #222;
+}
+
+.dashboard-subtitle {
+  font-size: 1.1rem;
+  color: #666;
+  margin: 0;
+}
+
+.website-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 32px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.website-settings-module-card {
+  background: #fff;
+  border: 2px solid #1976d2;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  cursor: pointer;
+  transition: box-shadow 0.2s, border-color 0.2s;
+  padding: 32px 24px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.website-settings-module-card:hover {
+  box-shadow: 0 4px 16px rgba(25, 118, 210, 0.10);
+  border-color: #1565c0;
+}
+
+.dashboard-module-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dashboard-module-icon {
+  margin-bottom: 16px;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e3eafc;
+  border-radius: 50%;
+}
+
+.dashboard-module-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #222;
+}
+
+.dashboard-module-description {
+  font-size: 0.98rem;
+  color: #666;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .dashboard-container {
+    padding: 16px 4px;
+  }
+  .dashboard-header-paper {
+    padding: 16px 8px 8px 8px;
+  }
+  .website-settings-grid {
+    gap: 16px;
+  }
+  .website-settings-module-card {
+    padding: 20px 8px 16px 8px;
+  }
+}
