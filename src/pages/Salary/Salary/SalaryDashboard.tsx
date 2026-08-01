@@ -1,6 +1,6 @@
 import React from "react";
 import { Breadcrumb, Card, Col, Row, Typography } from "antd";
-import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined } from "@ant-design/icons";
+import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./SalaryDashboard.css";
@@ -71,6 +71,16 @@ const SalaryDashboard: React.FC = () => {
       color: "#13c2c2",
       bgColor: "#e6fffb",
       allow: hasAnyPermission(["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]),
+    },
+    {
+      key: "payroll-runs",
+      title: "Payroll Runs",
+      description: "View, approve, and publish monthly payroll runs. Manage the full payroll lifecycle.",
+      path: "/salary/payroll-runs",
+      icon: <UnorderedListOutlined />,
+      color: "#f5222d",
+      bgColor: "#fff1f0",
+      allow: hasAnyPermission(["PROCESS_PAYROLL", "APPROVE_PAYROLL", "HR_OVERVIEW:VIEW_ALL"]),
     },
   ].filter((item) => item.allow);
 

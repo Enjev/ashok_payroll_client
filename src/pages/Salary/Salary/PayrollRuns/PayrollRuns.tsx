@@ -1,0 +1,892 @@
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  Table,
+  Button,
+  Tag,
+  Card,
+  Spin,
+  Row,
+  Col,
+  Typography,
+  Breadcrumb,
+  Flex,
+  Space,
+  Drawer,
+  Descriptions,
+  Modal,
+  Divider,
+  Statistic,
+  Grid,
+  Alert,
+  Tooltip,
+} from "antd";
+import {
+  ArrowLeftOutlined,
+  HomeOutlined,
+  CheckCircleOutlined,
+  CloudUploadOutlined,
+  RollbackOutlined,
+  EyeOutlined,
+  ReloadOutlined,
+  TeamOutlined,
+  WalletOutlined,
+  FundOutlined,
+  InfoCircleOutlined,
+} from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
+import { useNavigate } from "react-router-dom";
+import dayjs from "dayjs";
+import { payrollCalculationService } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
+import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import "./PayrollRuns.css";
+
+const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Types
+// ──────────────────────────────────────────────────────────────────────────────
+interface PayrollRun {
+  id: number;
+  payMonth: string;
+  runType: string;
+  status: "DRAFT" | "COMPUTED" | "APPROVED" | "PUBLISHED" | "REVERTED";
+  remarks?: string;
+  triggeredBy?: string;
+  triggeredAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  publishedBy?: string;
+  publishedAt?: string;
+  revertedBy?: string;
+  revertedAt?: string;
+}
+
+interface RunEntry {
+  id: number;
+  runId: number;
+  empNo: string;
+  empName: string;
+  department: string;
+  workingDays: number;
+  lopDays: number | string;
+  paidDays: number | string;
+  grossEarnings: number | string;
+  totalDeductions: number | string;
+  netPay: number | string;
+  pfEmployee: number | string;
+  pfEmployer: number | string;
+  esiEmployee: number | string;
+  esiEmployer: number | string;
+  status: string;
+  lines: { variableName: string; lineType: string; amount: number | string }[];
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────────────────────────────────────
+const fmt = (v: number | string | undefined) =>
+  v !== undefined && v !== null
+    ? `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "—";
+
+const STATUS_COLOR: Record<string, string> = {
+  DRAFT: "default",
+  COMPUTED: "processing",
+  APPROVED: "blue",
+  PUBLISHED: "success",
+  REVERTED: "warning",
+};
+
+const STATUS_STEPS = ["DRAFT", "COMPUTED", "APPROVED", "PUBLISHED"];
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Component
+// ──────────────────────────────────────────────────────────────────────────────
+const PayrollRuns: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const { hasPermission } = usePermissions();
+  usePageTitle("Payroll Runs");
+
+  const canApprove = hasPermission("APPROVE_PAYROLL");
+  const canProcess = hasPermission("PROCESS_PAYROLL");
+
+  // ── state ──
+  const [runs, setRuns] = useState<PayrollRun[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState<number | null>(null);
+
+  // detail drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedRun, setSelectedRun] = useState<PayrollRun | null>(null);
+  const [entries, setEntries] = useState<RunEntry[]>([]);
+  const [entriesLoading, setEntriesLoading] = useState(false);
+
+  // entry breakdown modal
+  const [breakdownModalOpen, setBreakdownModalOpen] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState<RunEntry | null>(null);
+
+  // confirm modals
+  const [confirmAction, setConfirmAction] = useState<{
+    type: "approve" | "publish" | "revert";
+    run: PayrollRun;
+  } | null>(null);
+
+  // ── fetch runs ──
+  const fetchRuns = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await payrollCalculationService.getRuns();
+      if (res?.data) {
+        // Sort descending by id (most recent first)
+        const sorted = [...res.data].sort((a: PayrollRun, b: PayrollRun) => b.id - a.id);
+        setRuns(sorted);
+      }
+    } catch (err: any) {
+      toastService.error(err?.toString() || "Failed to load payroll runs");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRuns();
+  }, [fetchRuns]);
+
+  // ── fetch entries for drawer ──
+  const openRunDetail = async (run: PayrollRun) => {
+    setSelectedRun(run);
+    setDrawerOpen(true);
+    setEntries([]);
+    setEntriesLoading(true);
+    try {
+      const res = await payrollCalculationService.getRunEntries(run.id);
+      if (res?.data) setEntries(res.data);
+    } catch {
+      toastService.error("Failed to load run entries");
+    } finally {
+      setEntriesLoading(false);
+    }
+  };
+
+  // ── actions ──
+  const executeAction = async () => {
+    if (!confirmAction) return;
+    const { type, run } = confirmAction;
+    setActionLoading(run.id);
+    setConfirmAction(null);
+    try {
+      if (type === "approve") {
+        await payrollCalculationService.approveRun(run.id);
+        toastService.success(`Run #${run.id} approved successfully`);
+      } else if (type === "publish") {
+        await payrollCalculationService.publishRun(run.id);
+        toastService.success(`Run #${run.id} published — payslips generated`);
+      } else if (type === "revert") {
+        await payrollCalculationService.revertRun(run.id);
+        toastService.success(`Run #${run.id} reverted and payslips deleted`);
+      }
+      fetchRuns();
+      // Refresh drawer if open
+      if (selectedRun?.id === run.id && drawerOpen) {
+        const refreshed = await payrollCalculationService.getRunById(run.id);
+        if (refreshed?.data) setSelectedRun(refreshed.data);
+      }
+    } catch (err: any) {
+      toastService.error(err?.toString() || `Failed to ${type} run`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Runs table columns
+  // ──────────────────────────────────────────────────────────────────────────
+  const runColumns: ColumnsType<PayrollRun> = [
+    {
+      title: "Run ID",
+      dataIndex: "id",
+      key: "id",
+      width: 80,
+      render: (id) => <Text strong>#{id}</Text>,
+    },
+    {
+      title: "Pay Month",
+      dataIndex: "payMonth",
+      key: "payMonth",
+      render: (m) => dayjs(m + "-01").format("MMMM YYYY"),
+    },
+    {
+      title: "Type",
+      dataIndex: "runType",
+      key: "runType",
+      render: (t) => <Tag>{t?.replace("_", " ")}</Tag>,
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (s: string) => (
+        <Tag color={STATUS_COLOR[s] ?? "default"} style={{ fontWeight: 600 }}>
+          {s}
+        </Tag>
+      ),
+    },
+    {
+      title: "Triggered",
+      key: "triggered",
+      render: (_, r) => (
+        <div>
+          <Text style={{ fontSize: 12 }}>{r.triggeredBy ?? "—"}</Text>
+          <br />
+          <Text type="secondary" style={{ fontSize: 11 }}>
+            {r.triggeredAt ? dayjs(r.triggeredAt).format("DD MMM YYYY HH:mm") : "—"}
+          </Text>
+        </div>
+      ),
+    },
+    {
+      title: "Approved By",
+      key: "approved",
+      render: (_, r) =>
+        r.approvedBy ? (
+          <div>
+            <Text style={{ fontSize: 12 }}>{r.approvedBy}</Text>
+            <br />
+            <Text type="secondary" style={{ fontSize: 11 }}>
+              {dayjs(r.approvedAt).format("DD MMM YYYY HH:mm")}
+            </Text>
+          </div>
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
+      title: "Remarks",
+      dataIndex: "remarks",
+      key: "remarks",
+      ellipsis: true,
+      render: (r) => r ?? <Text type="secondary">—</Text>,
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      fixed: "right" as const,
+      width: 240,
+      render: (_, run) => {
+        const busy = actionLoading === run.id;
+        return (
+          <Space wrap>
+            <Tooltip title="View run entries">
+              <Button
+                size="small"
+                icon={<EyeOutlined />}
+                onClick={() => openRunDetail(run)}
+                loading={busy}
+              >
+                Details
+              </Button>
+            </Tooltip>
+
+            {run.status === "COMPUTED" && canApprove && (
+              <Tooltip title="Approve this payroll run">
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<CheckCircleOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "approve", run })}
+                >
+                  Approve
+                </Button>
+              </Tooltip>
+            )}
+
+            {run.status === "APPROVED" && canProcess && (
+              <Tooltip title="Publish — generates payslips for all employees">
+                <Button
+                  size="small"
+                  type="primary"
+                  style={{ background: "#52c41a", borderColor: "#52c41a" }}
+                  icon={<CloudUploadOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "publish", run })}
+                >
+                  Publish
+                </Button>
+              </Tooltip>
+            )}
+
+            {run.status === "PUBLISHED" && canProcess && (
+              <Tooltip title="Revert — deletes payslips (only within 24 hours)">
+                <Button
+                  size="small"
+                  danger
+                  icon={<RollbackOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "revert", run })}
+                >
+                  Revert
+                </Button>
+              </Tooltip>
+            )}
+          </Space>
+        );
+      },
+    },
+  ];
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Entry columns (inside drawer)
+  // ──────────────────────────────────────────────────────────────────────────
+  const entryColumns: ColumnsType<RunEntry> = [
+    {
+      title: "Employee",
+      key: "emp",
+      render: (_, e) => (
+        <div>
+          <Text strong style={{ fontSize: 13 }}>
+            {e.empName}
+          </Text>
+          <br />
+          <Text type="secondary" style={{ fontSize: 11 }}>
+            {e.empNo}
+          </Text>
+        </div>
+      ),
+    },
+    { title: "Department", dataIndex: "department", key: "department", ellipsis: true },
+    {
+      title: "Working Days",
+      key: "days",
+      render: (_, e) => (
+        <Space>
+          <Tag color="blue">{Number(e.paidDays)} Paid</Tag>
+          {Number(e.lopDays) > 0 && <Tag color="red">{Number(e.lopDays)} LOP</Tag>}
+        </Space>
+      ),
+    },
+    {
+      title: "Gross",
+      dataIndex: "grossEarnings",
+      key: "grossEarnings",
+      render: (v) => <Text strong>{fmt(v)}</Text>,
+    },
+    {
+      title: "Deductions",
+      dataIndex: "totalDeductions",
+      key: "totalDeductions",
+      render: (v) => <Text type="danger">{fmt(v)}</Text>,
+    },
+    {
+      title: "Net Pay",
+      dataIndex: "netPay",
+      key: "netPay",
+      render: (v) => (
+        <Text strong style={{ color: "#52c41a" }}>
+          {fmt(v)}
+        </Text>
+      ),
+    },
+    {
+      title: "",
+      key: "action",
+      width: 80,
+      render: (_, e) => (
+        <Button
+          size="small"
+          type="text"
+          icon={<InfoCircleOutlined style={{ color: "#1890ff" }} />}
+          onClick={() => {
+            setSelectedEntry(e);
+            setBreakdownModalOpen(true);
+          }}
+        >
+          Lines
+        </Button>
+      ),
+    },
+  ];
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Summary stats for drawer header
+  // ──────────────────────────────────────────────────────────────────────────
+  const totalGross = entries.reduce((s, e) => s + Number(e.grossEarnings || 0), 0);
+  const totalNet = entries.reduce((s, e) => s + Number(e.netPay || 0), 0);
+  const totalDeductions = entries.reduce((s, e) => s + Number(e.totalDeductions || 0), 0);
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Render
+  // ──────────────────────────────────────────────────────────────────────────
+  return (
+    <div style={{ padding: isMobile ? 16 : 24 }}>
+      {/* ── Header ── */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/salary")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 16,
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  Payroll Runs
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Salary", onClick: () => navigate("/salary") },
+                    { title: "Payroll Runs" },
+                  ]}
+                />
+              </div>
+            </Flex>
+            <Space>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={fetchRuns}
+                loading={loading}
+                style={{ height: 32 }}
+              >
+                Refresh
+              </Button>
+              <Button
+                type="primary"
+                icon={<FundOutlined />}
+                onClick={() => navigate("/salary/calculation")}
+                style={{ height: 32 }}
+              >
+                New Payroll Run
+              </Button>
+            </Space>
+          </Flex>
+        </Col>
+      </Row>
+
+      {/* ── Lifecycle hint ── */}
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="Payroll Run Lifecycle"
+        description={
+          <Flex gap={8} align="center" wrap="wrap">
+            {STATUS_STEPS.map((s, i) => (
+              <React.Fragment key={s}>
+                <Tag color={STATUS_COLOR[s]} style={{ fontWeight: 600 }}>
+                  {s}
+                </Tag>
+                {i < STATUS_STEPS.length - 1 && (
+                  <Text type="secondary" style={{ fontSize: 11 }}>
+                    →
+                  </Text>
+                )}
+              </React.Fragment>
+            ))}
+            <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
+              Approve requires <strong>APPROVE_PAYROLL</strong> permission · Publish &amp; Revert require{" "}
+              <strong>PROCESS_PAYROLL</strong>
+            </Text>
+          </Flex>
+        }
+      />
+
+      {/* ── Runs Table ── */}
+      <Card>
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 60 }}>
+            <Spin size="large" />
+          </div>
+        ) : (
+          <Table
+            rowKey="id"
+            columns={runColumns}
+            dataSource={runs}
+            pagination={{ pageSize: 10, showSizeChanger: true }}
+            scroll={{ x: 900 }}
+            locale={{ emptyText: "No payroll runs found. Start one from the Salary Calculation page." }}
+          />
+        )}
+      </Card>
+
+      {/* ══════════════════════════════════════════════════════════════════════
+          Run Detail Drawer
+      ══════════════════════════════════════════════════════════════════════ */}
+      <Drawer
+        title={
+          selectedRun ? (
+            <Flex gap={12} align="center">
+              <Text strong style={{ fontSize: 16 }}>
+                Run #{selectedRun.id}
+              </Text>
+              <Tag color={STATUS_COLOR[selectedRun.status]} style={{ fontWeight: 600 }}>
+                {selectedRun.status}
+              </Tag>
+              <Text type="secondary">
+                {selectedRun.payMonth
+                  ? dayjs(selectedRun.payMonth + "-01").format("MMMM YYYY")
+                  : ""}
+              </Text>
+            </Flex>
+          ) : (
+            "Run Detail"
+          )
+        }
+        width={isMobile ? "100%" : 900}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        extra={
+          selectedRun && (
+            <Space>
+              {selectedRun.status === "COMPUTED" && canApprove && (
+                <Button
+                  type="primary"
+                  icon={<CheckCircleOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "approve", run: selectedRun })}
+                >
+                  Approve
+                </Button>
+              )}
+              {selectedRun.status === "APPROVED" && canProcess && (
+                <Button
+                  type="primary"
+                  style={{ background: "#52c41a", borderColor: "#52c41a" }}
+                  icon={<CloudUploadOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "publish", run: selectedRun })}
+                >
+                  Publish
+                </Button>
+              )}
+              {selectedRun.status === "PUBLISHED" && canProcess && (
+                <Button
+                  danger
+                  icon={<RollbackOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "revert", run: selectedRun })}
+                >
+                  Revert
+                </Button>
+              )}
+            </Space>
+          )
+        }
+      >
+        {selectedRun && (
+          <>
+            {/* Meta info */}
+            <Descriptions size="small" bordered column={isMobile ? 1 : 2} style={{ marginBottom: 20 }}>
+              <Descriptions.Item label="Run Type">
+                <Tag>{selectedRun.runType?.replace("_", " ")}</Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Status">
+                <Tag color={STATUS_COLOR[selectedRun.status]} style={{ fontWeight: 600 }}>
+                  {selectedRun.status}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Triggered By">{selectedRun.triggeredBy ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Triggered At">
+                {selectedRun.triggeredAt
+                  ? dayjs(selectedRun.triggeredAt).format("DD MMM YYYY, HH:mm")
+                  : "—"}
+              </Descriptions.Item>
+              {selectedRun.approvedBy && (
+                <>
+                  <Descriptions.Item label="Approved By">{selectedRun.approvedBy}</Descriptions.Item>
+                  <Descriptions.Item label="Approved At">
+                    {dayjs(selectedRun.approvedAt).format("DD MMM YYYY, HH:mm")}
+                  </Descriptions.Item>
+                </>
+              )}
+              {selectedRun.publishedBy && (
+                <>
+                  <Descriptions.Item label="Published By">{selectedRun.publishedBy}</Descriptions.Item>
+                  <Descriptions.Item label="Published At">
+                    {dayjs(selectedRun.publishedAt).format("DD MMM YYYY, HH:mm")}
+                  </Descriptions.Item>
+                </>
+              )}
+              {selectedRun.revertedBy && (
+                <>
+                  <Descriptions.Item label="Reverted By">{selectedRun.revertedBy}</Descriptions.Item>
+                  <Descriptions.Item label="Reverted At">
+                    {dayjs(selectedRun.revertedAt).format("DD MMM YYYY, HH:mm")}
+                  </Descriptions.Item>
+                </>
+              )}
+              {selectedRun.remarks && (
+                <Descriptions.Item label="Remarks" span={2}>
+                  {selectedRun.remarks}
+                </Descriptions.Item>
+              )}
+            </Descriptions>
+
+            <Divider orientation="left">
+              <TeamOutlined /> Employee Salary Summary
+            </Divider>
+
+            {/* Summary stats */}
+            {entries.length > 0 && (
+              <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+                <Col xs={24} sm={8}>
+                  <Card size="small" className="payroll-stat-card">
+                    <Statistic
+                      title="Employees Processed"
+                      value={entries.length}
+                      prefix={<TeamOutlined />}
+                      valueStyle={{ color: "#1890ff" }}
+                    />
+                  </Card>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <Card size="small" className="payroll-stat-card">
+                    <Statistic
+                      title="Total Gross"
+                      value={totalGross}
+                      prefix={<WalletOutlined />}
+                      precision={2}
+                      formatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`}
+                      valueStyle={{ color: "#52c41a" }}
+                    />
+                  </Card>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <Card size="small" className="payroll-stat-card">
+                    <Statistic
+                      title="Total Net Pay"
+                      value={totalNet}
+                      prefix={<FundOutlined />}
+                      precision={2}
+                      formatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`}
+                      valueStyle={{ color: "#722ed1" }}
+                    />
+                  </Card>
+                </Col>
+              </Row>
+            )}
+
+            {/* Entries table */}
+            {entriesLoading ? (
+              <div style={{ textAlign: "center", padding: 40 }}>
+                <Spin />
+              </div>
+            ) : (
+              <Table
+                rowKey="id"
+                columns={entryColumns}
+                dataSource={entries}
+                pagination={{ pageSize: 8, showSizeChanger: false }}
+                size="small"
+                scroll={{ x: 700 }}
+                locale={{
+                  emptyText:
+                    selectedRun.status === "DRAFT"
+                      ? "Run is still computing… refresh in a moment."
+                      : "No entries found.",
+                }}
+              />
+            )}
+          </>
+        )}
+      </Drawer>
+
+      {/* ══════════════════════════════════════════════════════════════════════
+          Line-item Breakdown Modal
+      ══════════════════════════════════════════════════════════════════════ */}
+      <Modal
+        open={breakdownModalOpen}
+        onCancel={() => setBreakdownModalOpen(false)}
+        footer={null}
+        title={
+          selectedEntry ? (
+            <span>
+              Salary Breakdown — <strong>{selectedEntry.empName}</strong>
+            </span>
+          ) : (
+            "Breakdown"
+          )
+        }
+        width={520}
+        destroyOnHidden
+      >
+        {selectedEntry && (
+          <>
+            {/* Earnings */}
+            <Text strong style={{ color: "#52c41a" }}>
+              Earnings
+            </Text>
+            <Divider style={{ margin: "6px 0 10px" }} />
+            {selectedEntry.lines
+              .filter((l) => l.lineType === "EARNING")
+              .map((l, i) => (
+                <Flex key={i} justify="space-between" style={{ marginBottom: 6 }}>
+                  <Text type="secondary">{l.variableName}</Text>
+                  <Text strong>{fmt(l.amount)}</Text>
+                </Flex>
+              ))}
+            <Divider style={{ margin: "10px 0" }} />
+            <Flex justify="space-between" style={{ marginBottom: 16 }}>
+              <Text strong>Total Gross</Text>
+              <Text strong style={{ color: "#52c41a" }}>
+                {fmt(selectedEntry.grossEarnings)}
+              </Text>
+            </Flex>
+
+            {/* Deductions */}
+            <Text strong style={{ color: "#ff4d4f" }}>
+              Deductions
+            </Text>
+            <Divider style={{ margin: "6px 0 10px" }} />
+            {selectedEntry.lines
+              .filter((l) => l.lineType === "DEDUCTION" || l.lineType === "ALLOWANCE")
+              .map((l, i) => (
+                <Flex key={i} justify="space-between" style={{ marginBottom: 6 }}>
+                  <Text type="secondary">{l.variableName}</Text>
+                  <Text strong type="danger">
+                    {fmt(l.amount)}
+                  </Text>
+                </Flex>
+              ))}
+            <Divider style={{ margin: "10px 0" }} />
+            <Flex justify="space-between" style={{ marginBottom: 6 }}>
+              <Text type="secondary">Total Deductions</Text>
+              <Text strong type="danger">
+                {fmt(selectedEntry.totalDeductions)}
+              </Text>
+            </Flex>
+
+            {/* Net */}
+            <div
+              style={{
+                background: "#f6ffed",
+                border: "1px solid #b7eb8f",
+                borderRadius: 8,
+                padding: "12px 16px",
+                marginTop: 12,
+              }}
+            >
+              <Flex justify="space-between">
+                <Text strong style={{ fontSize: 15 }}>
+                  Net Pay
+                </Text>
+                <Text strong style={{ fontSize: 16, color: "#52c41a" }}>
+                  {fmt(selectedEntry.netPay)}
+                </Text>
+              </Flex>
+            </div>
+
+            {/* Employer contributions */}
+            {(Number(selectedEntry.pfEmployer) > 0 || Number(selectedEntry.esiEmployer) > 0) && (
+              <>
+                <Divider style={{ margin: "14px 0" }} />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Employer Contributions (not deducted from employee)
+                </Text>
+                <Flex justify="space-between" style={{ marginTop: 6 }}>
+                  <Text type="secondary">PF Employer</Text>
+                  <Text>{fmt(selectedEntry.pfEmployer)}</Text>
+                </Flex>
+                <Flex justify="space-between" style={{ marginTop: 4 }}>
+                  <Text type="secondary">ESI Employer</Text>
+                  <Text>{fmt(selectedEntry.esiEmployer)}</Text>
+                </Flex>
+                <Flex justify="space-between" style={{ marginTop: 8 }}>
+                  <Text strong>Total CTC</Text>
+                  <Text strong>
+                    {fmt(
+                      Number(selectedEntry.grossEarnings) +
+                        Number(selectedEntry.pfEmployer) +
+                        Number(selectedEntry.esiEmployer)
+                    )}
+                  </Text>
+                </Flex>
+              </>
+            )}
+          </>
+        )}
+      </Modal>
+
+      {/* ══════════════════════════════════════════════════════════════════════
+          Confirm Action Modal
+      ══════════════════════════════════════════════════════════════════════ */}
+      <Modal
+        open={!!confirmAction}
+        onCancel={() => setConfirmAction(null)}
+        onOk={executeAction}
+        okText={
+          confirmAction?.type === "approve"
+            ? "Yes, Approve"
+            : confirmAction?.type === "publish"
+            ? "Yes, Publish"
+            : "Yes, Revert"
+        }
+        okButtonProps={{
+          danger: confirmAction?.type === "revert",
+          style:
+            confirmAction?.type === "publish"
+              ? { background: "#52c41a", borderColor: "#52c41a" }
+              : undefined,
+        }}
+        title={
+          confirmAction?.type === "approve"
+            ? "Approve Payroll Run"
+            : confirmAction?.type === "publish"
+            ? "Publish Payroll Run"
+            : "Revert Payroll Run"
+        }
+        destroyOnHidden
+      >
+        {confirmAction && (
+          <>
+            {confirmAction.type === "approve" && (
+              <p>
+                Are you sure you want to <strong>approve</strong> Run #{confirmAction.run.id} for{" "}
+                <strong>{dayjs(confirmAction.run.payMonth + "-01").format("MMMM YYYY")}</strong>?
+                <br />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Note: The person who created this run cannot approve it (2-person integrity check).
+                </Text>
+              </p>
+            )}
+            {confirmAction.type === "publish" && (
+              <p>
+                Publishing Run #{confirmAction.run.id} will <strong>generate payslips</strong> for all
+                processed employees. This action will make salaries visible to employees.
+                <br />
+                <br />
+                Continue?
+              </p>
+            )}
+            {confirmAction.type === "revert" && (
+              <Alert
+                type="warning"
+                showIcon
+                message="This will permanently delete all payslips for this month's run."
+                description="Revert is only allowed within 24 hours of publishing. This action cannot be undone."
+              />
+            )}
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default PayrollRuns;

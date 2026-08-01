@@ -19,8 +19,11 @@ const categories = [
       { name: "Divisions", path: "/payrollsettings/division" },
       { name: "Accommodation", path: "/payrollsettings/accommodation" },
       { name: "Banks", path: "/payrollsettings/banklisting" },
+      { name: "Blood Group", path: "/payrollsettings/bloodgroup" },
       { name: "KYC Type", path: "/payrollsettings/kyc-category" },
+      { name: "Previous Employers", path: "/payrollsettings/previous-employers" },
       { name: "Universities", path: "/payrollsettings/universities" },
+      { name: "Location", path: "/payrollsettings/location/countries" },
     ],
   },
   {
