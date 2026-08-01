@@ -3911,6 +3911,66 @@ const payrollCalculationService = {
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch processed status";
     }
+  },
+  getRuns: async () => {
+    try {
+      const response = await api.get("payroll/runs");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll runs";
+    }
+  },
+  getRunById: async (id: number) => {
+    try {
+      const response = await api.get(`payroll/runs/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll run";
+    }
+  },
+  getRunEntries: async (id: number) => {
+    try {
+      const response = await api.get(`payroll/runs/${id}/entries`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll run entries";
+    }
+  },
+  createRun: async (payMonth: string, runType: string, empIds: string[]) => {
+    try {
+      const response = await api.post("payroll/runs", {
+        payMonth,
+        runType,
+        empIds
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create payroll run";
+    }
+  },
+  approveRun: async (id: number) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/approve`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve payroll run";
+    }
+  },
+  publishRun: async (id: number) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/publish`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to publish payroll run";
+    }
+  },
+  revertRun: async (id: number) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/revert`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to revert payroll run";
+    }
   }
 };
 
@@ -4240,6 +4300,7 @@ const deviceService = {
     }
   },
 };
+
 
 
 export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };
