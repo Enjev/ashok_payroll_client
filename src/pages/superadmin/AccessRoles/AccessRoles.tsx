@@ -35,7 +35,7 @@ import toastService from "../../../utils/toastService";
 import "./AccessRoles.css";
 
 import AddEditAccessRoleModal from "./dialogs/AddEditAccessRoleModal";
-import { usePermissions } from "../../../hooks/Permission";
+import { usePermissions } from "../../../hooks/usePermission";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;

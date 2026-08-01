@@ -95,6 +95,15 @@ import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { PermissionRoute } from "./PermissionRoute";
 
+// Superadmin
+import WebsiteSettings from "../pages/superadmin/WebsiteSettings/WebsiteSettings";
+import Roles from "../pages/superadmin/Roles/Roles";
+import Operation from "../pages/superadmin/Operation/Operation";
+import EntityAndOperation from "../pages/superadmin/EntityAndOperation/EntityAndOperation";
+import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
+import Entity from "../pages/superadmin/Entity/Entity";
+import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
+
 export function AppRoutes() {
   const router = createBrowserRouter([
     {
@@ -368,6 +377,22 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <CompanyPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/location/countries",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <CountryPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/location/countries/:countryId/states",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <StatePage />
                 </PermissionRoute>
               ),
             },
@@ -716,6 +741,35 @@ export function AppRoutes() {
                   <BulkAssignShift />
                 </PermissionRoute>
               ),
+            },
+            // Superadmin Routes
+            {
+              path: "superadmin/website-settings",
+              element: <WebsiteSettings />,
+            },
+            {
+              path: "superadmin/roles",
+              element: <Roles />,
+            },
+            {
+              path: "superadmin/entity",
+              element: <Entity />,
+            },
+            {
+              path: "superadmin/operation",
+              element: <Operation />,
+            },
+            {
+              path: "superadmin/entity-and-operation",
+              element: <EntityAndOperation />,
+            },
+            {
+              path: "superadmin/access-roles",
+              element: <AccessRoles />,
+            },
+            {
+              path: "superadmin/role-permissions-again",
+              element: <RolePermission />,
             },
           ],
         },

@@ -1765,6 +1765,668 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to deactivate benefits norms";
     }
   },
+
+  // Roles (RESTful, aligns with backend /api/v1/roles)
+  getRoles: async () => {
+    try {
+      const response = await api.get("roles");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch roles";
+    }
+  },
+
+  getRoleById: async (roleId: number) => {
+    try {
+      const response = await api.get(`roles/${roleId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch role";
+    }
+  },
+
+  createRole: async (roleData: {
+    roleCode: string;
+    roleDisplayName: string;
+    roleDescription?: string;
+    isActive?: boolean;
+    permissionIds?: number[];
+  }) => {
+    try {
+      const response = await api.post("roles", roleData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create role";
+    }
+  },
+
+  updateRole: async (
+    roleId: number,
+    roleData: {
+      roleCode: string;
+      roleDisplayName: string;
+      roleDescription?: string;
+      isActive?: boolean;
+      permissionIds?: number[];
+    }
+  ) => {
+    try {
+      const response = await api.put(`roles/${roleId}`, roleData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update role";
+    }
+  },
+
+  deleteRole: async (roleId: number) => {
+    try {
+      const response = await api.delete(`roles/${roleId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete role";
+    }
+  },
+
+  searchRoles: async (searchTerm: string = "", page: number = 0, size: number = 20) => {
+    try {
+      const response = await api.get("roles/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search roles";
+    }
+  },
+
+  assignPermissionsToRole: async (roleId: number, permissionIds: number[]) => {
+    try {
+      const response = await api.post(`roles/${roleId}/permissions`, {
+        permissionIds,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign permissions";
+    }
+  },
+
+  // Temporary backward-compatibility aliases for legacy role calls
+  legacyGetAllRoles: async (request?: any) => {
+    const response = await superAdmin.getRoles();
+    const data = response?.data || [];
+    return {
+      status: response?.status,
+      message: response?.message,
+      errmessage: response?.errmessage,
+      data: {
+        result: data,
+        pageData: {
+          pageNumber: 1,
+          total: data.length,
+        },
+      },
+    };
+  },
+  legacyInsertRole: async (roleData: any) => superAdmin.createRole(roleData),
+  legacyUpdateRole: async (roleData: any) =>
+    superAdmin.updateRole(roleData.roleId, roleData),
+  legacyDeleteRole: async (request: any) =>
+    superAdmin.deleteRole(request.roleId ?? request),
+
+  // Entity-Operation APIs (RESTful)
+  getAllEntityOperations: async (request?: any) => {
+    try {
+      // Backend endpoint: GET /api/v1/entity-operations/search
+      const page = request?.gridProperties?.pageNumber || 1;
+      const pageSize = request?.gridProperties?.pageSize || 10;
+      const searchTerm = request?.search?.searchTerm || "";
+
+      const response = await api.get("entity-operations/search", {
+        params: {
+          searchTerm,
+          page: page - 1,
+          size: pageSize,
+          sortBy: "entity.entityName",
+          sortDir: "asc",
+        },
+      });
+
+      if (response.data?.status === "success" && response.data.data) {
+        const resultData = response.data.data;
+        const items = resultData.content || [];
+
+        // Map isActive -> status (1/0)
+        const mapped = items.map((row: any) => ({
+          ...row,
+          status: row.isActive ? 1 : 0,
+        }));
+
+        return {
+          status: true,
+          data: {
+            result: mapped,
+            pageData: {
+              pageNumber: (resultData.currentPage || 0) + 1,
+              total: resultData.totalElements || 0,
+            },
+          },
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to fetch entity-operations",
+        data: { result: [], pageData: { pageNumber: 1, total: 0 } },
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to fetch entity and operations",
+        data: { result: [], pageData: { pageNumber: 1, total: 0 } },
+      };
+    }
+  },
+
+  searchEntityOperations: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("entity-operations/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search entity operations";
+    }
+  },
+
+  insertEntityOperation: async (entityOperationData: any) => {
+    try {
+      // Backend endpoint: POST /api/v1/entity-operations
+      const payload = {
+        entityId: entityOperationData.entityId,
+        operationId: entityOperationData.operationId,
+        isActive: entityOperationData.status === 1 || entityOperationData.status === undefined ? true : false,
+      };
+
+      const response = await api.post("entity-operations", payload);
+
+      if (response.data?.status === "success") {
+        return {
+          status: true,
+          message: response.data.message || "Entity operation created successfully",
+          data: {
+            ...response.data.data,
+            status: response.data.data?.isActive ? 1 : 0,
+          },
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to create entity operation",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to insert entity and operation",
+      };
+    }
+  },
+
+  deleteEntityOperation: async (entityOperationId: any) => {
+    try {
+      // Backend endpoint: DELETE /api/v1/entity-operations/{id}
+      const id = typeof entityOperationId === "object" ? entityOperationId.entityOperationId : entityOperationId;
+      const response = await api.delete(`entity-operations/${id}`);
+
+      if (response.data?.status === "success") {
+        return {
+          status: true,
+          message: response.data.message || "Deleted successfully",
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to delete entity-operation",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to delete entity and operation",
+      };
+    }
+  },
+
+  // Operation Management APIs (RESTful)
+  getAllOperationsList: async () => {
+    try {
+      const response = await api.get("operations");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch operations";
+    }
+  },
+
+  getAllOperation: async (request?: any) => {
+    try {
+      // Backend endpoint: GET /api/v1/operations/search
+      const page = request?.gridProperties?.pageNumber || 1;
+      const pageSize = request?.gridProperties?.pageSize || 10;
+      const searchTerm = request?.search?.searchTerm || "";
+
+      const response = await api.get("operations/search", {
+        params: {
+          searchTerm,
+          page: page - 1,
+          size: pageSize,
+          sortBy: "operationName",
+          sortDir: "asc",
+        },
+      });
+
+      if (response.data?.status === "success" && response.data.data) {
+        const resultData = response.data.data;
+        const items = resultData.content || [];
+
+        // Map isActive -> status (1/0)
+        const mapped = items.map((row: any) => ({
+          ...row,
+          status: row.isActive ? 1 : 0,
+        }));
+
+        return {
+          status: true,
+          data: {
+            result: mapped,
+            pageData: {
+              pageNumber: (resultData.currentPage || 0) + 1,
+              total: resultData.totalElements || 0,
+            },
+          },
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to fetch operations",
+        data: { result: [], pageData: { pageNumber: 1, total: 0 } },
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to fetch operations",
+        data: { result: [], pageData: { pageNumber: 1, total: 0 } },
+      };
+    }
+  },
+
+  searchOperations: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("operations/search", {
+        params: {
+          searchTerm,
+          page,
+          size,
+          sortBy: "operationName",
+          sortDir: "asc",
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search operations";
+    }
+  },
+
+  insertOperation: async (operationData: any) => {
+    try {
+      // Backend endpoint: POST /api/v1/operations
+      const payload = {
+        operationName: operationData.operationName,
+        isActive: operationData.status === 1 || operationData.status === undefined ? true : false,
+      };
+
+      const response = await api.post("operations", payload);
+
+      if (response.data?.status === "success") {
+        return {
+          status: true,
+          message: response.data.message || "Operation created successfully",
+          data: {
+            ...response.data.data,
+            status: response.data.data?.isActive ? 1 : 0,
+          },
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to create operation",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to create operation",
+      };
+    }
+  },
+
+  updateOperation: async (operationData: any) => {
+    try {
+      // Backend endpoint: PUT /api/v1/operations/{operationId}
+      if (!operationData.operationId) {
+        return {
+          status: false,
+          errmessage: "Operation ID is required for update",
+        };
+      }
+
+      const payload = {
+        operationName: operationData.operationName,
+        isActive: operationData.status === 1 || operationData.status === undefined ? true : false,
+      };
+
+      const response = await api.put(`operations/${operationData.operationId}`, payload);
+
+      if (response.data?.status === "success") {
+        return {
+          status: true,
+          message: response.data.message || "Operation updated successfully",
+          data: {
+            ...response.data.data,
+            status: response.data.data?.isActive ? 1 : 0,
+          },
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to update operation",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to update operation",
+      };
+    }
+  },
+
+  deleteOperation: async (operationId: number) => {
+    try {
+      // Backend endpoint: DELETE /api/v1/operations/{operationId}
+      const response = await api.delete(`operations/${operationId}`);
+
+      if (response.data?.status === "success") {
+        return {
+          status: true,
+          message: response.data.message || "Operation deleted successfully",
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to delete operation",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to delete operation",
+      };
+    }
+  },
+
+  getAllEntities: async () => {
+    try {
+      const response = await api.get("entities");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch entities";
+    }
+  },
+
+  searchEntities: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("entities/search", {
+        params: {
+          searchTerm,
+          page,
+          size,
+          sortBy: "entityName",
+          sortDir: "asc",
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search entities";
+    }
+  },
+
+  insertEntity: async (entityData: any) => {
+    try {
+      const response = await api.post("entities", entityData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to insert entity";
+    }
+  },
+
+  updateEntity: async (entityId: number, entityData: any) => {
+    try {
+      const response = await api.put(`entities/${entityId}`, entityData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update entity";
+    }
+  },
+
+  deleteEntity: async (entityId: number) => {
+    try {
+      const response = await api.delete(`entities/${entityId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete entity";
+    }
+  },
+
+  getAllAccessRoles: async (request: any) => {
+    try {
+      const response = await api.post("getAllAccessRoles", request || {});
+
+      // Backend returns: { status: true, data: { result: [...], pageData: {...} } }
+      if (response.data?.status && response.data?.data) {
+        return {
+          status: true,
+          data: {
+            result: response.data.data.result || [],
+            pageData: response.data.data.pageData || {
+              pageNumber: 1,
+              total: 0,
+            },
+          },
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.message || "Failed to fetch access roles",
+        data: { result: [], pageData: { pageNumber: 1, total: 0 } },
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to fetch access roles",
+        data: { result: [], pageData: { pageNumber: 1, total: 0 } },
+      };
+    }
+  },
+
+  searchAccessRoles: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("access-roles", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search access roles";
+    }
+  },
+
+  insertAccessRole: async (accessRoleData: any) => {
+    try {
+      const response = await api.post("insertAccessRole", {
+        accessRoleName: accessRoleData.accessRoleName,
+        roleId: accessRoleData.roleId,
+        status: accessRoleData.status,
+      });
+
+      if (response.data?.status) {
+        return {
+          status: true,
+          message: response.data.message || "Access role created successfully",
+          data: response.data.data,
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.errmessage || response.data?.message || "Failed to insert access role",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to insert access role",
+      };
+    }
+  },
+
+  updateAccessRole: async (accessRoleData: any) => {
+    try {
+      const response = await api.post("updateAccessRole", {
+        accessRoleId: accessRoleData.accessRoleId || accessRoleData.accessId,
+        accessRoleName: accessRoleData.accessRoleName,
+        roleId: accessRoleData.roleId,
+        status: accessRoleData.status,
+      });
+
+      if (response.data?.status) {
+        return {
+          status: true,
+          message: response.data.message || "Access role updated successfully",
+          data: response.data.data,
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.errmessage || response.data?.message || "Failed to update access role",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to update access role",
+      };
+    }
+  },
+
+  deleteAccessRole: async (accessRoleId: any) => {
+    try {
+      // Handle both object and number
+      const id = typeof accessRoleId === "object"
+        ? (accessRoleId.accessRoleId || accessRoleId.accessId || accessRoleId.roleId)
+        : accessRoleId;
+
+      const response = await api.post("deleteAccessRole", {
+        accessRoleId: id,
+      });
+
+      if (response.data?.status) {
+        return {
+          status: true,
+          message: response.data.message || "Access role deleted successfully",
+        };
+      }
+
+      return {
+        status: false,
+        errmessage: response.data?.errmessage || response.data?.message || "Failed to delete access role",
+      };
+    } catch (error: any) {
+      return {
+        status: false,
+        errmessage: error.response?.data?.message || error.message || "Failed to delete access role",
+      };
+    }
+  },
+
+  getAllRoles: async (request: any) => {
+    try {
+      const response = await api.post("getAllRoles", request);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch roles";
+    }
+  },
+
+  insertRole: async (roleData: any) => {
+    try {
+      const response = await api.post("insertRole", roleData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to insert role";
+    }
+  },
+
+
+
+  //RolePermission
+  getAllRolesPermission: async (request: any) => {
+    try {
+      const response = await api.post("getAllRolesPermissions", request);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch role permissions";
+    }
+  },
+
+  updateRolePermission: async (request: any) => {
+    try {
+      const response = await api.post("updateRolePermission", request);
+      return response.data;
+    } catch (error: any) {
+      if (!error.response) {
+        throw new Error("Network error: Failed to update role permission. Please check your connection.");
+      }
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to update role permission";
+    }
+  },
+
+  // RESTful Role-Permission APIs
+  getPermissions: async () => {
+    try {
+      const response = await api.get("permissions");
+      // Backend returns { status: "success", data: [...] }
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permissions";
+    }
+  },
+
+  getRolePermissionsRest: async (roleId: number) => {
+    try {
+      const response = await api.get(`roles/${roleId}/permissions`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch role permissions";
+    }
+  },
+
 };
 
 const Salary = {
@@ -3626,5 +4288,6 @@ const deviceService = {
     }
   },
 };
+
 
 export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };

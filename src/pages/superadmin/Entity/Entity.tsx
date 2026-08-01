@@ -35,7 +35,7 @@ import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import "./Entity.css";
 import AddEditEntityModal from "./dialogs/AddEditEntityModal";
-import { usePermissions } from "../../../hooks/Permission";
+import { usePermissions } from "../../../hooks/usePermission";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;

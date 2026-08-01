@@ -34,7 +34,7 @@ import type { ColumnsType } from "antd/es/table";
 import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import AddEditRoleModal, { RoleData } from "./dialogs/AddEditRoleModal";
-import { usePermissions } from "../../../hooks/Permission";
+import { usePermissions } from "../../../hooks/usePermission";
 
 
 const { Title } = Typography;
