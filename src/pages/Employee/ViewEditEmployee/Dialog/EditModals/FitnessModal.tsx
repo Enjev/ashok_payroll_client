@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -44,6 +44,13 @@ export function FitnessModal({
   const [isAddHandicapModalOpen, setIsAddHandicapModalOpen] = useState(false);
   const [handicapNameForModal, setHandicapNameForModal] = useState("");
   const [addHandicapLoading, setAddHandicapLoading] = useState(false);
+
+  const [initialHasHandicap, setInitialHasHandicap] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setInitialHasHandicap(!!form.getFieldValue("physicalChallenge"));
+    }
+  }, [open, form]);
 
   const filteredHandicapOptions = useMemo(() => {
     if (!handicapSearch.trim()) return handicapOptions;
@@ -124,14 +131,14 @@ export function FitnessModal({
             </Col>
             <Col span={12}>
               <Form.Item name="idMark1" label="Identification Mark 1">
-                <Input placeholder="Enter mark 1" />
+                <Input placeholder="Enter mark 1" disabled />
               </Form.Item>
               <Form.Item name="idMark2" label="Identification Mark 2">
-                <Input placeholder="Enter mark 2" />
+                <Input placeholder="Enter mark 2" disabled />
               </Form.Item>
               <div style={{ marginTop: 8, marginBottom: 16 }}>
                 <Form.Item name="physicalChallenge" valuePropName="checked" noStyle>
-                  <Checkbox>Physically Challenged / Differently Abled</Checkbox>
+                  <Checkbox disabled={initialHasHandicap}>Physically Challenged / Differently Abled</Checkbox>
                 </Form.Item>
               </div>
               <Form.Item
@@ -149,6 +156,7 @@ export function FitnessModal({
                         placeholder="Search category"
                         loading={dropdownLoading || searchLoading}
                         showSearch
+                        disabled={initialHasHandicap}
                         filterOption={false}
                         onSearch={handleHandicapSearch}
                         notFoundContent={

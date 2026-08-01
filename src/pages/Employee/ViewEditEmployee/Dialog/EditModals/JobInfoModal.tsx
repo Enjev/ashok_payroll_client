@@ -241,7 +241,7 @@ export function JobInfoModal({
           <Row gutter={[24, 8]}>
             <Col span={12}>
               <Form.Item name="dateOfJoining" label="Date of Joining" rules={[{ required: true, message: "Please select a date" }]} style={{ marginBottom: 8 }}>
-                <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" placeholder="Select date" />
+                <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" placeholder="Select date" disabled />
               </Form.Item>
 
               <Form.Item
@@ -287,6 +287,7 @@ export function JobInfoModal({
               <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Select category"
+                  disabled
                   options={salaryCatOptions.map((o) => ({ value: o.id, label: o.name }))}
                 />
               </Form.Item>
