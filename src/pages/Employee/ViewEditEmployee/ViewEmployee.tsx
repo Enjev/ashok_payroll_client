@@ -230,6 +230,7 @@ export default function ViewEmployee() {
   const [catOptions, setCatOptions] = useState<any[]>([]);
   const [bloodOptions, setBloodOptions] = useState<any[]>([]);
   const [branchOptions, setBranchOptions] = useState<any[]>([]);
+  const [weekOffOptions, setWeekOffOptions] = useState<any[]>([]);
   const [salaryCatOptions, setSalaryCatOptions] = useState<any[]>([]);
   const [accommodationOptions, setAccommodationOptions] = useState<any[]>([]);
   const [geoStates, setGeoStates] = useState<any[]>([]);
@@ -372,13 +373,14 @@ export default function ViewEmployee() {
         const results = await Promise.allSettled([
           superAdmin.getCommonLookups('DEPT'),
           superAdmin.getCommonLookups('DESG'),
-          superAdmin.getCommonLookups('DIVISION'),
+          superAdmin.searchDivisionsForForms(),
           superAdmin.getCommonLookups('CATEGORY'),
           superAdmin.getActiveBranches(),
           (superAdmin as any).getAllCategories(),
           superAdmin.getCommonLookups('ACCOMMODATION'),
+          superAdmin.getCommonLookups('WEEK_OFF'),
         ]);
-        const [deptR, desgR, divR, catR, branchR, sCatR, accR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+        const [deptR, desgR, divR, catR, branchR, sCatR, accR, weekOffR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (deptR) setDeptOptions(processLookup(deptR));
         if (desgR) setDesgOptions(processLookup(desgR));
         if (divR) setDivOptions(processLookup(divR));
@@ -389,6 +391,9 @@ export default function ViewEmployee() {
         );
         if (sCatR) setSalaryCatOptions(
           extractApiData(sCatR).map((cat: any) => ({ id: cat.id, name: cat.categoryName }))
+        );
+        if (weekOffR) setWeekOffOptions(
+          processLookup(weekOffR).map((opt: any) => ({ value: opt.id, label: opt.name }))
         );
 
       } else if (isContact) {
@@ -1998,6 +2003,7 @@ export default function ViewEmployee() {
         desgOptions={desgOptions}
         branchOptions={branchOptions}
         accommodationOptions={accommodationOptions}
+        weekOffOptions={weekOffOptions}
         onDivisionAdded={handleDivisionAdded}
         onDepartmentAdded={handleDepartmentAdded}
         onDesignationAdded={handleDesignationAdded}

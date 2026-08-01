@@ -22,11 +22,11 @@ const { Title, Text } = Typography;
 // ─── InfoRow ────────────────────────────────────────────────────────────────
 
 export const InfoRow = ({ label, value }: { label: string; value: any }) => (
-  <Row className="info-row">
-    <Col span={10}>
+    <Row className="info-row" wrap={false} style={{ gap: '2px' }}>
+    <Col flex="0 0 104px">
       <Text strong className="info-row-label">{label}</Text>
     </Col>
-    <Col span={14}>
+    <Col flex="auto" style={{ minWidth: 0, wordBreak: 'break-word' }}>
       <Text className="info-row-value">{value || "-"}</Text>
     </Col>
   </Row>
