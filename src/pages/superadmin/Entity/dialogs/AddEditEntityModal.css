@@ -1,0 +1,20 @@
+/* Minimal Roles page styles - Using Ant Design components */
+
+/* All styling is handled by Ant Design components */
+/* This file is kept for future customizations if needed */
+
+/* Make breadcrumb items clickable with pointer cursor and hover effects */
+.ant-breadcrumb a,
+.ant-breadcrumb .ant-breadcrumb-link {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.ant-breadcrumb a:hover,
+.ant-breadcrumb .ant-breadcrumb-link:hover {
+  background-color: rgba(24, 144, 255, 0.1);
+  color: #1890ff;
+  transform: translateY(-1px);
+}

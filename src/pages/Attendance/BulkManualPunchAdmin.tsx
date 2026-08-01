@@ -83,7 +83,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                 superAdmin.getBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
-                superAdmin.getCommonLookups("CATEGORY"),
+                superAdmin.getAllCategories(),
                 superAdmin.getCommonLookups("DIV"),
             ]);
 
@@ -98,8 +98,8 @@ const BulkManualPunchAdmin: React.FC = () => {
             const processLookup = (res: any) => {
                 const raw = extractApiData(res);
                 return raw.map((item: any) => ({
-                    id: item.lookupId ?? item.id ?? item.value,
-                    name: item.lookupValue ?? item.name ?? item.label ?? item.value
+                    id: item.lookupId ?? item.categoryId ?? item.id ?? item.value,
+                    name: item.lookupValue ?? item.categoryName ?? item.name ?? item.label ?? item.value
                 })).filter((item: any) => item.id != null && item.name != null);
             };
 
@@ -313,9 +313,9 @@ const BulkManualPunchAdmin: React.FC = () => {
                             </Form.Item>
                         </Col>
                         <Col span={3}>
-                            <Form.Item name="categoryId" label="Category">
+                            <Form.Item name="categoryId" label="Category - Salary category">
                                 <Select
-                                    placeholder="Category"
+                                    placeholder="Category - Salary category"
                                     allowClear
                                     showSearch
                                     optionFilterProp="label"

@@ -71,7 +71,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
     }
 
-    if (hasAnyPermission(['EMPLOYEE:APPROVE_EXIT'])) {
+    if (hasAnyPermission(['EMPLOYEE:APPROVE'])) {
       employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
     }
 
@@ -304,6 +304,14 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/payrollsettings",
       });
     }
+
+    // Web Settings
+    baseItems.push({
+      key: "/superadmin/website-settings",
+      icon: <SettingOutlined />,
+      label: "Web Settings",
+      path: "/superadmin/website-settings",
+    });
 
     return baseItems;
   };

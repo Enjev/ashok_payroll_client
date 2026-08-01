@@ -351,10 +351,10 @@ const AddEditCompany: React.FC<AddEditCompanyProps> = ({
                             name="phone"
                             label="Phone"
                             rules={[
-                                { max: 20, message: "Phone must not exceed 20 characters" },
+                                { pattern: /^[0-9]{10}$/, message: "Please enter a valid 10-digit phone number" },
                             ]}
                         >
-                            <Input placeholder="Enter phone number" />
+                            <Input placeholder="Enter phone number" maxLength={10} />
                         </Form.Item>
                     </Col>
                     <Col xs={24} sm={12}>

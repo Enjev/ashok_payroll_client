@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   Card, Row, Col, Typography, Table, Select, Button, Space, Input, AutoComplete,
-  Tag, Empty, message, DatePicker, Breadcrumb,
+  Tag, Empty, message, DatePicker, Breadcrumb, Grid
 } from "antd";
 import { useNavigate } from "react-router-dom";
 import {
@@ -51,6 +51,7 @@ const getDateRange = (
 const HrOverview: React.FC = () => {
   usePageTitle("HR Operations Overview");
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
 
   // ─── Filter State ────────────────────────────────────────────────────────────
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
@@ -386,8 +387,8 @@ const HrOverview: React.FC = () => {
     },
   ];
 
-  const FL = ({ text }: { text: string }) => (
-    <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px", color: "#0f172a" }}>{text}</label>
+  const FL = ({ text }: { text: React.ReactNode }) => (
+    <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>{text}</div>
   );
 
   // ─── Render ───────────────────────────────────────────────────────────────────
@@ -409,21 +410,56 @@ const HrOverview: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div style={{ marginBottom: "24px", padding: "16px", backgroundColor: "#ffffff", borderRadius: "8px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
-
-        {/* Row 1: Branch | Search | Country | State | District | Dept | Desg */}
-        <Row gutter={[12, 12]} align="middle">
-          <Col xs={24} sm={12} md={3}>
+      <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          
+          <div style={{ width: 220 }}>
             <FL text="Branch" />
             <Select
-              value={selectedBranch} onChange={setSelectedBranch} style={{ width: "100%" }} size="large"
-              placeholder="Branch" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              value={selectedBranch} onChange={setSelectedBranch} style={{ width: "100%" }}
+              placeholder="Select Branch" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
               options={branches.map((b) => ({ label: b.name, value: b.id }))}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={24} md={5}>
-            <FL text="Search Employee" />
+          <div style={{ width: 220 }}>
+            <FL text="Shift" />
+            <Select
+              value={selectedShift} onChange={setSelectedShift} style={{ width: "100%" }}
+              placeholder="Select Shift" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={shifts.map((s) => ({ label: s.name, value: s.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="Division" />
+            <Select
+              value={selectedDivision} onChange={setSelectedDivision} style={{ width: "100%" }}
+              placeholder="Select Division" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="Department" />
+            <Select
+              value={selectedDepartment} onChange={setSelectedDepartment} style={{ width: "100%" }}
+              placeholder="Select Department" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="Designation" />
+            <Select
+              value={selectedDesignation} onChange={setSelectedDesignation} style={{ width: "100%" }}
+              placeholder="Select Designation" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="Search" />
             <AutoComplete
               options={empOptions}
               onSearch={handleEmpSearch}
@@ -431,97 +467,20 @@ const HrOverview: React.FC = () => {
               value={searchText}
               onChange={(val) => setSearchText(val)}
               style={{ width: "100%" }}
-              size="large"
-              placeholder="Name or ID"
+              placeholder="Search employee name"
               allowClear
+              prefix={<SearchOutlined />}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleApply();
               }}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={3}>
-            <FL text="Country" />
-            <Select
-              value={selectedCountry} onChange={setSelectedCountry} style={{ width: "100%" }} size="large"
-              placeholder="Country" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
-              options={countries.map((c) => ({ label: c.name, value: c.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={3}>
-            <FL text="State" />
-            <Select
-              value={selectedState} onChange={setSelectedState} style={{ width: "100%" }} size="large"
-              placeholder="State" allowClear showSearch optionFilterProp="label" 
-              loading={statesLoading} disabled={!selectedCountry}
-              options={states.map((s) => ({ label: s.name, value: s.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={3}>
-            <FL text="District" />
-            <Select
-              value={selectedDistrict} onChange={setSelectedDistrict} style={{ width: "100%" }} size="large"
-              placeholder="District" allowClear showSearch optionFilterProp="label"
-              loading={districtsLoading} disabled={!selectedState}
-              options={districts.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={3}>
-            <FL text="Department" />
-            <Select
-              value={selectedDepartment} onChange={setSelectedDepartment} style={{ width: "100%" }} size="large"
-              placeholder="Dept" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
-              options={departments.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={4}>
-            <FL text="Designation" />
-            <Select
-              value={selectedDesignation} onChange={setSelectedDesignation} style={{ width: "100%" }} size="large"
-              placeholder="Designation" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
-              options={designations.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </Col>
-        </Row>
-
-        {/* Row 2: Division | Category | Gender | Status | Accommodation | Shift | Apply/Reset */}
-        <Row gutter={[12, 12]} align="middle" style={{ marginTop: "12px" }}>
-          <Col xs={24} sm={12} md={3}>
-            <FL text="Division" />
-            <Select
-              value={selectedDivision} onChange={setSelectedDivision} style={{ width: "100%" }} size="large"
-              placeholder="Division" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
-              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={3}>
-            <FL text="Salary Category" />
-            <Select
-              value={selectedCategory} onChange={setSelectedCategory} style={{ width: "100%" }} size="large"
-              placeholder="Category" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
-              options={categories.map((c) => ({ label: c.name, value: c.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={3}>
-            <FL text="Gender" />
-            <Select
-              value={selectedGender} onChange={setSelectedGender} style={{ width: "100%" }} size="large"
-              placeholder="Gender" allowClear showSearch optionFilterProp="label"
-              options={[{ label: "Male", value: "Male" }, { label: "Female", value: "Female" }, { label: "Other", value: "Other" }]}
-            />
-          </Col>
-
-          <Col xs={24} sm={12} md={3}>
+          <div style={{ width: 220 }}>
             <FL text="Status" />
             <Select
-              value={selectedStatus} onChange={setSelectedStatus} style={{ width: "100%" }} size="large"
-              placeholder="Status" allowClear
+              value={selectedStatus} onChange={setSelectedStatus} style={{ width: "100%" }}
+              placeholder="Select Status" allowClear
               options={[
                 { label: "Active", value: "ACTIVE" },
                 { label: "Inactive", value: "INACTIVE" },
@@ -529,36 +488,74 @@ const HrOverview: React.FC = () => {
                 { label: "Resigned", value: "RESIGNED" },
               ]}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={3}>
+          <div style={{ width: 220 }}>
+            <FL text="Salary Category" />
+            <Select
+              value={selectedCategory} onChange={setSelectedCategory} style={{ width: "100%" }}
+              placeholder="Select Category" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="Gender" />
+            <Select
+              value={selectedGender} onChange={setSelectedGender} style={{ width: "100%" }}
+              placeholder="Select Gender" allowClear showSearch optionFilterProp="label"
+              options={[{ label: "Male", value: "Male" }, { label: "Female", value: "Female" }, { label: "Other", value: "Other" }]}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="Country" />
+            <Select
+              value={selectedCountry} onChange={setSelectedCountry} style={{ width: "100%" }}
+              placeholder="Select Country" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={countries.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="State" />
+            <Select
+              value={selectedState} onChange={setSelectedState} style={{ width: "100%" }}
+              placeholder="Select State" allowClear showSearch optionFilterProp="label" 
+              loading={statesLoading} disabled={!selectedCountry}
+              options={states.map((s) => ({ label: s.name, value: s.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
+            <FL text="District" />
+            <Select
+              value={selectedDistrict} onChange={setSelectedDistrict} style={{ width: "100%" }}
+              placeholder="Select District" allowClear showSearch optionFilterProp="label"
+              loading={districtsLoading} disabled={!selectedState}
+              options={districts.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 220 }}>
             <FL text="Accommodation" />
             <Select
-              value={selectedAccommodation} onChange={setSelectedAccommodation} style={{ width: "100%" }} size="large"
-              placeholder="Accom" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              value={selectedAccommodation} onChange={setSelectedAccommodation} style={{ width: "100%" }}
+              placeholder="Select Accom" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
               options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={3}>
-            <FL text="Shift" />
-            <Select
-              value={selectedShift} onChange={setSelectedShift} style={{ width: "100%" }} size="large"
-              placeholder="Shift" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
-              options={shifts.map((s) => ({ label: s.name, value: s.id }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={24} md={6} style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
-            <Button type="primary" icon={<FilterOutlined />} size="large" style={{ borderRadius: "6px", flex: 1 }} onClick={handleApply} loading={loading}>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <Button type="primary" onClick={handleApply} loading={loading}>
               Apply
             </Button>
-            <Button type="default" icon={<ReloadOutlined />} size="large" style={{ borderRadius: "6px", flex: 1 }} onClick={handleReset}>
+            <Button type="default" icon={<ReloadOutlined />} onClick={handleReset}>
               Reset
             </Button>
-          </Col>
-        </Row>
-      </div>
+          </div>
+        </div>
+      </Card>
 
       {/* Employee Table */}
       <Card

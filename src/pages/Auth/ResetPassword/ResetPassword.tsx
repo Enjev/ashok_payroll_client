@@ -10,7 +10,8 @@ import {
   BarChartOutlined,
   SafetyCertificateOutlined,
   ArrowLeftOutlined,
-  CheckCircleOutlined
+  CheckCircleOutlined,
+  ClockCircleOutlined
 } from "@ant-design/icons";
 
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -24,6 +25,9 @@ const ResetPassword: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [tokenError, setTokenError] = useState<string>("");
+  const EXPIRY_SECONDS = 15 * 60; // 15 minutes — must match backend config
+  const [timeLeft, setTimeLeft] = useState<number>(EXPIRY_SECONDS);
+  const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
 
   usePageTitle("Reset Password");
 
@@ -35,6 +39,35 @@ const ResetPassword: React.FC = () => {
       setToken(tokenFromUrl);
     }
   }, [searchParams]);
+
+  // Countdown timer — starts when a valid token is present
+  useEffect(() => {
+    if (!token || isTokenExpired) return;
+
+    if (timeLeft <= 0) {
+      setIsTokenExpired(true);
+      return;
+    }
+
+    const timerId = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerId);
+          setIsTokenExpired(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timerId);
+  }, [token, timeLeft, isTokenExpired]);
+
+  const formatTime = (seconds: number): string => {
+    const m = Math.floor(seconds / 60).toString().padStart(2, "0");
+    const s = (seconds % 60).toString().padStart(2, "0");
+    return `${m}:${s}`;
+  };
 
   const handleFinish = async (values: { newPassword: string; confirmPassword: string }) => {
     if (!token) {
@@ -160,7 +193,7 @@ const ResetPassword: React.FC = () => {
               </div>
               <div className="feature-item">
                 <div className="feature-icon"><TeamOutlined /></div>
-                <span>Employee Mgmt</span>
+                <span>Employee Management</span>
               </div>
               <div className="feature-item">
                 <div className="feature-icon"><BarChartOutlined /></div>
@@ -241,21 +274,46 @@ const ResetPassword: React.FC = () => {
                 />
               </Form.Item>
 
-              <Alert
-                message="Password Requirements"
-                description={
-                  <ul style={{ margin: 0, paddingLeft: 20, fontSize: 12 }}>
-                    <li>At least 8 characters long</li>
-                    <li>Contains uppercase letter (A-Z)</li>
-                    <li>Contains lowercase letter (a-z)</li>
-                    <li>Contains number (0-9)</li>
-                    <li>Contains special character (@$!%*?&)</li>
-                  </ul>
-                }
-                type="info"
-                showIcon
-                style={{ marginBottom: 16, fontSize: 12 }}
-              />
+              {isTokenExpired ? (
+                <Alert
+                  message="Reset Link Expired"
+                  description={
+                    <span>
+                      Your reset link has expired. Please{" "}
+                      <a href="/forgot-password" style={{ fontWeight: 600 }}>request a new one</a>.
+                    </span>
+                  }
+                  type="error"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                />
+              ) : (
+                <Alert
+                  message={
+                    <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <ClockCircleOutlined style={{ color: timeLeft < 120 ? "#ff4d4f" : "#1677ff" }} />
+                      <span>
+                        Link expires in{" "}
+                        <strong style={{ color: timeLeft < 120 ? "#ff4d4f" : "inherit" }}>
+                          {formatTime(timeLeft)}
+                        </strong>
+                      </span>
+                    </span>
+                  }
+                  description={
+                    <ul style={{ margin: 0, paddingLeft: 20, fontSize: 12 }}>
+                      <li>At least 8 characters long</li>
+                      <li>Contains uppercase letter (A-Z)</li>
+                      <li>Contains lowercase letter (a-z)</li>
+                      <li>Contains number (0-9)</li>
+                      <li>Contains special character (@$!%*?&)</li>
+                    </ul>
+                  }
+                  type="info"
+                  showIcon={false}
+                  style={{ marginBottom: 16, fontSize: 12 }}
+                />
+              )}
 
               <Button
                 type="primary"
@@ -263,7 +321,7 @@ const ResetPassword: React.FC = () => {
                 className="login-btn"
                 block
                 loading={submitting}
-                disabled={submitting}
+                disabled={submitting || isTokenExpired}
                 icon={<CheckCircleOutlined />}
               >
                 Reset Password

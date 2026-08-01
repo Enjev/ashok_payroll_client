@@ -56,10 +56,10 @@ export function BenefitsModal({
                 </Form.Item>
               </div>
               <Form.Item name="pfNo" label="PF Number">
-                <Input placeholder="Enter PF number" />
+                <Input placeholder="Enter PF number" disabled />
               </Form.Item>
               <Form.Item name="uanNo" label="UAN Number">
-                <Input placeholder="Enter UAN number" />
+                <Input placeholder="Enter UAN number" disabled />
               </Form.Item>
               <div style={{ marginBottom: 16 }}>
                 <Form.Item name="isEsi" valuePropName="checked" noStyle>

@@ -67,9 +67,14 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
                 toastService.error("Import completed with no successful records.");
             }
         } catch (err: any) {
-            const msg = typeof err === "string" ? err : err?.message || "Import failed";
-            toastService.error(msg);
-            setResult({ totalRows: 0, successCount: 0, errorCount: 1, errors: [msg], reprocessedCount: 0 });
+            if (err?.data && Array.isArray(err.data.errors)) {
+                setResult(err.data);
+                toastService.error(err.message || "Import failed with errors");
+            } else {
+                const msg = typeof err === "string" ? err : err?.message || "Import failed";
+                toastService.error(msg);
+                setResult({ totalRows: 0, successCount: 0, errorCount: 1, errors: [msg], reprocessedCount: 0 });
+            }
         } finally {
             setImporting(false);
         }
