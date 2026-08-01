@@ -3269,7 +3269,7 @@ export const AddEmployeeModal: React.FC = () => {
     switch (current) {
       case 0:
         return (
-          <Row gutter={[16, 16]}>
+          <Row gutter={[16, 16]} align="middle">
             {/* Row 1: Photo and Key Details */}
             <Col xs={24} sm={24} md={3} lg={3}>
               <Form.Item name="employeePhoto" className="photo-form-item">
@@ -3573,12 +3573,38 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
             <Col xs={24}>
-              <div className="account-setup-panel">
-                <div className="account-setup-header">
-                  <span className="account-setup-title">🔐 Account Setup</span>
-                </div>
+                <Row gutter={[24, 24]} align="top" className="account-setup-row">
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      label={<span className="account-setup-label">Assign Role</span>}
+                    >
+                      <Select
+                        placeholder="Select a role"
+                        value={selectedRoleIds.length > 0 ? selectedRoleIds[0] : undefined}
+                        onChange={(val) => {
+                          const newRoleIds = val ? [val] : [];
+                          setSelectedRoleIds(newRoleIds);
+                          form.setFieldValue('roleIds', newRoleIds);
+                        }}
+                        loading={availableRoles.length === 0}
+                        style={{ width: '100%' }}
+                        allowClear
+                      >
+                        {availableRoles.map(role => (
+                          <Select.Option key={role.roleId} value={role.roleId}>
+                            {role.roleCode} {role.roleDescription ? `(${role.roleDescription})` : ''}
+                          </Select.Option>
+                        ))}
+                      </Select>
+                    </Form.Item>
+                    
+                    {selectedRoleIds.length === 0 && (
+                      <div className="role-warning-text" style={{ marginTop: '-12px', marginBottom: '16px' }}>
+                        No role selected — the user will have no access until a role is assigned.
+                      </div>
+                    )}
+                  </Col>
 
-                <Row gutter={[24, 24]} align="middle" className="account-setup-row">
                   <Col xs={24} md={12}>
                     <Form.Item
                       name="isUser"
@@ -3594,53 +3620,16 @@ export const AddEmployeeModal: React.FC = () => {
                   </Col>
                 </Row>
 
-                {/* Role Assignment Container */}
-                <div className="role-assignment-container">
-                  <div className="role-assignment-title">
-                    Assign Roles
-                  </div>
-                  <div className="role-chip-list">
-                    {availableRoles.map(role => {
-                      const isSelected = selectedRoleIds.includes(role.roleId);
-                      return (
-                        <div
-                          key={role.roleId}
-                          onClick={() => {
-                            const newRoleIds = [role.roleId];
-                            setSelectedRoleIds(newRoleIds);
-                            form.setFieldValue('roleIds', newRoleIds);
-                          }}
-                          className={`role-chip ${isSelected ? 'role-chip--selected' : 'role-chip--unselected'}`}
-                        >
-                          {isSelected && <CheckOutlined className="role-chip-check" />}
-                          {role.roleCode}
-                          {role.roleDescription && (
-                            <span className={`role-chip-desc ${isSelected ? 'role-chip-desc--selected' : 'role-chip-desc--unselected'}`}>
-                              ({role.roleDescription})
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {availableRoles.length === 0 && (
-                      <span className="role-loading-text">Loading roles...</span>
-                    )}
-                  </div>
-
-                  {selectedRoleIds.length === 0 && (
-                    <div className="role-warning-text">
-                      No role selected — the user will have no access until a role is assigned.
-                    </div>
-                  )}
-
-                  {/* Password Alert - Shown only when Login is enabled */}
-                  {allFormValues?.isUser && (
-                    <div className="password-alert">
-                      Default password: <strong>Welcome@123</strong> &nbsp;|&nbsp; Reset on first login.
-                    </div>
-                  )}
-                </div>
-              </div>
+                {/* Password Alert - Shown only when Login is enabled */}
+                {allFormValues?.isUser && (
+                  <Row gutter={[24, 24]}>
+                    <Col xs={24} md={12}>
+                      <div className="password-alert">
+                        Default password: <strong>Welcome@123</strong> &nbsp;|&nbsp; Reset on first login.
+                      </div>
+                    </Col>
+                  </Row>
+                )}
             </Col>
           </Row>
         );
