@@ -1524,6 +1524,17 @@ const superAdmin = {
     }
   },
 
+  searchBloodGroups: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/blood-groups/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search blood groups";
+    }
+  },
+
   searchWorkCapacity: async (search: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/work-capacity/search", {
@@ -3215,20 +3226,68 @@ const attendanceService = {
 
 // ── Section F: Salary Calculation Management ───────────────────────────────
 const payrollCalculationService = {
+  createRun: async (payMonth: string, runType: string = "FULL_RUN", empIds?: string[]) => {
+    try {
+      const response = await api.post("payroll/runs", { payMonth, runType, empIds });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create payroll run";
+    }
+  },
+  getRuns: async (payMonth?: string, runType?: string) => {
+    try {
+      const response = await api.get("payroll/runs", { params: { payMonth, runType } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll runs";
+    }
+  },
+  getRunById: async (id: number) => {
+    try {
+      const response = await api.get(`payroll/runs/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll run";
+    }
+  },
+  getRunEntries: async (id: number) => {
+    try {
+      const response = await api.get(`payroll/runs/${id}/entries`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch run entries";
+    }
+  },
+  approveRun: async (id: number) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/approve`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve payroll run";
+    }
+  },
+  publishRun: async (id: number) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/publish`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to publish payroll run";
+    }
+  },
+  revertRun: async (id: number) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/revert`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to revert payroll run";
+    }
+  },
   calculatePreview: async (empIds: string[], payMonth: string) => {
     try {
       const response = await api.post("payroll/salary-calculation/preview", { empIds, payMonth });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to calculate salary preview";
-    }
-  },
-  processPayroll: async (empIds: string[], payMonth: string) => {
-    try {
-      const response = await api.post("payroll/salary-calculation/process", { empIds, payMonth });
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || "Failed to process payroll";
     }
   },
   getProcessedEmployees: async (payMonth: string) => {

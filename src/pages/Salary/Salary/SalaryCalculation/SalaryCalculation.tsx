@@ -20,6 +20,8 @@ import {
   Switch,
   Checkbox,
   Modal,
+  Alert,
+  Spin,
 } from "antd";
 import {
   HomeOutlined,
@@ -35,6 +37,8 @@ import {
   ArrowLeftOutlined,
   TableOutlined,
   AppstoreOutlined,
+  UnorderedListOutlined,
+  LoadingOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -77,6 +81,9 @@ const SalaryCalculation: React.FC = () => {
   const [payrollMonth, setPayrollMonth] = useState<any>(dayjs());
   const [lopModalVisible, setLopModalVisible] = useState(false);
   const [processedEmpIds, setProcessedEmpIds] = useState<string[]>([]);
+  // Payroll Run state
+  const [runResult, setRunResult] = useState<{ id: number; status: string; payMonth: string } | null>(null);
+  const [pollingRunId, setPollingRunId] = useState<number | null>(null);
 
   // Filter state — mirrors Employee.tsx pattern
   const [branches, setBranches] = useState<any[]>([]);
@@ -233,22 +240,37 @@ const SalaryCalculation: React.FC = () => {
           if (calculatedData) {
             return {
               ...emp,
-              paidDays: calculatedData.paidDays,
-              lopDays: calculatedData.lopDays,
+              // Backend returns BigDecimal which JSON-serialises as number
+              paidDays: Number(calculatedData.paidDays) || 0,
+              lopDays: Number(calculatedData.lopDays) || 0,
               totalDays: calculatedData.totalDays || 0,
-              overtimeHours: calculatedData.overtimeHours || 0,
+              overtimeHours: Number(calculatedData.overtimeHours) || 0,
               lopDetails: calculatedData.lopDetails || [],
-              grossSalary: calculatedData.grossSalary,
-              deductions: calculatedData.deductions,
-              netSalary: calculatedData.netSalary,
-              breakdown: calculatedData.breakdown,
+              grossSalary: Number(calculatedData.grossSalary) || 0,
+              deductions: Number(calculatedData.deductions) || 0,
+              netSalary: Number(calculatedData.netSalary) || 0,
+              breakdown: calculatedData.breakdown
+                ? {
+                    basic: Number(calculatedData.breakdown.basic) || 0,
+                    hra: Number(calculatedData.breakdown.hra) || 0,
+                    specialAllowance: Number(calculatedData.breakdown.specialAllowance) || 0,
+                    pfEmployee: Number(calculatedData.breakdown.pfEmployee) || 0,
+                    esiEmployee: Number(calculatedData.breakdown.esiEmployee) || 0,
+                    pfEmployer: Number(calculatedData.breakdown.pfEmployer) || 0,
+                    esiEmployer: Number(calculatedData.breakdown.esiEmployer) || 0,
+                    overtimePay: Number(calculatedData.breakdown.overtimePay) || 0,
+                    lopDeduction: Number(calculatedData.breakdown.lopDeduction) || 0,
+                    customAllowances: Number(calculatedData.breakdown.customAllowances) || 0,
+                    customDeductions: Number(calculatedData.breakdown.customDeductions) || 0,
+                  }
+                : undefined,
             };
           }
           return emp;
         });
         setEmployees(updatedEmployees);
         setCalculated(true);
-        message.success("Calculation preview updated");
+        message.success("Calculation preview updated for " + res.data.length + " employee(s)");
       }
     } catch (err: any) {
       message.error(err.toString() || "Calculation failed");
@@ -257,15 +279,48 @@ const SalaryCalculation: React.FC = () => {
     }
   };
 
+  /**
+   * Fix 2: Calls the real POST /payroll/runs (createRun).
+   * The backend returns HTTP 202 ACCEPTED — computation is async.
+   * We store the run id and poll until status = COMPUTED.
+   */
   const handleSaveAndProcess = async () => {
     setSaving(true);
+    setRunResult(null);
     try {
       const monthStr = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
-      await payrollCalculationService.processPayroll(selectedRowKeys as string[], monthStr);
-      message.success("Payroll processed and saved successfully");
-      setSelectedRowKeys([]);
-      setCalculated(false);
-      fetchProcessedStatus();
+      const res = await payrollCalculationService.createRun(monthStr, "FULL_RUN", selectedRowKeys as string[]);
+      if (res?.data) {
+        const run = res.data as { id: number; status: string; payMonth: string };
+        setRunResult({ id: run.id, status: "COMPUTING", payMonth: run.payMonth ?? monthStr });
+        setPollingRunId(run.id);
+        // Poll every 3 seconds until COMPUTED
+        const poll = setInterval(async () => {
+          try {
+            const pollRes = await payrollCalculationService.getRunById(run.id);
+            if (pollRes?.data) {
+              const updatedRun = pollRes.data as { id: number; status: string; payMonth: string };
+              setRunResult({ id: updatedRun.id, status: updatedRun.status, payMonth: updatedRun.payMonth });
+              if (updatedRun.status === "COMPUTED" || updatedRun.status === "APPROVED" || updatedRun.status === "PUBLISHED" || updatedRun.status === "REVERTED") {
+                clearInterval(poll);
+                setPollingRunId(null);
+                if (updatedRun.status === "COMPUTED") {
+                  message.success(`Payroll run #${run.id} computed successfully! It is now ready for approval.`);
+                  fetchProcessedStatus();
+                }
+              }
+            }
+          } catch {
+            clearInterval(poll);
+            setPollingRunId(null);
+          }
+        }, 3000);
+        setSelectedRowKeys([]);
+        setCalculated(false);
+        message.info(`Payroll run #${run.id} created. Computing salaries in background...`);
+      } else {
+        message.error(res?.message || "Failed to create payroll run");
+      }
     } catch (err: any) {
       message.error(err.toString() || "Processing failed");
     } finally {
@@ -344,6 +399,12 @@ const SalaryCalculation: React.FC = () => {
           </div>
         </Flex>
         <Space>
+          <Button
+            icon={<UnorderedListOutlined />}
+            onClick={() => navigate("/salary/payroll-runs")}
+          >
+            View Payroll Runs
+          </Button>
           <TableOutlined />
           <Switch
             checked={viewMode === "table"}
@@ -354,6 +415,41 @@ const SalaryCalculation: React.FC = () => {
           <AppstoreOutlined />
         </Space>
       </Flex>
+
+      {/* Fix 3: Run status banner */}
+      {runResult && (
+        <Alert
+          style={{ marginBottom: 16 }}
+          type={runResult.status === "COMPUTED" ? "success" : runResult.status === "REVERTED" ? "warning" : "info"}
+          showIcon
+          icon={pollingRunId ? <Spin indicator={<LoadingOutlined spin />} size="small" /> : undefined}
+          message={
+            <span>
+              <strong>Payroll Run #{runResult.id}</strong> — {runResult.payMonth} &nbsp;
+              <Tag color={
+                runResult.status === "COMPUTED" ? "success" :
+                runResult.status === "APPROVED" ? "blue" :
+                runResult.status === "PUBLISHED" ? "green" :
+                runResult.status === "REVERTED" ? "warning" : "processing"
+              }>{runResult.status === "COMPUTING" ? "COMPUTING…" : runResult.status}</Tag>
+            </span>
+          }
+          description={
+            runResult.status === "COMPUTING"
+              ? "Salary computation is running in the background. This usually takes a few seconds."
+              : runResult.status === "COMPUTED"
+              ? "Run is ready for approval. Go to 'View Payroll Runs' to approve and publish."
+              : `Status: ${runResult.status}. Use 'View Payroll Runs' to manage this run.`
+          }
+          action={
+            <Button size="small" icon={<UnorderedListOutlined />} onClick={() => navigate("/salary/payroll-runs")}>
+              View Runs
+            </Button>
+          }
+          closable
+          onClose={() => setRunResult(null)}
+        />
+      )}
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
@@ -455,7 +551,17 @@ const SalaryCalculation: React.FC = () => {
             Calculate Selected ({selectedRowKeys.length})
           </Button>
           {calculated && (
-            <Button type="primary" size="large" style={{ background: '#52c41a' }} icon={<CheckCircleOutlined />} loading={saving} onClick={handleSaveAndProcess}>Save & Process Payroll</Button>
+            <Button
+              type="primary"
+              size="large"
+              style={{ background: '#52c41a' }}
+              icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
+              loading={saving}
+              onClick={handleSaveAndProcess}
+              disabled={!!pollingRunId}
+            >
+              {saving ? "Creating Run…" : "Submit Payroll Run"}
+            </Button>
           )}
         </Flex>
       </Card>
