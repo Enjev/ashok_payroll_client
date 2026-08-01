@@ -467,14 +467,13 @@ const HrOverview: React.FC = () => {
               value={searchText}
               onChange={(val) => setSearchText(val)}
               style={{ width: "100%" }}
-              placeholder="Search employee name or ID... (minimum 3 characters)"
+              placeholder="Search employee name"
               allowClear
+              prefix={<SearchOutlined />}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleApply();
               }}
-            >
-              <Input prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} />
-            </AutoComplete>
+            />
           </div>
 
           <div style={{ width: 220 }}>

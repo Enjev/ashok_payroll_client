@@ -3499,12 +3499,12 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={8}>
               <Form.Item name="nationalityId" label="Nationality">
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select nationality"
                   loading={apiLoading}
                   allowClear
                   showSearch
-                  filterOption={false}
+                  
                   onSearch={handleNationalitySearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3537,12 +3537,12 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={8}>
               <Form.Item name="motherTongueId" label="Mother Tongue">
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select mother tongue"
                   loading={apiLoading || searchLoading}
                   allowClear
                   showSearch
-                  filterOption={false}
+                  
                   onSearch={handleMotherTongueSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3683,11 +3683,11 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="division" label="Division" rules={[{ required: true, message: 'Please select a division' }]}>
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select division"
                   loading={apiLoading || searchLoading}
                   showSearch
-                  filterOption={false}
+                  
                   onSearch={handleDivisionSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3725,11 +3725,11 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={12}>
               <Form.Item name="department" label="Department" rules={[{ required: true }]}>
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select department"
                   loading={apiLoading || searchLoading}
                   showSearch
-                  filterOption={false}
+                  
                   onSearch={handleDepartmentSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3765,11 +3765,11 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="designation" label="Designation" rules={[{ required: true }]}>
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select designation"
                   loading={apiLoading}
                   showSearch
-                  filterOption={false}
+                  
                   onSearch={handleDesignationSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3889,7 +3889,7 @@ export const AddEmployeeModal: React.FC = () => {
                 name="weekOffDayId"
                 label="Week off"
               >
-                <Select
+                <Select showSearch optionFilterProp="children"
                   className="week-off-select"
                   placeholder="Select week-off pattern"
                   allowClear
@@ -3999,12 +3999,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'qualification']} label="Qualification" rules={[{ required: true }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select qualification"
                             showSearch
                             allowClear
                             loading={apiLoading}
-                            filterOption={false}
+                            
                             onSearch={handleQualificationSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4037,11 +4037,11 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'universityBoard']} label="University/Board" rules={[{ required: true, message: 'University is required' }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select university/board"
                             showSearch
                             allowClear
-                            filterOption={false}
+                            
                             onSearch={handleUniversitySearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4104,12 +4104,12 @@ export const AddEmployeeModal: React.FC = () => {
                                 label="Institution"
                                 rules={[{ required: true, message: 'Institution is required' }]}
                               >
-                                <Select
+                                <Select optionFilterProp="children"
                                   placeholder={universityId ? "Select institution" : "Select University first"}
                                   showSearch
                                   allowClear
                                   disabled={!universityId}
-                                  filterOption={false}
+                                  
                                   onSearch={handleInstitutionSearch}
                                   notFoundContent={
                                     searchLoading ? <Spin size="small" /> : (
@@ -4153,12 +4153,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'department']} label="Department/Specialization">
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select department"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+                            
                             onSearch={handleEduDepartmentSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4229,12 +4229,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'designation']} label="Designation" rules={[{ required: true }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select designation"
                             showSearch
                             allowClear
                             loading={apiLoading}
-                            filterOption={false}
+                            
                             onSearch={handleDesignationSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4267,12 +4267,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'company']} label="Company" rules={[]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select company (optional)"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+                            
                             onSearch={handleCompanySearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4331,12 +4331,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={24}>
                         <Form.Item {...restField} name={[name, 'specialitySkill']} label="Special Skills">
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select common skills (optional)"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+                            
                             onSearch={handleSkillSearch}
                             mode="tags"
                             notFoundContent={
@@ -4457,21 +4457,9 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
 
-            <Col span={8}>
-              <Form.Item
-                name="townPostal"
-                label="Town/Postal"
-                rules={[
-                  { pattern: /^[0-9]{6}$/, message: "Pincode must be exactly 6 digits" }
-                ]}
-              >
-                <Input placeholder="e.g., 400001" maxLength={6} />
-              </Form.Item>
-            </Col>
-
-            <Col span={8}>
+            <Col span={6}>
               <Form.Item name="nation" label="Country" rules={[{ required: true, message: 'Please select a country' }]}>
-                <Select 
+                <Select optionFilterProp="children" 
                   showSearch 
                   placeholder="Select country" 
                   onChange={handleCurrentCountryChange} 
@@ -4505,9 +4493,9 @@ export const AddEmployeeModal: React.FC = () => {
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={8}>
+            <Col span={6}>
               <Form.Item name="contactState" label="State" rules={[{ required: true, message: 'Please select a state' }]}>
-                <Select 
+                <Select optionFilterProp="children" 
                   showSearch
                   placeholder={currentCountryId ? "Select or search state" : "Select Country first"} 
                   onChange={handleCurrentStateChange}
@@ -4534,9 +4522,9 @@ export const AddEmployeeModal: React.FC = () => {
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={24}>
+            <Col span={6}>
               <Form.Item name="district" label="District">
-                <Select 
+                <Select optionFilterProp="children" 
                   showSearch
                   placeholder={currentStateId ? "Select or search district" : "Select State first"} 
                   loading={currentLoadingDistricts} 
@@ -4560,6 +4548,17 @@ export const AddEmployeeModal: React.FC = () => {
                     </Option>
                   ))}
                 </Select>
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item
+                name="townPostal"
+                label="Pincode"
+                rules={[
+                  { pattern: /^[0-9]{6}$/, message: "Pincode must be exactly 6 digits" }
+                ]}
+              >
+                <Input placeholder="e.g., 400001" maxLength={6} />
               </Form.Item>
             </Col>
 
@@ -4589,26 +4588,7 @@ export const AddEmployeeModal: React.FC = () => {
                     <TextArea rows={2} placeholder="Enter street name / house no" />
                   </Form.Item>
                   <Row gutter={[24, 0]}>
-                    <Col span={8}>
-                      <Form.Item
-                        name="permanentTownPostal"
-                        label="Town/Postal"
-                        rules={[
-                          {
-                            validator: (_, value) => {
-                              if (!value) return Promise.resolve();
-                              return /^[0-9]{6}$/.test(value)
-                                ? Promise.resolve()
-                                : Promise.reject(new Error("Pincode must be exactly 6 digits"));
-                            }
-                          }
-                        ]}
-                      >
-                        <Input placeholder="e.g., 400001" maxLength={6} />
-                      </Form.Item>
-                    </Col>
-
-                    <Col span={8}>
+                    <Col span={6}>
                       <Form.Item
                         name="permanentNation"
                         label="Country"
@@ -4619,7 +4599,7 @@ export const AddEmployeeModal: React.FC = () => {
                           }
                         }]}
                       >
-                        <Select 
+                        <Select optionFilterProp="children" 
                           showSearch 
                           placeholder="Select country" 
                           onChange={handlePermanentCountryChange} 
@@ -4653,8 +4633,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Select>
                       </Form.Item>
                     </Col>
-
-                    <Col span={8}>
+                    <Col span={6}>
                       <Form.Item
                         name="permanentState"
                         label="State"
@@ -4665,7 +4644,7 @@ export const AddEmployeeModal: React.FC = () => {
                           }
                         }]}
                       >
-                        <Select 
+                        <Select optionFilterProp="children" 
                           showSearch
                           placeholder={permanentCountryId ? "Select or search state" : "Select Country first"} 
                           onChange={handlePermanentStateChange} 
@@ -4692,10 +4671,9 @@ export const AddEmployeeModal: React.FC = () => {
                         </Select>
                       </Form.Item>
                     </Col>
-
-                    <Col span={24}>
+                    <Col span={6}>
                       <Form.Item name="permanentDistrict" label="District">
-                        <Select
+                        <Select optionFilterProp="children"
                           showSearch
                           placeholder={permanentStateId ? "Select or search district" : "Select State first"}
                           loading={permanentLoadingDistricts}
@@ -4719,6 +4697,24 @@ export const AddEmployeeModal: React.FC = () => {
                             </Option>
                           ))}
                         </Select>
+                      </Form.Item>
+                    </Col>
+                    <Col span={6}>
+                      <Form.Item
+                        name="permanentTownPostal"
+                        label="Pincode"
+                        rules={[
+                          {
+                            validator: (_, value) => {
+                              if (!value) return Promise.resolve();
+                              return /^[0-9]{6}$/.test(value)
+                                ? Promise.resolve()
+                                : Promise.reject(new Error("Pincode must be exactly 6 digits"));
+                            }
+                          }
+                        ]}
+                      >
+                        <Input placeholder="e.g., 400001" maxLength={6} />
                       </Form.Item>
                     </Col>
                   </Row>
@@ -4745,12 +4741,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'kycType']} label="KYC Type" rules={[{ required: true }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select KYC type"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+                            
                             onSearch={handleKycSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4936,14 +4932,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'bankName']} label="Bank Name" rules={[{ required: true, message: 'Please select a bank' }]}>
-                          <Select
+                          <Select showSearch optionFilterProp="children"
                             placeholder="Select bank"
                             onChange={(value) => handleBankNameSelect(value as string, name)}
                             onSearch={setBankSearch}
                             loading={apiLoading}
-                            showSearch
                             allowClear
-                            optionFilterProp="children"
                             notFoundContent={
                               bankSearch.trim() ? (
                                 <div className="not-found-container">
@@ -4976,14 +4970,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'bankRegistryId']} label="IFSC Code / Branch" rules={[{ required: true, message: 'Please select branch' }]}>
-                          <Select
+                          <Select showSearch optionFilterProp="children"
                             placeholder="Select IFSC / Branch"
                             onChange={(value) => handleBranchSelect(value as number, name)}
                             onSearch={setBranchSearch}
                             loading={apiLoading}
-                            showSearch
                             allowClear
-                            optionFilterProp="children"
                             disabled={!selectedBankByField[name]}
                             notFoundContent={
                               !selectedBankByField[name] ? (
@@ -5108,12 +5100,12 @@ export const AddEmployeeModal: React.FC = () => {
           <Row gutter={rowGutter}>
             <Col xs={24} md={8}>
               <Form.Item name="bloodGroup" label="Blood Group">
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select blood group"
                   loading={apiLoading}
                   allowClear
                   showSearch
-                  filterOption={false}
+                  
                   onSearch={handleBloodGroupSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -5250,11 +5242,11 @@ export const AddEmployeeModal: React.FC = () => {
                         </Col>
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, 'relationType']} label="Relationship Type" rules={[{ required: true }]}>
-                            <Select
+                            <Select optionFilterProp="children"
                               placeholder="Select relationship"
                               loading={apiLoading || searchLoading}
                               showSearch
-                              filterOption={false}
+                              
                               onSearch={handleRelationSearch}
                               notFoundContent={
                                 searchLoading ? <Spin size="small" /> : (
@@ -5512,15 +5504,7 @@ export const AddEmployeeModal: React.FC = () => {
             </>
           ) : (
             <>
-              <Button
-                onClick={async () => {
-                  form.setFieldValue('status', '2');
-                  await handleSave(false);
-                }}
-                loading={saving}
-              >
-                Send for Approval
-              </Button>
+
               <Button
                 type="primary"
                 onClick={async () => {
