@@ -365,6 +365,49 @@ const SalaryCalculation: React.FC = () => {
     }
   };
 
+  const handleSubmitWithConfirm = () => {
+    const empCount = selectedRowKeys.length;
+    const totalNet = employees
+      .filter((r) => selectedRowKeys.includes(r.empNo))
+      .reduce((sum, r) => sum + (Number(r.netSalary) || 0), 0);
+    const monthLabel = payrollMonth ? payrollMonth.format("MMM YYYY") : "selected month";
+
+    Modal.confirm({
+      title: "Confirm Payroll Run",
+      icon: null,
+      width: 440,
+      content: (
+        <div style={{ paddingTop: 8 }}>
+          <p style={{ marginBottom: 12 }}>
+            You are about to submit a payroll run for <strong>{monthLabel}</strong>.
+            Please verify the numbers below before proceeding.
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <tbody>
+              <tr>
+                <td style={{ padding: "6px 0", color: "#555" }}>Employees selected</td>
+                <td style={{ padding: "6px 0", fontWeight: 600, textAlign: "right" }}>{empCount}</td>
+              </tr>
+              <tr style={{ borderTop: "1px solid #f0f0f0" }}>
+                <td style={{ padding: "6px 0", color: "#555" }}>Total estimated net pay</td>
+                <td style={{ padding: "6px 0", fontWeight: 600, textAlign: "right" }}>
+                  ₹{totalNet.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p style={{ marginTop: 12, color: "#faad14", fontSize: 13 }}>
+            ⚠ This will create a payroll run that requires approval before payslips are published.
+          </p>
+        </div>
+      ),
+      okText: "Yes, Submit Run",
+      okType: "primary",
+      cancelText: "Cancel",
+      onOk: handleSaveAndProcess,
+    });
+  };
+
   const showDetails = (record: PayrollEmployee) => {
     setSelectedEmp(record);
     setDrawerVisible(true);
@@ -597,7 +640,7 @@ const SalaryCalculation: React.FC = () => {
               style={{ background: '#52c41a' }}
               icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
               loading={saving}
-              onClick={handleSaveAndProcess}
+            onClick={handleSubmitWithConfirm}
               disabled={!!pollingRunId}
             >
               {saving ? "Creating Run…" : "Submit Payroll Run"}
