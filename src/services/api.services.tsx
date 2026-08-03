@@ -176,7 +176,7 @@ const superAdmin = {
   },
 
 
-  // Job Detail Master
+  // Job Description Master
   searchJobDetail: async (search: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/job-detail/search", { params: { search, page, size } });

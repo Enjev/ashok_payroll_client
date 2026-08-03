@@ -338,7 +338,7 @@ const CompanyPage: React.FC = () => {
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                                         {
-                                            title: "Payroll Settings",
+                                            title: "Master Setting",
                                             onClick: () => navigate("/payrollsettings"),
                                         },
                                         { title: "Company" },

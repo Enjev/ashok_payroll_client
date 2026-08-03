@@ -83,7 +83,7 @@ const Header: React.FC<HeaderProps> = ({
       case "/rmc-bills":
         return "RMC Bills";
       case "/payrollsettings":
-        return "Payroll Settings";
+        return "Master Setting";
       case "/payrollsettings/categories":
         return "Categories";
       case "/payrollsettings/division-department":

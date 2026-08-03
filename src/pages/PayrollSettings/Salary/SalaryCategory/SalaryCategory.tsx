@@ -259,7 +259,7 @@ const CategoryPage: React.FC = () => {
                       onClick: () => navigate("/"),
                     },
                     {
-                      title: "Payroll Settings",
+                      title: "Master Setting",
                       onClick: () => navigate("/payrollsettings"),
                     },
                     {

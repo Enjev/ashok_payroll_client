@@ -658,7 +658,7 @@ const MachineAssignment: React.FC = () => {
           <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
           <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
-          <p><strong>Job Detail:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
+          <p><strong>Job Description:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
         </div>
         <Form form={performanceForm} layout="vertical">
             <Form.Item name="efficiencyText" label="Efficiency (Text)" rules={[{ required: true }]}>
@@ -700,8 +700,8 @@ const MachineAssignment: React.FC = () => {
                     {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
                 </Select>
             </Form.Item>
-            <Form.Item name="jobDetailId" label="Job Detail" rules={[{ required: true }]}>
-                <Select placeholder="Select Job Detail" showSearch optionFilterProp="label">
+            <Form.Item name="jobDetailId" label="Job Description" rules={[{ required: true }]}>
+                <Select placeholder="Select Job Description" showSearch optionFilterProp="label">
                     {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
                 </Select>
             </Form.Item>
