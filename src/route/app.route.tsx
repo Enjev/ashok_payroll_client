@@ -45,6 +45,7 @@ import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
 import PayrollSettings from "../pages/PayrollSettings/Settings/PayrollSettings";
 import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/SalaryCategory";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
+import NationalityPage from "../pages/PayrollSettings/General/Nationality/Nationality";
 import BloodGroupPage from "../pages/PayrollSettings/General/BloodGroup/BloodGroup";
 import WorkCapacityPage from "../pages/PayrollSettings/GradeMaster/WorkCapacity/WorkCapacity";
 import DesignationPage from "../pages/PayrollSettings/General/Designation/Designation";
@@ -265,6 +266,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <DepartmentPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/nationality",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <NationalityPage />
                 </PermissionRoute>
               ),
             },

@@ -24,6 +24,7 @@ const categories = [
       { name: "Previous Employers", path: "/payrollsettings/previous-employers" },
       { name: "Universities", path: "/payrollsettings/universities" },
       { name: "Location", path: "/payrollsettings/location/countries" },
+      { name: "Nationality", path: "/payrollsettings/nationality" },
     ],
   },
   {
@@ -41,11 +42,11 @@ const categories = [
     icon: <StarOutlined />,
     color: "#fa8c16", // Orange
     links: [
-      { name: "Job Description", path: "/payrollsettings/job-detail" },
-      { name: "Work Grade", path: "/payrollsettings/work-grade" },
-      { name: "Work Capacity", path: "/payrollsettings/work-capacity" },
       { name: "Machine", path: "/payrollsettings/machine" },
+      { name: "Work Capacity", path: "/payrollsettings/work-capacity" },
+      { name: "Job Description", path: "/payrollsettings/job-detail" },
       { name: "Required Man Power", path: "/payrollsettings/required-man-power" },
+      { name: "Work Grade", path: "/payrollsettings/work-grade" },
     ],
   },
   {

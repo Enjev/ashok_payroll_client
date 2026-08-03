@@ -41,17 +41,39 @@ const ResetPassword: React.FC = () => {
       // is driven by the token's real issuance time, not the page mount time.
       authService.validateResetToken?.(tokenFromUrl)
         .then((res: any) => {
-          const remainingSeconds: number | undefined =
-            res?.data?.remainingSeconds ?? res?.data?.expiresInSeconds;
-          if (typeof remainingSeconds === "number" && remainingSeconds > 0) {
-            setTimeLeft(remainingSeconds);
-          } else if (remainingSeconds !== undefined && remainingSeconds <= 0) {
-            setIsTokenExpired(true);
+          // Handle the backend response structure: { success, message, data: ValidateResetTokenResponse }
+          const tokenData = res?.data;
+          
+          if (!tokenData) {
+            // Fallback to default timer if no response data
+            return;
           }
-          // else: backend doesn't support this endpoint yet — keep default
+
+          // Check if token is invalid or used
+          if (tokenData.isUsed === true) {
+            setTokenError("This reset token has already been used. Please request a new password reset.");
+            return;
+          }
+
+          // Check if token is expired
+          if (tokenData.isExpired === true || tokenData.remainingSeconds <= 0) {
+            setIsTokenExpired(true);
+            setTimeLeft(0);
+            return;
+          }
+
+          // Token is valid - set the actual remaining time from backend
+          if (typeof tokenData.remainingSeconds === "number" && tokenData.remainingSeconds > 0) {
+            setTimeLeft(tokenData.remainingSeconds);
+          }
         })
-        .catch(() => {
-          // Endpoint not implemented on backend yet — silently use the fallback
+        .catch((error: any) => {
+          // If the token is invalid or not found, show error
+          const errorMessage = error?.message || error;
+          if (errorMessage && typeof errorMessage === "string") {
+            setTokenError(errorMessage);
+          }
+          // If endpoint not available or other errors, silently use fallback timer
         });
     }
   }, [searchParams]);
