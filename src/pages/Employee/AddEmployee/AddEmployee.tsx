@@ -230,7 +230,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [apiEmployees, setApiEmployees] = useState<Array<{ empNo: string; firstName?: string; lastName?: string; empName?: string }>>([]);
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
   const [managerLabelMap, setManagerLabelMap] = useState<Record<string, string>>({});
-  const [availableRoles, setAvailableRoles] = useState<Array<{ roleId: number; roleCode: string; roleDescription: string }>>([]);
+  const [availableRoles, setAvailableRoles] = useState<Array<{ roleId: number; roleCode: string; roleDisplayName: string; roleDescription: string }>>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
 
   // ... existing states ...
@@ -3592,7 +3592,7 @@ export const AddEmployeeModal: React.FC = () => {
                       >
                         {availableRoles.map(role => (
                           <Select.Option key={role.roleId} value={role.roleId}>
-                            {role.roleCode} {role.roleDescription ? `(${role.roleDescription})` : ''}
+                            {role.roleDisplayName || role.roleCode}
                           </Select.Option>
                         ))}
                       </Select>
