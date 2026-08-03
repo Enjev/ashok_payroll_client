@@ -658,21 +658,26 @@ const ResignationApprovals: React.FC = () => {
   return (
     <div className="resignation-approvals-container" style={{ padding: "24px" }}>
       {/* ── Header ─────────────────────────────── */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24}>
+      <Row className="header-row" style={{ marginBottom: 24 }}>
+        <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/employee")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
               <div>
-                <Space>
-                  <Breadcrumb items={[{ title: <HomeOutlined />, onClick: () => navigate("/"), className: "cursor-pointer" }, { title: 'Employees', onClick: () => navigate("/employee"), className: "cursor-pointer" }, { title: 'Resignation Approvals' }]} />
-                </Space>
-                <Title level={2} style={{ margin: "4px 0 0 0" }}>Resignation Approvals</Title>
+                <Title level={2} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 12, fontWeight: 600 }}>
+                  <ArrowLeftOutlined
+                    style={{ fontSize: 20, cursor: 'pointer' }}
+                    onClick={() => navigate("/employee")}
+                  />
+                  Resignation Approvals
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                    { title: 'Resignation Approvals' },
+                  ]}
+                />
               </div>
             </Flex>
             <Space>
