@@ -16,6 +16,7 @@ import {
   FieldTimeOutlined,
   CarryOutOutlined,
   BarChartOutlined,
+  LayoutOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/images/site-logo.png";
@@ -308,7 +309,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     // Web Settings
     baseItems.push({
       key: "/superadmin/website-settings",
-      icon: <SettingOutlined />,
+      icon: <LayoutOutlined />,
       label: "Web Settings",
       path: "/superadmin/website-settings",
     });
