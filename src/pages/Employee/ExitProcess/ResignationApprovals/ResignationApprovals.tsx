@@ -504,7 +504,7 @@ const ResignationApprovals: React.FC = () => {
       await superAdmin.approveResignation(selectedResignation.id, approvalData);
       toastService.success('Resignation approved successfully');
       setApprovalModalVisible(false);
-      // Fix 2: Refresh both pending list and history after approval
+      // Refresh both pending list and history after approval
       fetchPendingResignations();
       fetchResignationHistory();
     } catch (error: any) {
@@ -528,7 +528,7 @@ const ResignationApprovals: React.FC = () => {
       await superAdmin.rejectResignation(selectedResignation.id, rejectionData);
       toastService.success('Resignation rejected successfully');
       setRejectionModalVisible(false);
-      // Fix 2: Refresh both pending list and history after rejection
+      // Refresh both pending list and history after rejection
       fetchPendingResignations();
       fetchResignationHistory();
     } catch (error: any) {

@@ -25,8 +25,8 @@ const ResetPassword: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [tokenError, setTokenError] = useState<string>("");
-  const EXPIRY_SECONDS = 15 * 60; // 15 minutes — must match backend config
-  const [timeLeft, setTimeLeft] = useState<number>(EXPIRY_SECONDS);
+  const DEFAULT_EXPIRY_SECONDS = 15 * 60; // fallback only — ideally driven by backend
+  const [timeLeft, setTimeLeft] = useState<number>(DEFAULT_EXPIRY_SECONDS);
   const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
 
   usePageTitle("Reset Password");
@@ -37,8 +37,25 @@ const ResetPassword: React.FC = () => {
       setTokenError("Invalid or missing reset token. Please request a new password reset.");
     } else {
       setToken(tokenFromUrl);
+      // Ask the backend for the actual remaining seconds so the countdown
+      // is driven by the token's real issuance time, not the page mount time.
+      authService.validateResetToken?.(tokenFromUrl)
+        .then((res: any) => {
+          const remainingSeconds: number | undefined =
+            res?.data?.remainingSeconds ?? res?.data?.expiresInSeconds;
+          if (typeof remainingSeconds === "number" && remainingSeconds > 0) {
+            setTimeLeft(remainingSeconds);
+          } else if (remainingSeconds !== undefined && remainingSeconds <= 0) {
+            setIsTokenExpired(true);
+          }
+          // else: backend doesn't support this endpoint yet — keep default
+        })
+        .catch(() => {
+          // Endpoint not implemented on backend yet — silently use the fallback
+        });
     }
   }, [searchParams]);
+
 
   // Countdown timer — starts when a valid token is present
   useEffect(() => {

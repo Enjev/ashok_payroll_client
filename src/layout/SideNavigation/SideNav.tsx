@@ -295,12 +295,12 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       });
     }
 
-    // Payroll Settings
+    // Master Setting
     if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
       baseItems.push({
         key: "/payrollsettings",
         icon: <SettingOutlined />,
-        label: "Payroll Settings",
+        label: "Master Setting",
         path: "/payrollsettings",
       });
     }

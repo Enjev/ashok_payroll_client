@@ -219,13 +219,13 @@ const CreateWorkGrade: React.FC<CreateWorkGradeProps> = ({
         </Form.Item>
 
         <Form.Item
-          label="Job Detail"
+          label="Job Description"
           name="jobDetailId"
-          rules={[{ required: true, message: "Please select a Job Detail" }]}
+          rules={[{ required: true, message: "Please select a Job Description" }]}
         >
           <Select 
             mode="multiple" 
-            placeholder="Select Job Detail" 
+            placeholder="Select Job Description" 
             loading={loadingLookups} 
             disabled={!!editData}
             open={jobDetailOpen}

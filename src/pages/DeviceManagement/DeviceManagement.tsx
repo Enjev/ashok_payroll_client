@@ -245,7 +245,7 @@ const DeviceManagement: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Payroll Settings", onClick: () => navigate("/payrollsettings") },
+                    { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
                     { title: "Device Management" },
                   ]}
                 />

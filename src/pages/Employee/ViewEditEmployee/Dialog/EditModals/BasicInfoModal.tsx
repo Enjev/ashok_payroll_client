@@ -77,7 +77,6 @@ export function BasicInfoModal({
         lookupValue: langNameForModal.trim()
       });
 
-      console.log("Language API Response:", response); // Debug log
 
       if (response && response.status === "success") {
         toastService.success("Language added successfully");
@@ -86,18 +85,15 @@ export function BasicInfoModal({
           name: response.data.lookupValue ?? response.data.name ?? langNameForModal.trim()
         };
 
-        console.log("New Language Object:", newLanguage); // Debug log
 
         // Notify parent to add to langOptions FIRST
         if (onLanguageAdded) {
           onLanguageAdded(newLanguage);
-          console.log("Language added to parent options"); // Debug log
         }
 
         // Then auto-populate the field after a small delay to ensure state is updated
         setTimeout(() => {
           form.setFieldsValue({ motherTongueId: newLanguage.id });
-          console.log("Form field set with language ID:", newLanguage.id); // Debug log
         }, 100);
 
         // Close modal and reset search so dropdown shows all languages including new one
@@ -106,11 +102,9 @@ export function BasicInfoModal({
         setLangNameForModal("");
       } else {
         toastService.error(response?.message || "Failed to add language");
-        console.error("API Error:", response); // Debug log
       }
     } catch (error: any) {
       toastService.error(error?.message || "Failed to add language");
-      console.error("Exception:", error); // Debug log
     } finally {
       setAddLangLoading(false);
     }
