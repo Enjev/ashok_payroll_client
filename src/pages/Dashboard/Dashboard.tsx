@@ -220,7 +220,7 @@ const Dashboard: React.FC = () => {
                 locale={{ emptyText: "No deductions found" }}
               />
               <div className="view-all-link-container">
-                <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction/add-assign"); }}>
+                <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
                   View all
                 </a>
               </div>
