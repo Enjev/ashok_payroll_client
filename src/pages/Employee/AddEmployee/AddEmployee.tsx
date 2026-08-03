@@ -230,7 +230,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [apiEmployees, setApiEmployees] = useState<Array<{ empNo: string; firstName?: string; lastName?: string; empName?: string }>>([]);
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
   const [managerLabelMap, setManagerLabelMap] = useState<Record<string, string>>({});
-  const [availableRoles, setAvailableRoles] = useState<Array<{ roleId: number; roleCode: string; roleDescription: string }>>([]);
+  const [availableRoles, setAvailableRoles] = useState<Array<{ roleId: number; roleCode: string; roleDisplayName: string; roleDescription: string }>>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
 
   // ... existing states ...
@@ -3592,7 +3592,7 @@ export const AddEmployeeModal: React.FC = () => {
                       >
                         {availableRoles.map(role => (
                           <Select.Option key={role.roleId} value={role.roleId}>
-                            {role.roleCode} {role.roleDescription ? `(${role.roleDescription})` : ''}
+                            {role.roleDisplayName || role.roleCode}
                           </Select.Option>
                         ))}
                       </Select>
@@ -3606,30 +3606,27 @@ export const AddEmployeeModal: React.FC = () => {
                   </Col>
 
                   <Col xs={24} md={12}>
-                    <Form.Item
-                      name="isUser"
-                      label={<span className="account-setup-label">Enable Login Access?</span>}
-                      valuePropName="checked"
-                      className="minimal-form-item"
-                    >
-                      <Switch
-                        checkedChildren="YES"
-                        unCheckedChildren="NO"
-                      />
-                    </Form.Item>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <Form.Item
+                        name="isUser"
+                        label={<span className="account-setup-label">Enable Login Access?</span>}
+                        valuePropName="checked"
+                        className="minimal-form-item"
+                        style={{ marginBottom: 0 }}
+                      >
+                        <Switch
+                          checkedChildren="YES"
+                          unCheckedChildren="NO"
+                        />
+                      </Form.Item>
+                      {allFormValues?.isUser && (
+                        <div className="password-alert" style={{ marginTop: '28px', padding: '4px 12px', marginBottom: 0 }}>
+                          Default password: <strong>Welcome@123</strong> | Reset on first login.
+                        </div>
+                      )}
+                    </div>
                   </Col>
                 </Row>
-
-                {/* Password Alert - Shown only when Login is enabled */}
-                {allFormValues?.isUser && (
-                  <Row gutter={[24, 24]}>
-                    <Col xs={24} md={12}>
-                      <div className="password-alert">
-                        Default password: <strong>Welcome@123</strong> &nbsp;|&nbsp; Reset on first login.
-                      </div>
-                    </Col>
-                  </Row>
-                )}
             </Col>
           </Row>
         );
@@ -4413,12 +4410,14 @@ export const AddEmployeeModal: React.FC = () => {
                 label="Email"
                 validateTrigger={["onBlur"]} // Validate on blur to reduce API calls
                 rules={[
-                  { required: true, type: 'email', message: 'Please enter a valid email' },
+                  { required: true, message: 'Please enter a valid email' },
+                  { type: 'email', transform: (value) => value ? value.trim() : value, message: 'Please enter a valid email' },
                   {
                     validator: async (_, value) => {
                       if (!value) return Promise.resolve();
+                      const trimmedValue = value.trim();
                       try {
-                        const res = await superAdmin.checkUniqueness({ email: value });
+                        const res = await superAdmin.checkUniqueness({ email: trimmedValue });
                         if (res && res.data && res.data.emailExists) {
                           return Promise.reject(new Error("Email already registered"));
                         }
