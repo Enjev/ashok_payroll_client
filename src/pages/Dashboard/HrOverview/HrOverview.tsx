@@ -294,11 +294,19 @@ const HrOverview: React.FC = () => {
       return;
     }
 
+    const getStatusText = (status?: string) => {
+      if (status === "DRAFT") return "Draft";
+      if (status === "INACTIVE") return "Inactive";
+      if (status === "RESIGNED" || status === "EXITED") return "Resigned";
+      if (status === "APPROVAL PENDING" || status === "PENDING") return "Pending";
+      return "Active";
+    };
+
     const headers = ["Emp ID", "Name", "Department", "Designation", "Branch", "Gender", "Phone", "Status"];
     const rows = employees.map((e) => [
       e.empNo || "", e.empName || "", e.department || "",
       e.designation || "", e.branchName || "", e.gender || "",
-      e.mobileNo || "", e.status || "",
+      e.mobileNo || "", getStatusText(e.status),
     ]);
 
     if (downloadFormat === "excel") {
@@ -411,9 +419,9 @@ const HrOverview: React.FC = () => {
 
       {/* Filters */}
       <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 16, alignItems: "flex-end" }}>
           
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Branch" />
             <Select
               value={selectedBranch} onChange={setSelectedBranch} style={{ width: "100%" }}
@@ -422,7 +430,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Shift" />
             <Select
               value={selectedShift} onChange={setSelectedShift} style={{ width: "100%" }}
@@ -431,7 +439,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Division" />
             <Select
               value={selectedDivision} onChange={setSelectedDivision} style={{ width: "100%" }}
@@ -440,7 +448,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Department" />
             <Select
               value={selectedDepartment} onChange={setSelectedDepartment} style={{ width: "100%" }}
@@ -449,7 +457,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Designation" />
             <Select
               value={selectedDesignation} onChange={setSelectedDesignation} style={{ width: "100%" }}
@@ -458,7 +466,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Search" />
             <AutoComplete
               options={empOptions}
@@ -476,7 +484,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Status" />
             <Select
               value={selectedStatus} onChange={setSelectedStatus} style={{ width: "100%" }}
@@ -490,7 +498,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Salary Category" />
             <Select
               value={selectedCategory} onChange={setSelectedCategory} style={{ width: "100%" }}
@@ -499,7 +507,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Gender" />
             <Select
               value={selectedGender} onChange={setSelectedGender} style={{ width: "100%" }}
@@ -508,7 +516,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Country" />
             <Select
               value={selectedCountry} onChange={setSelectedCountry} style={{ width: "100%" }}
@@ -517,7 +525,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="State" />
             <Select
               value={selectedState} onChange={setSelectedState} style={{ width: "100%" }}
@@ -527,7 +535,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="District" />
             <Select
               value={selectedDistrict} onChange={setSelectedDistrict} style={{ width: "100%" }}
@@ -537,7 +545,7 @@ const HrOverview: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ width: "100%" }}>
             <FL text="Accommodation" />
             <Select
               value={selectedAccommodation} onChange={setSelectedAccommodation} style={{ width: "100%" }}
