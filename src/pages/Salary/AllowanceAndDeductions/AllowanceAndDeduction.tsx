@@ -21,7 +21,7 @@ import {
   Form,
 } from "antd";
 import dayjs from "dayjs";
-import { DeleteOutlined, HomeOutlined, PlusOutlined, EditOutlined, EyeOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, DeleteOutlined, HomeOutlined, PlusOutlined, EditOutlined, EyeOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 
 import { usePermissions } from "../../../hooks/usePermission";
@@ -378,31 +378,44 @@ const AllowanceAndDeduction: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Breadcrumb
-        style={{ marginBottom: 20 }}
-        items={[
-          { title: <HomeOutlined />, onClick: () => navigate("/") },
-          { title: "Salary", onClick: () => navigate("/salary") },
-          { title: "Allowance & Deductions" },
-        ]}
-      />
-
-      <Flex justify="space-between" align="center" style={{ marginBottom: 24 }}>
-        <Title level={2} style={{ marginBottom: 0 }}>
-          Allowance and Dedecutions List
-        </Title>
-        <Space>
-          {canCreate && (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => navigate("/salary/allowance-deduction/add-assign")}
-            >
-              New Assignment
-            </Button>
-          )}
-        </Space>
-      </Flex>
+      <Row style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span 
+                onClick={() => navigate("/salary")} 
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  Allowance and Deductions List
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Salary", onClick: () => navigate("/salary") },
+                    { title: "Allowance & Deductions" },
+                  ]}
+                />
+              </div>
+            </Flex>
+            <Space>
+              {canCreate && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+                >
+                  New Assignment
+                </Button>
+              )}
+            </Space>
+          </Flex>
+        </Col>
+      </Row>
 
       {/* Filters Section */}
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>

@@ -1160,7 +1160,7 @@ export default function ViewEmployee() {
       if (Object.keys(job).length > 0) {
         const jobInfo = [
           ["Field", "Value"],
-          ["Employee Status", job.employeeStatus || "-"],
+          ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
           ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
           ["Salary Category", job.salaryCategoryName || "-"],
           ["Division", job.division || "-"],
