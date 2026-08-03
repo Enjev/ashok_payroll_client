@@ -459,20 +459,20 @@ const PayrollRuns: React.FC = () => {
             </Flex>
             <Space>
               <Button
-                icon={<ReloadOutlined />}
-                onClick={fetchRuns}
-                loading={loading}
-                style={{ height: 32 }}
-              >
-                Refresh
-              </Button>
-              <Button
                 type="primary"
                 icon={<FundOutlined />}
                 onClick={() => navigate("/salary/calculation")}
                 style={{ height: 32 }}
               >
                 New Payroll Run
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={fetchRuns}
+                loading={loading}
+                style={{ height: 32 }}
+              >
+                Refresh
               </Button>
             </Space>
           </Flex>

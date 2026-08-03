@@ -1118,11 +1118,11 @@ export default function ViewEmployee() {
           head: isKeyValue ? [] : [tableData[0]],
           body: tableData.slice(1),
           margin: { left: 14, right: 14 },
-          columnStyles: isKeyValue 
-            ? { 
-                0: { cellWidth: 70, fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" },
-                1: { halign: "left", textColor: [40, 40, 40] }
-              } 
+          columnStyles: isKeyValue
+            ? {
+              0: { cellWidth: 70, fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" },
+              1: { halign: "left", textColor: [40, 40, 40] }
+            }
             : { 0: { fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" } }, // Highlight first column for multi-column KV
           headStyles: { fillColor: [102, 126, 234], textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
           bodyStyles: { textColor: [50, 50, 50], valign: "middle" },
@@ -1180,7 +1180,7 @@ export default function ViewEmployee() {
         const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
         const permAddressRaw = addresses.find((a: any) => a.addressType === "PERMANENT");
         const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
-        
+
         const contactInfo = [
           ["Field", "Current Address", "Permanent Address"],
           ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
