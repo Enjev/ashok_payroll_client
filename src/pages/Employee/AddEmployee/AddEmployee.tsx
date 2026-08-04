@@ -3392,7 +3392,7 @@ export const AddEmployeeModal: React.FC = () => {
                 validateTrigger="onBlur"
                 rules={[
                   { required: true, message: "Employee number is required" },
-                  { pattern: /^[A-Za-z0-9]{6,10}$/, message: "Must be alphanumeric and 6-10 characters" },
+                  { pattern: /^[0-9]{6,10}$/, message: "Must be numeric and 6-10 digits" },
                   {
                     validator: async (_, value) => {
                       if (!value || value.length < 6 || value.length > 10) return Promise.resolve();
@@ -3409,7 +3409,7 @@ export const AddEmployeeModal: React.FC = () => {
                   }
                 ]}
               >
-                <Input placeholder="e.g. EMP001" className="emp-no-input" />
+                <Input placeholder="e.g. 100001" className="emp-no-input" />
               </Form.Item>
             </Col>
 
