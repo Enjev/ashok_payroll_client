@@ -246,17 +246,50 @@ export function KycModal({
                       </Col>
                       <Col span={12}>
                         <Form.Item
-                          {...restField}
-                          name={[name, "kycNo"]}
-                          label="Document Number"
-                          rules={[{ required: true }]}
+                          noStyle
+                          shouldUpdate={(prev, curr) => prev?.kycDetails?.[name]?.kycType !== curr?.kycDetails?.[name]?.kycType}
                         >
-                          <Input placeholder="Enter ID number" />
+                          {({ getFieldValue }) => {
+                            const typeId = getFieldValue(["kycDetails", name, "kycType"]);
+                            // Match on stable lookupCode, not the free-text display label.
+                            // Admin renaming "Driving Licence" in Master Data won't break this.
+                            const lookupCode = kycOptions.find(o => o.id === typeId)?.lookupCode || kycOptions.find(o => o.id === typeId)?.code || "";
+                            const typeName = kycOptions.find(o => o.id === typeId)?.name?.toLowerCase() || "";
+                            const isRestricted =
+                              lookupCode ? ["KYC_DL", "KYC_PASSPORT"].includes(lookupCode.toUpperCase())
+                                         : typeName.includes("driving") || typeName.includes("passport"); // fallback
+                            return (
+                              <Form.Item
+                                {...restField}
+                                name={[name, "kycNo"]}
+                                label="Document Number"
+                                rules={[{ required: true }]}
+                              >
+                                <Input placeholder="Enter ID number" disabled={isRestricted} />
+                              </Form.Item>
+                            );
+                          }}
                         </Form.Item>
                       </Col>
                       <Col span={24}>
-                        <Form.Item {...restField} name={[name, "expiryDate"]} label="Expiry Date">
-                          <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Select date" />
+                        <Form.Item
+                          noStyle
+                          shouldUpdate={(prev, curr) => prev?.kycDetails?.[name]?.kycType !== curr?.kycDetails?.[name]?.kycType}
+                        >
+                          {({ getFieldValue }) => {
+                            const typeId = getFieldValue(["kycDetails", name, "kycType"]);
+                            // Match on stable lookupCode, not the free-text display label
+                            const lookupCode = kycOptions.find(o => o.id === typeId)?.lookupCode || kycOptions.find(o => o.id === typeId)?.code || "";
+                            const typeName = kycOptions.find(o => o.id === typeId)?.name?.toLowerCase() || "";
+                            const isRestricted =
+                              lookupCode ? ["KYC_DL", "KYC_PASSPORT"].includes(lookupCode.toUpperCase())
+                                         : typeName.includes("driving") || typeName.includes("passport"); // fallback
+                            return (
+                              <Form.Item {...restField} name={[name, "expiryDate"]} label="Expiry Date">
+                                <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Select date" disabled={isRestricted} />
+                              </Form.Item>
+                            );
+                          }}
                         </Form.Item>
                       </Col>
 

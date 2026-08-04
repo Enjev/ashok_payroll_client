@@ -904,6 +904,7 @@ const Employee: React.FC = () => {
       )}
 
       <Modal
+        title="Import Employees"
         open={isImportModalOpen}
         onCancel={() => setIsImportModalOpen(false)}
         footer={null}

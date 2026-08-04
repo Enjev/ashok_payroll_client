@@ -20,6 +20,8 @@ import {
   Switch,
   Checkbox,
   Modal,
+  Alert,
+  Spin,
 } from "antd";
 import {
   HomeOutlined,
@@ -35,6 +37,8 @@ import {
   ArrowLeftOutlined,
   TableOutlined,
   AppstoreOutlined,
+  UnorderedListOutlined,
+  LoadingOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -77,6 +81,21 @@ const SalaryCalculation: React.FC = () => {
   const [payrollMonth, setPayrollMonth] = useState<any>(dayjs());
   const [lopModalVisible, setLopModalVisible] = useState(false);
   const [processedEmpIds, setProcessedEmpIds] = useState<string[]>([]);
+  // Payroll Run state
+  const [runResult, setRunResult] = useState<{ id: number; status: string; payMonth: string } | null>(null);
+  const [pollingRunId, setPollingRunId] = useState<number | null>(null);
+  // Interval ref so polling can be cleared on unmount and on terminal status
+  const pollIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Clear polling interval when the component unmounts
+  React.useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current !== null) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+    };
+  }, []);
 
   // Filter state — mirrors Employee.tsx pattern
   const [branches, setBranches] = useState<any[]>([]);
@@ -233,22 +252,37 @@ const SalaryCalculation: React.FC = () => {
           if (calculatedData) {
             return {
               ...emp,
-              paidDays: calculatedData.paidDays,
-              lopDays: calculatedData.lopDays,
+              // Backend returns BigDecimal which JSON-serialises as number
+              paidDays: Number(calculatedData.paidDays) || 0,
+              lopDays: Number(calculatedData.lopDays) || 0,
               totalDays: calculatedData.totalDays || 0,
-              overtimeHours: calculatedData.overtimeHours || 0,
+              overtimeHours: Number(calculatedData.overtimeHours) || 0,
               lopDetails: calculatedData.lopDetails || [],
-              grossSalary: calculatedData.grossSalary,
-              deductions: calculatedData.deductions,
-              netSalary: calculatedData.netSalary,
-              breakdown: calculatedData.breakdown,
+              grossSalary: Number(calculatedData.grossSalary) || 0,
+              deductions: Number(calculatedData.deductions) || 0,
+              netSalary: Number(calculatedData.netSalary) || 0,
+              breakdown: calculatedData.breakdown
+                ? {
+                    basic: Number(calculatedData.breakdown.basic) || 0,
+                    hra: Number(calculatedData.breakdown.hra) || 0,
+                    specialAllowance: Number(calculatedData.breakdown.specialAllowance) || 0,
+                    pfEmployee: Number(calculatedData.breakdown.pfEmployee) || 0,
+                    esiEmployee: Number(calculatedData.breakdown.esiEmployee) || 0,
+                    pfEmployer: Number(calculatedData.breakdown.pfEmployer) || 0,
+                    esiEmployer: Number(calculatedData.breakdown.esiEmployer) || 0,
+                    overtimePay: Number(calculatedData.breakdown.overtimePay) || 0,
+                    lopDeduction: Number(calculatedData.breakdown.lopDeduction) || 0,
+                    customAllowances: Number(calculatedData.breakdown.customAllowances) || 0,
+                    customDeductions: Number(calculatedData.breakdown.customDeductions) || 0,
+                  }
+                : undefined,
             };
           }
           return emp;
         });
         setEmployees(updatedEmployees);
         setCalculated(true);
-        message.success("Calculation preview updated");
+        message.success("Calculation preview updated for " + res.data.length + " employee(s)");
       }
     } catch (err: any) {
       message.error(err.toString() || "Calculation failed");
@@ -259,18 +293,119 @@ const SalaryCalculation: React.FC = () => {
 
   const handleSaveAndProcess = async () => {
     setSaving(true);
+    setRunResult(null);
     try {
       const monthStr = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
-      await payrollCalculationService.processPayroll(selectedRowKeys as string[], monthStr);
-      message.success("Payroll processed and saved successfully");
-      setSelectedRowKeys([]);
-      setCalculated(false);
-      fetchProcessedStatus();
+      const res = await payrollCalculationService.createRun(monthStr, "FULL_RUN", selectedRowKeys as string[]);
+      if (res?.data) {
+        const run = res.data as { id: number; status: string; payMonth: string };
+        setRunResult({ id: run.id, status: "COMPUTING", payMonth: run.payMonth ?? monthStr });
+        setPollingRunId(run.id);
+
+        // Clear any pre-existing poll before starting a new one
+        if (pollIntervalRef.current !== null) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+
+        let attempts = 0;
+        const MAX_ATTEMPTS = 100; // cap at ~5 minutes (100 × 3s)
+
+        // Poll stored in ref; cleared on terminal status, max-attempts, or unmount
+        pollIntervalRef.current = setInterval(async () => {
+          attempts++;
+          if (attempts > MAX_ATTEMPTS) {
+            clearInterval(pollIntervalRef.current!);
+            pollIntervalRef.current = null;
+            setPollingRunId(null);
+            message.warning(
+              `Payroll run #${run.id} is still processing after 5 minutes. ` +
+              `Check 'View Payroll Runs' for the latest status.`
+            );
+            return;
+          }
+          try {
+            const pollRes = await payrollCalculationService.getRunById(run.id);
+            if (pollRes?.data) {
+              const updatedRun = pollRes.data as { id: number; status: string; payMonth: string };
+              setRunResult({ id: updatedRun.id, status: updatedRun.status, payMonth: updatedRun.payMonth });
+              const TERMINAL = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "FAILED"];
+              if (TERMINAL.includes(updatedRun.status)) {
+                clearInterval(pollIntervalRef.current!);
+                pollIntervalRef.current = null;
+                setPollingRunId(null);
+                if (updatedRun.status === "COMPUTED") {
+                  message.success(`Payroll run #${run.id} computed successfully! Ready for approval.`);
+                  fetchProcessedStatus();
+                } else if (updatedRun.status === "FAILED") {
+                  message.error(
+                    `Payroll run #${run.id} failed during computation. ` +
+                    `Check remarks in 'View Payroll Runs' for details.`
+                  );
+                }
+              }
+            }
+          } catch {
+            clearInterval(pollIntervalRef.current!);
+            pollIntervalRef.current = null;
+            setPollingRunId(null);
+          }
+        }, 3000);
+
+        setSelectedRowKeys([]);
+        setCalculated(false);
+        message.info(`Payroll run #${run.id} created. Computing salaries in background...`);
+      } else {
+        message.error(res?.message || "Failed to create payroll run");
+      }
     } catch (err: any) {
       message.error(err.toString() || "Processing failed");
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSubmitWithConfirm = () => {
+    const empCount = selectedRowKeys.length;
+    const totalNet = employees
+      .filter((r) => selectedRowKeys.includes(r.empNo))
+      .reduce((sum, r) => sum + (Number(r.netSalary) || 0), 0);
+    const monthLabel = payrollMonth ? payrollMonth.format("MMM YYYY") : "selected month";
+
+    Modal.confirm({
+      title: "Confirm Payroll Run",
+      icon: null,
+      width: 440,
+      content: (
+        <div style={{ paddingTop: 8 }}>
+          <p style={{ marginBottom: 12 }}>
+            You are about to submit a payroll run for <strong>{monthLabel}</strong>.
+            Please verify the numbers below before proceeding.
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <tbody>
+              <tr>
+                <td style={{ padding: "6px 0", color: "#555" }}>Employees selected</td>
+                <td style={{ padding: "6px 0", fontWeight: 600, textAlign: "right" }}>{empCount}</td>
+              </tr>
+              <tr style={{ borderTop: "1px solid #f0f0f0" }}>
+                <td style={{ padding: "6px 0", color: "#555" }}>Total estimated net pay</td>
+                <td style={{ padding: "6px 0", fontWeight: 600, textAlign: "right" }}>
+                  ₹{totalNet.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p style={{ marginTop: 12, color: "#faad14", fontSize: 13 }}>
+            ⚠ This will create a payroll run that requires approval before payslips are published.
+          </p>
+        </div>
+      ),
+      okText: "Yes, Submit Run",
+      okType: "primary",
+      cancelText: "Cancel",
+      onOk: handleSaveAndProcess,
+    });
   };
 
   const showDetails = (record: PayrollEmployee) => {
@@ -344,6 +479,12 @@ const SalaryCalculation: React.FC = () => {
           </div>
         </Flex>
         <Space>
+          <Button
+            icon={<UnorderedListOutlined />}
+            onClick={() => navigate("/salary/payroll-runs")}
+          >
+            View Payroll Runs
+          </Button>
           <TableOutlined />
           <Switch
             checked={viewMode === "table"}
@@ -354,6 +495,44 @@ const SalaryCalculation: React.FC = () => {
           <AppstoreOutlined />
         </Space>
       </Flex>
+
+      {/* Payroll Run status banner */}
+      {runResult && (
+        <Alert
+          style={{ marginBottom: 16 }}
+              type={runResult.status === "COMPUTED" ? "success" : runResult.status === "REVERTED" ? "warning" : runResult.status === "FAILED" ? "error" : "info"}
+          showIcon
+          icon={pollingRunId ? <Spin indicator={<LoadingOutlined spin />} size="small" /> : undefined}
+          message={
+            <span>
+              <strong>Payroll Run #{runResult.id}</strong> — {runResult.payMonth} &nbsp;
+              <Tag color={
+                runResult.status === "COMPUTED" ? "success" :
+                runResult.status === "APPROVED" ? "blue" :
+                runResult.status === "PUBLISHED" ? "green" :
+                runResult.status === "REVERTED" ? "warning" :
+                runResult.status === "FAILED" ? "error" : "processing"
+              }>{runResult.status === "COMPUTING" ? "COMPUTING…" : runResult.status}</Tag>
+            </span>
+          }
+          description={
+            runResult.status === "COMPUTING"
+              ? "Salary computation is running in the background. This usually takes a few seconds."
+              : runResult.status === "COMPUTED"
+              ? "Run is ready for approval. Go to 'View Payroll Runs' to approve and publish."
+              : runResult.status === "FAILED"
+              ? "Computation failed. Check the remarks on this run in 'View Payroll Runs' for the error details and create a new run after fixing the configuration."
+              : `Status: ${runResult.status}. Use 'View Payroll Runs' to manage this run.`
+          }
+          action={
+            <Button size="small" icon={<UnorderedListOutlined />} onClick={() => navigate("/salary/payroll-runs")}>
+              View Runs
+            </Button>
+          }
+          closable
+          onClose={() => setRunResult(null)}
+        />
+      )}
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
@@ -455,7 +634,17 @@ const SalaryCalculation: React.FC = () => {
             Calculate Selected ({selectedRowKeys.length})
           </Button>
           {calculated && (
-            <Button type="primary" size="large" style={{ background: '#52c41a' }} icon={<CheckCircleOutlined />} loading={saving} onClick={handleSaveAndProcess}>Save & Process Payroll</Button>
+            <Button
+              type="primary"
+              size="large"
+              style={{ background: '#52c41a' }}
+              icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
+              loading={saving}
+            onClick={handleSubmitWithConfirm}
+              disabled={!!pollingRunId}
+            >
+              {saving ? "Creating Run…" : "Submit Payroll Run"}
+            </Button>
           )}
         </Flex>
       </Card>

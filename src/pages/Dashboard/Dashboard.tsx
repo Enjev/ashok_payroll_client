@@ -220,7 +220,7 @@ const Dashboard: React.FC = () => {
                 locale={{ emptyText: "No deductions found" }}
               />
               <div className="view-all-link-container">
-                <a href="#view-all-deductions" className="view-all-link">
+                <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
                   View all
                 </a>
               </div>
@@ -232,7 +232,7 @@ const Dashboard: React.FC = () => {
           <Col span={24}>
             <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
               <span className="card-header-title" style={{ fontSize: 18, fontWeight: 600 }}>Recent Payroll Runs</span>
-              <a href="#view-all-runs" className="view-all-link">
+              <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
                 View all runs {">"}
               </a>
             </div>

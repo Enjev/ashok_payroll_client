@@ -230,6 +230,7 @@ export default function ViewEmployee() {
   const [catOptions, setCatOptions] = useState<any[]>([]);
   const [bloodOptions, setBloodOptions] = useState<any[]>([]);
   const [branchOptions, setBranchOptions] = useState<any[]>([]);
+  const [weekOffOptions, setWeekOffOptions] = useState<any[]>([]);
   const [salaryCatOptions, setSalaryCatOptions] = useState<any[]>([]);
   const [accommodationOptions, setAccommodationOptions] = useState<any[]>([]);
   const [geoStates, setGeoStates] = useState<any[]>([]);
@@ -372,13 +373,14 @@ export default function ViewEmployee() {
         const results = await Promise.allSettled([
           superAdmin.getCommonLookups('DEPT'),
           superAdmin.getCommonLookups('DESG'),
-          superAdmin.getCommonLookups('DIVISION'),
+          superAdmin.searchDivisionsForForms(),
           superAdmin.getCommonLookups('CATEGORY'),
           superAdmin.getActiveBranches(),
           (superAdmin as any).getAllCategories(),
           superAdmin.getCommonLookups('ACCOMMODATION'),
+          superAdmin.getCommonLookups('WEEK_OFF'),
         ]);
-        const [deptR, desgR, divR, catR, branchR, sCatR, accR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+        const [deptR, desgR, divR, catR, branchR, sCatR, accR, weekOffR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (deptR) setDeptOptions(processLookup(deptR));
         if (desgR) setDesgOptions(processLookup(desgR));
         if (divR) setDivOptions(processLookup(divR));
@@ -389,6 +391,9 @@ export default function ViewEmployee() {
         );
         if (sCatR) setSalaryCatOptions(
           extractApiData(sCatR).map((cat: any) => ({ id: cat.id, name: cat.categoryName }))
+        );
+        if (weekOffR) setWeekOffOptions(
+          processLookup(weekOffR).map((opt: any) => ({ value: opt.id, label: opt.name }))
         );
 
       } else if (isContact) {
@@ -538,7 +543,6 @@ export default function ViewEmployee() {
       } else if (section === "job") {
         jobForm.setFieldsValue({
           dateOfJoining: job.dateOfJoining ? dayjs(job.dateOfJoining) : null,
-          categoryId: job.categoryId || null,
           divisionId: job.divisionId || null,
           departmentId: job.departmentId || null,
           designationId: job.designationId || null,
@@ -817,7 +821,6 @@ export default function ViewEmployee() {
       } else if (section === "job") {
         await superAdmin.updateEmployeeJob(empNo, {
           dateOfJoining: fv.dateOfJoining,
-          categoryId: fv.categoryId,
           divisionId: fv.divisionId,
           departmentId: fv.departmentId,
           designationId: fv.designationId,
@@ -1089,25 +1092,43 @@ export default function ViewEmployee() {
       // Helper function to add a table and update yPosition
       const addTableSection = (title: string, tableData: string[][], currentY: number): number => {
         const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+
+        // Check if there's enough space for the header and at least the first row of the table
+        // If not, add a new page to prevent the header from being orphaned
+        if (currentY + 45 > pageHeight) {
+          doc.addPage();
+          currentY = 20; // Reset Y position for the new page
+        }
 
         // Add highlighted background for section title
-        doc.setFillColor(102, 126, 234); // Purple color
-        doc.rect(14, currentY - 4, pageWidth - 28, 8, "F"); // Draw filled rectangle
+        doc.setFillColor(80, 105, 220); // slightly richer blue-purple
+        doc.rect(14, currentY - 5, pageWidth - 28, 10, "F"); // Draw filled rectangle with more height
 
-        doc.setFontSize(12);
+        doc.setFontSize(11);
+        doc.setFont("helvetica", "bold");
         doc.setTextColor(255, 255, 255); // White text
-        doc.text(title, 14, currentY + 2);
-        currentY += 10;
+        doc.text(title, 18, currentY + 1.5); // Add slight indent for text
+        currentY += 5; // Start table exactly at the bottom edge of the header rectangle
+
+        const isKeyValue = tableData[0].length === 2 && (tableData[0][0] === "Field" || tableData[0][0] === "Benefit");
 
         autoTable(doc, {
           startY: currentY,
-          head: [tableData[0]],
+          head: isKeyValue ? [] : [tableData[0]],
           body: tableData.slice(1),
           margin: { left: 14, right: 14 },
-          columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: "auto" } },
-          headStyles: { fillColor: [102, 126, 234], textColor: [255, 255, 255] },
-          bodyStyles: { textColor: [0, 0, 0] },
-          alternateRowStyles: { fillColor: [245, 245, 245] },
+          columnStyles: isKeyValue
+            ? {
+              0: { cellWidth: 70, fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" },
+              1: { halign: "left", textColor: [40, 40, 40] }
+            }
+            : { 0: { fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" } }, // Highlight first column for multi-column KV
+          headStyles: { fillColor: [102, 126, 234], textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
+          bodyStyles: { textColor: [50, 50, 50], valign: "middle" },
+          alternateRowStyles: { fillColor: [252, 253, 255] },
+          theme: "grid",
+          styles: { fontSize: 9.5, cellPadding: 5, lineColor: [230, 235, 240] },
         });
 
         // Get the final Y position from the table
@@ -1121,10 +1142,16 @@ export default function ViewEmployee() {
         ["First Name", employee.firstName || "-"],
         ["Middle Name", employee.middleName || "-"],
         ["Last Name", employee.lastName || "-"],
-        ["Date of Birth", employee.dob ? dayjs(employee.dob).format("DD/MM/YYYY") : "-"],
-        ["Gender", employee.genderName || "-"],
+        ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
+        ["Gender", employee.gender || "-"],
+        ["Mother Tongue", employee.motherTongue || "-"],
+        ["Marital Status", employee.maritalStatus || "-"],
+        ["Nationality", employee.nationality || "-"],
+        ["Role", employee.roleDisplayNames?.length > 0 ? employee.roleDisplayNames.join(", ") : "-"],
         ["Email", employee.emailId || "-"],
-        ["Mobile", employee.mobileNo || "-"],
+        ["Residence Email", employee.resEmailId || "-"],
+        ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
+        ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
       ];
       yPosition = addTableSection("BASIC INFORMATION", basicInfo, yPosition);
 
@@ -1133,30 +1160,34 @@ export default function ViewEmployee() {
       if (Object.keys(job).length > 0) {
         const jobInfo = [
           ["Field", "Value"],
-          ["Employee Status", job.employeeStatus || "-"],
+          ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
           ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
-          ["Department", job.departmentName || "-"],
-          ["Designation", job.designationName || "-"],
-          ["Category", job.categoryName || "-"],
-          ["Division", job.divisionName || "-"],
+          ["Salary Category", job.salaryCategoryName || "-"],
+          ["Division", job.division || "-"],
           ["Branch", job.branchName || "-"],
+          ["Department", job.department || "-"],
+          ["Designation", job.designation || "-"],
+          ["Week Off", job.weekOffDays?.join(", ") || "-"],
+          ["Accommodation", job.accommodationName || "-"],
+          ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
         ];
         yPosition = addTableSection("JOB INFORMATION", jobInfo, yPosition);
       }
 
       // ── Contact Information ──
       const addresses = data?.employeeAddress || [];
-      const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
-      if (currentAddress && Object.keys(currentAddress).length > 0) {
+      if (addresses.length > 0) {
+        const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
+        const permAddressRaw = addresses.find((a: any) => a.addressType === "PERMANENT");
+        const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
+
         const contactInfo = [
-          ["Field", "Value"],
-          ["Address", currentAddress.addressLine || "-"],
-          ["City/Town", currentAddress.townPostal || "-"],
-          ["State", currentAddress.stateName || "-"],
-          ["District", currentAddress.districtName || "-"],
-          ["Country", currentAddress.countryName || "-"],
-          ["Mobile", employee.mobileNo || "-"],
-          ["Email", employee.emailId || "-"],
+          ["Field", "Current Address", "Permanent Address"],
+          ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
+          ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
+          ["State", currentAddress.state || currentAddress.stateName || "-", permanentAddress.state || permanentAddress.stateName || "-"],
+          ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
+          ["Country", currentAddress.nation || currentAddress.countryName || "-", permanentAddress.nation || permanentAddress.countryName || "-"],
         ];
         yPosition = addTableSection("CONTACT INFORMATION", contactInfo, yPosition);
       }
@@ -1166,10 +1197,13 @@ export default function ViewEmployee() {
       if (Object.keys(fitness).length > 0) {
         const fitnessInfo = [
           ["Field", "Value"],
-          ["Blood Group", fitness.bloodGroupName || "-"],
+          ["Blood Group", fitness.bloodGroup || "-"],
           ["Height (cm)", fitness.height || "-"],
           ["Weight (kg)", fitness.weight || "-"],
-          ["Physical Challenge", fitness.physicalChallenge ? "Yes" : "No"],
+          ["Physical Challenge", fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
+          ["Handicap Category", fitness.handicapCategory || "-"],
+          ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
+          ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
         ];
         yPosition = addTableSection("FITNESS & HEALTH", fitnessInfo, yPosition);
       }
@@ -1210,7 +1244,7 @@ export default function ViewEmployee() {
       const experience = data?.employeeExperience || [];
       if (experience.length > 0) {
         const experienceInfo = [
-          ["Designation", "Company", "Period", "Salary"],
+          ["Designation", "Previous Employer/Company", "Period", "Salary"],
           ...experience.map((exp: any) => [
             exp.designation || "-",
             exp.company || "-",
@@ -1779,7 +1813,6 @@ export default function ViewEmployee() {
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
                         <InfoRow label="Date of Joining" value={job.dateOfJoining} />
-                        <InfoRow label="Job Type" value={job.category} />
                         <InfoRow label="Salary Category" value={job.salaryCategoryName} />
                         <InfoRow label="Division" value={job.division} />
                         <InfoRow label="Branch" value={job.branchName} />
@@ -2002,6 +2035,7 @@ export default function ViewEmployee() {
         desgOptions={desgOptions}
         branchOptions={branchOptions}
         accommodationOptions={accommodationOptions}
+        weekOffOptions={weekOffOptions}
         onDivisionAdded={handleDivisionAdded}
         onDepartmentAdded={handleDepartmentAdded}
         onDesignationAdded={handleDesignationAdded}
@@ -2158,7 +2192,6 @@ export default function ViewEmployee() {
             setRefreshingSection("reportingManager");
             await superAdmin.updateEmployeeJob(empNoVal, {
               dateOfJoining: job.dateOfJoining,
-              categoryId: job.categoryId,
               divisionId: job.divisionId,
               departmentId: job.departmentId,
               designationId: job.designationId,

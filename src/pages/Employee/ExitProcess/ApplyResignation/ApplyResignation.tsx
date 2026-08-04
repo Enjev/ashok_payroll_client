@@ -203,7 +203,7 @@ const ApplyResignation: React.FC = () => {
                 notes: values.notes || null,
             };
 
-            // Fix 3: Extract the actual File object from Ant Design's Upload state and
+            // Extract the actual File object from Ant Design's Upload state and
             // pass it to initiateExitProcess so the backend receives the file.
             const fileToUpload: File | null =
                 resignationLetter instanceof File
@@ -303,7 +303,7 @@ const ApplyResignation: React.FC = () => {
                 return { color: 'green', icon: <CheckCircleOutlined />, label: 'Approved' };
             case 'REJECTED':
                 return { color: 'red', icon: <CloseOutlined />, label: 'Rejected' };
-            // Fix 4: WITHDRAWN was missing — caused the status card to never render
+            // WITHDRAWN was missing — caused the status card to never render
             // for this state, so the empty form appeared without the user clicking Re-apply.
             case 'WITHDRAWN':
                 return { color: 'default', icon: <StopOutlined />, label: 'Withdrawn' };
@@ -336,7 +336,7 @@ const ApplyResignation: React.FC = () => {
         );
     }
 
-    // Fix 4: Show the status card whenever a resignation record exists AND the user
+    // Show the status card whenever a resignation record exists AND the user
     // has NOT explicitly clicked "Re-apply". Covers PENDING, APPROVED, REJECTED, and
     // WITHDRAWN. The form only renders when there is no record OR isReapplying is true.
     const hasActiveResignation = !!resignationData && !isReapplying;
@@ -456,10 +456,7 @@ const ApplyResignation: React.FC = () => {
 
                                 {/* Action Buttons */}
                                 <div style={{ marginTop: '32px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                    {/* Fix 4: isReapplying guard is redundant here — this block
-                                         only renders when hasActiveResignation is true, which
-                                         already requires !isReapplying. */}
-                                    {(isRejected || isWithdrawn) && (
+                                {(isRejected || isWithdrawn) && (
                                         <Button
                                             type="primary"
                                             onClick={() => {

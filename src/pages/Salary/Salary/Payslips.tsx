@@ -176,9 +176,13 @@ const Payslips: React.FC = () => {
     {
       title: "Status",
       dataIndex: "status",
-      render: (val: string) => (
-        <Tag color={val === "PUBLISHED" ? "success" : "default"}>{val}</Tag>
-      )
+      render: (val: string) => {
+        let color = "default";
+        if (val === "PUBLISHED") color = "success";
+        else if (val === "NEEDS_REVIEW") color = "warning";
+        else if (val === "DRAFT") color = "processing";
+        return <Tag color={color}>{val?.replace("_", " ")}</Tag>;
+      }
     },
     {
       title: "Action",

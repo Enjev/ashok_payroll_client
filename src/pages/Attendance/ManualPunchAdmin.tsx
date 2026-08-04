@@ -529,23 +529,10 @@ const ManualPunchAdmin: React.FC = () => {
                             >
                                 Bulk Manual Punch
                             </Button>
-                            <Tag color="blue" style={{ padding: "4px 12px", fontSize: 13 }}>
-                                HR / Admin View
-                            </Tag>
                         </Space>
                     </Flex>
                 </Col>
             </Row>
-
-            <Alert
-                type="warning"
-                showIcon
-                icon={<WarningOutlined />}
-                message="Admin Manual Entry"
-                description="This page allows authorized HR/Admin personnel to record punch entries on behalf of any employee. All entries are logged and attributed to your account."
-                style={{ marginBottom: 24 }}
-                closable
-            />
 
             <Row gutter={[24, 24]}>
                 {/* ── LEFT: Entry Form ───────────────────────────────────────── */}

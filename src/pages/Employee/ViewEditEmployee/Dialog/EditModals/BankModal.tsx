@@ -91,10 +91,7 @@ export function BankModal({
 
     setAddBankLoading(true);
     try {
-      console.log("Creating bank with payload:", {
-        bankName: bankSearchForModal.trim(),
-        ifscCode: ""
-      });
+
 
       const response = await (superAdmin as any).createFinRegistry({
         bankName: bankSearchForModal.trim(),
@@ -111,7 +108,6 @@ export function BankModal({
         };
 
         // Update local data
-        console.log("✅ Bank added:", newBankData);
 
         // Close modal and reset
         setIsAddBankModalOpen(false);
@@ -170,11 +166,7 @@ export function BankModal({
         return;
       }
 
-      console.log("Creating branch with payload:", {
-        bankId: selectedBank.id,
-        branchName: branchSearchForModal.trim(),
-        ifscCode: branchIFSC.trim().toUpperCase()
-      });
+
 
       const response = await (superAdmin as any).createFinRegistry({
         bankId: selectedBank.id,
@@ -192,7 +184,7 @@ export function BankModal({
           ifscCode: branchIFSC.trim().toUpperCase()
         };
 
-        console.log("✅ Branch added:", newBranchData);
+
 
         // Close modal and reset
         setIsAddBranchModalOpen(false);

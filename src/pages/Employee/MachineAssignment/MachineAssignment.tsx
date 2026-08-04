@@ -30,6 +30,8 @@ interface MachineAssignmentData {
   machineNo?: string;
   workCapacity?: string[];
   jobDescription?: string[];
+  workCapacityIds?: number[];
+  jobDetailIds?: number[];
 
   // Performance values
   efficiencyText?: string;
@@ -209,6 +211,12 @@ const MachineAssignment: React.FC = () => {
   const handleAssignClick = (record: MachineAssignmentData) => {
     setSelectedEmp(record);
     assignForm.resetFields();
+    if (record.workCapacityIds || record.jobDetailIds) {
+      assignForm.setFieldsValue({
+        workCapacityIds: record.workCapacityIds,
+        jobDetailIds: record.jobDetailIds,
+      });
+    }
     setIsAssignModalOpen(true);
   };
 
@@ -220,8 +228,8 @@ const MachineAssignment: React.FC = () => {
           empNo: selectedEmp.empNo,
           machineId: values.machineId,
           shiftId: selectedEmp.shiftId,
-          workCapacityId: values.workCapacityId,
-          jobDetailId: values.jobDetailId
+          workCapacityIds: values.workCapacityIds,
+          jobDetailIds: values.jobDetailIds
         });
         toastService.success("Machine assigned successfully");
         setIsAssignModalOpen(false);
@@ -658,7 +666,7 @@ const MachineAssignment: React.FC = () => {
           <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
           <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
-          <p><strong>Job Detail:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
+          <p><strong>Job Description:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
         </div>
         <Form form={performanceForm} layout="vertical">
             <Form.Item name="efficiencyText" label="Efficiency (Text)" rules={[{ required: true }]}>
@@ -695,13 +703,13 @@ const MachineAssignment: React.FC = () => {
                     {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
             </Form.Item>
-            <Form.Item name="workCapacityId" label="Work Capacity" rules={[{ required: true }]}>
-                <Select placeholder="Select Work Capacity" showSearch optionFilterProp="label">
+            <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true }]}>
+                <Select placeholder="Select Work Capacity" mode="multiple" showSearch optionFilterProp="label">
                     {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
                 </Select>
             </Form.Item>
-            <Form.Item name="jobDetailId" label="Job Detail" rules={[{ required: true }]}>
-                <Select placeholder="Select Job Detail" showSearch optionFilterProp="label">
+            <Form.Item name="jobDetailIds" label="Job Description" rules={[{ required: true }]}>
+                <Select placeholder="Select Job Description" mode="multiple" showSearch optionFilterProp="label">
                     {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
                 </Select>
             </Form.Item>

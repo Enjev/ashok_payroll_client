@@ -83,7 +83,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                 superAdmin.getBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
-                superAdmin.getCommonLookups("CATEGORY"),
+                superAdmin.getAllCategories(),
                 superAdmin.getCommonLookups("DIV"),
             ]);
 
@@ -98,8 +98,8 @@ const BulkManualPunchAdmin: React.FC = () => {
             const processLookup = (res: any) => {
                 const raw = extractApiData(res);
                 return raw.map((item: any) => ({
-                    id: item.lookupId ?? item.id ?? item.value,
-                    name: item.lookupValue ?? item.name ?? item.label ?? item.value
+                    id: item.lookupId ?? item.categoryId ?? item.id ?? item.value,
+                    name: item.lookupValue ?? item.categoryName ?? item.name ?? item.label ?? item.value
                 })).filter((item: any) => item.id != null && item.name != null);
             };
 
@@ -226,11 +226,11 @@ const BulkManualPunchAdmin: React.FC = () => {
     };
 
     const columns: ColumnsType<EmployeeRecord> = [
-        { title: "Emp No", dataIndex: "empNo", key: "empNo" },
-        { title: "Name", dataIndex: "empName", key: "empName" },
-        { title: "Branch", dataIndex: "branchName", key: "branchName" },
-        { title: "Department", dataIndex: "department", key: "department", render: (v: string) => v || "—" },
-        { title: "Designation", dataIndex: "designation", key: "designation", render: (v: string) => v || "—" },
+        { title: "Emp No", dataIndex: "empNo", key: "empNo", width: 100 },
+        { title: "Name", dataIndex: "empName", key: "empName", width: 200 },
+        { title: "Branch", dataIndex: "branchName", key: "branchName", width: 140 },
+        { title: "Department", dataIndex: "department", key: "department", width: 150, render: (v: string) => v || "—" },
+        { title: "Designation", dataIndex: "designation", key: "designation", width: 160, render: (v: string) => v || "—" },
     ];
 
     return (
@@ -313,9 +313,9 @@ const BulkManualPunchAdmin: React.FC = () => {
                             </Form.Item>
                         </Col>
                         <Col span={3}>
-                            <Form.Item name="categoryId" label="Category">
+                            <Form.Item name="categoryId" label="Salary Category">
                                 <Select
-                                    placeholder="Category"
+                                    placeholder="Salary Category"
                                     allowClear
                                     showSearch
                                     optionFilterProp="label"
@@ -359,7 +359,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                             size="small"
                             loading={loading}
                             pagination={{ pageSize: 10 }}
-                            scroll={{ y: 400 }}
+                            scroll={{ x: 'max-content', y: 400 }}
                         />
                     </Card>
                 </Col>

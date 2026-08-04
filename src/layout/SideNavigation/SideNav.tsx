@@ -16,6 +16,7 @@ import {
   FieldTimeOutlined,
   CarryOutOutlined,
   BarChartOutlined,
+  LayoutOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/images/site-logo.png";
@@ -295,15 +296,23 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       });
     }
 
-    // Payroll Settings
+    // Master Setting
     if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
       baseItems.push({
         key: "/payrollsettings",
         icon: <SettingOutlined />,
-        label: "Payroll Settings",
+        label: "Master Setting",
         path: "/payrollsettings",
       });
     }
+
+    // Web Settings
+    baseItems.push({
+      key: "/superadmin/website-settings",
+      icon: <LayoutOutlined />,
+      label: "Web Settings",
+      path: "/superadmin/website-settings",
+    });
 
     return baseItems;
   };

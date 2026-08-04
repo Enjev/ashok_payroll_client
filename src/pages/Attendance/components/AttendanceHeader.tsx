@@ -375,7 +375,7 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = () => {
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                             <div style={{ marginBottom: 16, textAlign: "center" }}>
                                 <div style={{ fontSize: 32, fontWeight: 700, fontFamily: "monospace", color: "#262626", lineHeight: 1 }}>
-                                    {currentTime.format("HH:mm:ss")}
+                                    {currentTime.format("hh:mm:ss A")}
                                 </div>
                                 <div style={{ fontSize: 12, color: "#8c8c8c", letterSpacing: 1 }}>CURRENT TIME</div>
                             </div>

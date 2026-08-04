@@ -1,0 +1,86 @@
+.role-permission-container {
+  padding: 24px;
+}
+
+.role-permission-container.mobile {
+  padding: 16px;
+}
+
+.role-permission-header-row {
+  margin-bottom: 24px;
+}
+
+.role-permission-header-wrapper {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.role-permission-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.role-permission-title {
+  margin: 0;
+}
+
+.role-permission-breadcrumb {
+  margin-top: 4px;
+}
+
+.role-permission-header-right {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.role-permission-excel-button {
+  background-color: #52c41a;
+  color: white;
+}
+
+.role-permission-search-container {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.role-permission-search-input {
+  width: 94%;
+}
+
+.role-permission-loading-container {
+  text-align: center;
+  padding: 50px;
+}
+
+.role-permission-card-container {
+  margin-top: 34px;
+}
+
+.role-permission-card-space {
+  width: 100%;
+}
+
+.role-permission-card-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.role-permission-card-label {
+  font-weight: 500;
+}
+
+.role-permission-pagination-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+  width: 100%;
+}
+

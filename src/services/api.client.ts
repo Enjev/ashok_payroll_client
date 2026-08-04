@@ -115,12 +115,23 @@ api.interceptors.request.use(
   (error: any) => Promise.reject(error)
 );
 
-// Response interceptor to handle 401 Unauthorized
+// Response interceptor to handle 401 Unauthorized and inject Correlation ID
 api.interceptors.response.use(
   (response: any) => {
     return response;
   },
   (error: any) => {
+    // Extract and surface Correlation ID for debugging
+    const correlationId = error.response?.headers?.['x-correlation-id'] || error.response?.headers?.['X-Correlation-ID'];
+    if (correlationId) {
+      console.error(`[API Error] Request failed. Correlation ID: ${correlationId}`);
+      if (error.response?.data?.message) {
+        error.response.data.message = `${error.response.data.message} (Ref: ${correlationId})`;
+      } else if (error.response?.data) {
+        error.response.data.message = `Request failed (Ref: ${correlationId})`;
+      }
+    }
+
     if (error.response && error.response.status === 401) {
       // Skip global 401 handler for login requests to prevent page reload
       if (error.config?.url?.includes("/auth/login")) {
