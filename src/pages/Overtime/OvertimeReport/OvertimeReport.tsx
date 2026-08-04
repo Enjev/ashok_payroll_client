@@ -6,6 +6,7 @@ import dayjs, { Dayjs } from "dayjs";
 import { Pie, Column, Bar } from "@ant-design/plots";
 import "./OvertimeReport.css";
 import { overtimeService, superAdmin } from "../../../services/api.services";
+import { useGridFiller } from "../../../hooks/useGridFiller";
 import toastService from "../../../utils/toastService";
 import { useAuth } from "../../../route/AppContext";
 import * as ExcelJS from 'exceljs';
@@ -36,6 +37,7 @@ interface OvertimeFilters {
   search: string;
   status?: string;
   branchId?: number;
+  divisionId?: number;
   departmentId?: number;
   designationId?: number;
 }
@@ -44,22 +46,27 @@ const initialFilters: OvertimeFilters = {
   search: "",
   status: undefined,
   branchId: undefined,
+  divisionId: undefined,
   departmentId: undefined,
   designationId: undefined
 };
 
 const OvertimeReport: React.FC = () => {
+  const filterBarRef = useRef<HTMLDivElement>(null);
+  useGridFiller(filterBarRef, '.field, .actions');
+
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const [viewMode, setViewMode] = useState<ViewMode>('monthly');
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().startOf('month'), dayjs()]);
-  
+
   const [selectedFilters, setSelectedFilters] = useState<OvertimeFilters>(initialFilters);
   const [appliedFilters, setAppliedFilters] = useState<OvertimeFilters>(initialFilters);
-  
+
   const [branches, setBranches] = useState<{ label: string, value: number }[]>([]);
+  const [divisions, setDivisions] = useState<{ label: string, value: number }[]>([]);
   const [departments, setDepartments] = useState<{ label: string, value: number, parentId?: number, divisionName?: string }[]>([]);
   const [designations, setDesignations] = useState<{ label: string, value: number }[]>([]);
   const reportTableRef = useRef<HTMLDivElement>(null);
@@ -94,12 +101,21 @@ const OvertimeReport: React.FC = () => {
         setBranches(branchData.map((b: any) => ({ label: b.branchName, value: b.branchId })));
       }
 
+      const divResp = await superAdmin.getCommonLookups('DIV');
+      const divData = divResp?.data || (Array.isArray(divResp) ? divResp : []);
+      if (divData) {
+        setDivisions(divData.map((d: any) => ({
+          label: d.lookupValue || d.name || d.label,
+          value: d.lookupId || d.id || d.value,
+        })));
+      }
+
       const deptResp = await superAdmin.getCommonLookups('DEPT');
       const deptData = deptResp?.data || (Array.isArray(deptResp) ? deptResp : []);
       if (deptData) {
-        setDepartments(deptData.map((d: any) => ({ 
-          label: d.lookupValue || d.name || d.label, 
-          value: d.lookupId || d.id || d.value, 
+        setDepartments(deptData.map((d: any) => ({
+          label: d.lookupValue || d.name || d.label,
+          value: d.lookupId || d.id || d.value,
           parentId: d.parentId || d.parentLookupId || d.divId || d.divisionId || d.parentLookup?.lookupId,
           divisionName: d.divisionName || d.divName || d.parentLookup?.lookupValue
         })));
@@ -132,14 +148,14 @@ const OvertimeReport: React.FC = () => {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const resp = await overtimeService.getOvertimeReport({ 
-        branchId: appliedFilters.branchId, 
+      const resp = await overtimeService.getOvertimeReport({
+        branchId: appliedFilters.branchId,
         search: appliedFilters.search,
         status: appliedFilters.status,
         departmentId: appliedFilters.departmentId,
         designationId: appliedFilters.designationId
       } as any);
-      
+
       let data: any[] = [];
       if (resp?.data?.content && Array.isArray(resp.data.content)) {
         data = resp.data.content;
@@ -188,25 +204,27 @@ const OvertimeReport: React.FC = () => {
     }
 
     if (isFetchingRef.current) {
-        return;
+      return;
     }
 
     const loadAllData = async () => {
-        isFetchingRef.current = true;
-        try {
-            await Promise.all([
-                fetchMetaData(),
-                fetchData()
-            ]);
-        } finally {
-            isFetchingRef.current = false;
-        }
+      isFetchingRef.current = true;
+      try {
+        await Promise.all([
+          fetchMetaData(),
+          fetchData()
+        ]);
+      } finally {
+        isFetchingRef.current = false;
+      }
     };
 
     loadAllData();
   }, [fetchMetaData, fetchData, selectedDate, dateRange, viewMode, isLoadingPermissions, canViewReport]);
 
-  const filteredDepartments = departments;
+  const filteredDepartments = selectedFilters.divisionId
+    ? departments.filter(d => d.parentId === selectedFilters.divisionId)
+    : departments;
 
   const handleApplyFilters = () => {
     setAppliedFilters(selectedFilters);
@@ -226,12 +244,12 @@ const OvertimeReport: React.FC = () => {
     if (appliedFilters.search) {
       try {
         const regex = new RegExp(appliedFilters.search, 'i');
-        filtered = filtered.filter(f => 
+        filtered = filtered.filter(f =>
           regex.test(f.empName)
         );
       } catch (e) {
         const lowerSearch = appliedFilters.search.toLowerCase();
-        filtered = filtered.filter(f => 
+        filtered = filtered.filter(f =>
           f.empName.toLowerCase().includes(lowerSearch)
         );
       }
@@ -239,15 +257,20 @@ const OvertimeReport: React.FC = () => {
 
     if (appliedFilters.status) {
       const statusToMatch = appliedFilters.status.toUpperCase();
-      filtered = filtered.filter(f => 
+      filtered = filtered.filter(f =>
         (f.status && f.status.toUpperCase() === statusToMatch)
       );
+    }
+
+    if (appliedFilters.divisionId) {
+      const deptIds = departments.filter(d => d.parentId === appliedFilters.divisionId).map(d => d.value);
+      filtered = filtered.filter(f => deptIds.includes(f.departmentId));
     }
 
     if (appliedFilters.departmentId) {
       const targetDeptId = appliedFilters.departmentId;
       const targetDept = departments.find(d => d.value == targetDeptId);
-      
+
       filtered = filtered.filter(f => {
         const idMatch = f.departmentId == targetDeptId;
         const nameMatch = targetDept ? (f.department === targetDept.label) : false;
@@ -327,24 +350,24 @@ const OvertimeReport: React.FC = () => {
     try {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
-      
+
       doc.setFontSize(22);
       doc.setTextColor(40, 40, 40);
       doc.text("Overtime Management Comprehensive Report", 14, 22);
-      
+
       doc.setFontSize(10);
       doc.setTextColor(100);
       doc.text(`Generated on: ${dayjs().format('MMMM D, YYYY HH:mm')}`, 14, 28);
       const isFiltered = (appliedFilters.search || appliedFilters.status || appliedFilters.branchId || appliedFilters.departmentId);
       doc.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
-      
+
       doc.setDrawColor(200, 200, 200);
       doc.line(14, 37, pageWidth - 14, 37);
 
       doc.setFontSize(12);
       doc.setTextColor(40);
       doc.text("Executive Summary", 14, 45);
-      
+
       const boxWidth = (pageWidth - 28 - 16) / 5;
       const boxY = 50;
       const boxHeight = 25;
@@ -359,14 +382,14 @@ const OvertimeReport: React.FC = () => {
 
       summaries.forEach((s, i) => {
         const x = 14 + i * (boxWidth + 4);
-        
+
         doc.setFillColor(250, 250, 250);
         doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, 'F');
-        
+
         doc.setFontSize(8);
         doc.setTextColor(120);
         doc.text(s.label, x + 5, boxY + 10);
-        
+
         doc.setFontSize(14);
         doc.setTextColor(s.color[0], s.color[1], s.color[2]);
         doc.text(String(s.value), x + 5, boxY + 20);
@@ -376,9 +399,9 @@ const OvertimeReport: React.FC = () => {
       doc.setFontSize(12);
       doc.setTextColor(40);
       doc.text("Visual Analytics", 14, currentY);
-      
+
       currentY += 5;
-      
+
       if (otTypeChartRef.current) {
         try {
           const imgData = otTypeChartRef.current.toDataURL();
@@ -492,13 +515,13 @@ const OvertimeReport: React.FC = () => {
         <Card variant="borderless" className="unauthorized-card">
           <Row justify="center">
             <Col>
-               <CloseCircleFilled style={{ fontSize: 60, color: '#ff4d4f', marginBottom: 20 }} />
-               <Typography.Title level={3}>Access Denied</Typography.Title>
-               <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
-                 You do not have the necessary permissions (OVERTIME:VIEW_ALL) to view this report. 
-                 Please contact your administrator if you believe this is an error.
-               </Typography.Text>
-               <Button type="primary" onClick={() => navigate("/")}>Go to Dashboard</Button>
+              <CloseCircleFilled style={{ fontSize: 60, color: '#ff4d4f', marginBottom: 20 }} />
+              <Typography.Title level={3}>Access Denied</Typography.Title>
+              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
+                You do not have the necessary permissions (OVERTIME:VIEW_ALL) to view this report.
+                Please contact your administrator if you believe this is an error.
+              </Typography.Text>
+              <Button type="primary" onClick={() => navigate("/")}>Go to Dashboard</Button>
             </Col>
           </Row>
         </Card>
@@ -513,20 +536,20 @@ const OvertimeReport: React.FC = () => {
           <Col span={24}>
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
-              <div 
-                onClick={() => navigate(-1)}
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: '8px', 
-                  cursor: 'pointer', 
-                  color: '#000000', 
-                  fontSize: '14px',
-                  fontWeight: 500
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </div>
+                <div
+                  onClick={() => navigate(-1)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    cursor: 'pointer',
+                    color: '#000000',
+                    fontSize: '14px',
+                    fontWeight: 500
+                  }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </div>
                 <div>
                   <Title level={4} style={{ margin: 0 }}>
                     Overtime Management Report
@@ -534,7 +557,7 @@ const OvertimeReport: React.FC = () => {
                   <Breadcrumb
                     style={{ marginTop: "4px" }}
                     items={[
-                      { title: <HomeOutlined />, onClick: () => { } },
+                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
                       { title: "Overtime" },
                       { title: "Report" },
                     ]}
@@ -548,134 +571,145 @@ const OvertimeReport: React.FC = () => {
           </Col>
         </Row>
 
-        <Flex wrap="wrap" gap="middle" align="flex-end" style={{ marginBottom: 24, padding: "16px 0", borderBottom: "1px solid #f0f0f0" }}>
-          <Flex wrap="wrap" gap="small" align="flex-end" style={{ flex: 1, minWidth: 0 }}>
-            
-            <div style={{ minWidth: 140, flexBasis: '140px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
-              <Select
-                value={viewMode}
-                onChange={(value) => setViewMode(value)}
-                style={{ width: "100%" }}
-                options={[
-                  { value: 'daily', label: 'Daily' },
-                  { value: 'weekly', label: 'Weekly' },
-                  { value: 'monthly', label: 'Monthly' },
-                  { value: 'quarterly', label: '3 Months' },
-                  { value: 'custom', label: 'Custom' },
-                ]}
-              />
-            </div>
+        <div className="filter-bar" ref={filterBarRef}>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
+            <Select
+              value={viewMode}
+              onChange={(value) => setViewMode(value)}
+              style={{ width: "100%", height: 32 }}
+              options={[
+                { value: 'daily', label: 'Daily' },
+                { value: 'weekly', label: 'Weekly' },
+                { value: 'monthly', label: 'Monthly' },
+                { value: 'quarterly', label: '3 Months' },
+                { value: 'custom', label: 'Custom' },
+              ]}
+            />
+          </div>
 
-            <div style={{ minWidth: 160, flexBasis: '160px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Select Period</div>
-              <div style={{ width: "100%" }}>
-                {getDatePicker()}
-              </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Select Period</div>
+            <div style={{ width: "100%" }}>
+              {getDatePicker()}
             </div>
+          </div>
 
-            <div style={{ minWidth: 160, flexBasis: '160px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
-              <Select
-                placeholder="All Branches"
-                style={{ width: "100%" }}
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                value={selectedFilters.branchId}
-                onChange={(val) => setSelectedFilters(prev => ({ ...prev, branchId: val }))}
-                options={branches}
-                dropdownStyle={{ maxHeight: '300px', overflowY: 'auto' }}
-              />
-            </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              style={{ width: "100%", height: 32 }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedFilters.branchId}
+              onChange={(val) => setSelectedFilters(prev => ({ ...prev, branchId: val }))}
+              options={branches}
+              dropdownStyle={{ maxHeight: '300px', overflowY: 'auto' }}
+            />
+          </div>
 
-            <div style={{ minWidth: 180, flex: '1 1 auto' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Employee Search</div>
-              <Input
-                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                placeholder="Search by Name..."
-                value={selectedFilters.search}
-                onChange={e => setSelectedFilters(prev => ({ ...prev, search: e.target.value }))}
-                onPressEnter={handleApplyFilters}
-                allowClear
-                style={{ width: "100%", height: "32px" }}
-              />
-            </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              style={{ width: "100%", height: 32 }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedFilters.divisionId}
+              onChange={(val) => setSelectedFilters(prev => ({ ...prev, divisionId: val, departmentId: undefined }))}
+              options={divisions}
+            />
+          </div>
 
-            <div style={{ minWidth: 160, flexBasis: '160px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
-              <Select
-                placeholder="All Departments"
-                style={{ width: "100%" }}
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                value={selectedFilters.departmentId}
-                onChange={(val) => setSelectedFilters(prev => ({ ...prev, departmentId: val }))}
-                options={filteredDepartments}
-              />
-            </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              style={{ width: "100%", height: 32 }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedFilters.departmentId}
+              onChange={(val) => setSelectedFilters(prev => ({ ...prev, departmentId: val }))}
+              options={filteredDepartments}
+            />
+          </div>
 
-            <div style={{ minWidth: 160, flexBasis: '160px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
-              <Select
-                placeholder="All Designations"
-                style={{ width: "100%" }}
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                value={selectedFilters.designationId}
-                onChange={(val) => setSelectedFilters(prev => ({ ...prev, designationId: val }))}
-                options={designations}
-              />
-            </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              style={{ width: "100%", height: 32 }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedFilters.designationId}
+              onChange={(val) => setSelectedFilters(prev => ({ ...prev, designationId: val }))}
+              options={designations}
+            />
+          </div>
 
-            <div style={{ minWidth: 140, flexBasis: '140px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
-              <Select
-                placeholder="All Status"
-                style={{ width: "100%" }}
-                allowClear
-                value={selectedFilters.status}
-                onChange={(val) => setSelectedFilters(prev => ({ ...prev, status: val }))}
-                options={[
-                  { value: 'PENDING', label: 'Pending' },
-                  { value: 'APPROVED', label: 'Approved' },
-                  { value: 'REJECTED', label: 'Rejected' },
-                  { value: 'WITHDRAWN', label: 'Withdrawn' },
-                ]}
-              />
-            </div>
-          </Flex>
+          <div className="field search">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Employee Search</div>
+            <Input
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+              placeholder="Search by Name..."
+              value={selectedFilters.search}
+              onChange={e => setSelectedFilters(prev => ({ ...prev, search: e.target.value }))}
+              onPressEnter={handleApplyFilters}
+              allowClear
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
 
-          <Flex gap={2} align="center" wrap="wrap" style={{ paddingBottom: 2 }}>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
+            <Select
+              placeholder="All Status"
+              style={{ width: "100%", height: 32 }}
+              allowClear
+              value={selectedFilters.status}
+              onChange={(val) => setSelectedFilters(prev => ({ ...prev, status: val }))}
+              options={[
+                { value: 'PENDING', label: 'Pending' },
+                { value: 'APPROVED', label: 'Approved' },
+                { value: 'REJECTED', label: 'Rejected' },
+                { value: 'WITHDRAWN', label: 'Withdrawn' },
+              ]}
+            />
+          </div>
+
+          <div className="actions">
             <Tooltip title="Apply Filters">
-              <Button 
-                type="primary" 
+              <Button
+                type="primary"
                 className="apply-btn"
                 icon={<SearchOutlined />}
                 onClick={handleApplyFilters}
                 style={{ minWidth: 'auto', whiteSpace: 'nowrap' }}
               >
-                {!isMobile && <span className="btn-label">Apply</span>}
+                {!isMobile && <span className="btn-text">Apply</span>}
               </Button>
             </Tooltip>
             <Tooltip title="Reset all filters">
-              <Button 
+              <Button
                 className="reset-btn"
-                icon={<ReloadOutlined />} 
+                icon={<ReloadOutlined />}
                 onClick={handleResetFilters}
                 style={{ minWidth: 'auto', whiteSpace: 'nowrap' }}
               >
-                {!isMobile && <span className="btn-label">Reset</span>}
+                {!isMobile && <span className="btn-text">Reset</span>}
               </Button>
             </Tooltip>
             <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
             <Tooltip title="Export to PDF">
               <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
             </Tooltip>
-          </Flex>
-        </Flex>
+          </div>
+        </div>
 
         <Divider style={{ margin: "24px 0" }} />
 
@@ -840,16 +874,16 @@ const OvertimeReport: React.FC = () => {
 
         <Row gutter={[24, 24]} style={{ marginBottom: 24 }} ref={reportTableRef}>
           <Col xs={24}>
-            <Card 
-              title="Comprehensive Overtime Transaction Records" 
-              className="content-card" 
-              variant="borderless" 
+            <Card
+              title="Comprehensive Overtime Transaction Records"
+              className="content-card"
+              variant="borderless"
               styles={{ body: { padding: 0 } }}
               extra={
-                <Button 
-                  type="default" 
-                  size="small" 
-                  icon={<FileExcelOutlined style={{ color: '#107c41' }} />} 
+                <Button
+                  type="default"
+                  size="small"
+                  icon={<FileExcelOutlined style={{ color: '#107c41' }} />}
                   onClick={handleExportExcel}
                   className="table-export-btn"
                 >
@@ -880,7 +914,7 @@ const OvertimeReport: React.FC = () => {
                     render: (text, record) => (
                       <Space>
                         <UserOutlined style={{ color: '#1890ff' }} />
-                        <Typography.Link 
+                        <Typography.Link
                           onClick={() => {
                             setSelectedRecord(record);
                             setDetailsVisible(true);
@@ -927,71 +961,71 @@ const OvertimeReport: React.FC = () => {
         {selectedRecord && (
           <div style={{ padding: '4px 0' }}>
             <Card size="small" style={{ marginBottom: 16, border: '1px solid #f0f0f0' }}>
-               <Row gutter={[16, 12]}>
-                  <Col span={24}>
-                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>Employee Name</Typography.Text>
-                     <div style={{ fontWeight: 600, fontSize: 16 }}>{selectedRecord.empName} <span style={{ color: '#8c8c8c', fontWeight: 400, fontSize: 12 }}>({selectedRecord.empId})</span></div>
-                  </Col>
-                  <Col span={12}>
-                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>Department</Typography.Text>
-                     <div style={{ fontWeight: 500 }}>{selectedRecord.department}</div>
-                  </Col>
-                  <Col span={12}>
-                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>Branch</Typography.Text>
-                     <div style={{ fontWeight: 500, color: '#1890ff' }}>{selectedRecord.branchName}</div>
-                  </Col>
-               </Row>
+              <Row gutter={[16, 12]}>
+                <Col span={24}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Employee Name</Typography.Text>
+                  <div style={{ fontWeight: 600, fontSize: 16 }}>{selectedRecord.empName} <span style={{ color: '#8c8c8c', fontWeight: 400, fontSize: 12 }}>({selectedRecord.empId})</span></div>
+                </Col>
+                <Col span={12}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Department</Typography.Text>
+                  <div style={{ fontWeight: 500 }}>{selectedRecord.department}</div>
+                </Col>
+                <Col span={12}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Branch</Typography.Text>
+                  <div style={{ fontWeight: 500, color: '#1890ff' }}>{selectedRecord.branchName}</div>
+                </Col>
+              </Row>
             </Card>
 
             <Typography.Text strong style={{ display: 'block', marginBottom: 12 }}>Overtime Details</Typography.Text>
             <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-               <Col span={12}>
-                  <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
-                     <Typography.Text type="secondary" style={{ fontSize: 11 }}>Overtime Date</Typography.Text>
-                     <div style={{ fontWeight: 500 }}>{selectedRecord.overtimeDate}</div>
-                  </div>
-               </Col>
-               <Col span={12}>
-                  <div style={{ background: '#f0f7ff', padding: 12, borderRadius: 8 }}>
-                     <Typography.Text type="secondary" style={{ fontSize: 11 }}>Hours</Typography.Text>
-                     <div style={{ fontWeight: 500, color: '#0050b3' }}>{selectedRecord.otHours} hrs</div>
-                  </div>
-               </Col>
+              <Col span={12}>
+                <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>Overtime Date</Typography.Text>
+                  <div style={{ fontWeight: 500 }}>{selectedRecord.overtimeDate}</div>
+                </div>
+              </Col>
+              <Col span={12}>
+                <div style={{ background: '#f0f7ff', padding: 12, borderRadius: 8 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>Hours</Typography.Text>
+                  <div style={{ fontWeight: 500, color: '#0050b3' }}>{selectedRecord.otHours} hrs</div>
+                </div>
+              </Col>
             </Row>
 
             <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-               <Col span={12}>
-                  <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
-                     <Typography.Text type="secondary" style={{ fontSize: 11 }}>Start Time</Typography.Text>
-                     <div style={{ fontWeight: 500 }}>{selectedRecord.otStartTime}</div>
-                  </div>
-               </Col>
-               <Col span={12}>
-                  <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
-                     <Typography.Text type="secondary" style={{ fontSize: 11 }}>End Time</Typography.Text>
-                     <div style={{ fontWeight: 500 }}>{selectedRecord.otEndTime}</div>
-                  </div>
-               </Col>
+              <Col span={12}>
+                <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>Start Time</Typography.Text>
+                  <div style={{ fontWeight: 500 }}>{selectedRecord.otStartTime}</div>
+                </div>
+              </Col>
+              <Col span={12}>
+                <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>End Time</Typography.Text>
+                  <div style={{ fontWeight: 500 }}>{selectedRecord.otEndTime}</div>
+                </div>
+              </Col>
             </Row>
 
             <Row gutter={[16, 12]}>
-               <Col span={12}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Request Status</Typography.Text>
-                  <div style={{ marginTop: 4 }}>
-                    {(() => {
-                        let colorClass = "";
-                        const status = selectedRecord.status;
-                        if (status === "APPROVED") colorClass = "status-approved";
-                        else if (status === "PENDING") colorClass = "status-pending";
-                        else if (status === "REJECTED") colorClass = "status-rejected";
-                        return <span className={`status-tag ${colorClass}`}>{status}</span>;
-                    })()}
-                  </div>
-               </Col>
-               <Col span={12}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Rate Multiplier</Typography.Text>
-                  <div style={{ fontWeight: 500, marginTop: 4 }}>{selectedRecord.otRateMultiplier}</div>
-               </Col>
+              <Col span={12}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>Request Status</Typography.Text>
+                <div style={{ marginTop: 4 }}>
+                  {(() => {
+                    let colorClass = "";
+                    const status = selectedRecord.status;
+                    if (status === "APPROVED") colorClass = "status-approved";
+                    else if (status === "PENDING") colorClass = "status-pending";
+                    else if (status === "REJECTED") colorClass = "status-rejected";
+                    return <span className={`status-tag ${colorClass}`}>{status}</span>;
+                  })()}
+                </div>
+              </Col>
+              <Col span={12}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>Rate Multiplier</Typography.Text>
+                <div style={{ fontWeight: 500, marginTop: 4 }}>{selectedRecord.otRateMultiplier}</div>
+              </Col>
             </Row>
 
             <Divider style={{ margin: '16px 0' }} />
