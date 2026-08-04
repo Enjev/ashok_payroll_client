@@ -930,7 +930,7 @@ export const AddEmployeeModal: React.FC = () => {
       }
       else if (stepIndex === 1) {
         // STEP 1: Job Information
-        const [categoryRes, divisionRes, deptRes, desgRes, branchRes, salaryCatRes, accommodationRes] = await Promise.allSettled([
+        const [categoryRes, divisionRes, deptRes, desgRes, branchRes, salaryCatRes, accommodationRes, weekOffRes] = await Promise.allSettled([
           superAdmin.getCommonLookups('CATEGORY'),
           superAdmin.searchDivisionsForForms(),
           superAdmin.getCommonLookups('DEPT'),
@@ -938,6 +938,7 @@ export const AddEmployeeModal: React.FC = () => {
           superAdmin.getActiveBranches(),
           (superAdmin as any).getAllCategories(),
           superAdmin.getCommonLookups('ACCOMMODATION'),
+          superAdmin.getCommonLookups('WEEK_OFF'),
         ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
         setCategoryOptions(processLookup(categoryRes));
@@ -958,6 +959,7 @@ export const AddEmployeeModal: React.FC = () => {
         setApiSalaryCategories(salaryCatsData);
 
         setAccommodationOptions(processLookup(accommodationRes));
+        setWeekOffPatternOptions(processLookup(weekOffRes).map((opt: any) => ({ value: opt.id, label: opt.name })));
       } else if (stepIndex === 2) {
         // STEP 2: Benefits Detail (No APIs needed)
       }

@@ -1167,7 +1167,7 @@ export default function ViewEmployee() {
           ["Branch", job.branchName || "-"],
           ["Department", job.department || "-"],
           ["Designation", job.designation || "-"],
-          ["Week Off", job.weekOffDays?.join(", ") || "-"],
+          ["Week Off", job.weekOffDayLabel || "-"],
           ["Accommodation", job.accommodationName || "-"],
           ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
         ];
@@ -1820,7 +1820,7 @@ export default function ViewEmployee() {
                       <Col span={12}>
                         <InfoRow label="Department" value={job.department} />
                         <InfoRow label="Designation" value={job.designation} />
-                        <InfoRow label="Week Off" value={job.weekOffDays?.join(", ") || "-"} />
+                        <InfoRow label="Week Off" value={job.weekOffDayLabel || "-"} />
                         <InfoRow label="Accommodation" value={job.accommodationName} />
                       </Col>
                     </Row>
@@ -2197,7 +2197,7 @@ export default function ViewEmployee() {
               designationId: job.designationId,
               branchId: job.branchId,
               reportsNos: managers,
-              weekOffDays: job.weekOffDays || [],
+
               salaryCategoryId: job.salaryCategoryId,
               accommodationId: job.accommodationId,
             });
