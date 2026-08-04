@@ -106,13 +106,19 @@ const LoginScreen: React.FC = () => {
         setTimeout(() => navigate(hasDashboardPerm ? "/" : "/attendance"), 3000);
       } else {
         modalRef.current?.classList.remove("login-modal--animating");
-        toastService.error("Invalid credentials or login failed.");
+        toastService.error("Invalid Credentials Try again");
       }
     } catch (error: any) {
       modalRef.current?.classList.remove("login-modal--animating");
-      console.error("Login error:", error);
-      const errorMessage = error?.response?.data?.message || error?.message || "Login failed. Please try again.";
-      toastService.error(errorMessage);
+      console.error("Login error object:", error);
+      
+      // If the error came from the backend API (Axios error), show the requested invalid credentials message
+      if (error?.response || error?.isAxiosError) {
+          toastService.error("Invalid Credentials Try again");
+      } else {
+          // If a frontend runtime error occurred (e.g., TypeError in the success block), show the real error
+          toastService.error(error?.message || "An unexpected error occurred in the browser.");
+      }
     }
   };
   return (

@@ -16,7 +16,7 @@ const authService = {
       const response = await api.post("/auth/login", { username: email, password });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Login failed";
+      throw error;
     }
   },
 
