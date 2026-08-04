@@ -72,7 +72,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
     }
 
-    if (hasAnyPermission(['EMPLOYEE:APPROVE'])) {
+    if (hasAnyPermission(['EMPLOYEE:APPROVE_EXIT'])) {
       employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
     }
 

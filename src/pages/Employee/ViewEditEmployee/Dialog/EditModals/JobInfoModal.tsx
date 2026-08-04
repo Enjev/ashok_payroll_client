@@ -71,10 +71,7 @@ export function JobInfoModal({
   const [addDeptLoading, setAddDeptLoading] = useState(false);
   const [addDesgLoading, setAddDesgLoading] = useState(false);
 
-  // Debug weekOffOptions
-  useEffect(() => {
-    console.log("JobInfoModal received weekOffOptions:", weekOffOptions);
-  }, [weekOffOptions]);
+
 
   // Week-off options are now passed via props
 
@@ -279,6 +276,7 @@ export function JobInfoModal({
               </Form.Item>
               <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 8 }}>
                 <Select
+                  allowClear
                   placeholder="Select category"
                   disabled
                   options={salaryCatOptions.map((o) => ({ value: o.id, label: o.name }))}
@@ -290,6 +288,7 @@ export function JobInfoModal({
                 style={{ marginBottom: 0 }}
               >
                 <Select
+                  allowClear
                   placeholder="Select week-off pattern"
                   options={weekOffOptions}
                 />
@@ -378,6 +377,7 @@ export function JobInfoModal({
               </Form.Item>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 8 }}>
                 <Select
+                  allowClear
                   showSearch
                   placeholder="Search branch"
                   filterOption={(i, o) =>
@@ -388,6 +388,7 @@ export function JobInfoModal({
               </Form.Item>
               <Form.Item name="accommodationId" label="Accommodation" style={{ marginBottom: 0 }}>
                 <Select
+                  allowClear
                   placeholder="Select option"
                   options={accommodationOptions.map((o) => ({ value: o.id, label: o.name }))}
                 />
