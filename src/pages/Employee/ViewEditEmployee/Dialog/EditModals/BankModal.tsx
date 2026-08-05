@@ -44,6 +44,7 @@ interface BankModalProps {
   refetchEmployee: () => Promise<void>;
   handleBankNameSelect: (bankName: string, fieldIndex: number) => void;
   handleBranchSelect: (bankRegistryId: number, fieldIndex: number) => void;
+  onPassbookPhotosChange?: (photos: { [key: number]: { file?: File; preview?: string } }) => void;
 }
 
 export function BankModal({
@@ -70,6 +71,7 @@ export function BankModal({
   refetchEmployee,
   handleBankNameSelect,
   handleBranchSelect,
+  onPassbookPhotosChange,
 }: BankModalProps) {
   // Inline Add Bank/Branch states
   const [bankSearch, setBankSearch] = useState("");
@@ -96,9 +98,11 @@ export function BankModal({
           }
         });
         setPassbookPhotos(initialPhotos);
+        if (onPassbookPhotosChange) onPassbookPhotosChange(initialPhotos);
       }, 50);
     } else {
       setPassbookPhotos({});
+      if (onPassbookPhotosChange) onPassbookPhotosChange({});
     }
   }, [open, form]);
 
@@ -110,18 +114,20 @@ export function BankModal({
       return false;
     }
 
-    setPassbookPhotos(prev => ({
-      ...prev,
-      [fieldIndex]: { file, preview: '' }
-    }));
+    setPassbookPhotos(prev => {
+      const next = { ...prev, [fieldIndex]: { file, preview: '' } };
+      if (onPassbookPhotosChange) onPassbookPhotosChange(next);
+      return next;
+    });
 
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onload = () => {
-        setPassbookPhotos(prev => ({
-          ...prev,
-          [fieldIndex]: { file, preview: reader.result as string }
-        }));
+        setPassbookPhotos(prev => {
+          const next = { ...prev, [fieldIndex]: { file, preview: reader.result as string } };
+          if (onPassbookPhotosChange) onPassbookPhotosChange(next);
+          return next;
+        });
       };
       reader.readAsDataURL(file);
     }
@@ -479,6 +485,7 @@ export function BankModal({
                                   setPassbookPhotos(prev => {
                                     const next = { ...prev };
                                     delete next[name];
+                                    if (onPassbookPhotosChange) onPassbookPhotosChange(next);
                                     return next;
                                   });
                                 }}

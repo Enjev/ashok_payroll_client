@@ -2847,7 +2847,9 @@ const fileUploadService = {
   ) => {
     try {
       const formData = new FormData();
-      formData.append("file", photoFile);
+      // Ant Design Upload often wraps the file, actual file is in originFileObj
+      const actualFile = (photoFile as any).originFileObj || photoFile;
+      formData.append("file", actualFile);
       formData.append("type", type);
 
       // Add metadata if provided
@@ -2884,7 +2886,9 @@ const fileUploadService = {
   ) => {
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      // Ant Design Upload often wraps the file, actual file is in originFileObj
+      const actualFile = (file as any).originFileObj || file;
+      formData.append("file", actualFile);
       formData.append("fileType", fileType);
 
       // Add metadata if provided

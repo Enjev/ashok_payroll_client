@@ -205,6 +205,17 @@ export default function ViewEmployee() {
   const [familyPhoto, setFamilyPhoto] = useState<any>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
 
+  // Lifted photo states — filled by modal callbacks so save logic can read them
+  const [bankPassbookPhotos, setBankPassbookPhotos] = useState<{
+    [key: number]: { file?: File; preview?: string };
+  }>({});
+  const [kycIdProofPhotos, setKycIdProofPhotos] = useState<{
+    [key: number]: {
+      front: { file: File; preview: string } | null;
+      back: { file: File; preview: string } | null;
+    };
+  }>({});
+
   // Debounce timer reference - must use useRef so it persists across renders
   const managerSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -623,8 +634,8 @@ export default function ViewEmployee() {
               bankName: b.bankName,
               branchName: b.branchName,
               ifscCode: b.ifscCode,
-              nameInBank: b.nameOnKYC,
-              acNo: b.accountNo,
+              nameInBank: b.nameInBank,   // ✅ was: b.nameOnKYC (wrong field)
+              acNo: b.accountNo || b.acNo,
               status: b.status,
               accountType: b.accountType || "SALARY",
               isPrimary: b.isPrimary,
@@ -642,7 +653,9 @@ export default function ViewEmployee() {
             nameOnKYC: k.nameOnKYC,
             kycNo: k.kycNo,
             expiryDate: k.expiryDate ? dayjs(k.expiryDate) : null,
-            documentPhotoUrl: k.attachment || k.documentPhoto,
+            // ✅ Use the correct backend field names; KycModal.useEffect seeds photos from these
+            documentPhotoUrl: k.documentPhoto || k.attachment || null,
+            documentPhotoBackUrl: k.documentPhotoBack || k.attachmentBack || null,
           }))
         });
       } else if (section === "education") {
@@ -650,7 +663,7 @@ export default function ViewEmployee() {
           education: education.map((e: any) => ({
             educationId: e.educationDetailId,
             qualification: e.qualificationId || e.qualification,
-            department: e.clgDepartmentId || e.department,
+            department: e.departmentId ?? e.clgDepartment ?? null,  // ✅ fixed: use departmentId (actual DTO field)
             institution: e.instituteNodeId || e.institution,
             universityBoard: e.universityBoardId || e.universityBoard,
             score: e.score || e.rank,
@@ -705,6 +718,9 @@ export default function ViewEmployee() {
     educationForm.resetFields();
     experienceForm.resetFields();
     familyForm.resetFields();
+    // Reset lifted photo states when any edit modal is closed
+    setBankPassbookPhotos({});
+    setKycIdProofPhotos({});
   };
 
   // Fetch child institutions for a given university
@@ -943,12 +959,14 @@ export default function ViewEmployee() {
           return;
         }
 
-        const bankDetails = await Promise.all(bankAccounts.map(async (b: any) => {
-          let attachmentUrl = b.passbookImage || null;
+        const bankDetails = await Promise.all(bankAccounts.map(async (b: any, index: number) => {
+          // ✅ Use the lifted passbook photos state (file uploaded by BankModal → bubbled up via onPassbookPhotosChange)
+          const liftedPhoto = bankPassbookPhotos[index];
+          let attachmentUrl = b.passbookImage || null;  // existing URL in form (prefilled on open)
 
-          if (b.passbookPhoto?.file) {
+          if (liftedPhoto?.file) {
             try {
-              const uploadResp = await fileUploadService.uploadPhoto(b.passbookPhoto.file, 'employee', { docType: 'passbook' });
+              const uploadResp = await fileUploadService.uploadPhoto(liftedPhoto.file, 'employee', { docType: 'passbook' });
               attachmentUrl = uploadResp?.data?.url || attachmentUrl;
             } catch (err) {
               console.error("Failed to upload passbook photo", err);
@@ -971,17 +989,32 @@ export default function ViewEmployee() {
         }));
         await superAdmin.updateEmployeeBank(empNo, bankDetails);
       } else if (section === "kyc") {
-        const kycDetails = await Promise.all((fv.idProof || []).map(async (k: any) => {
+        const kycDetails = await Promise.all((fv.idProof || []).map(async (k: any, index: number) => {
+          // ✅ Use lifted KYC photo state from KycModal (bubbled via onIdProofPhotosChange)
+          const liftedPhotos = kycIdProofPhotos[index];
           const existingRecord = kyc.find((old: any) => old.kycDetailId === k.kycId);
-          let attachmentUrl = existingRecord?.attachment || null;
-          
-          // Upload new photo if it was selected in the modal
-          if (k.documentPhoto?.file) {
+
+          // Start with existing URLs (from prefill)
+          let attachmentUrl = k.documentPhotoUrl || existingRecord?.documentPhoto || existingRecord?.attachment || null;
+          let attachmentBackUrl = k.documentPhotoBackUrl || existingRecord?.documentPhotoBack || existingRecord?.attachmentBack || null;
+
+          // Upload new front photo if a new file was selected
+          if (liftedPhotos?.front?.file) {
             try {
-              const frontResp = await fileUploadService.uploadPhoto(k.documentPhoto.file, 'idProof', { kycType: k.kycType, side: 'front' });
+              const frontResp = await fileUploadService.uploadPhoto(liftedPhotos.front.file, 'idProof', { kycType: k.kycType, side: 'front' });
               attachmentUrl = frontResp?.data?.url || attachmentUrl;
             } catch (err) {
-              console.error("Failed to upload KYC document photo", err);
+              console.error("Failed to upload KYC front photo", err);
+            }
+          }
+
+          // Upload new back photo if a new file was selected
+          if (liftedPhotos?.back?.file) {
+            try {
+              const backResp = await fileUploadService.uploadPhoto(liftedPhotos.back.file, 'idProof', { kycType: k.kycType, side: 'back' });
+              attachmentBackUrl = backResp?.data?.url || attachmentBackUrl;
+            } catch (err) {
+              console.error("Failed to upload KYC back photo", err);
             }
           }
 
@@ -991,7 +1024,8 @@ export default function ViewEmployee() {
             nameInKyc: k.nameOnKYC,
             kycNo: k.kycNo,
             expiryDate: k.expiryDate,
-            attachment: attachmentUrl
+            attachment: attachmentUrl,
+            attachmentBack: attachmentBackUrl,
           };
         }));
         await superAdmin.updateEmployeeKyc(empNo, kycDetails);
@@ -999,10 +1033,9 @@ export default function ViewEmployee() {
         const educationDetails = (fv.education || []).map((e: any) => ({
           educationDetailId: e.educationId,
           qualificationId: e.qualification,
-          clgDepartment: e.department,
+          clgDepartment: e.department,   // ✅ EducationDetailDTO.clgDepartment is Integer — form field 'department' holds the ID
           instituteNodeId: e.institution,
           universityBoardId: e.universityBoard,
-          // Backend may store this under `rank`; keep both keys to ensure persistence
           score: e.score ?? null,
           rank: e.score ?? null,
           yearPass: e.yearOfPass ? dayjs(e.yearOfPass).year() : null,
@@ -2218,6 +2251,7 @@ export default function ViewEmployee() {
         refetchEmployee={refetchEmployee}
         handleBankNameSelect={handleBankNameSelect}
         handleBranchSelect={handleBranchSelect}
+        onPassbookPhotosChange={setBankPassbookPhotos}
       />
 
       {/* KYC Modal */}
@@ -2232,6 +2266,7 @@ export default function ViewEmployee() {
         deleteConfirmIndex={deleteConfirmIndex}
         setDeleteConfirmIndex={setDeleteConfirmIndex}
         onKycTypeAdded={handleKycTypeAdded}
+        onIdProofPhotosChange={setKycIdProofPhotos}
       />
 
       {/* Education Modal */}

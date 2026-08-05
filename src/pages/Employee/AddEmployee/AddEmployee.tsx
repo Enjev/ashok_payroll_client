@@ -3242,7 +3242,8 @@ export const AddEmployeeModal: React.FC = () => {
             nameInKyc: kyc.nameOnKYC || null,
             kycNo: kyc.kycNo || null,
             expiryDate: kyc.expiryDate ? dayjs(kyc.expiryDate).format('YYYY-MM-DD') : null,
-            attachment: kyc.documentPhotoUrl || null
+            attachment: kyc.documentPhotoUrl || null,
+            attachmentBack: kyc.documentPhotoBackUrl || null
           }))
           .filter((kyc: any) => kyc.kycTypeId !== null && kyc.nameInKyc && kyc.kycNo),
 
