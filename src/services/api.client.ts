@@ -3,7 +3,7 @@ import toastService from "../utils/toastService";
 
 // Base URL - Uses environment variable for deployment flexibility
 // Local development: http://localhost:8080/api/v1/
-// Staging: https://stagingpayrollapi.techverseindia.com/api/v1/
+// Staging: https://stagingaskpr.enjev.com/api/v1
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8080/api/v1/";
 
 // ===== Employee Search Debouncing Utility =====
