@@ -50,7 +50,7 @@ import dayjs from "dayjs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./ViewEmployee.css";
-import { superAdmin } from "../../../services/api.services";
+import { superAdmin, fileUploadService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
@@ -202,6 +202,8 @@ export default function ViewEmployee() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [apiEmployees, setApiEmployees] = useState<any[]>([]);
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
+  const [familyPhoto, setFamilyPhoto] = useState<any>(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   // Debounce timer reference - must use useRef so it persists across renders
   const managerSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -666,6 +668,11 @@ export default function ViewEmployee() {
           }))
         });
       } else if (section === "family") {
+        setFamilyPhoto(
+          data?.employee?.familyPhoto 
+            ? { file: { name: 'family_photo' }, preview: data.employee.familyPhoto }
+            : null
+        );
         familyForm.setFieldsValue({
           familyData: family.map((f: any) => ({
             familyId: f.familyDetailId,
@@ -981,17 +988,42 @@ export default function ViewEmployee() {
         }));
         await superAdmin.updateEmployeeExperience(empNo, experienceDetails);
       } else if (section === "family") {
+        setPhotoUploading(true);
+        let familyPhotoUrl = null;
+        if (familyPhoto?.file && familyPhoto.file.name !== 'family_photo') {
+          // It's a newly selected file
+          const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto.file, 'employee');
+          familyPhotoUrl = uploadResponse.fileUrl;
+        } else if (familyPhoto?.preview) {
+          // Keep existing
+          familyPhotoUrl = familyPhoto.preview;
+        } else {
+          // Null means it was removed
+          familyPhotoUrl = null;
+        }
+        setPhotoUploading(false);
+
         const familyDetails = (fv.familyData || []).map((f: any) => ({
           familyDetailId: f.familyId,
           relationName: f.relationName,
           relationTypeId: f.relationType,
           dob: f.dateOfBirth,
           mobileNo: f.mobileNo,
+          uhIdNo: f.uhIdNo,
           occupation: f.occupation,
           heirshipStatus: !!f.heirshipStatus,
           heirshipPct: f.heirshipPercent,
         }));
+        
         await superAdmin.updateEmployeeFamily(empNo, familyDetails);
+        
+        // Patch basic info with the family photo
+        if (familyPhotoUrl !== data?.employee?.familyPhoto) {
+          await superAdmin.updateEmployeeBasic(empNo, {
+            employeeNo: empNo,
+            familyPhoto: familyPhotoUrl,
+          });
+        }
       }
 
       setRefreshingSection(section);
@@ -2188,6 +2220,9 @@ export default function ViewEmployee() {
         deleteConfirmIndex={deleteConfirmIndex}
         setDeleteConfirmIndex={setDeleteConfirmIndex}
         onRelationshipAdded={handleRelationshipAdded}
+        familyPhoto={familyPhoto}
+        setFamilyPhoto={setFamilyPhoto}
+        photoUploading={photoUploading}
       />
 
       {/* Reusable Reporting Manager Modal */}

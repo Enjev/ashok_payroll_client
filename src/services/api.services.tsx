@@ -2842,7 +2842,7 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof",
+    type: "employee" | "idProof" | "bank",
     metadata?: Record<string, string>
   ) => {
     try {
