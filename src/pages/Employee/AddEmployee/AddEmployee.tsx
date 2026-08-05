@@ -85,6 +85,7 @@ export interface EmployeeFormData {
 
 
   motherTongueId?: number;
+  religionId?: number;
 
   // Step 2: Fitness & Health
   bloodGroup: string;
@@ -141,6 +142,7 @@ export interface EmployeeFormData {
     pfNo?: string;
     uanNo?: string;
     esiNo?: string;
+    uhIdNo?: string;
   };
 
   // Step 7: Contact Information
@@ -260,6 +262,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [kycOptions, setKycOptions] = useState<Array<{ id: number; name: string }>>([]);
   const [maritalOptions, setMaritalOptions] = useState<any[]>([]);
   const [genderOptions, setGenderOptions] = useState<any[]>([]);
+  const [religionOptions, setReligionOptions] = useState<any[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<any[]>([]);
   const [handicapOptions, setHandicapOptions] = useState<any[]>([]);
   const [relationOptions, setRelationOptions] = useState<any[]>([]);
@@ -300,12 +303,17 @@ export const AddEmployeeModal: React.FC = () => {
   // Photo upload states
   const [employeePhoto, setEmployeePhoto] = useState<File | null>(null);
   const [employeePhotoPreview, setEmployeePhotoPreview] = useState<string>('');
+  const [familyPhoto, setFamilyPhoto] = useState<File | null>(null);
+  const [familyPhotoPreview, setFamilyPhotoPreview] = useState<string>('');
   const [isPhotoCaptureModalOpen, setIsPhotoCaptureModalOpen] = useState(false);
   const [idProofPhotos, setIdProofPhotos] = useState<{
     [key: number]: {
       front: { file: File; preview: string; } | null;
       back: { file: File; preview: string; } | null;
     }
+  }>({});
+  const [passbookPhotos, setPassbookPhotos] = useState<{
+    [key: number]: { file: File; preview: string; } | null;
   }>({});
   const [photoUploading, setPhotoUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -710,7 +718,10 @@ export const AddEmployeeModal: React.FC = () => {
   useEffect(() => {
     setEmployeePhoto(null);
     setEmployeePhotoPreview('');
+    setFamilyPhoto(null);
+    setFamilyPhotoPreview('');
     setIdProofPhotos({});
+    setPassbookPhotos({});
     form.resetFields();
   }, []);
 
@@ -743,6 +754,7 @@ export const AddEmployeeModal: React.FC = () => {
         eduDeptRes,
         nationRes,
         langRes,
+        religionRes,
 
         skillRes,
         branchesRes,
@@ -771,6 +783,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getCommonLookups('EDU_DEPT'),
         superAdmin.getCommonLookups('NATION'),
         superAdmin.getCommonLookups('LANG'),
+        superAdmin.getCommonLookups('RELIGION'),
         superAdmin.getCommonLookups('SKILL'),
         superAdmin.getActiveBranches(),
         (superAdmin as any).getAllCategories(),
@@ -844,6 +857,7 @@ export const AddEmployeeModal: React.FC = () => {
       setEduDeptOptions(processLookup(eduDeptRes));
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
+      setReligionOptions(processLookup(religionRes));
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
 
@@ -905,11 +919,12 @@ export const AddEmployeeModal: React.FC = () => {
     try {
       // STEP 0: Basic Employee Info
       if (stepIndex === 0) {
-        const [genderRes, maritalRes, nationRes, langRes, rolesRes] = await Promise.allSettled([
+        const [genderRes, maritalRes, nationRes, langRes, religionRes2, rolesRes] = await Promise.allSettled([
           superAdmin.getCommonLookups('GENDER'),
           superAdmin.getCommonLookups('MARITAL'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
+          superAdmin.getCommonLookups('RELIGION'),
           (superAdmin as any).getActiveRoles(),
         ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
@@ -917,6 +932,7 @@ export const AddEmployeeModal: React.FC = () => {
         setMaritalOptions(processLookup(maritalRes));
         setNationOptions(processLookup(nationRes));
         setLangOptions(processLookup(langRes));
+        setReligionOptions(processLookup(religionRes2));
 
         const rolesData = rolesRes?.data || rolesRes || [];
         const rolesArray = Array.isArray(rolesData) ? rolesData : [];
@@ -2275,6 +2291,25 @@ export const AddEmployeeModal: React.FC = () => {
     setEmployeePhotoPreview('');
   };
 
+  const handleFamilyPhotoUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toastService.error('You can only upload image files!');
+      return false;
+    }
+    setFamilyPhoto(file);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setFamilyPhotoPreview(e.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+    return false;
+  };
+
+  const handleFamilyPhotoRemove = () => {
+    setFamilyPhoto(null);
+    setFamilyPhotoPreview('');
+  };
+
   const handleIdProofPhotoUpload = (file: File, fieldIndex: number, side: 'front' | 'back') => {
     // Validation
     const isImage = file.type.startsWith('image/');
@@ -2339,6 +2374,36 @@ export const AddEmployeeModal: React.FC = () => {
         [side]: null
       }
     }));
+  };
+
+  const handlePassbookPhotoUpload = (file: File, fieldIndex: number) => {
+    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+      toastService.error('You can only upload image or PDF files!');
+      return false;
+    }
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      toastService.error('File must be smaller than 5MB!');
+      return false;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPassbookPhotos(prev => ({
+        ...prev,
+        [fieldIndex]: { file, preview: e.target?.result as string }
+      }));
+    };
+    reader.readAsDataURL(file);
+    return false;
+  };
+
+  const handlePassbookPhotoRemove = (fieldIndex: number) => {
+    setPassbookPhotos(prev => {
+      const newState = { ...prev };
+      delete newState[fieldIndex];
+      return newState;
+    });
   };
 
   const filteredDesignations = useMemo(() => {
@@ -2814,6 +2879,8 @@ export const AddEmployeeModal: React.FC = () => {
         }
       }
 
+
+
       // Proactive validation for dynamic lists (even if user skipped back and forth)
       if (!isDraft) {
         const eduData: any[] = form.getFieldValue('education') || [];
@@ -2848,6 +2915,13 @@ export const AddEmployeeModal: React.FC = () => {
         employeePhotoUrl = uploadResponse?.data?.url || null;
       }
 
+      // Upload family photo if provided
+      let familyPhotoUrl = null;
+      if (familyPhoto) {
+        const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto, 'employee');
+        familyPhotoUrl = uploadResponse?.data?.url || null;
+      }
+
       // Upload ID proof photos and keep returned URLs (front & back)
       const idProofFields = form.getFieldValue('idProof') || [];
       const idProofData: any[] = [];
@@ -2869,6 +2943,17 @@ export const AddEmployeeModal: React.FC = () => {
         }
 
         idProofData.push({ ...idProof, documentPhotoUrl, documentPhotoBackUrl });
+      }
+
+      // Upload passbook photos
+      const bankFields = form.getFieldValue('bankAccount') || [];
+      const uploadedPassbookUrls: { [key: number]: string } = {};
+      for (let i = 0; i < bankFields.length; i++) {
+        const pPhoto = passbookPhotos[i]?.file;
+        if (pPhoto) {
+          const resp = await fileUploadService.uploadPhoto(pPhoto, 'bank');
+          uploadedPassbookUrls[i] = resp?.data?.url || null;
+        }
       }
 
       // Validate required fields only (core identifiers + contact)
@@ -2964,7 +3049,8 @@ export const AddEmployeeModal: React.FC = () => {
           acNo: bank.acNo,
           status: statusLabel || 'Operative',
           accountType: bank.accountType || "SALARY",
-          isPrimary: bank.isPrimary === true || index === 0
+          isPrimary: bank.isPrimary === true || index === 0,
+          passbookImage: uploadedPassbookUrls[index] || bank.passbookImage || null
         };
       });
 
@@ -3018,11 +3104,13 @@ export const AddEmployeeModal: React.FC = () => {
         lastName,
         empName,
         photo: employeePhotoUrl,
+        familyPhoto: familyPhotoUrl,
         genderId: allFormValues.genderId ? Number(allFormValues.genderId) : null,
         dob: allFormValues.dob ? dayjs(allFormValues.dob).format('YYYY-MM-DD') : null,
         maritalStatus: maritalStatusString,
         motherTongueId: allFormValues.motherTongueId ? Number(allFormValues.motherTongueId) : null,
         nationalityId: allFormValues.nationalityId ? Number(allFormValues.nationalityId) : null,
+        religionId: allFormValues.religionId ? Number(allFormValues.religionId) : null,
         isUser: !!allFormValues.isUser,
         roleIds: selectedRoleIds.length > 0 ? selectedRoleIds : undefined,
         isDraft: isDraft,
@@ -3122,7 +3210,8 @@ export const AddEmployeeModal: React.FC = () => {
           isResidence: !!allFormValues.benefitDetail?.isResidence,
           pfNo: allFormValues.benefitDetail?.pfNo || null,
           uanNo: allFormValues.benefitDetail?.uanNo || null,
-          esiNo: allFormValues.benefitDetail?.esiNo || null
+          esiNo: allFormValues.benefitDetail?.esiNo || null,
+          uhIdNo: allFormValues.benefitDetail?.uhIdNo || null
         },
 
         // Education
@@ -3167,6 +3256,7 @@ export const AddEmployeeModal: React.FC = () => {
             heirshipPct: family.heirshipPercent || 0,
             occupation: family.occupation || null,
             mobileNo: family.mobileNo || null,
+            uhIdNo: family.uhIdNo || null,
           }))
           .filter((family: any) => family.relationTypeId != null && family.relationName && family.relationName.trim() !== '')
       };
@@ -3574,6 +3664,19 @@ export const AddEmployeeModal: React.FC = () => {
                 </Select>
               </Form.Item>
             </Col>
+
+            <Col xs={24} md={8}>
+              <Form.Item name="religionId" label="Religion">
+                <Select placeholder="Select religion" loading={apiLoading} allowClear showSearch optionFilterProp="children">
+                  {religionOptions.map((r: any) => (
+                    <Option key={r.id ?? r.lookupId ?? r.value} value={r.id ?? r.lookupId ?? r.value}>
+                      {r.name ?? r.lookupValue ?? r.value ?? r.code}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+
             <Col xs={24}>
                 <Row gutter={[24, 24]} align="top" className="account-setup-row">
                   <Col xs={24} md={12}>
@@ -3965,6 +4068,14 @@ export const AddEmployeeModal: React.FC = () => {
             <Col span={12}>
               <Form.Item name={['benefitDetail', 'isResidence']} label="Residence Allowance" valuePropName="checked">
                 <Switch />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name={['benefitDetail', 'uhIdNo']}
+                label="UH ID Number"
+              >
+                <Input placeholder="UH ID Number" />
               </Form.Item>
             </Col>
           </Row>
@@ -5015,6 +5126,56 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
+                        <Form.Item label="Passbook / Cheque Image">
+                          <Upload
+                            name="passbookPhoto"
+                            showUploadList={false}
+                            beforeUpload={(file) => handlePassbookPhotoUpload(file, name)}
+                            accept="image/*,application/pdf"
+                            disabled={photoUploading}
+                          >
+                            <div
+                              className="compact-upload-placeholder upload-placeholder-clickable"
+                              style={{ width: '100%', height: '40px', margin: 0, padding: '0 8px' }}
+                            >
+                              {!passbookPhotos[name] ? (
+                                <div className="compact-upload-content" style={{ flexDirection: 'row', gap: '8px' }}>
+                                  <UserOutlined className="compact-upload-icon" style={{ fontSize: '16px' }} />
+                                  <div className="compact-upload-text">Upload Image</div>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                  <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {passbookPhotos[name]?.file.name}
+                                  </div>
+                                  <img
+                                    src={passbookPhotos[name]?.preview}
+                                    alt="Passbook"
+                                    className="compact-upload-image"
+                                    style={{ width: '30px', height: '30px', objectFit: 'contain', marginLeft: '8px' }}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </Upload>
+                          {passbookPhotos[name] && (
+                            <Button
+                              type="primary"
+                              danger
+                              shape="circle"
+                              icon={<DeleteOutlined />}
+                              size="small"
+                              className="compact-photo-remove-btn"
+                              style={{ position: 'absolute', top: '-10px', right: '-10px' }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePassbookPhotoRemove(name);
+                              }}
+                            />
+                          )}
+                        </Form.Item>
+                      </Col>
+                      <Col span={12}>
                         <Form.Item
                           {...restField}
                           name={[name, 'acNo']}
@@ -5212,6 +5373,53 @@ export const AddEmployeeModal: React.FC = () => {
       case 9: // Family Data (Multiple records)
         return (
           <>
+            {/* Family Photo Upload */}
+            <div className="premium-list-item" style={{ marginBottom: '24px', padding: '16px' }}>
+              <Title level={5} style={{ marginTop: 0, marginBottom: '16px' }}>Family Photo (Single photo for entire family)</Title>
+              <div className="compact-photo-upload" style={{ width: '150px', height: '150px', margin: '0' }}>
+                <Upload
+                  name="familyPhoto"
+                  showUploadList={false}
+                  beforeUpload={handleFamilyPhotoUpload}
+                  accept="image/*"
+                  disabled={photoUploading}
+                >
+                  <div
+                    className="compact-upload-placeholder upload-placeholder-clickable"
+                    style={{ width: '150px', height: '150px' }}
+                  >
+                    {!familyPhoto ? (
+                      <div className="compact-upload-content">
+                        <UserOutlined className="compact-upload-icon" />
+                        <div className="compact-upload-text">Upload</div>
+                      </div>
+                    ) : (
+                      <img
+                        src={familyPhotoPreview}
+                        alt="Family"
+                        className="compact-upload-image"
+                        style={{ width: '150px', height: '150px', objectFit: 'cover' }}
+                      />
+                    )}
+                  </div>
+                </Upload>
+                {familyPhoto && (
+                  <Button
+                    type="primary"
+                    danger
+                    shape="circle"
+                    icon={<DeleteOutlined />}
+                    size="small"
+                    className="compact-photo-remove-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleFamilyPhotoRemove();
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+
             <Form.List name="familyData">
               {(fields, { add, remove }) => (
                 <>
@@ -5317,6 +5525,11 @@ export const AddEmployeeModal: React.FC = () => {
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, 'occupation']} label="Occupation">
                             <Input placeholder="Enter occupation" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                          <Form.Item {...restField} name={[name, 'uhIdNo']} label="UH ID No">
+                            <Input placeholder="Enter UH ID Number" />
                           </Form.Item>
                         </Col>
                         <Col span={12}>

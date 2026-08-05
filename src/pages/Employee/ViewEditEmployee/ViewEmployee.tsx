@@ -673,6 +673,7 @@ export default function ViewEmployee() {
             relationType: f.relationTypeId || f.relationType,
             dateOfBirth: f.dateOfBirth ? dayjs(f.dateOfBirth) : null,
             mobileNo: f.mobile,
+            uhIdNo: f.uhIdNo,
             occupation: f.occupation,
             heirshipStatus: f.heirshipStatus === "Yes" || f.heirshipStatus === true,
             heirshipPercent: f.heirshipPercent,
@@ -1752,7 +1753,7 @@ export default function ViewEmployee() {
                           <Col span={12}>
                             <InfoRow label="Branch" value={b.branchName} />
                             <InfoRow label="IFSC Code" value={b.ifscCode} />
-                            <InfoRow label="Account No" value={b.accountNo} />
+                            <InfoRow label="Account No" value={b.accountNo || b.acNo} />
                           </Col>
                           <Col span={12}>
                             <InfoRow label="Name in Bank" value={b.nameOnKYC || b.nameInBank} />
@@ -1760,6 +1761,18 @@ export default function ViewEmployee() {
                             <InfoRow label="Status" value={b.status} />
                           </Col>
                         </Row>
+                        {b.passbookImage && (
+                          <div style={{ marginTop: '12px' }}>
+                            <Text type="secondary" style={{ display: 'block', marginBottom: '8px', fontSize: '12px' }}>
+                              Passbook / Image:
+                            </Text>
+                            <img
+                              src={b.passbookImage}
+                              alt="Passbook"
+                              style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '4px', border: '1px solid #d9d9d9' }}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </SectionCard>

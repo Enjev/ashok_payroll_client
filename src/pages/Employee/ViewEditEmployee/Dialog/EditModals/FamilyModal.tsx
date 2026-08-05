@@ -267,6 +267,11 @@ export function FamilyModal({
                           </Form.Item>
                         </Col>
                         <Col span={12}>
+                          <Form.Item {...restField} name={[name, "uhIdNo"]} label="UH ID No">
+                            <Input placeholder="Enter UH ID number" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={12}>
                           <Form.Item {...restField} name={[name, "heirshipStatus"]} label="Heir Status" valuePropName="checked">
                             <Switch />
                           </Form.Item>
