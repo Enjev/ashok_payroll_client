@@ -955,12 +955,29 @@ export default function ViewEmployee() {
         }));
         await superAdmin.updateEmployeeBank(empNo, bankDetails);
       } else if (section === "kyc") {
-        const kycDetails = (fv.idProof || []).map((k: any) => ({
-          kycDetailId: k.kycId,
-          kycTypeId: k.kycType,
-          nameInKyc: k.nameOnKYC,
-          kycNo: k.kycNo,
-          expiryDate: k.expiryDate,
+        const kycDetails = await Promise.all((fv.idProof || []).map(async (k: any) => {
+          // Preserve existing attachment if a new one is not uploaded
+          const existingRecord = kyc.find((old: any) => old.kycDetailId === k.kycId);
+          let attachmentUrl = existingRecord?.documentPhoto || null;
+          
+          // Upload new photo if it was selected in the modal
+          if (k.documentPhoto?.file) {
+            try {
+              const frontResp = await fileUploadService.uploadPhoto(k.documentPhoto.file, 'idProof', { kycType: k.kycType, side: 'front' });
+              attachmentUrl = frontResp?.data?.url || attachmentUrl;
+            } catch (err) {
+              console.error("Failed to upload KYC document photo", err);
+            }
+          }
+
+          return {
+            kycDetailId: k.kycId,
+            kycTypeId: k.kycType,
+            nameInKyc: k.nameOnKYC,
+            kycNo: k.kycNo,
+            expiryDate: k.expiryDate,
+            attachment: attachmentUrl
+          };
         }));
         await superAdmin.updateEmployeeKyc(empNo, kycDetails);
       } else if (section === "education") {
@@ -1631,7 +1648,7 @@ export default function ViewEmployee() {
       {/* Profile Header */}
       <Card className="profile-header-card">
         <Row gutter={24} align="middle">
-          <Col><Avatar size={100} icon={<UserOutlined />} className="profile-avatar" /></Col>
+          <Col><Avatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" /></Col>
           <Col flex="auto">
             <Title level={3} className="profile-name">{fullName}</Title>
             <Flex gap="small" align="center" wrap="wrap">
@@ -1934,6 +1951,37 @@ export default function ViewEmployee() {
                         <InfoRow label="Name on KYC" value={k.nameOnKYC} />
                         <InfoRow label="KYC Number" value={k.kycNo} />
                         <InfoRow label="Expiry Date" value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
+                        
+                        {(k.documentPhoto || k.documentPhotoBack) && (
+                          <div style={{ marginTop: 16 }}>
+                            <Row gutter={16}>
+                              {k.documentPhoto && (
+                                <Col>
+                                  <div style={{ marginBottom: 4 }}>
+                                    <Text type="secondary" style={{ fontSize: 12 }}>Front Side</Text>
+                                  </div>
+                                  <img 
+                                    src={k.documentPhoto} 
+                                    alt="KYC Front" 
+                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }} 
+                                  />
+                                </Col>
+                              )}
+                              {k.documentPhotoBack && (
+                                <Col>
+                                  <div style={{ marginBottom: 4 }}>
+                                    <Text type="secondary" style={{ fontSize: 12 }}>Back Side</Text>
+                                  </div>
+                                  <img 
+                                    src={k.documentPhotoBack} 
+                                    alt="KYC Back" 
+                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }} 
+                                  />
+                                </Col>
+                              )}
+                            </Row>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </SectionCard>

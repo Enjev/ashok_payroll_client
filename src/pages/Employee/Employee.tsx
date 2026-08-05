@@ -64,6 +64,8 @@ interface EmployeeRecord {
   employeeDesignation?: string;
   employeePhone?: string;
   status?: string; // "DRAFT", "ACTIVE", "INACTIVE"
+  employeePhotoId?: string;
+  photo?: string;
 }
 
 const initialMockData: EmployeeRecord[] = [];
@@ -857,7 +859,7 @@ const Employee: React.FC = () => {
                     }}
                   >
                     <img
-                      src="/images/user-profile.png"
+                      src={emp.employeePhotoId || emp.photo || "/images/user-profile.png"}
                       alt="Profile"
                       style={{
                         width: 64,
