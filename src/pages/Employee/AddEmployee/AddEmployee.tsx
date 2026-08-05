@@ -5135,25 +5135,38 @@ export const AddEmployeeModal: React.FC = () => {
                             disabled={photoUploading}
                           >
                             <div
-                              className="compact-upload-placeholder upload-placeholder-clickable"
-                              style={{ width: '100%', height: '40px', margin: 0, padding: '0 8px' }}
+                              style={{ 
+                                width: '100%', 
+                                minHeight: '38px', 
+                                border: '1px dashed #d9d9d9', 
+                                borderRadius: '6px', 
+                                padding: '4px 11px', 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                cursor: 'pointer',
+                                background: '#fafafa',
+                                transition: 'border-color 0.3s'
+                              }}
+                              onMouseOver={(e) => e.currentTarget.style.borderColor = '#1890ff'}
+                              onMouseOut={(e) => e.currentTarget.style.borderColor = '#d9d9d9'}
                             >
                               {!passbookPhotos[name] ? (
-                                <div className="compact-upload-content" style={{ flexDirection: 'row', gap: '8px' }}>
-                                  <UserOutlined className="compact-upload-icon" style={{ fontSize: '16px' }} />
-                                  <div className="compact-upload-text">Upload Image</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1890ff', width: '100%', justifyContent: 'center' }}>
+                                  <PlusOutlined />
+                                  <span>Upload Image</span>
                                 </div>
                               ) : (
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                                  <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {passbookPhotos[name]?.file.name}
+                                  <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px' }}>
+                                    {passbookPhotos[name]?.file?.name || 'Uploaded Passbook'}
                                   </div>
-                                  <img
-                                    src={passbookPhotos[name]?.preview}
-                                    alt="Passbook"
-                                    className="compact-upload-image"
-                                    style={{ width: '30px', height: '30px', objectFit: 'contain', marginLeft: '8px' }}
-                                  />
+                                  {passbookPhotos[name]?.preview && (
+                                    <img
+                                      src={passbookPhotos[name]?.preview}
+                                      alt="Passbook"
+                                      style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}
+                                    />
+                                  )}
                                 </div>
                               )}
                             </div>

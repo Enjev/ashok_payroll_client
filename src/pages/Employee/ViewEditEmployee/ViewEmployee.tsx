@@ -629,6 +629,7 @@ export default function ViewEmployee() {
               accountType: b.accountType || "SALARY",
               isPrimary: b.isPrimary,
               bankRegistryId: b.branchId,
+              passbookImage: b.passbookImage,
             };
           })
         });
@@ -641,6 +642,7 @@ export default function ViewEmployee() {
             nameOnKYC: k.nameOnKYC,
             kycNo: k.kycNo,
             expiryDate: k.expiryDate ? dayjs(k.expiryDate) : null,
+            documentPhotoUrl: k.attachment || k.documentPhoto,
           }))
         });
       } else if (section === "education") {
@@ -941,24 +943,37 @@ export default function ViewEmployee() {
           return;
         }
 
-        const bankDetails = bankAccounts.map((b: any) => ({
-          branchId: b.bankRegistryId,
-          bankId: b.bankId,
-          bankName: b.bankName,
-          branchName: b.branchName,
-          ifscCode: b.ifscCode,
-          nameInBank: b.nameInBank,
-          acNo: b.acNo,
-          status: b.status,
-          accountType: b.accountType || "SALARY",
-          isPrimary: b.isPrimary || false,
+        const bankDetails = await Promise.all(bankAccounts.map(async (b: any) => {
+          let attachmentUrl = b.passbookImage || null;
+
+          if (b.passbookPhoto?.file) {
+            try {
+              const uploadResp = await fileUploadService.uploadPhoto(b.passbookPhoto.file, 'employee', { docType: 'passbook' });
+              attachmentUrl = uploadResp?.data?.url || attachmentUrl;
+            } catch (err) {
+              console.error("Failed to upload passbook photo", err);
+            }
+          }
+
+          return {
+            branchId: b.bankRegistryId,
+            bankId: b.bankId,
+            bankName: b.bankName,
+            branchName: b.branchName,
+            ifscCode: b.ifscCode,
+            nameInBank: b.nameInBank,
+            acNo: b.acNo,
+            status: b.status,
+            accountType: b.accountType || "SALARY",
+            isPrimary: b.isPrimary || false,
+            passbookImage: attachmentUrl
+          };
         }));
         await superAdmin.updateEmployeeBank(empNo, bankDetails);
       } else if (section === "kyc") {
         const kycDetails = await Promise.all((fv.idProof || []).map(async (k: any) => {
-          // Preserve existing attachment if a new one is not uploaded
           const existingRecord = kyc.find((old: any) => old.kycDetailId === k.kycId);
-          let attachmentUrl = existingRecord?.documentPhoto || null;
+          let attachmentUrl = existingRecord?.attachment || null;
           
           // Upload new photo if it was selected in the modal
           if (k.documentPhoto?.file) {
@@ -1010,7 +1025,7 @@ export default function ViewEmployee() {
         if (familyPhoto?.file && familyPhoto.file.name !== 'family_photo') {
           // It's a newly selected file
           const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto.file, 'employee');
-          familyPhotoUrl = uploadResponse.fileUrl;
+          familyPhotoUrl = uploadResponse?.data?.url || null;
         } else if (familyPhoto?.preview) {
           // Keep existing
           familyPhotoUrl = familyPhoto.preview;

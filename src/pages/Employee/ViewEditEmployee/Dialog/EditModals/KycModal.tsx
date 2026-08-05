@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -58,6 +58,24 @@ export function KycModal({
     if (!kycSearch.trim()) return kycOptions;
     return kycOptions.filter((k: any) => k.name.toLowerCase().includes(kycSearch.toLowerCase()));
   }, [kycOptions, kycSearch]);
+
+  useEffect(() => {
+    if (open) {
+      // Small delay to ensure form is populated
+      setTimeout(() => {
+        const idProofs = form.getFieldValue("idProof") || [];
+        const initialPhotos: any = {};
+        idProofs.forEach((k: any, index: number) => {
+          if (k.documentPhotoUrl) {
+            initialPhotos[index] = { front: { preview: k.documentPhotoUrl } };
+          }
+        });
+        setIdProofPhotos(initialPhotos);
+      }, 50);
+    } else {
+      setIdProofPhotos({});
+    }
+  }, [open, form]);
 
   const handleKycSearch = (searchTerm: string) => {
     setSearchLoading(true);
