@@ -87,6 +87,14 @@ export function FamilyModal({
     reader.onload = (e) => {
       if (setFamilyPhoto) {
         setFamilyPhoto({ file, preview: e.target?.result as string });
+        
+        // Auto-add an empty family member form if list is empty
+        const currentData = form.getFieldValue("familyData") || [];
+        if (currentData.length === 0) {
+          form.setFieldsValue({
+            familyData: [{}]
+          });
+        }
       }
     };
     reader.readAsDataURL(file);
