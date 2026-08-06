@@ -2330,6 +2330,16 @@ export default function ViewEmployee() {
                     title={<EditableTitle label="Family" section="family" {...titleProps} />}
                     loading={refreshingSection === "family"}
                   >
+                    {data?.employee?.familyPhoto && (
+                      <div style={{ marginBottom: "20px" }}>
+                        <Text strong style={{ display: "block", marginBottom: "8px", color: "var(--ant-color-text-secondary, #666)" }}>Family Photo</Text>
+                        <img
+                          src={data.employee.familyPhoto}
+                          alt="Family"
+                          style={{ maxWidth: "100%", maxHeight: "200px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d9d9d9" }}
+                        />
+                      </div>
+                    )}
                     {family.length === 0 && <Text type="secondary">No family details added.</Text>}
                     {family.map((fam: any, idx: number) => (
                       <div key={idx} className="detail-entry">
