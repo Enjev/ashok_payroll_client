@@ -86,7 +86,7 @@ export function FamilyModal({
     const reader = new FileReader();
     reader.onload = (e) => {
       if (setFamilyPhoto) {
-        setFamilyPhoto({ file, preview: e.target?.result as string });
+        setFamilyPhoto({ kind: 'new', file, preview: e.target?.result as string });
         
         // Auto-add an empty family member form if list is empty
         const currentData = form.getFieldValue("familyData") || [];

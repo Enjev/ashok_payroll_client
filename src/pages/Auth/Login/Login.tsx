@@ -113,8 +113,10 @@ const LoginScreen: React.FC = () => {
       console.error("Login error object:", error);
       
       // If the error came from the backend API (Axios error), show the requested invalid credentials message
-      if (error?.response || error?.isAxiosError) {
+      if (error?.response) {
           toastService.error("Invalid Credentials Try again");
+      } else if (error?.request) {
+          toastService.error("Unable to reach the server. Please check your connection and try again.");
       } else {
           // If a frontend runtime error occurred (e.g., TypeError in the success block), show the real error
           toastService.error(error?.message || "An unexpected error occurred in the browser.");

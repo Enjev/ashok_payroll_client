@@ -656,8 +656,8 @@ export default function ViewEmployee() {
             kycNo: k.kycNo,
             expiryDate: k.expiryDate ? dayjs(k.expiryDate) : null,
             // ✅ Use the correct backend field names; KycModal.useEffect seeds photos from these
-            documentPhotoUrl: k.documentPhoto || k.attachment || null,
-            documentPhotoBackUrl: k.documentPhotoBack || k.attachmentBack || null,
+            documentPhoto: k.documentPhoto || k.attachment || null,
+            documentPhotoBack: k.documentPhotoBack || k.attachmentBack || null,
           }))
         });
       } else if (section === "education") {
@@ -687,7 +687,7 @@ export default function ViewEmployee() {
       } else if (section === "family") {
         setFamilyPhoto(
           data?.employee?.familyPhoto 
-            ? { file: { name: 'family_photo' }, preview: data.employee.familyPhoto }
+            ? { kind: 'existing', preview: data.employee.familyPhoto }
             : null
         );
         familyForm.setFieldsValue({
@@ -1029,8 +1029,8 @@ export default function ViewEmployee() {
           const existingRecord = kyc.find((old: any) => old.kycDetailId === k.kycId);
 
           // Start with existing URLs (from prefill)
-          let attachmentUrl = k.documentPhotoUrl || existingRecord?.documentPhoto || existingRecord?.attachment || null;
-          let attachmentBackUrl = k.documentPhotoBackUrl || existingRecord?.documentPhotoBack || existingRecord?.attachmentBack || null;
+          let attachmentUrl = k.documentPhoto || existingRecord?.documentPhoto || existingRecord?.attachment || null;
+          let attachmentBackUrl = k.documentPhotoBack || existingRecord?.documentPhotoBack || existingRecord?.attachmentBack || null;
 
           // Upload new front photo if a new file was selected
           if (liftedPhotos?.front?.file) {
@@ -1089,7 +1089,7 @@ export default function ViewEmployee() {
       } else if (section === "family") {
         setPhotoUploading(true);
         let familyPhotoUrl = null;
-        if (familyPhoto?.file && familyPhoto.file.name !== 'family_photo') {
+        if (familyPhoto?.kind === 'new' && familyPhoto.file) {
           // It's a newly selected file
           const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto.file, 'employee');
           familyPhotoUrl = uploadResponse?.data?.url || null;
@@ -2615,7 +2615,7 @@ export default function ViewEmployee() {
               designationId: job.designationId,
               branchId: job.branchId,
               reportsNos: managers,
-
+              weekOffDayId: job.weekOffDayId,
               salaryCategoryId: job.salaryCategoryId,
               accommodationId: job.accommodationId,
             });

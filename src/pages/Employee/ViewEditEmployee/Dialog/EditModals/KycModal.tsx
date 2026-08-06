@@ -73,11 +73,11 @@ export function KycModal({
         const idProofs = form.getFieldValue("idProof") || [];
         const initialPhotos: any = {};
         idProofs.forEach((k: any, index: number) => {
-          // documentPhotoUrl = front image URL from prefill; documentPhotoBackUrl = back image URL
-          if (k.documentPhotoUrl || k.documentPhotoBackUrl) {
+          // documentPhoto = front image URL from prefill; documentPhotoBack = back image URL
+          if (k.documentPhoto || k.documentPhotoBack) {
             initialPhotos[index] = {
-              front: k.documentPhotoUrl ? { file: null as any, preview: k.documentPhotoUrl } : null,
-              back: k.documentPhotoBackUrl ? { file: null as any, preview: k.documentPhotoBackUrl } : null,
+              front: k.documentPhoto ? { file: null as any, preview: k.documentPhoto } : null,
+              back: k.documentPhotoBack ? { file: null as any, preview: k.documentPhotoBack } : null,
             };
           }
         });
