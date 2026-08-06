@@ -1555,6 +1555,17 @@ const superAdmin = {
     }
   },
 
+  searchReligions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode: "RELIGION", searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search religions";
+    }
+  },
+
   searchWorkCapacity: async (search: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/work-capacity/search", {
@@ -2831,12 +2842,14 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof",
+    type: "employee" | "idProof" | "bank",
     metadata?: Record<string, string>
   ) => {
     try {
       const formData = new FormData();
-      formData.append("file", photoFile);
+      // Ant Design Upload often wraps the file, actual file is in originFileObj
+      const actualFile = (photoFile as any).originFileObj || photoFile;
+      formData.append("file", actualFile);
       formData.append("type", type);
 
       // Add metadata if provided
@@ -2873,7 +2886,9 @@ const fileUploadService = {
   ) => {
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      // Ant Design Upload often wraps the file, actual file is in originFileObj
+      const actualFile = (file as any).originFileObj || file;
+      formData.append("file", actualFile);
       formData.append("fileType", fileType);
 
       // Add metadata if provided

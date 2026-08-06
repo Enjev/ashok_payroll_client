@@ -25,6 +25,7 @@ const categories = [
       { name: "Universities", path: "/payrollsettings/universities" },
       { name: "Location", path: "/payrollsettings/location/countries" },
       { name: "Nationality", path: "/payrollsettings/nationality" },
+      { name: "Religion", path: "/payrollsettings/religion" },
     ],
   },
   {

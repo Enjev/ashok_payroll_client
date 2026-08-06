@@ -200,7 +200,7 @@ const ResetPassword: React.FC = () => {
         </section>
         <footer className="login-page__footer">
           <Typography.Text type="secondary">
-            © 2025, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
+            © 2026, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
           </Typography.Text>
         </footer>
       </main>
@@ -394,7 +394,7 @@ const ResetPassword: React.FC = () => {
       </section>
       <footer className="login-page__footer">
         <Typography.Text type="secondary">
-          © 2025, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
+          © 2026, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
         </Typography.Text>
       </footer>
     </main>
