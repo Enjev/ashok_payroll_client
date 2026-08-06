@@ -744,24 +744,7 @@ export default function ViewEmployee() {
       const uploadResponse = await fileUploadService.uploadPhoto(file, 'employee');
       const photoUrl = uploadResponse?.data?.url || null;
       if (photoUrl) {
-        const emp = data.employee;
-        const selectedRoleId = emp.roleIds && emp.roleIds.length > 0 ? emp.roleIds[0]
-            : (emp.roles && emp.roles.length > 0 ? (emp.roles[0].roleId || emp.roles[0].id) : null);
-        
-        const payload = {
-          firstName: emp.firstName,
-          middleName: emp.middleName,
-          lastName: emp.lastName,
-          genderId: emp.genderId,
-          dob: emp.dateOfBirth ? dayjs(emp.dateOfBirth).format("YYYY-MM-DD") : null,
-          maritalStatusId: emp.maritalStatusId,
-          nationalityId: emp.nationalityId,
-          motherTongueId: emp.motherTongueId,
-          isUser: !!emp.isUser || !!emp.userId,
-          roleIds: selectedRoleId !== null && !Number.isNaN(Number(selectedRoleId)) ? [Number(selectedRoleId)] : [],
-          photo: photoUrl
-        };
-        await superAdmin.updateEmployeeBasic(emp.employeeNo || empNo, payload);
+        await superAdmin.updateEmployeePhoto(empNo, photoUrl);
         toastService.success("Profile picture updated successfully!");
         refetchEmployee();
       }
@@ -1135,10 +1118,7 @@ export default function ViewEmployee() {
         
         // Patch basic info with the family photo
         if (familyPhotoUrl !== data?.employee?.familyPhoto) {
-          await superAdmin.updateEmployeeBasic(empNo, {
-            employeeNo: empNo,
-            familyPhoto: familyPhotoUrl,
-          });
+          await superAdmin.updateEmployeeFamilyPhoto(empNo, familyPhotoUrl);
         }
       }
 

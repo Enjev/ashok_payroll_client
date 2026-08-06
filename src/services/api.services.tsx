@@ -1187,8 +1187,25 @@ const superAdmin = {
       const response = await api.put(`employees/${empNo}/basic`, data);
       return response.data;
     } catch (error: any) {
-      if (error.response?.data) throw error.response.data;
-      throw new Error(error.message || "Failed to update basic info");
+      throw error.response?.data || error.message;
+    }
+  },
+
+  updateEmployeePhoto: async (empNo: string, photoUrl: string | null) => {
+    try {
+      const response = await api.patch(`employees/${empNo}/photo`, { photoUrl });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  updateEmployeeFamilyPhoto: async (empNo: string, familyPhotoUrl: string | null) => {
+    try {
+      const response = await api.patch(`employees/${empNo}/family-photo`, { familyPhotoUrl });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data || error.message;
     }
   },
 
