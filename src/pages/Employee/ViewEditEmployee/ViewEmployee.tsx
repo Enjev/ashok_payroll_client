@@ -26,6 +26,7 @@ import {
   Pagination,
   Dropdown,
   Tabs,
+  Upload,
 } from "antd";
 import {
   UserOutlined,
@@ -44,6 +45,7 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   EllipsisOutlined,
+  CameraOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
@@ -720,8 +722,45 @@ export default function ViewEmployee() {
     familyForm.resetFields();
     // Reset lifted photo states when any edit modal is closed
     setBankPassbookPhotos({});
+    setBankPassbookPhotos({});
     setKycIdProofPhotos({});
   };
+
+  const handleProfilePictureUpload = async (file: File) => {
+    if (!empNo || !data) return false;
+    const isValidType = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp';
+    if (!isValidType) {
+      toastService.error('You can only upload image files!');
+      return Upload.LIST_IGNORE;
+    }
+    const isLt2M = file.size / 1024 / 1024 < 2;
+    if (!isLt2M) {
+      toastService.error('Image must be smaller than 2MB!');
+      return Upload.LIST_IGNORE;
+    }
+
+    try {
+      setPhotoUploading(true);
+      const uploadResponse = await fileUploadService.uploadPhoto(file, 'employee');
+      const photoUrl = uploadResponse?.data?.url || null;
+      if (photoUrl) {
+        const payload = {
+          empNo: data.employee.employeeNo,
+          employeeNo: data.employee.employeeNo,
+          employeePhotoId: photoUrl
+        };
+        await superAdmin.updateEmployee(payload);
+        toastService.success("Profile picture updated successfully!");
+        refetchEmployee();
+      }
+    } catch (err: any) {
+      toastService.error(err?.message || "Failed to upload profile picture");
+    } finally {
+      setPhotoUploading(false);
+    }
+    return false; // prevent default upload action
+  };
+
 
   // Fetch child institutions for a given university
   const handleFetchInstitutionsByUniversity = async (universityId: number): Promise<any[]> => {
@@ -1691,12 +1730,60 @@ export default function ViewEmployee() {
           background: #fff1f0 !important;
           transform: scale(1.1);
         }
+        .profile-avatar-container {
+          position: relative;
+          display: inline-block;
+          border-radius: 50%;
+        }
+        .profile-avatar-upload {
+          position: absolute;
+          bottom: 0;
+          right: 0;
+          z-index: 10;
+        }
+        .profile-avatar-edit-icon {
+          width: 32px;
+          height: 32px;
+          background-color: #9E9E9E;
+          border: 2px solid white;
+          border-radius: 50%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          color: white;
+          cursor: pointer;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+          transition: all 0.2s ease;
+        }
+        .profile-avatar-edit-icon:hover {
+          background-color: #757575;
+          transform: scale(1.05);
+        }
       `}</style>
+
 
       {/* Profile Header */}
       <Card className="profile-header-card">
         <Row gutter={24} align="middle">
-          <Col><Avatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" /></Col>
+          <Col>
+            <div className="profile-avatar-container">
+              <Avatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" />
+              {canEdit && (
+                <Upload
+                  name="avatar"
+                  showUploadList={false}
+                  beforeUpload={handleProfilePictureUpload}
+                  disabled={photoUploading}
+                  accept="image/*"
+                  className="profile-avatar-upload"
+                >
+                  <div className="profile-avatar-edit-icon" title="Update Profile Picture">
+                    {photoUploading ? <Spin size="small" /> : <EditOutlined style={{ fontSize: '14px' }} />}
+                  </div>
+                </Upload>
+              )}
+            </div>
+          </Col>
           <Col flex="auto">
             <Title level={3} className="profile-name">{fullName}</Title>
             <Flex gap="small" align="center" wrap="wrap">
