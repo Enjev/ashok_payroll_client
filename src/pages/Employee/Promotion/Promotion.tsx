@@ -58,6 +58,7 @@ const Promotion: React.FC = () => {
   const [searchDepartmentId, setSearchDepartmentId] = useState<number | undefined>();
   const [searchDesignationId, setSearchDesignationId] = useState<number | undefined>();
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   // Watch newReportingManager for tag display
   const selectedManagerNos: string[] = Form.useWatch("newReportingManager", form) || [];
@@ -117,8 +118,15 @@ const Promotion: React.FC = () => {
             ...emp
           };
         }));
+        // Auto-open dropdown if we have results
+        if (empList.length > 0) {
+          setDropdownOpen(true);
+        } else {
+          toastService.info("No employees found for the selected filters.");
+        }
       } else {
         setEmployees([]);
+        toastService.info("No employees found for the selected filters.");
       }
     } catch (error) {
       console.error("Error searching employees:", error);
@@ -292,6 +300,8 @@ const Promotion: React.FC = () => {
                 <Col span={18}>
                   <Select
                     showSearch
+                    open={dropdownOpen}
+                    onDropdownVisibleChange={(open) => setDropdownOpen(open)}
                     placeholder="Search by name or ID"
                     style={{ width: "100%" }}
                     loading={searchLoading}
