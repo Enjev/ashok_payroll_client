@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -27,6 +27,12 @@ interface KycModalProps {
   deleteConfirmIndex: number | null;
   setDeleteConfirmIndex: (idx: number | null) => void;
   onKycTypeAdded?: (newKyc: { id: number; name: string }) => void;
+  onIdProofPhotosChange?: (photos: {
+    [key: number]: {
+      front: { file: File; preview: string } | null;
+      back: { file: File; preview: string } | null;
+    };
+  }) => void;
 }
 
 export function KycModal({
@@ -40,6 +46,7 @@ export function KycModal({
   deleteConfirmIndex,
   setDeleteConfirmIndex,
   onKycTypeAdded,
+  onIdProofPhotosChange,
 }: KycModalProps) {
   const [idProofPhotos, setIdProofPhotos] = useState<{
     [key: number]: {
@@ -59,6 +66,31 @@ export function KycModal({
     return kycOptions.filter((k: any) => k.name.toLowerCase().includes(kycSearch.toLowerCase()));
   }, [kycOptions, kycSearch]);
 
+  useEffect(() => {
+    if (open) {
+      // Small delay to ensure form is populated
+      setTimeout(() => {
+        const idProofs = form.getFieldValue("idProof") || [];
+        const initialPhotos: any = {};
+        idProofs.forEach((k: any, index: number) => {
+          // documentPhoto = front image URL from prefill; documentPhotoBack = back image URL
+          if (k.documentPhoto || k.documentPhotoBack) {
+            initialPhotos[index] = {
+              front: k.documentPhoto ? { file: null as any, preview: k.documentPhoto } : null,
+              back: k.documentPhotoBack ? { file: null as any, preview: k.documentPhotoBack } : null,
+            };
+          }
+        });
+        setIdProofPhotos(initialPhotos);
+        // Lift initial state to parent
+        if (onIdProofPhotosChange) onIdProofPhotosChange(initialPhotos);
+      }, 50);
+    } else {
+      setIdProofPhotos({});
+      if (onIdProofPhotosChange) onIdProofPhotosChange({});
+    }
+  }, [open, form]);
+
   const handleKycSearch = (searchTerm: string) => {
     setSearchLoading(true);
     setKycSearch(searchTerm);
@@ -73,7 +105,7 @@ export function KycModal({
     setAddKycLoading(true);
     try {
       const response = await superAdmin.createCommonLookup({
-        categoryCode: "IDPROOF",
+        categoryCode: "KYC_TYPE",
         lookupValue: kycNameForModal.trim(),
         isActive: true
       });
@@ -111,26 +143,34 @@ export function KycModal({
     }
 
     // Store file and create preview
-    setIdProofPhotos(prev => ({
-      ...prev,
-      [fieldIndex]: {
-        ...prev[fieldIndex],
-        [side]: { file, preview: '' }
-      }
-    }));
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setIdProofPhotos(prev => ({
+    setIdProofPhotos(prev => {
+      const next = {
         ...prev,
         [fieldIndex]: {
           ...prev[fieldIndex],
-          [side]: {
-            file,
-            preview: reader.result as string,
-          }
+          [side]: { file, preview: '' }
         }
-      }));
+      };
+      if (onIdProofPhotosChange) onIdProofPhotosChange(next);
+      return next;
+    });
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setIdProofPhotos(prev => {
+        const next = {
+          ...prev,
+          [fieldIndex]: {
+            ...prev[fieldIndex],
+            [side]: {
+              file,
+              preview: reader.result as string,
+            }
+          }
+        };
+        if (onIdProofPhotosChange) onIdProofPhotosChange(next);
+        return next;
+      });
     };
     reader.readAsDataURL(file);
 
@@ -139,24 +179,32 @@ export function KycModal({
 
   const handleIdProofPhotoChange = (info: any, fieldIndex: number, side: 'front' | 'back') => {
     if (info.file.status === 'removed') {
-      setIdProofPhotos(prev => ({
+      setIdProofPhotos(prev => {
+        const next = {
+          ...prev,
+          [fieldIndex]: {
+            ...prev[fieldIndex],
+            [side]: null
+          }
+        };
+        if (onIdProofPhotosChange) onIdProofPhotosChange(next);
+        return next;
+      });
+    }
+  };
+
+  const handleIdProofPhotoRemove = (fieldIndex: number, side: 'front' | 'back') => {
+    setIdProofPhotos(prev => {
+      const next = {
         ...prev,
         [fieldIndex]: {
           ...prev[fieldIndex],
           [side]: null
         }
-      }));
-    }
-  };
-
-  const handleIdProofPhotoRemove = (fieldIndex: number, side: 'front' | 'back') => {
-    setIdProofPhotos(prev => ({
-      ...prev,
-      [fieldIndex]: {
-        ...prev[fieldIndex],
-        [side]: null
-      }
-    }));
+      };
+      if (onIdProofPhotosChange) onIdProofPhotosChange(next);
+      return next;
+    });
   };
 
   return (

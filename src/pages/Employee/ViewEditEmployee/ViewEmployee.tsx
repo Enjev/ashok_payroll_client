@@ -26,6 +26,7 @@ import {
   Pagination,
   Dropdown,
   Tabs,
+  Upload,
 } from "antd";
 import {
   UserOutlined,
@@ -44,13 +45,14 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   EllipsisOutlined,
+  CameraOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./ViewEmployee.css";
-import { superAdmin } from "../../../services/api.services";
+import { superAdmin, fileUploadService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
@@ -202,6 +204,19 @@ export default function ViewEmployee() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [apiEmployees, setApiEmployees] = useState<any[]>([]);
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
+  const [familyPhoto, setFamilyPhoto] = useState<any>(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
+
+  // Lifted photo states — filled by modal callbacks so save logic can read them
+  const [bankPassbookPhotos, setBankPassbookPhotos] = useState<{
+    [key: number]: { file?: File; preview?: string };
+  }>({});
+  const [kycIdProofPhotos, setKycIdProofPhotos] = useState<{
+    [key: number]: {
+      front: { file: File; preview: string } | null;
+      back: { file: File; preview: string } | null;
+    };
+  }>({});
 
   // Debounce timer reference - must use useRef so it persists across renders
   const managerSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -621,12 +636,13 @@ export default function ViewEmployee() {
               bankName: b.bankName,
               branchName: b.branchName,
               ifscCode: b.ifscCode,
-              nameInBank: b.nameOnKYC,
-              acNo: b.accountNo,
+              nameInBank: b.nameInBank,   // ✅ was: b.nameOnKYC (wrong field)
+              acNo: b.accountNo || b.acNo,
               status: b.status,
               accountType: b.accountType || "SALARY",
               isPrimary: b.isPrimary,
               bankRegistryId: b.branchId,
+              passbookImage: b.passbookImage,
             };
           })
         });
@@ -639,6 +655,9 @@ export default function ViewEmployee() {
             nameOnKYC: k.nameOnKYC,
             kycNo: k.kycNo,
             expiryDate: k.expiryDate ? dayjs(k.expiryDate) : null,
+            // ✅ Use the correct backend field names; KycModal.useEffect seeds photos from these
+            documentPhoto: k.documentPhoto || k.attachment || null,
+            documentPhotoBack: k.documentPhotoBack || k.attachmentBack || null,
           }))
         });
       } else if (section === "education") {
@@ -646,7 +665,7 @@ export default function ViewEmployee() {
           education: education.map((e: any) => ({
             educationId: e.educationDetailId,
             qualification: e.qualificationId || e.qualification,
-            department: e.clgDepartmentId || e.department,
+            department: e.departmentId ?? e.clgDepartment ?? null,  // ✅ fixed: use departmentId (actual DTO field)
             institution: e.instituteNodeId || e.institution,
             universityBoard: e.universityBoardId || e.universityBoard,
             score: e.score || e.rank,
@@ -666,6 +685,11 @@ export default function ViewEmployee() {
           }))
         });
       } else if (section === "family") {
+        setFamilyPhoto(
+          data?.employee?.familyPhoto 
+            ? { kind: 'existing', preview: data.employee.familyPhoto }
+            : null
+        );
         familyForm.setFieldsValue({
           familyData: family.map((f: any) => ({
             familyId: f.familyDetailId,
@@ -673,6 +697,7 @@ export default function ViewEmployee() {
             relationType: f.relationTypeId || f.relationType,
             dateOfBirth: f.dateOfBirth ? dayjs(f.dateOfBirth) : null,
             mobileNo: f.mobile,
+            uhIdNo: f.uhIdNo,
             occupation: f.occupation,
             heirshipStatus: f.heirshipStatus === "Yes" || f.heirshipStatus === true,
             heirshipPercent: f.heirshipPercent,
@@ -695,7 +720,42 @@ export default function ViewEmployee() {
     educationForm.resetFields();
     experienceForm.resetFields();
     familyForm.resetFields();
+    // Reset lifted photo states when any edit modal is closed
+    setBankPassbookPhotos({});
+    setBankPassbookPhotos({});
+    setKycIdProofPhotos({});
   };
+
+  const handleProfilePictureUpload = async (file: File) => {
+    if (!empNo || !data) return false;
+    const isValidType = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp';
+    if (!isValidType) {
+      toastService.error('You can only upload image files!');
+      return Upload.LIST_IGNORE;
+    }
+    const isLt2M = file.size / 1024 / 1024 < 2;
+    if (!isLt2M) {
+      toastService.error('Image must be smaller than 2MB!');
+      return Upload.LIST_IGNORE;
+    }
+
+    try {
+      setPhotoUploading(true);
+      const uploadResponse = await fileUploadService.uploadPhoto(file, 'employee');
+      const photoUrl = uploadResponse?.data?.url || null;
+      if (photoUrl) {
+        await superAdmin.updateEmployeePhoto(empNo, photoUrl);
+        toastService.success("Profile picture updated successfully!");
+        refetchEmployee();
+      }
+    } catch (err: any) {
+      toastService.error(err?.message || "Failed to upload profile picture");
+    } finally {
+      setPhotoUploading(false);
+    }
+    return false; // prevent default upload action
+  };
+
 
   // Fetch child institutions for a given university
   const handleFetchInstitutionsByUniversity = async (universityId: number): Promise<any[]> => {
@@ -933,36 +993,83 @@ export default function ViewEmployee() {
           return;
         }
 
-        const bankDetails = bankAccounts.map((b: any) => ({
-          branchId: b.bankRegistryId,
-          bankId: b.bankId,
-          bankName: b.bankName,
-          branchName: b.branchName,
-          ifscCode: b.ifscCode,
-          nameInBank: b.nameInBank,
-          acNo: b.acNo,
-          status: b.status,
-          accountType: b.accountType || "SALARY",
-          isPrimary: b.isPrimary || false,
+        const bankDetails = await Promise.all(bankAccounts.map(async (b: any, index: number) => {
+          // ✅ Use the lifted passbook photos state (file uploaded by BankModal → bubbled up via onPassbookPhotosChange)
+          const liftedPhoto = bankPassbookPhotos[index];
+          let attachmentUrl = b.passbookImage || null;  // existing URL in form (prefilled on open)
+
+          if (liftedPhoto?.file) {
+            try {
+              const uploadResp = await fileUploadService.uploadPhoto(liftedPhoto.file, 'employee', { docType: 'passbook' });
+              attachmentUrl = uploadResp?.data?.url || attachmentUrl;
+            } catch (err) {
+              console.error("Failed to upload passbook photo", err);
+            }
+          }
+
+          return {
+            branchId: b.bankRegistryId,
+            bankId: b.bankId,
+            bankName: b.bankName,
+            branchName: b.branchName,
+            ifscCode: b.ifscCode,
+            nameInBank: b.nameInBank,
+            acNo: b.acNo,
+            status: b.status,
+            accountType: b.accountType || "SALARY",
+            isPrimary: b.isPrimary || false,
+            passbookImage: attachmentUrl
+          };
         }));
         await superAdmin.updateEmployeeBank(empNo, bankDetails);
       } else if (section === "kyc") {
-        const kycDetails = (fv.idProof || []).map((k: any) => ({
-          kycDetailId: k.kycId,
-          kycTypeId: k.kycType,
-          nameInKyc: k.nameOnKYC,
-          kycNo: k.kycNo,
-          expiryDate: k.expiryDate,
+        const kycDetails = await Promise.all((fv.idProof || []).map(async (k: any, index: number) => {
+          // ✅ Use lifted KYC photo state from KycModal (bubbled via onIdProofPhotosChange)
+          const liftedPhotos = kycIdProofPhotos[index];
+          const existingRecord = kyc.find((old: any) => old.kycDetailId === k.kycId);
+
+          // Start with existing URLs (from prefill)
+          let attachmentUrl = k.documentPhoto || existingRecord?.documentPhoto || existingRecord?.attachment || null;
+          let attachmentBackUrl = k.documentPhotoBack || existingRecord?.documentPhotoBack || existingRecord?.attachmentBack || null;
+
+          // Upload new front photo if a new file was selected
+          if (liftedPhotos?.front?.file) {
+            try {
+              const frontResp = await fileUploadService.uploadPhoto(liftedPhotos.front.file, 'idProof', { kycType: k.kycType, side: 'front' });
+              attachmentUrl = frontResp?.data?.url || attachmentUrl;
+            } catch (err) {
+              console.error("Failed to upload KYC front photo", err);
+            }
+          }
+
+          // Upload new back photo if a new file was selected
+          if (liftedPhotos?.back?.file) {
+            try {
+              const backResp = await fileUploadService.uploadPhoto(liftedPhotos.back.file, 'idProof', { kycType: k.kycType, side: 'back' });
+              attachmentBackUrl = backResp?.data?.url || attachmentBackUrl;
+            } catch (err) {
+              console.error("Failed to upload KYC back photo", err);
+            }
+          }
+
+          return {
+            kycDetailId: k.kycId,
+            kycTypeId: k.kycType,
+            nameInKyc: k.nameOnKYC,
+            kycNo: k.kycNo,
+            expiryDate: k.expiryDate,
+            attachment: attachmentUrl,
+            attachmentBack: attachmentBackUrl,
+          };
         }));
         await superAdmin.updateEmployeeKyc(empNo, kycDetails);
       } else if (section === "education") {
         const educationDetails = (fv.education || []).map((e: any) => ({
           educationDetailId: e.educationId,
           qualificationId: e.qualification,
-          clgDepartment: e.department,
+          clgDepartment: e.department,   // ✅ EducationDetailDTO.clgDepartment is Integer — form field 'department' holds the ID
           instituteNodeId: e.institution,
           universityBoardId: e.universityBoard,
-          // Backend may store this under `rank`; keep both keys to ensure persistence
           score: e.score ?? null,
           rank: e.score ?? null,
           yearPass: e.yearOfPass ? dayjs(e.yearOfPass).year() : null,
@@ -980,17 +1087,39 @@ export default function ViewEmployee() {
         }));
         await superAdmin.updateEmployeeExperience(empNo, experienceDetails);
       } else if (section === "family") {
+        setPhotoUploading(true);
+        let familyPhotoUrl = null;
+        if (familyPhoto?.kind === 'new' && familyPhoto.file) {
+          // It's a newly selected file
+          const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto.file, 'employee');
+          familyPhotoUrl = uploadResponse?.data?.url || null;
+        } else if (familyPhoto?.preview) {
+          // Keep existing
+          familyPhotoUrl = familyPhoto.preview;
+        } else {
+          // Null means it was removed
+          familyPhotoUrl = null;
+        }
+        setPhotoUploading(false);
+
         const familyDetails = (fv.familyData || []).map((f: any) => ({
           familyDetailId: f.familyId,
           relationName: f.relationName,
           relationTypeId: f.relationType,
           dob: f.dateOfBirth,
           mobileNo: f.mobileNo,
+          uhIdNo: f.uhIdNo,
           occupation: f.occupation,
           heirshipStatus: !!f.heirshipStatus,
           heirshipPct: f.heirshipPercent,
         }));
+        
         await superAdmin.updateEmployeeFamily(empNo, familyDetails);
+        
+        // Patch basic info with the family photo
+        if (familyPhotoUrl !== data?.employee?.familyPhoto) {
+          await superAdmin.updateEmployeeFamilyPhoto(empNo, familyPhotoUrl);
+        }
       }
 
       setRefreshingSection(section);
@@ -1061,6 +1190,29 @@ export default function ViewEmployee() {
 
   // ── Export Employee Profile as PDF ────────────────────────────────────────
 
+  /** Converts a remote image URL to a base64 data-URL via a canvas (handles CORS). */
+  const loadImageAsBase64 = (url: string): Promise<string | null> => {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { resolve(null); return; }
+          ctx.drawImage(img, 0, 0);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  };
+
   const handleExportProfile = async () => {
     try {
       const employee = data?.employee || {};
@@ -1069,109 +1221,167 @@ export default function ViewEmployee() {
       // Create PDF document
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
-      let yPosition = 20;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      let yPosition = 15;
 
-      // Add header
-      doc.setFontSize(18);
-      doc.setTextColor(102, 126, 234);
-      doc.text("EMPLOYEE PROFILE", pageWidth / 2, yPosition, { align: "center" });
-      yPosition += 10;
+      // ── Header Section ──────────────────────────────────────────────────
+      // Outer border for header
+      doc.setDrawColor(200, 200, 200);
+      doc.setLineWidth(0.5);
+      doc.rect(14, yPosition, pageWidth - 28, 42, "S");
 
-      // Add employee name
-      doc.setFontSize(14);
+      // Photo
+      const photoUrl: string | undefined = employee.employeePhotoId;
+      const photoW = 28;
+      const photoH = 34;
+      const photoX = 18;
+      const photoY = yPosition + 4;
+      
+      // Draw photo border
+      doc.setDrawColor(200, 200, 200);
+      doc.rect(photoX, photoY, photoW, photoH, "S");
+
+      if (photoUrl) {
+        const base64 = await loadImageAsBase64(photoUrl);
+        if (base64) {
+          doc.addImage(base64, "JPEG", photoX + 1, photoY + 1, photoW - 2, photoH - 2);
+        } else {
+          // Fallback
+          const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
+          doc.setFillColor(240, 240, 240);
+          doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2, "F");
+          doc.setFontSize(18);
+          doc.setTextColor(150, 150, 150);
+          doc.text(initials, photoX + photoW / 2, photoY + photoH / 2 + 3, { align: "center" });
+        }
+      } else {
+        const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
+        doc.setFillColor(240, 240, 240);
+        doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2, "F");
+        doc.setFontSize(18);
+        doc.setTextColor(150, 150, 150);
+        doc.text(initials, photoX + photoW / 2, photoY + photoH / 2 + 3, { align: "center" });
+      }
+
+      // Text Info
+      const textX = photoX + photoW + 10;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(16);
+      doc.setTextColor(50, 50, 50);
+      doc.text("EMPLOYEE PROFILE", textX, yPosition + 14);
+      
+      doc.setFontSize(13);
       doc.setTextColor(0, 0, 0);
-      doc.text(fullName, pageWidth / 2, yPosition, { align: "center" });
-      yPosition += 8;
-
-      // Add employee number
+      doc.text(fullName, textX, yPosition + 24);
+      
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(100, 100, 100);
-      doc.text(`Employee ID: ${employee.employeeNo || "-"}`, pageWidth / 2, yPosition, { align: "center" });
-      yPosition += 12;
+      doc.text(`Employee ID : ${employee.employeeNo || "-"}`, textX, yPosition + 32);
 
-      // Helper function to add a table and update yPosition
-      const addTableSection = (title: string, tableData: string[][], currentY: number): number => {
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const pageHeight = doc.internal.pageSize.getHeight();
+      yPosition += 52;
 
-        // Check if there's enough space for the header and at least the first row of the table
-        // If not, add a new page to prevent the header from being orphaned
-        if (currentY + 45 > pageHeight) {
+      // Helper function to add a table
+      const addTableSection = (title: string, tableData: string[][], isKeyValue: boolean, currentY: number): number => {
+        // Check space
+        if (currentY + 30 > pageHeight) {
           doc.addPage();
-          currentY = 20; // Reset Y position for the new page
+          currentY = 20;
         }
 
-        // Add highlighted background for section title
-        doc.setFillColor(80, 105, 220); // slightly richer blue-purple
-        doc.rect(14, currentY - 5, pageWidth - 28, 10, "F"); // Draw filled rectangle with more height
-
-        doc.setFontSize(11);
+        // Section Title
         doc.setFont("helvetica", "bold");
-        doc.setTextColor(255, 255, 255); // White text
-        doc.text(title, 18, currentY + 1.5); // Add slight indent for text
-        currentY += 5; // Start table exactly at the bottom edge of the header rectangle
+        doc.setFontSize(11);
+        doc.setTextColor(60, 60, 60);
+        
+        doc.setDrawColor(220, 220, 220);
+        doc.setLineWidth(0.5);
+        doc.line(14, currentY, pageWidth - 14, currentY);
+        currentY += 6;
+        doc.text(title, 14, currentY);
+        currentY += 4;
+        doc.line(14, currentY, pageWidth - 14, currentY);
+        currentY += 4;
 
-        const isKeyValue = tableData[0].length === 2 && (tableData[0][0] === "Field" || tableData[0][0] === "Benefit");
+        if (tableData.length === 0) return currentY + 5;
 
-        autoTable(doc, {
-          startY: currentY,
-          head: isKeyValue ? [] : [tableData[0]],
-          body: tableData.slice(1),
-          margin: { left: 14, right: 14 },
-          columnStyles: isKeyValue
-            ? {
-              0: { cellWidth: 70, fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" },
-              1: { halign: "left", textColor: [40, 40, 40] }
+        if (isKeyValue) {
+          // It's a key-value layout, we can format it in 4 columns
+          const formattedData: string[][] = [];
+          for (let i = 0; i < tableData.length; i += 2) {
+            const row = [];
+            row.push(tableData[i][0] + " :", tableData[i][1]);
+            if (i + 1 < tableData.length) {
+              row.push(tableData[i + 1][0] + " :", tableData[i + 1][1]);
+            } else {
+              row.push("", "");
             }
-            : { 0: { fontStyle: "bold", fillColor: [247, 248, 250], textColor: [80, 80, 80], halign: "left" } }, // Highlight first column for multi-column KV
-          headStyles: { fillColor: [102, 126, 234], textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
-          bodyStyles: { textColor: [50, 50, 50], valign: "middle" },
-          alternateRowStyles: { fillColor: [252, 253, 255] },
-          theme: "grid",
-          styles: { fontSize: 9.5, cellPadding: 5, lineColor: [230, 235, 240] },
-        });
+            formattedData.push(row);
+          }
 
-        // Get the final Y position from the table
-        const finalY = (doc as any).lastAutoTable?.finalY || currentY + 20;
-        return finalY + 10;
+          autoTable(doc, {
+            startY: currentY,
+            body: formattedData,
+            margin: { left: 14, right: 14 },
+            theme: "plain",
+            styles: { fontSize: 9.5, cellPadding: 2 },
+            columnStyles: {
+              0: { cellWidth: 35, fontStyle: "bold", textColor: [80, 80, 80] },
+              1: { cellWidth: 55, textColor: [40, 40, 40] },
+              2: { cellWidth: 35, fontStyle: "bold", textColor: [80, 80, 80] },
+              3: { cellWidth: 55, textColor: [40, 40, 40] }
+            }
+          });
+        } else {
+          // List layout
+          autoTable(doc, {
+            startY: currentY,
+            head: [tableData[0]],
+            body: tableData.slice(1),
+            margin: { left: 14, right: 14 },
+            theme: "plain", // cleaner look
+            headStyles: { fillColor: [250, 250, 250], textColor: [80, 80, 80], fontStyle: "bold", lineWidth: 0.1, lineColor: [220, 220, 220] },
+            bodyStyles: { textColor: [50, 50, 50] },
+            styles: { fontSize: 9.5, cellPadding: 3, lineWidth: 0.1, lineColor: [230, 230, 230] },
+          });
+        }
+
+        return (doc as any).lastAutoTable?.finalY + 8;
       };
 
       // ── Basic Information ──
       const basicInfo = [
-        ["Field", "Value"],
         ["First Name", employee.firstName || "-"],
-        ["Middle Name", employee.middleName || "-"],
-        ["Last Name", employee.lastName || "-"],
         ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
+        ["Middle Name", employee.middleName || "-"],
         ["Gender", employee.gender || "-"],
+        ["Last Name", employee.lastName || "-"],
+        ["Nationality", employee.nationality || "-"],
         ["Mother Tongue", employee.motherTongue || "-"],
         ["Marital Status", employee.maritalStatus || "-"],
-        ["Nationality", employee.nationality || "-"],
-        ["Role", employee.roleDisplayNames?.length > 0 ? employee.roleDisplayNames.join(", ") : "-"],
         ["Email", employee.emailId || "-"],
-        ["Residence Email", employee.resEmailId || "-"],
         ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
+        ["Residence Email", employee.resEmailId || "-"],
         ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
       ];
-      yPosition = addTableSection("BASIC INFORMATION", basicInfo, yPosition);
+      yPosition = addTableSection("BASIC INFORMATION", basicInfo, true, yPosition);
 
       // ── Job Information ──
       const job = data?.employeeJob || data?.jobDetail || {};
       if (Object.keys(job).length > 0) {
         const jobInfo = [
-          ["Field", "Value"],
           ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
           ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
-          ["Salary Category", job.salaryCategoryName || "-"],
-          ["Division", job.division || "-"],
-          ["Branch", job.branchName || "-"],
           ["Department", job.department || "-"],
           ["Designation", job.designation || "-"],
-          ["Week Off", job.weekOffDays?.join(", ") || "-"],
-          ["Accommodation", job.accommodationName || "-"],
+          ["Branch", job.branchName || "-"],
+          ["Division", job.division || "-"],
           ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
+          ["Accommodation", job.accommodationName || "-"],
+          ["Salary Category", job.salaryCategoryName || "-"],
+          ["Week Off", job.weekOffDayLabel || "-"],
         ];
-        yPosition = addTableSection("JOB INFORMATION", jobInfo, yPosition);
+        yPosition = addTableSection("JOB INFORMATION", jobInfo, true, yPosition);
       }
 
       // ── Contact Information ──
@@ -1182,54 +1392,47 @@ export default function ViewEmployee() {
         const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
 
         const contactInfo = [
-          ["Field", "Current Address", "Permanent Address"],
+          ["", "Current Address", "Permanent Address"],
           ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
           ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
           ["State", currentAddress.state || currentAddress.stateName || "-", permanentAddress.state || permanentAddress.stateName || "-"],
           ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
           ["Country", currentAddress.nation || currentAddress.countryName || "-", permanentAddress.nation || permanentAddress.countryName || "-"],
         ];
-        yPosition = addTableSection("CONTACT INFORMATION", contactInfo, yPosition);
+        // Render this as a normal list table with 3 columns, since it compares Current vs Permanent
+        yPosition = addTableSection("CONTACT INFORMATION", contactInfo, false, yPosition);
       }
 
       // ── Fitness & Health ──
       const fitness = data?.employeeFitness || {};
       if (Object.keys(fitness).length > 0) {
         const fitnessInfo = [
-          ["Field", "Value"],
           ["Blood Group", fitness.bloodGroup || "-"],
-          ["Height (cm)", fitness.height || "-"],
-          ["Weight (kg)", fitness.weight || "-"],
+          ["Height", fitness.height ? `${fitness.height} cm` : "-"],
+          ["Weight", fitness.weight ? `${fitness.weight} kg` : "-"],
           ["Physical Challenge", fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
-          ["Handicap Category", fitness.handicapCategory || "-"],
           ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
           ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
         ];
-        yPosition = addTableSection("FITNESS & HEALTH", fitnessInfo, yPosition);
+        yPosition = addTableSection("FITNESS & HEALTH", fitnessInfo, true, yPosition);
       }
 
       // ── Benefits ──
       const benefits = data?.employeeBenefits || {};
       if (Object.keys(benefits).length > 0) {
         const benefitsInfo = [
-          ["Benefit", "Status"],
-          ["PF", benefits.isPf ? "Yes" : "No"],
-          ["ESI", benefits.isEsi ? "Yes" : "No"],
-          ["Travel", benefits.isTravel ? "Yes" : "No"],
-          ["Food", benefits.isFood ? "Yes" : "No"],
-          ["Residence", benefits.isResidence ? "Yes" : "No"],
-          ["PF No.", benefits.pfNo || "-"],
-          ["ESI No.", benefits.esiNo || "-"],
-          ["UAN No.", benefits.uanNo || "-"],
+          ["PF No", benefits.pfNo || "-"],
+          ["ESI No", benefits.esiNo || "-"],
+          ["UAN No", benefits.uanNo || "-"],
         ];
-        yPosition = addTableSection("BENEFITS", benefitsInfo, yPosition);
+        yPosition = addTableSection("BENEFITS", benefitsInfo, true, yPosition);
       }
 
       // ── Education ──
       const education = data?.employeeEducation || [];
       if (education.length > 0) {
         const educationInfo = [
-          ["Qualification", "Institution", "University/Board", "Year of Passing"],
+          ["Qualification", "Institution", "University/Board", "Year"],
           ...education.map((edu: any) => [
             edu.qualificationName || edu.qualification || "-",
             edu.institution || "-",
@@ -1237,7 +1440,7 @@ export default function ViewEmployee() {
             edu.yearOfPass ? String(edu.yearOfPass) : "-",
           ]),
         ];
-        yPosition = addTableSection("EDUCATION", educationInfo, yPosition);
+        yPosition = addTableSection("EDUCATION", educationInfo, false, yPosition);
       }
 
       // ── Experience ──
@@ -1252,7 +1455,7 @@ export default function ViewEmployee() {
             exp.salary ? `₹ ${exp.salary}` : "-",
           ]),
         ];
-        yPosition = addTableSection("EXPERIENCE", experienceInfo, yPosition);
+        yPosition = addTableSection("EXPERIENCE", experienceInfo, false, yPosition);
       }
 
       // ── Bank Accounts ──
@@ -1268,7 +1471,57 @@ export default function ViewEmployee() {
             b.status || "-",
           ]),
         ];
-        yPosition = addTableSection("BANK ACCOUNTS", bankInfo, yPosition);
+        yPosition = addTableSection("BANK ACCOUNTS", bankInfo, false, yPosition);
+
+        // Render Bank Passbook Photos below the table
+        const banksWithPhotos = [];
+        for (const b of bank) {
+          if (b.passbookImage) {
+            banksWithPhotos.push(b);
+          }
+        }
+
+        if (banksWithPhotos.length > 0) {
+          if (yPosition + 20 > pageHeight) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(80, 80, 80);
+          doc.text("Bank Passbooks", 14, yPosition);
+          yPosition += 8;
+
+          for (const b of banksWithPhotos) {
+            if (yPosition + 60 > pageHeight) {
+              doc.addPage();
+              yPosition = 20;
+            }
+            
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(100, 100, 100);
+            doc.text(b.bankName || "Bank Account", 14, yPosition);
+            yPosition += 5;
+
+            const photoW = 75;
+            const photoH = 50;
+
+            const base64Passbook = await loadImageAsBase64(b.passbookImage);
+            if (base64Passbook) {
+              doc.setDrawColor(200, 200, 200);
+              doc.setLineWidth(0.2);
+              doc.rect(14, yPosition, photoW, photoH, "S");
+              doc.addImage(base64Passbook, "JPEG", 14.5, yPosition + 0.5, photoW - 1, photoH - 1);
+              doc.setFontSize(8);
+              doc.setFont("helvetica", "normal");
+              doc.text("Passbook / Cheque", 14, yPosition + photoH + 4);
+            }
+            
+            yPosition += photoH + 10;
+          }
+        }
       }
 
       // ── ID Proof / KYC ──
@@ -1283,7 +1536,76 @@ export default function ViewEmployee() {
             k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-",
           ]),
         ];
-        yPosition = addTableSection("ID PROOF / KYC", kycInfo, yPosition);
+        yPosition = addTableSection("ID PROOF / KYC", kycInfo, false, yPosition);
+
+        // Render KYC Photos below the table
+        const photosWithData = [];
+        for (const k of kyc) {
+          if (k.documentPhoto || k.documentPhotoBack) {
+             photosWithData.push(k);
+          }
+        }
+        
+        if (photosWithData.length > 0) {
+          // Check space for the title
+          if (yPosition + 20 > pageHeight) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(80, 80, 80);
+          doc.text("KYC Documents", 14, yPosition);
+          yPosition += 8;
+
+          for (const k of photosWithData) {
+            // We need about 60 units of height for the photos
+            if (yPosition + 60 > pageHeight) {
+              doc.addPage();
+              yPosition = 20;
+            }
+            
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(100, 100, 100);
+            doc.text(k.kycTypeName || k.kycType || "Document", 14, yPosition);
+            yPosition += 5;
+
+            const photoW = 75;
+            const photoH = 50;
+            let currentX = 14;
+
+            if (k.documentPhoto) {
+              const base64Front = await loadImageAsBase64(k.documentPhoto);
+              if (base64Front) {
+                doc.setDrawColor(200, 200, 200);
+                doc.setLineWidth(0.2);
+                doc.rect(currentX, yPosition, photoW, photoH, "S");
+                doc.addImage(base64Front, "JPEG", currentX + 0.5, yPosition + 0.5, photoW - 1, photoH - 1);
+                doc.setFontSize(8);
+                doc.setFont("helvetica", "normal");
+                doc.text("Front Side", currentX, yPosition + photoH + 4);
+                currentX += photoW + 10;
+              }
+            }
+
+            if (k.documentPhotoBack) {
+              const base64Back = await loadImageAsBase64(k.documentPhotoBack);
+              if (base64Back) {
+                doc.setDrawColor(200, 200, 200);
+                doc.setLineWidth(0.2);
+                doc.rect(currentX, yPosition, photoW, photoH, "S");
+                doc.addImage(base64Back, "JPEG", currentX + 0.5, yPosition + 0.5, photoW - 1, photoH - 1);
+                doc.setFontSize(8);
+                doc.setFont("helvetica", "normal");
+                doc.text("Back Side", currentX, yPosition + photoH + 4);
+              }
+            }
+            
+            yPosition += photoH + 10;
+          }
+        }
       }
 
       // ── Family Information ──
@@ -1299,7 +1621,7 @@ export default function ViewEmployee() {
             f.occupation || "-",
           ]),
         ];
-        yPosition = addTableSection("FAMILY INFORMATION", familyInfo, yPosition);
+        yPosition = addTableSection("FAMILY INFORMATION", familyInfo, false, yPosition);
       }
 
       // Save the PDF
@@ -1593,12 +1915,60 @@ export default function ViewEmployee() {
           background: #fff1f0 !important;
           transform: scale(1.1);
         }
+        .profile-avatar-container {
+          position: relative;
+          display: inline-block;
+          border-radius: 50%;
+        }
+        .profile-avatar-upload {
+          position: absolute;
+          bottom: 0;
+          right: 0;
+          z-index: 10;
+        }
+        .profile-avatar-edit-icon {
+          width: 32px;
+          height: 32px;
+          background-color: #9E9E9E;
+          border: 2px solid white;
+          border-radius: 50%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          color: white;
+          cursor: pointer;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+          transition: all 0.2s ease;
+        }
+        .profile-avatar-edit-icon:hover {
+          background-color: #757575;
+          transform: scale(1.05);
+        }
       `}</style>
+
 
       {/* Profile Header */}
       <Card className="profile-header-card">
         <Row gutter={24} align="middle">
-          <Col><Avatar size={100} icon={<UserOutlined />} className="profile-avatar" /></Col>
+          <Col>
+            <div className="profile-avatar-container">
+              <Avatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" />
+              {canEdit && (
+                <Upload
+                  name="avatar"
+                  showUploadList={false}
+                  beforeUpload={handleProfilePictureUpload}
+                  disabled={photoUploading}
+                  accept="image/*"
+                  className="profile-avatar-upload"
+                >
+                  <div className="profile-avatar-edit-icon" title="Update Profile Picture">
+                    {photoUploading ? <Spin size="small" /> : <EditOutlined style={{ fontSize: '14px' }} />}
+                  </div>
+                </Upload>
+              )}
+            </div>
+          </Col>
           <Col flex="auto">
             <Title level={3} className="profile-name">{fullName}</Title>
             <Flex gap="small" align="center" wrap="wrap">
@@ -1752,7 +2122,7 @@ export default function ViewEmployee() {
                           <Col span={12}>
                             <InfoRow label="Branch" value={b.branchName} />
                             <InfoRow label="IFSC Code" value={b.ifscCode} />
-                            <InfoRow label="Account No" value={b.accountNo} />
+                            <InfoRow label="Account No" value={b.accountNo || b.acNo} />
                           </Col>
                           <Col span={12}>
                             <InfoRow label="Name in Bank" value={b.nameOnKYC || b.nameInBank} />
@@ -1760,6 +2130,18 @@ export default function ViewEmployee() {
                             <InfoRow label="Status" value={b.status} />
                           </Col>
                         </Row>
+                        {b.passbookImage && (
+                          <div style={{ marginTop: '12px' }}>
+                            <Text type="secondary" style={{ display: 'block', marginBottom: '8px', fontSize: '12px' }}>
+                              Passbook / Image:
+                            </Text>
+                            <img
+                              src={b.passbookImage}
+                              alt="Passbook"
+                              style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '4px', border: '1px solid #d9d9d9' }}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </SectionCard>
@@ -1820,7 +2202,7 @@ export default function ViewEmployee() {
                       <Col span={12}>
                         <InfoRow label="Department" value={job.department} />
                         <InfoRow label="Designation" value={job.designation} />
-                        <InfoRow label="Week Off" value={job.weekOffDays?.join(", ") || "-"} />
+                        <InfoRow label="Week Off" value={job.weekOffDayLabel || "-"} />
                         <InfoRow label="Accommodation" value={job.accommodationName} />
                       </Col>
                     </Row>
@@ -1889,6 +2271,37 @@ export default function ViewEmployee() {
                         <InfoRow label="Name on KYC" value={k.nameOnKYC} />
                         <InfoRow label="KYC Number" value={k.kycNo} />
                         <InfoRow label="Expiry Date" value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
+                        
+                        {(k.documentPhoto || k.documentPhotoBack) && (
+                          <div style={{ marginTop: 16 }}>
+                            <Row gutter={16}>
+                              {k.documentPhoto && (
+                                <Col>
+                                  <div style={{ marginBottom: 4 }}>
+                                    <Text type="secondary" style={{ fontSize: 12 }}>Front Side</Text>
+                                  </div>
+                                  <img 
+                                    src={k.documentPhoto} 
+                                    alt="KYC Front" 
+                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }} 
+                                  />
+                                </Col>
+                              )}
+                              {k.documentPhotoBack && (
+                                <Col>
+                                  <div style={{ marginBottom: 4 }}>
+                                    <Text type="secondary" style={{ fontSize: 12 }}>Back Side</Text>
+                                  </div>
+                                  <img 
+                                    src={k.documentPhotoBack} 
+                                    alt="KYC Back" 
+                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }} 
+                                  />
+                                </Col>
+                              )}
+                            </Row>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </SectionCard>
@@ -1917,6 +2330,16 @@ export default function ViewEmployee() {
                     title={<EditableTitle label="Family" section="family" {...titleProps} />}
                     loading={refreshingSection === "family"}
                   >
+                    {data?.employee?.familyPhoto && (
+                      <div style={{ marginBottom: "20px" }}>
+                        <Text strong style={{ display: "block", marginBottom: "8px", color: "var(--ant-color-text-secondary, #666)" }}>Family Photo</Text>
+                        <img
+                          src={data.employee.familyPhoto}
+                          alt="Family"
+                          style={{ maxWidth: "100%", maxHeight: "200px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d9d9d9" }}
+                        />
+                      </div>
+                    )}
                     {family.length === 0 && <Text type="secondary">No family details added.</Text>}
                     {family.map((fam: any, idx: number) => (
                       <div key={idx} className="detail-entry">
@@ -2110,6 +2533,7 @@ export default function ViewEmployee() {
         refetchEmployee={refetchEmployee}
         handleBankNameSelect={handleBankNameSelect}
         handleBranchSelect={handleBranchSelect}
+        onPassbookPhotosChange={setBankPassbookPhotos}
       />
 
       {/* KYC Modal */}
@@ -2124,6 +2548,7 @@ export default function ViewEmployee() {
         deleteConfirmIndex={deleteConfirmIndex}
         setDeleteConfirmIndex={setDeleteConfirmIndex}
         onKycTypeAdded={handleKycTypeAdded}
+        onIdProofPhotosChange={setKycIdProofPhotos}
       />
 
       {/* Education Modal */}
@@ -2175,6 +2600,9 @@ export default function ViewEmployee() {
         deleteConfirmIndex={deleteConfirmIndex}
         setDeleteConfirmIndex={setDeleteConfirmIndex}
         onRelationshipAdded={handleRelationshipAdded}
+        familyPhoto={familyPhoto}
+        setFamilyPhoto={setFamilyPhoto}
+        photoUploading={photoUploading}
       />
 
       {/* Reusable Reporting Manager Modal */}
@@ -2197,7 +2625,7 @@ export default function ViewEmployee() {
               designationId: job.designationId,
               branchId: job.branchId,
               reportsNos: managers,
-              weekOffDays: job.weekOffDays || [],
+              weekOffDayId: job.weekOffDayId,
               salaryCategoryId: job.salaryCategoryId,
               accommodationId: job.accommodationId,
             });

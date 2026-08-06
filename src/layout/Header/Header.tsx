@@ -198,7 +198,7 @@ const Header: React.FC<HeaderProps> = ({
               <Avatar
                 size="small"
                 icon={<UserOutlined />}
-                src="/broken-image.jpg"
+                src={user?.employeePhotoId || undefined}
                 className="header-user-avatar"
               />
               {!isMobile && (

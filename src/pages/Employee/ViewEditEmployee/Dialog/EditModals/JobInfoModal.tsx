@@ -277,8 +277,11 @@ export function JobInfoModal({
               <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 8 }}>
                 <Select
                   allowClear
+                  showSearch
                   placeholder="Select category"
-                  disabled
+                  filterOption={(input, option) =>
+                    (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
+                  }
                   options={salaryCatOptions.map((o) => ({ value: o.id, label: o.name }))}
                 />
               </Form.Item>

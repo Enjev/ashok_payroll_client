@@ -16,7 +16,7 @@ const authService = {
       const response = await api.post("/auth/login", { username: email, password });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Login failed";
+      throw error;
     }
   },
 
@@ -1187,8 +1187,25 @@ const superAdmin = {
       const response = await api.put(`employees/${empNo}/basic`, data);
       return response.data;
     } catch (error: any) {
-      if (error.response?.data) throw error.response.data;
-      throw new Error(error.message || "Failed to update basic info");
+      throw error.response?.data || error.message;
+    }
+  },
+
+  updateEmployeePhoto: async (empNo: string, photoUrl: string | null) => {
+    try {
+      const response = await api.patch(`employees/${empNo}/photo`, { photoUrl });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  updateEmployeeFamilyPhoto: async (empNo: string, familyPhotoUrl: string | null) => {
+    try {
+      const response = await api.patch(`employees/${empNo}/family-photo`, { familyPhotoUrl });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data || error.message;
     }
   },
 
@@ -1552,6 +1569,17 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to search departments";
+    }
+  },
+
+  searchReligions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode: "RELIGION", searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search religions";
     }
   },
 
@@ -2831,12 +2859,14 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof",
+    type: "employee" | "idProof" | "bank",
     metadata?: Record<string, string>
   ) => {
     try {
       const formData = new FormData();
-      formData.append("file", photoFile);
+      // Ant Design Upload often wraps the file, actual file is in originFileObj
+      const actualFile = (photoFile as any).originFileObj || photoFile;
+      formData.append("file", actualFile);
       formData.append("type", type);
 
       // Add metadata if provided
@@ -2873,7 +2903,9 @@ const fileUploadService = {
   ) => {
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      // Ant Design Upload often wraps the file, actual file is in originFileObj
+      const actualFile = (file as any).originFileObj || file;
+      formData.append("file", actualFile);
       formData.append("fileType", fileType);
 
       // Add metadata if provided

@@ -12,6 +12,7 @@ interface User {
     middle_name?: string;
     email: string;
     empNo?: string;
+    employeePhotoId?: string;
 }
 
 interface AuthContextType {
@@ -126,24 +127,47 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
     }, [user, refreshPermissions]);
 
-    // Global empNo check - ensure empNo is stored in state and localStorage
+    // Global profile check - ensure empNo and employeePhotoId are stored in state and localStorage
     useEffect(() => {
-        const ensureEmpNoInLocalStorage = async () => {
-            if (user && !user.empNo) {
+        const ensureUserProfileInLocalStorage = async () => {
+            if (user && (!user.empNo || !user.employeePhotoId)) {
                 try {
-                    const userProfile = await userService.getUserProfile();
-                    if (userProfile?.empNo) {
-                        const updatedUser = { ...user, empNo: userProfile.empNo };
+                    let updatedUser = { ...user };
+                    let changed = false;
+
+                    // Fetch basic profile if empNo is missing
+                    if (!user.empNo) {
+                        const userProfile = await userService.getUserProfile();
+                        if (userProfile?.empNo) {
+                            updatedUser.empNo = userProfile.empNo;
+                            changed = true;
+                        }
+                    }
+
+                    // Fetch detailed profile for photo if it's missing
+                    if (!user.employeePhotoId) {
+                        try {
+                            const ownProfile = await userService.getOwnProfile();
+                            if (ownProfile?.data?.employee?.employeePhotoId) {
+                                updatedUser.employeePhotoId = ownProfile.data.employee.employeePhotoId;
+                                changed = true;
+                            }
+                        } catch (e) {
+                            // Ignore errors for detailed profile fetch
+                        }
+                    }
+
+                    if (changed) {
                         setUser(updatedUser);
                         localStorage.setItem("user", JSON.stringify(updatedUser));
                     }
                 } catch (_error) {
-                    // Silently fail - empNo will be fetched on next login
+                    // Silently fail - will be fetched on next login
                 }
             }
         };
 
-        ensureEmpNoInLocalStorage();
+        ensureUserProfileInLocalStorage();
     }, [user]); // Re-run if user changes
 
     return (
