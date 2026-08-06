@@ -37,6 +37,10 @@ interface Employee {
   variableName?: string;
   effectiveFromDate?: string;
   reportingTo?: string;
+  /** Salary from the employee's active Work Grade assignment — populated for Worker category */
+  gradeSalary?: number;
+  /** Name of the active grade assigned to this employee */
+  gradeAssigned?: string;
   [key: string]: any;
 }
 
@@ -90,6 +94,9 @@ const AddSalaryAssignment: React.FC = () => {
   // New state for category-based variables
   const [categoryVariables, setCategoryVariables] = useState<any[]>([]);
   const [selectedCategoryDetails, setSelectedCategoryDetails] = useState<any>(null);
+
+  // Derived flag: true when selected salary category name is 'worker' (case-insensitive)
+  const isWorkerCategory = selectedCategoryDetails?.categoryName?.toLowerCase() === 'worker';
 
   useEffect(() => {
     fetchLookups();
@@ -303,13 +310,17 @@ const AddSalaryAssignment: React.FC = () => {
         const employeesWithFilters = dataContent.map((emp: any) => {
           const result: any = {
             ...emp,
-            baseSalary: 0, // Initialize with 0 - user will enter per employee
+            // For Worker category: auto-fill baseSalary from grade salary
+            // For other categories: initialize to 0 (user enters manually)
+            baseSalary: isWorkerCategory ? (emp.gradeSalary || 0) : 0,
           };
 
           // Initialize calculated variable amounts as 0 for category variables only
           categoryVariables.forEach((variable: any) => {
-            const variableId = variable.variableId || variable.id; // Support both new and legacy field names
-            result[`calc_${variableId}`] = 0;
+            const variableId = variable.variableId || variable.id;
+            result[`calc_${variableId}`] = isWorkerCategory && (emp.gradeSalary || 0) > 0
+              ? Math.round((((emp.gradeSalary || 0) * (parseFloat(variable.value || 0))) / 100) * 100) / 100
+              : 0;
           });
 
           return result;
@@ -361,20 +372,29 @@ const AddSalaryAssignment: React.FC = () => {
       const createPromises = selectedEmployees.map(empNo => {
         const employee = employees.find(emp => emp.empNo === empNo);
 
-        if (!employee || !employee.baseSalary || employee.baseSalary <= 0) {
-          throw new Error(`Employee ${empNo} does not have a valid base salary set`);
+        // For Worker category: use gradeSalary; for others: use manually entered baseSalary
+        const salaryToUse = isWorkerCategory
+          ? (employee?.gradeSalary || 0)
+          : (employee?.baseSalary || 0);
+
+        if (!employee || !salaryToUse || salaryToUse <= 0) {
+          throw new Error(
+            isWorkerCategory
+              ? `Employee ${empNo} has no active grade salary. Please assign a work grade first.`
+              : `Employee ${empNo} does not have a valid base salary set`
+          );
         }
 
         const payload = {
           empNo: String(empNo),
-          basicSalary: parseFloat(String(employee.baseSalary)),
+          basicSalary: parseFloat(String(salaryToUse)),
           categoryId: Number(salaryCategoryId),
           effectiveDate: effectiveDate.format("YYYY-MM-DD"),
-          isPercentageMode: isPercentageMode,
+          isPercentageMode: isWorkerCategory ? false : isPercentageMode,
           // Include calculated amounts for each variable
           ...(categoryVariables.length > 0 && {
             variableAssignments: categoryVariables.map((variable: any) => {
-              const variableId = variable.variableId || variable.id; // Support both new and legacy field names
+              const variableId = variable.variableId || variable.id;
               return {
                 variableId: variableId,
                 variableName: variable.variableName || variable.name,
@@ -450,23 +470,56 @@ const AddSalaryAssignment: React.FC = () => {
         key: "department",
         width: 150,
       },
+      // Grade column — only for Worker category
+      ...(isWorkerCategory ? [{
+        title: "Grade",
+        dataIndex: "gradeAssigned",
+        key: "gradeAssigned",
+        width: 130,
+        render: (grade: string) =>
+          grade
+            ? <span style={{ fontWeight: 500, color: '#1890ff' }}>{grade}</span>
+            : <span style={{ color: '#bbb' }}>—</span>,
+      }] : []),
       {
         title: "Base Salary",
         dataIndex: "baseSalary",
         key: "baseSalary",
-        width: 150,
-        render: (baseSalary: number, record: Employee) => (
-          <Input
-            type="number"
-            value={baseSalary || ""}
-            onChange={(e) => handleBaseSalaryChange(record.empNo, e.target.value)}
-            placeholder="Enter salary"
-            min={0}
-            step={0.01}
-            style={{ width: "100%" }}
-            disabled={!record.reportingTo}
-          />
-        ),
+        width: 180,
+        render: (baseSalary: number, record: Employee) => {
+          if (isWorkerCategory) {
+            // Non-editable display for Worker category — salary from grade assignment
+            if (record.gradeSalary && record.gradeSalary > 0) {
+              return (
+                <span style={{ fontWeight: 500 }}>
+                  ₹ {Number(record.gradeSalary).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              );
+            }
+            // Worker but no grade assigned
+            return (
+              <Tooltip title="No active work grade assigned. Please assign a grade first.">
+                <Flex align="center" gap={4}>
+                  <WarningOutlined style={{ color: "#faad14" }} />
+                  <span style={{ color: '#999', fontSize: 12 }}>No grade salary</span>
+                </Flex>
+              </Tooltip>
+            );
+          }
+          // Default: editable input for non-Worker categories
+          return (
+            <Input
+              type="number"
+              value={baseSalary || ""}
+              onChange={(e) => handleBaseSalaryChange(record.empNo, e.target.value)}
+              placeholder="Enter salary"
+              min={0}
+              step={0.01}
+              style={{ width: "100%" }}
+              disabled={!record.reportingTo}
+            />
+          );
+        },
       },
     ];
 
@@ -500,7 +553,7 @@ const AddSalaryAssignment: React.FC = () => {
     });
 
     return [...baseColumns, ...variableColumns];
-  }, [categoryVariables, isPercentageMode]);
+  }, [categoryVariables, isPercentageMode, isWorkerCategory]);
 
   const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
 
@@ -611,15 +664,17 @@ const AddSalaryAssignment: React.FC = () => {
       <Card 
         title={`Select Employees (${selectedEmployees.length} selected)`}
         extra={
-          <Flex align="center" gap="small">
-            <Typography.Text strong>
-              {isPercentageMode ? "With Percentage" : "Without Percentage"}
-            </Typography.Text>
-            <Switch 
-              checked={isPercentageMode} 
-              onChange={setIsPercentageMode} 
-            />
-          </Flex>
+          !isWorkerCategory && (
+            <Flex align="center" gap="small">
+              <Typography.Text strong>
+                {isPercentageMode ? "With Percentage" : "Without Percentage"}
+              </Typography.Text>
+              <Switch 
+                checked={isPercentageMode} 
+                onChange={setIsPercentageMode} 
+              />
+            </Flex>
+          )
         }
       >
         <Table
@@ -627,7 +682,8 @@ const AddSalaryAssignment: React.FC = () => {
             selectedRowKeys: selectedEmployees,
             onChange: (newSelectedRowKeys) => setSelectedEmployees(newSelectedRowKeys),
             getCheckboxProps: (record: Employee) => ({
-              disabled: !record.reportingTo,
+              // Disable if no reporting manager, OR if Worker category with no grade salary
+              disabled: !record.reportingTo || (isWorkerCategory && !(record.gradeSalary && record.gradeSalary > 0)),
             }),
           }}
           columns={employeeTableColumns}
