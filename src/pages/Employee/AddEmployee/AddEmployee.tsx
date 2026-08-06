@@ -500,6 +500,9 @@ export const AddEmployeeModal: React.FC = () => {
         break;
       case 9: // Family Data
         const familyData = formValues.familyData || [];
+        if (familyPhoto && familyData.length === 0) {
+          missing.push("At least one family member is required if a family group photo is uploaded");
+        }
         if (familyData.length > 0) {
           familyData.forEach((fam: any, idx: number) => {
             if (!fam.relationName) missing.push(`Family ${idx + 1}: Relation name required`);
@@ -3391,6 +3394,7 @@ export const AddEmployeeModal: React.FC = () => {
                       type="text"
                       size="small"
                       danger
+                      htmlType="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleEmployeePhotoRemove();
@@ -5424,6 +5428,7 @@ export const AddEmployeeModal: React.FC = () => {
                     shape="circle"
                     icon={<DeleteOutlined />}
                     size="small"
+                    htmlType="button"
                     className="compact-photo-remove-btn"
                     onClick={(e) => {
                       e.stopPropagation();
