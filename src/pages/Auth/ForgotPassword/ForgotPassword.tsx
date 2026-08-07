@@ -67,7 +67,7 @@ const ForgotPassword: React.FC = () => {
               </div>
               <div className="feature-item">
                 <div className="feature-icon"><TeamOutlined /></div>
-                <span>Employee Mgmt</span>
+                <span>Employee Management</span>
               </div>
               <div className="feature-item">
                 <div className="feature-icon"><BarChartOutlined /></div>
@@ -159,7 +159,7 @@ const ForgotPassword: React.FC = () => {
       </section>
       <footer className="login-page__footer">
         <Typography.Text type="secondary">
-          © 2025, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
+          © 2026, <a href="https://jeevantech.in/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Jeevan Tech Digital Innovations</a>. All Rights Reserved.
         </Typography.Text>
       </footer>
     </main>

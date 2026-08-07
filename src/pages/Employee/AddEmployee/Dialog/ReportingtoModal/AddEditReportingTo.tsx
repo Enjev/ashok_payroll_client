@@ -223,7 +223,11 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
                   const disableAdd = already || managerDraftSelection.length >= 5;
 
                   return (
-                    <List.Item className="employee-list-item">
+                    <List.Item 
+                      className="employee-list-item"
+                      onClick={() => !disableAdd && addManagerToDraft(emp)}
+                      style={{ cursor: disableAdd ? "not-allowed" : "pointer", opacity: disableAdd ? 0.6 : 1 }}
+                    >
                       <div className="employee-row">
                         <div className="employee-info">
                           <div className="employee-id">{empNo}</div>
@@ -233,7 +237,10 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
                           type="text"
                           icon={<PlusOutlined />}
                           disabled={disableAdd}
-                          onClick={() => addManagerToDraft(emp)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addManagerToDraft(emp);
+                          }}
                           className="employee-action-btn"
                           aria-label="Add as manager"
                         />

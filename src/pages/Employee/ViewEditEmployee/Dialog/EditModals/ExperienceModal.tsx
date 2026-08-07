@@ -146,11 +146,12 @@ export function ExperienceModal({
                         <Form.Item
                           {...restField}
                           name={[name, "company"]}
-                          label="Company"
+                          label="Previous Employer/Company"
+                          rules={[]}
                         >
                           <Select
                             showSearch
-                            placeholder="Search company (optional)"
+                            placeholder="Search previous employer/company (optional)"
                             loading={dropdownLoading || searchLoading}
                             filterOption={false}
                             onSearch={handleCompanySearch}

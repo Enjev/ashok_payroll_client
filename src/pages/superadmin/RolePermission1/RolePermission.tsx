@@ -1,0 +1,553 @@
+import React, { useState, useEffect } from "react";
+import {
+  Table,
+  Button,
+  Switch,
+  Space,
+  Card,
+  Spin,
+  Row,
+  Input,
+  Col,
+  Typography,
+  Breadcrumb,
+  Grid,
+  Pagination,
+} from "antd";
+import {
+  SearchOutlined,
+  ReloadOutlined,
+  PlusOutlined,
+  TableOutlined,
+  AppstoreOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import type { ColumnsType } from "antd/es/table";
+import { superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
+import ExcelJS from "exceljs";
+import { saveAs } from "file-saver";
+import "./RolePermission.css";
+
+interface PermissionRow {
+  id: number;
+  entity: string;
+  operation: string;
+  groupRowSpan?: number;
+  [key: string]: string | number | undefined;
+}
+
+interface Role {
+  id: number;
+  code: string;
+}
+
+const { Title } = Typography;
+const { useBreakpoint } = Grid;
+
+const RolePermission: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+
+  const [searchText, setSearchText] = useState("");
+  const [permissions, setPermissions] = useState<PermissionRow[]>([]);
+  const [columns, setColumns] = useState<ColumnsType<PermissionRow>>([]);
+  const [loading, setLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "card">("table");
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+
+
+  const formatTitle = (key: string) =>
+    key.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase());
+
+  // Create a mapping between role keys in permissions and actual role names
+  const getRoleMapping = () => {
+    const mapping: Record<string, Role> = {};
+    roles.forEach((role) => {
+      mapping[role.code] = role;
+      mapping[role.code.toLowerCase()] = role;
+    });
+    return mapping;
+  };
+
+  // Fetch roles (REST)
+  const fetchRoles = async () => {
+    try {
+      const response = await superAdmin.getRoles();
+      const data = Array.isArray(response?.data) ? response.data : response?.data?.data;
+      if (Array.isArray(data)) {
+        const mapped = data.map((r: any) => ({
+          id: r.roleId,
+          code: r.roleCode,
+        }));
+        setRoles(mapped);
+      } else {
+        toastService.error(response?.message || "Failed to fetch roles");
+      }
+    } catch (error: any) {
+      toastService.error(error?.message || "Failed to fetch roles");
+    }
+  };
+
+  // Fetch permissions matrix using the correct getAllRolesPermissions endpoint
+  const fetchPermissions = async (page = 1, size = 10, search = "", rolesToUse?: Role[]) => {
+    // Use provided roles or fall back to state
+    const activeRoles = rolesToUse || roles;
+
+    // If no roles available, don't fetch permissions
+    if (activeRoles.length === 0) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Call the correct API endpoint: POST /api/v1/getAllRolesPermissions
+      const request = {
+        search: {
+          searchTerm: search
+        },
+        gridProperties: {
+          pageNumber: page,
+          pageSize: size
+        }
+      };
+
+      const response = await superAdmin.getAllRolesPermission(request);
+
+      // Response structure: { status: true, data: { result: [...], pageData: {...} } }
+      if (response?.status && response?.data?.result) {
+        const matrixData = response.data.result;
+
+        // Transform and Group the matrix data
+        const transformedRows = transformData(matrixData, activeRoles);
+
+        setPermissions(transformedRows);
+        setPagination({
+          current: response.data.pageData?.pageNumber || page,
+          pageSize: size,
+          total: response.data.pageData?.total || transformedRows.length,
+        });
+      } else {
+        toastService.error(response?.message || "Failed to fetch role permissions");
+        setPermissions([]);
+        setPagination({ current: 1, pageSize: size, total: 0 });
+      }
+    } catch (error: any) {
+      console.error("Error fetching role permissions:", error);
+      toastService.error(error?.message || "Failed to fetch role permissions");
+      setPermissions([]);
+      setPagination({ current: 1, pageSize: size, total: 0 });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Helper function to transform and group data by entity
+  const transformData = (data: any[], activeRoles: Role[]): PermissionRow[] => {
+    const rows: PermissionRow[] = [];
+    const entityGroups = new Map<string, any[]>();
+
+    // Step 1: Group by entity to handle row merging
+    data.forEach(item => {
+      const entity = item.entity || "GENERAL";
+      if (!entityGroups.has(entity)) {
+        entityGroups.set(entity, []);
+      }
+      entityGroups.get(entity)!.push(item);
+    });
+
+    // Step 2: Build the rows with groupRowSpan logic
+    entityGroups.forEach((items, entityName) => {
+      items.forEach((item, index) => {
+        const row: PermissionRow = {
+          id: item.id || Math.random(),
+          entity: entityName,
+          operation: item.operation || "",
+          groupRowSpan: index === 0 ? items.length : 0,
+        };
+
+        // Add role permissions
+        activeRoles.forEach(role => {
+          row[role.code] = item[role.code] === true || item[role.code] === 1 ? 1 : 0;
+        });
+
+        rows.push(row);
+      });
+    });
+
+    return rows;
+  };
+
+  // Handle toggle switch
+  const handleToggle = async (
+    record: PermissionRow,
+    roleKey: string,
+    checked: boolean
+  ) => {
+    try {
+      const roleMapping = getRoleMapping();
+      const role = roleMapping[roleKey];
+
+      if (!role) {
+        toastService.error(`Role ${roleKey} not found`);
+        return;
+      }
+
+      // Use the correct updateRolePermission endpoint
+      // Request format: { roleId: number, entityOperationId: number, value: number }
+      const response = await superAdmin.updateRolePermission({
+        roleId: role.id,
+        entityOperationId: record.id,  // Backend expects entityOperationId (which is actually permId)
+        value: checked ? 1 : 0  // Backend expects 1 for grant, 0 for revoke
+      });
+
+      if (response?.status === "success" || response?.status === true) {
+        toastService.success(
+          response.message || `Updated ${roleKey} permission successfully`
+        );
+        setPermissions((prev) =>
+          prev.map((p) =>
+            p.id === record.id ? { ...p, [roleKey]: checked ? 1 : 0 } : p
+          )
+        );
+      } else {
+        toastService.error(response?.message || "Update failed");
+      }
+    } catch (err: any) {
+      toastService.error(err?.message || "Failed to update role permission");
+    }
+  };
+
+  // Build columns dynamically
+  useEffect(() => {
+    if (roles.length > 0 && permissions.length > 0) {
+      const dynamicColumns: ColumnsType<PermissionRow> = Object.keys(permissions[0])
+        .filter((k) => k !== "id" && k !== "groupRowSpan")
+        .map((key, index) => {
+          const isEntityColumn = key === "entity";
+          const isOperationColumn = key === "operation";
+
+          return {
+            title: isEntityColumn || isOperationColumn
+              ? formatTitle(key)
+              : getRoleMapping()[key]?.code || formatTitle(key),
+            dataIndex: key,
+            key,
+            width: index < 2 ? 180 : 120,
+            fixed: index < 2 ? "left" : undefined,
+            onCell: isEntityColumn
+              ? (record: PermissionRow) => ({ rowSpan: record.groupRowSpan })
+              : undefined,
+            render: (value: any, record: PermissionRow) => {
+              if (isEntityColumn || isOperationColumn) {
+                return <span style={{ fontWeight: isEntityColumn ? 600 : 400 }}>{value}</span>;
+              }
+              return (
+                <Switch
+                  checked={value === 1}
+                  onChange={(checked) => handleToggle(record, key, checked)}
+                  size="small"
+                />
+              );
+            },
+          };
+        });
+      setColumns(dynamicColumns);
+    }
+  }, [roles, permissions]);
+
+  // Initialize: Fetch roles on mount
+  useEffect(() => {
+    fetchRoles();
+  }, []);
+
+  // Fetch permissions when roles are first loaded (initial load only)
+  useEffect(() => {
+    if (roles.length > 0 && permissions.length === 0) {
+      // Only fetch on initial load when roles are first populated
+      fetchPermissions(1, pagination.pageSize, "", roles);
+    }
+  }, [roles]);
+  // Excel Export for Role permissions
+  const exportToExcel = async () => {
+    if (permissions.length === 0) {
+      toastService.info("No data available to export");
+      return;
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Role Permissions");
+
+    const roleKeys = Object.keys(permissions[0]).filter(
+      (k) => !["id", "entity", "operation"].includes(k)
+    );
+
+
+    worksheet.columns = [
+      { header: "Entity", key: "entity", width: 20 },
+      { header: "Operation", key: "operation", width: 20 },
+      ...roleKeys.map((roleKey) => ({
+        header: getRoleMapping()[roleKey]?.code || formatTitle(roleKey),
+        key: roleKey,
+        width: 20,
+      })),
+    ];
+
+
+    worksheet.getRow(1).eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF1976D2" },
+      };
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      cell.border = {
+        top: { style: "thin" },
+        bottom: { style: "thin" },
+        left: { style: "thin" },
+        right: { style: "thin" },
+      };
+    });
+
+
+    permissions.forEach((perm) => {
+      const row: any = {
+        entity: perm.entity,
+        operation: perm.operation,
+      };
+
+      roleKeys.forEach((roleKey) => {
+        row[roleKey] = perm[roleKey] === 1 ? "Yes" : "No";
+      });
+
+      worksheet.addRow(row);
+    });
+
+
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber > 1) {
+        row.eachCell((cell, colNumber) => {
+          cell.alignment = { horizontal: "center", vertical: "middle" };
+          cell.border = {
+            top: { style: "thin" },
+            bottom: { style: "thin" },
+            left: { style: "thin" },
+            right: { style: "thin" },
+          };
+
+          if (cell.value === "Yes") {
+            cell.fill = {
+              type: "pattern",
+              pattern: "solid",
+              fgColor: { argb: "FFBBDEFB" },
+            };
+          } else if (cell.value === "No") {
+            cell.fill = {
+              type: "pattern",
+              pattern: "solid",
+              fgColor: { argb: "FFF5F5F5" },
+            };
+          }
+        });
+      }
+    });
+
+    worksheet.views = [{ state: "frozen", ySplit: 1 }];
+
+    // Export
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    saveAs(blob, "RolePermissions_Matrix.xlsx");
+    toastService.success("Excel exported successfully!");
+  };
+
+  return (
+    <div className={`role-permission-container ${isMobile ? "mobile" : ""}`}>
+      {/* Header */}
+      <Row gutter={[16, 16]} align="middle" className="role-permission-header-row">
+        <Col xs={24}>
+          <div className="role-permission-header-wrapper">
+            <div className="role-permission-header-left">
+              <span
+                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
+                onClick={() => navigate("/superadmin/website-settings")}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} className="role-permission-title">
+                  Role Permissions
+                </Title>
+                <Breadcrumb
+                  className="role-permission-breadcrumb"
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    {
+                      title: (
+                        <>
+                          <SettingOutlined />
+                          <span>Settings</span>
+                        </>
+                      ),
+                      onClick: () => navigate("/superadmin/website-settings"),
+                    },
+                    { title: "Role Permissions" },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="role-permission-header-right">
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) =>
+                    setViewMode(checked ? "table" : "card")
+                  }
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+              {/*<Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() =>
+                  toastService.info("Add Role Permission clicked")
+                }
+              >
+                Add New
+              </Button>*/}
+              <Button
+                className="role-permission-excel-button"
+                icon={<TableOutlined />}
+                onClick={exportToExcel}
+              >
+                Download Excel
+              </Button>
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Search */}
+      <div className="role-permission-search-container">
+        <Input
+          placeholder="Search "
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onPressEnter={() =>
+            fetchPermissions(1, pagination.pageSize, searchText)
+          }
+          className="role-permission-search-input"
+        />
+        <Button
+          type="primary"
+          icon={<SearchOutlined />}
+          onClick={() => fetchPermissions(1, pagination.pageSize, searchText)}
+        />
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={() => {
+            setSearchText("");
+            fetchPermissions(1, pagination.pageSize, "");
+          }}
+        />
+      </div>
+
+      {/* Content */}
+      {loading ? (
+        <div className="role-permission-loading-container">
+          <Spin size="large" />
+        </div>
+      ) : viewMode === "table" && !isMobile ? (
+        <Table
+          rowKey={(record) => record.id}
+          columns={columns}
+          dataSource={permissions}
+          bordered
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            onChange: (page, size) =>
+              fetchPermissions(page, size || pagination.pageSize, searchText),
+            showTotal: (total, range) =>
+              `${range[0]}-${range[1]} of ${total} permissions`,
+          }}
+          scroll={{ x: "max-content" }}
+        />
+      ) : (
+        <Row gutter={[16, 16]} className="role-permission-card-container">
+          {permissions.map((perm) => (
+            <Col xs={24} sm={12} md={8} lg={6} key={perm.id}>
+              <Card
+                title={`${perm.entity} → ${perm.operation}`}
+                size={isMobile ? "default" : "small"}
+              >
+                <Space direction="vertical" className="role-permission-card-space">
+                  {Object.keys(perm)
+                    .filter(
+                      (k) => k !== "entity" && k !== "operation" && k !== "id"
+                    )
+                    .map((roleKey) => (
+                      <div
+                        key={roleKey}
+                        className="role-permission-card-item"
+                      >
+                        <span className="role-permission-card-label">
+                          {roleKey === "entity" || roleKey === "operation"
+                            ? formatTitle(roleKey)
+                            : getRoleMapping()[roleKey]?.code ||
+                            formatTitle(roleKey)}
+                        </span>
+                        <Switch
+                          checked={perm[roleKey] === 1}
+                          onChange={(checked) =>
+                            handleToggle(perm, roleKey, checked)
+                          }
+                        />
+                      </div>
+                    ))}
+                </Space>
+              </Card>
+            </Col>
+          ))}
+          <div className="role-permission-pagination-container">
+            <Pagination
+              current={pagination.current}
+              pageSize={pagination.pageSize}
+              total={pagination.total}
+              showSizeChanger={!isMobile}
+              showTotal={(total, range) =>
+                isMobile
+                  ? `${range[0]}-${range[1]} of ${total}`
+                  : `${range[0]}-${range[1]} of ${total} permissions`
+              }
+              onChange={(page, size) =>
+                fetchPermissions(page, size || pagination.pageSize, searchText)
+              }
+            />
+          </div>
+        </Row>
+      )}
+    </div>
+  );
+};
+
+export default RolePermission;

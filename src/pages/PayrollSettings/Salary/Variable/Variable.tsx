@@ -279,7 +279,7 @@ const VariablePage: React.FC = () => {
                                             onClick: () => navigate("/"),
                                         },
                                         {
-                                            title: "Payroll Settings",
+                                            title: "Master Setting",
                                             onClick: () => navigate("/payrollsettings"),
                                         },
                                         {
@@ -304,7 +304,7 @@ const VariablePage: React.FC = () => {
                                         style={{ marginBottom: 16 }}
                                         items={[
                                             { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                            { title: "Payroll Settings", onClick: () => navigate("/payrollsettings") },
+                                            { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
                                             { title: "Variable" },
                                         ]}
                                     />

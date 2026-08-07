@@ -1,0 +1,28 @@
+/* WebsiteSettings page styles (matching ReportsOverview exactly) */
+.website-settings-container {
+  padding: 0 24px 24px 24px;
+}
+
+.website-settings-card {
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  height: 100%;
+}
+
+.website-settings-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  border-color: #1890ff;
+}
+
+.website-settings-icon-container {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  margin-bottom: 20px;
+}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -9,6 +9,7 @@ import {
   Button,
   Switch,
   Spin,
+  Upload,
 } from "antd";
 import {
   DeleteOutlined,
@@ -43,6 +44,7 @@ interface BankModalProps {
   refetchEmployee: () => Promise<void>;
   handleBankNameSelect: (bankName: string, fieldIndex: number) => void;
   handleBranchSelect: (bankRegistryId: number, fieldIndex: number) => void;
+  onPassbookPhotosChange?: (photos: { [key: number]: { file?: File; preview?: string } }) => void;
 }
 
 export function BankModal({
@@ -69,18 +71,68 @@ export function BankModal({
   refetchEmployee,
   handleBankNameSelect,
   handleBranchSelect,
+  onPassbookPhotosChange,
 }: BankModalProps) {
   // Inline Add Bank/Branch states
-  const [bankSearch, setBankSearch] = React.useState("");
-  const [branchSearch, setBranchSearch] = React.useState("");
-  const [bankSearchForModal, setBankSearchForModal] = React.useState("");
-  const [branchSearchForModal, setBranchSearchForModal] = React.useState("");
-  const [branchIFSC, setBranchIFSC] = React.useState("");
-  const [isAddBankModalOpen, setIsAddBankModalOpen] = React.useState(false);
-  const [isAddBranchModalOpen, setIsAddBranchModalOpen] = React.useState(false);
-  const [activeFieldIndexForBank, setActiveFieldIndexForBank] = React.useState<number | null>(null);
-  const [addBankLoading, setAddBankLoading] = React.useState(false);
-  const [addBranchLoading, setAddBranchLoading] = React.useState(false);
+  const [bankSearch, setBankSearch] = useState("");
+  const [branchSearch, setBranchSearch] = useState("");
+  const [bankSearchForModal, setBankSearchForModal] = useState("");
+  const [branchSearchForModal, setBranchSearchForModal] = useState("");
+  const [branchIFSC, setBranchIFSC] = useState("");
+  const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
+  const [isAddBranchModalOpen, setIsAddBranchModalOpen] = useState(false);
+  const [activeFieldIndexForBank, setActiveFieldIndexForBank] = useState<number | null>(null);
+  const [addBankLoading, setAddBankLoading] = useState(false);
+  const [addBranchLoading, setAddBranchLoading] = useState(false);
+  
+  const [passbookPhotos, setPassbookPhotos] = useState<{ [key: number]: { file?: File, preview?: string } }>({});
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => {
+        const bankAccounts = form.getFieldValue("bankAccount") || [];
+        const initialPhotos: any = {};
+        bankAccounts.forEach((b: any, index: number) => {
+          if (b.passbookImage) {
+            initialPhotos[index] = { preview: b.passbookImage };
+          }
+        });
+        setPassbookPhotos(initialPhotos);
+        if (onPassbookPhotosChange) onPassbookPhotosChange(initialPhotos);
+      }, 50);
+    } else {
+      setPassbookPhotos({});
+      if (onPassbookPhotosChange) onPassbookPhotosChange({});
+    }
+  }, [open, form]);
+
+  const handlePassbookPhotoUpload = (file: any, fieldIndex: number) => {
+    const isJpgOrPngOrPdf =
+      file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'application/pdf';
+    if (!isJpgOrPngOrPdf) {
+      toastService.error('You can only upload JPG/PNG file or PDF!');
+      return false;
+    }
+
+    setPassbookPhotos(prev => {
+      const next = { ...prev, [fieldIndex]: { file, preview: '' } };
+      if (onPassbookPhotosChange) onPassbookPhotosChange(next);
+      return next;
+    });
+
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setPassbookPhotos(prev => {
+          const next = { ...prev, [fieldIndex]: { file, preview: reader.result as string } };
+          if (onPassbookPhotosChange) onPassbookPhotosChange(next);
+          return next;
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+    return false; // Prevent auto upload
+  };
 
   // Handle adding a new bank
   const handleAddBank = async () => {
@@ -91,10 +143,7 @@ export function BankModal({
 
     setAddBankLoading(true);
     try {
-      console.log("Creating bank with payload:", {
-        bankName: bankSearchForModal.trim(),
-        ifscCode: ""
-      });
+
 
       const response = await (superAdmin as any).createFinRegistry({
         bankName: bankSearchForModal.trim(),
@@ -111,7 +160,6 @@ export function BankModal({
         };
 
         // Update local data
-        console.log("✅ Bank added:", newBankData);
 
         // Close modal and reset
         setIsAddBankModalOpen(false);
@@ -170,11 +218,7 @@ export function BankModal({
         return;
       }
 
-      console.log("Creating branch with payload:", {
-        bankId: selectedBank.id,
-        branchName: branchSearchForModal.trim(),
-        ifscCode: branchIFSC.trim().toUpperCase()
-      });
+
 
       const response = await (superAdmin as any).createFinRegistry({
         bankId: selectedBank.id,
@@ -192,7 +236,7 @@ export function BankModal({
           ifscCode: branchIFSC.trim().toUpperCase()
         };
 
-        console.log("✅ Branch added:", newBranchData);
+
 
         // Close modal and reset
         setIsAddBranchModalOpen(false);
@@ -379,6 +423,74 @@ export function BankModal({
                                 { value: "In-operative", label: "In-operative" },
                               ]}
                             />
+                          </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                          <Form.Item {...restField} name={[name, "passbookPhoto"]} label="Passbook / Cheque Image">
+                            <Upload
+                              name="passbookPhoto"
+                              showUploadList={false}
+                              beforeUpload={(file) => handlePassbookPhotoUpload(file, name)}
+                              accept="image/*,application/pdf"
+                              disabled={saveLoading}
+                            >
+                              <div
+                                style={{ 
+                                  width: '100%', 
+                                  minHeight: '38px', 
+                                  border: '1px dashed #d9d9d9', 
+                                  borderRadius: '6px', 
+                                  padding: '4px 11px', 
+                                  display: 'flex', 
+                                  alignItems: 'center', 
+                                  cursor: 'pointer',
+                                  background: '#fafafa',
+                                  transition: 'border-color 0.3s'
+                                }}
+                                onMouseOver={(e) => e.currentTarget.style.borderColor = '#1890ff'}
+                                onMouseOut={(e) => e.currentTarget.style.borderColor = '#d9d9d9'}
+                              >
+                                {!passbookPhotos[name] ? (
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1890ff', width: '100%', justifyContent: 'center' }}>
+                                    <PlusOutlined />
+                                    <span>Upload Image</span>
+                                  </div>
+                                ) : (
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                    <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px' }}>
+                                      {passbookPhotos[name]?.file?.name || 'Uploaded Passbook'}
+                                    </div>
+                                    {passbookPhotos[name]?.preview && (
+                                      <img
+                                        src={passbookPhotos[name]?.preview}
+                                        alt="Passbook"
+                                        style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}
+                                      />
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </Upload>
+                            {passbookPhotos[name] && (
+                              <Button
+                                type="primary"
+                                danger
+                                shape="circle"
+                                icon={<DeleteOutlined />}
+                                size="small"
+                                className="compact-photo-remove-btn"
+                                style={{ position: 'absolute', top: '-10px', right: '-10px' }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPassbookPhotos(prev => {
+                                    const next = { ...prev };
+                                    delete next[name];
+                                    if (onPassbookPhotosChange) onPassbookPhotosChange(next);
+                                    return next;
+                                  });
+                                }}
+                              />
+                            )}
                           </Form.Item>
                         </Col>
                         <Col span={12}>

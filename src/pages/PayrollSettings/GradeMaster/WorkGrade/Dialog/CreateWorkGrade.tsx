@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Form, Input, Modal, Button, Select, InputNumber } from "antd";
+import { Form, Input, Modal, Button, Select, InputNumber, Divider } from "antd";
+import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 
@@ -8,8 +9,8 @@ export interface WorkGradeData {
   grade: string;
   divisionId?: number;
   departmentId?: number;
-  workCapacityId?: number;
-  jobDetailId?: number;
+  workCapacityId?: number | number[];
+  jobDetailId?: number | number[];
   divisionName?: string;
   departmentName?: string;
   workCapacityName?: string;
@@ -34,6 +35,13 @@ const CreateWorkGrade: React.FC<CreateWorkGradeProps> = ({
 }) => {
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
+  const [workCapacityOpen, setWorkCapacityOpen] = useState(false);
+  const [jobDetailOpen, setJobDetailOpen] = useState(false);
+
+  const selectedWorkCapacities = Form.useWatch('workCapacityId', form);
+  const selectedJobDetails = Form.useWatch('jobDetailId', form);
+  const hasWorkCapacities = selectedWorkCapacities && selectedWorkCapacities.length > 0;
+  const hasJobDetails = selectedJobDetails && selectedJobDetails.length > 0;
 
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
@@ -182,7 +190,28 @@ const CreateWorkGrade: React.FC<CreateWorkGradeProps> = ({
           name="workCapacityId"
           rules={[{ required: true, message: "Please select a Work Capacity" }]}
         >
-          <Select placeholder="Select Work Capacity" loading={loadingLookups} disabled={!!editData}>
+          <Select 
+            mode="multiple" 
+            placeholder="Select Work Capacity" 
+            loading={loadingLookups} 
+            disabled={!!editData}
+            open={workCapacityOpen}
+            onDropdownVisibleChange={(visible) => setWorkCapacityOpen(visible)}
+            dropdownRender={(menu) => (
+              <>
+                {menu}
+                {hasWorkCapacities && (
+                  <>
+                    <Divider style={{ margin: '8px 0' }} />
+                    <div style={{ padding: '0 8px 4px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                      <Button type="default" size="small" icon={<CloseOutlined style={{ color: 'red' }} />} onClick={() => form.setFieldsValue({ workCapacityId: [] })} />
+                      <Button type="primary" size="small" icon={<CheckOutlined />} onClick={() => setWorkCapacityOpen(false)} />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          >
             {workCapacities.map((wc) => (
               <Select.Option key={wc.id} value={wc.id}>{wc.name}</Select.Option>
             ))}
@@ -190,11 +219,32 @@ const CreateWorkGrade: React.FC<CreateWorkGradeProps> = ({
         </Form.Item>
 
         <Form.Item
-          label="Job Detail"
+          label="Job Description"
           name="jobDetailId"
-          rules={[{ required: true, message: "Please select a Job Detail" }]}
+          rules={[{ required: true, message: "Please select a Job Description" }]}
         >
-          <Select placeholder="Select Job Detail" loading={loadingLookups} disabled={!!editData}>
+          <Select 
+            mode="multiple" 
+            placeholder="Select Job Description" 
+            loading={loadingLookups} 
+            disabled={!!editData}
+            open={jobDetailOpen}
+            onDropdownVisibleChange={(visible) => setJobDetailOpen(visible)}
+            dropdownRender={(menu) => (
+              <>
+                {menu}
+                {hasJobDetails && (
+                  <>
+                    <Divider style={{ margin: '8px 0' }} />
+                    <div style={{ padding: '0 8px 4px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                      <Button type="default" size="small" icon={<CloseOutlined style={{ color: 'red' }} />} onClick={() => form.setFieldsValue({ jobDetailId: [] })} />
+                      <Button type="primary" size="small" icon={<CheckOutlined />} onClick={() => setJobDetailOpen(false)} />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          >
             {jobDetails.map((jd) => (
               <Select.Option key={jd.id} value={jd.id}>{jd.name}</Select.Option>
             ))}

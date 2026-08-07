@@ -3,7 +3,7 @@ import toastService from "../utils/toastService";
 
 // Base URL - Uses environment variable for deployment flexibility
 // Local development: http://localhost:8080/api/v1/
-// Staging: https://stagingpayrollapi.techverseindia.com/api/v1/
+// Staging: https://stagingaskpr.enjev.com/api/v1
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8080/api/v1/";
 
 // ===== Employee Search Debouncing Utility =====
@@ -107,7 +107,11 @@ api.interceptors.request.use(
     // Handle FormData: Don't set Content-Type, let browser set it with boundary
     if (config.data instanceof FormData) {
       // Remove Content-Type header to let browser set it automatically with boundary
-      delete config.headers["Content-Type"];
+      if (config.headers && typeof config.headers.delete === 'function') {
+        config.headers.delete("Content-Type");
+      } else if (config.headers) {
+        delete config.headers["Content-Type"];
+      }
     }
 
     return config;
@@ -115,12 +119,23 @@ api.interceptors.request.use(
   (error: any) => Promise.reject(error)
 );
 
-// Response interceptor to handle 401 Unauthorized
+// Response interceptor to handle 401 Unauthorized and inject Correlation ID
 api.interceptors.response.use(
   (response: any) => {
     return response;
   },
   (error: any) => {
+    // Extract and surface Correlation ID for debugging
+    const correlationId = error.response?.headers?.['x-correlation-id'] || error.response?.headers?.['X-Correlation-ID'];
+    if (correlationId) {
+      console.error(`[API Error] Request failed. Correlation ID: ${correlationId}`);
+      if (error.response?.data?.message) {
+        error.response.data.message = `${error.response.data.message} (Ref: ${correlationId})`;
+      } else if (error.response?.data) {
+        error.response.data.message = `Request failed (Ref: ${correlationId})`;
+      }
+    }
+
     if (error.response && error.response.status === 401) {
       // Skip global 401 handler for login requests to prevent page reload
       if (error.config?.url?.includes("/auth/login")) {

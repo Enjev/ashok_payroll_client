@@ -85,6 +85,7 @@ export interface EmployeeFormData {
 
 
   motherTongueId?: number;
+  religionId?: number;
 
   // Step 2: Fitness & Health
   bloodGroup: string;
@@ -141,6 +142,7 @@ export interface EmployeeFormData {
     pfNo?: string;
     uanNo?: string;
     esiNo?: string;
+    uhIdNo?: string;
   };
 
   // Step 7: Contact Information
@@ -230,7 +232,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [apiEmployees, setApiEmployees] = useState<Array<{ empNo: string; firstName?: string; lastName?: string; empName?: string }>>([]);
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
   const [managerLabelMap, setManagerLabelMap] = useState<Record<string, string>>({});
-  const [availableRoles, setAvailableRoles] = useState<Array<{ roleId: number; roleCode: string; roleDescription: string }>>([]);
+  const [availableRoles, setAvailableRoles] = useState<Array<{ roleId: number; roleCode: string; roleDisplayName: string; roleDescription: string }>>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
 
   // ... existing states ...
@@ -260,6 +262,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [kycOptions, setKycOptions] = useState<Array<{ id: number; name: string }>>([]);
   const [maritalOptions, setMaritalOptions] = useState<any[]>([]);
   const [genderOptions, setGenderOptions] = useState<any[]>([]);
+  const [religionOptions, setReligionOptions] = useState<any[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<any[]>([]);
   const [handicapOptions, setHandicapOptions] = useState<any[]>([]);
   const [relationOptions, setRelationOptions] = useState<any[]>([]);
@@ -300,12 +303,17 @@ export const AddEmployeeModal: React.FC = () => {
   // Photo upload states
   const [employeePhoto, setEmployeePhoto] = useState<File | null>(null);
   const [employeePhotoPreview, setEmployeePhotoPreview] = useState<string>('');
+  const [familyPhoto, setFamilyPhoto] = useState<File | null>(null);
+  const [familyPhotoPreview, setFamilyPhotoPreview] = useState<string>('');
   const [isPhotoCaptureModalOpen, setIsPhotoCaptureModalOpen] = useState(false);
   const [idProofPhotos, setIdProofPhotos] = useState<{
     [key: number]: {
       front: { file: File; preview: string; } | null;
       back: { file: File; preview: string; } | null;
     }
+  }>({});
+  const [passbookPhotos, setPassbookPhotos] = useState<{
+    [key: number]: { file: File; preview: string; } | null;
   }>({});
   const [photoUploading, setPhotoUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -377,7 +385,7 @@ export const AddEmployeeModal: React.FC = () => {
   };
 
   // ── Helper Functions for Navigation ──────────────────────────────────────
-  
+
   // Get step names for error messages
   const getStepName = (stepIndex: number): string => {
     return stepValidationConfig[stepIndex as keyof typeof stepValidationConfig]?.name || `Step ${stepIndex}`;
@@ -404,13 +412,13 @@ export const AddEmployeeModal: React.FC = () => {
   const isStepMandatory = (stepIndex: number): boolean => {
     const config = stepValidationConfig[stepIndex as keyof typeof stepValidationConfig];
     if (!config) return false;
-    
+
     // If step has no mandatory flag, it's optional
     if (!config.mandatory) return false;
-    
+
     // If it's marked optional but has data, make it mandatory
     if (!config.mandatory && stepHasData(stepIndex)) return true;
-    
+
     return config.mandatory;
   };
 
@@ -492,6 +500,9 @@ export const AddEmployeeModal: React.FC = () => {
         break;
       case 9: // Family Data
         const familyData = formValues.familyData || [];
+        if (familyPhoto && familyData.length === 0) {
+          missing.push("At least one family member is required if a family group photo is uploaded");
+        }
         if (familyData.length > 0) {
           familyData.forEach((fam: any, idx: number) => {
             if (!fam.relationName) missing.push(`Family ${idx + 1}: Relation name required`);
@@ -511,7 +522,7 @@ export const AddEmployeeModal: React.FC = () => {
     }
 
     const formValues = form.getFieldsValue();
-    
+
     // ── Special handling for optional list-forms ──────────────────────────────
     // If form is opened (has data), validate all fields
     if (stepIndex === 4) { // Bank Account
@@ -536,7 +547,7 @@ export const AddEmployeeModal: React.FC = () => {
       }
       return { valid: true, errors: [] };
     }
-    
+
     if (stepIndex === 5) { // ID Proof
       const idProof = formValues.idProof || [];
       if (idProof.length > 0) {
@@ -557,7 +568,7 @@ export const AddEmployeeModal: React.FC = () => {
       }
       return { valid: true, errors: [] };
     }
-    
+
     if (stepIndex === 7) { // Education
       const education = formValues.education || [];
       if (education.length > 0) {
@@ -579,7 +590,7 @@ export const AddEmployeeModal: React.FC = () => {
       }
       return { valid: true, errors: [] };
     }
-    
+
     if (stepIndex === 8) { // Experience
       const experience = formValues.experience || [];
       if (experience.length > 0) {
@@ -628,7 +639,7 @@ export const AddEmployeeModal: React.FC = () => {
 
     while (targetStep < totalSteps) {
       const isMandatory = isStepMandatory(targetStep);
-      
+
       if (isMandatory) {
         // Mandatory step - return it as target (user must validate)
         return targetStep;
@@ -710,7 +721,10 @@ export const AddEmployeeModal: React.FC = () => {
   useEffect(() => {
     setEmployeePhoto(null);
     setEmployeePhotoPreview('');
+    setFamilyPhoto(null);
+    setFamilyPhotoPreview('');
     setIdProofPhotos({});
+    setPassbookPhotos({});
     form.resetFields();
   }, []);
 
@@ -743,6 +757,7 @@ export const AddEmployeeModal: React.FC = () => {
         eduDeptRes,
         nationRes,
         langRes,
+        religionRes,
 
         skillRes,
         branchesRes,
@@ -759,7 +774,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getCommonLookups('COMPANY'),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getCommonLookups('DESG'),
-        superAdmin.getCommonLookups('DIVISION'),
+        superAdmin.searchDivisionsForForms(),
         superAdmin.getCommonLookups('BLOOD'),
         superAdmin.getCommonLookups('KYC_TYPE'),
         superAdmin.getCommonLookups('MARITAL'),
@@ -771,6 +786,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getCommonLookups('EDU_DEPT'),
         superAdmin.getCommonLookups('NATION'),
         superAdmin.getCommonLookups('LANG'),
+        superAdmin.getCommonLookups('RELIGION'),
         superAdmin.getCommonLookups('SKILL'),
         superAdmin.getActiveBranches(),
         (superAdmin as any).getAllCategories(),
@@ -805,12 +821,12 @@ export const AddEmployeeModal: React.FC = () => {
         .map((bank: any) => bank.bankName)
         .filter((name: string) => name && name.trim() !== "")
         .sort() as string[];
-      
+
       setUniqueBankNames(uniqueNames);
 
       // Initialize empty branchesByBank - branches will be loaded dynamically when bank is selected
       setBranchesByBank({});
-      
+
       // Also initialize finRegistries with master bank data (for consistency)
       setFinRegistries(bankData);
 
@@ -844,6 +860,7 @@ export const AddEmployeeModal: React.FC = () => {
       setEduDeptOptions(processLookup(eduDeptRes));
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
+      setReligionOptions(processLookup(religionRes));
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
 
@@ -905,11 +922,12 @@ export const AddEmployeeModal: React.FC = () => {
     try {
       // STEP 0: Basic Employee Info
       if (stepIndex === 0) {
-        const [genderRes, maritalRes, nationRes, langRes, rolesRes] = await Promise.allSettled([
+        const [genderRes, maritalRes, nationRes, langRes, religionRes2, rolesRes] = await Promise.allSettled([
           superAdmin.getCommonLookups('GENDER'),
           superAdmin.getCommonLookups('MARITAL'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
+          superAdmin.getCommonLookups('RELIGION'),
           (superAdmin as any).getActiveRoles(),
         ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
@@ -917,6 +935,7 @@ export const AddEmployeeModal: React.FC = () => {
         setMaritalOptions(processLookup(maritalRes));
         setNationOptions(processLookup(nationRes));
         setLangOptions(processLookup(langRes));
+        setReligionOptions(processLookup(religionRes2));
 
         const rolesData = rolesRes?.data || rolesRes || [];
         const rolesArray = Array.isArray(rolesData) ? rolesData : [];
@@ -930,14 +949,15 @@ export const AddEmployeeModal: React.FC = () => {
       }
       else if (stepIndex === 1) {
         // STEP 1: Job Information
-        const [categoryRes, divisionRes, deptRes, desgRes, branchRes, salaryCatRes, accommodationRes] = await Promise.allSettled([
+        const [categoryRes, divisionRes, deptRes, desgRes, branchRes, salaryCatRes, accommodationRes, weekOffRes] = await Promise.allSettled([
           superAdmin.getCommonLookups('CATEGORY'),
-          superAdmin.getCommonLookups('DIVISION'),
+          superAdmin.searchDivisionsForForms(),
           superAdmin.getCommonLookups('DEPT'),
           superAdmin.getCommonLookups('DESG'),
           superAdmin.getActiveBranches(),
           (superAdmin as any).getAllCategories(),
           superAdmin.getCommonLookups('ACCOMMODATION'),
+          superAdmin.getCommonLookups('WEEK_OFF'),
         ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
         setCategoryOptions(processLookup(categoryRes));
@@ -958,6 +978,7 @@ export const AddEmployeeModal: React.FC = () => {
         setApiSalaryCategories(salaryCatsData);
 
         setAccommodationOptions(processLookup(accommodationRes));
+        setWeekOffPatternOptions(processLookup(weekOffRes).map((opt: any) => ({ value: opt.id, label: opt.name })));
       } else if (stepIndex === 2) {
         // STEP 2: Benefits Detail (No APIs needed)
       }
@@ -1258,7 +1279,7 @@ export const AddEmployeeModal: React.FC = () => {
       setCurrentLoadingStates(true);
       try {
         const res = await superAdmin.getGeoTree('STATE', countryId);
-        
+
         // Handle nested response structure
         let extractedData = [];
         if (Array.isArray(res)) {
@@ -1277,7 +1298,7 @@ export const AddEmployeeModal: React.FC = () => {
           };
           return mapped;
         });
-        
+
         setGeoStates(statesData);
       } catch (error) {
         // Error loading states, continue
@@ -1299,7 +1320,7 @@ export const AddEmployeeModal: React.FC = () => {
       setCurrentLoadingDistricts(true);
       try {
         const res = await superAdmin.getGeoTree('DISTRICT', stateId);
-        
+
         // Handle nested response structure
         let extractedData = [];
         if (Array.isArray(res)) {
@@ -1309,7 +1330,7 @@ export const AddEmployeeModal: React.FC = () => {
         } else if (res?.content) {
           extractedData = Array.isArray(res.content) ? res.content : [];
         }
-        
+
         const districtsData = extractedData.map((node: any) => {
           const mapped = {
             id: Number(node.geoId ?? node.id),
@@ -1369,7 +1390,7 @@ export const AddEmployeeModal: React.FC = () => {
       setPermanentLoadingDistricts(true);
       try {
         const res = await superAdmin.getGeoTree('DISTRICT', stateId);
-        
+
         let extractedData = [];
         if (Array.isArray(res)) {
           extractedData = res;
@@ -1423,7 +1444,7 @@ export const AddEmployeeModal: React.FC = () => {
       if (!bankRecord && finRegistries?.length) {
         bankRecord = finRegistries.find((bank) => bank.name?.trim() === bankName?.trim());
       }
-      
+
       if (bankRecord?.bankId) {
         setSearchLoading(true);
 
@@ -1448,7 +1469,7 @@ export const AddEmployeeModal: React.FC = () => {
             };
             return updated;
           });
-          
+
           if (branches.length === 0) {
             toastService.warning(`No branches found for ${bankName}`);
           }
@@ -1472,12 +1493,12 @@ export const AddEmployeeModal: React.FC = () => {
   const handleBranchSelect = (bankRegistryId: number, fieldIndex: number) => {
     const selectedBankName = selectedBankByField[fieldIndex];
     let selectedBranch;
-    
+
     // First try to find in branchesByBank
     if (selectedBankName && branchesByBank[selectedBankName]) {
       selectedBranch = branchesByBank[selectedBankName].find((b) => b.id === bankRegistryId);
     }
-    
+
     // Fallback: search across all branches if somehow not in the mapped list
     if (!selectedBranch) {
       for (const branches of Object.values(branchesByBank)) {
@@ -1777,7 +1798,7 @@ export const AddEmployeeModal: React.FC = () => {
 
       if (response && response.status === "success") {
         toastService.success("Bank added successfully");
-        
+
 
 
         // Create the new bank object
@@ -1811,20 +1832,20 @@ export const AddEmployeeModal: React.FC = () => {
         // If a field index is set, pre-select the newly added bank
         if (activeFieldIndexForBank !== null) {
 
-          
+
           // Set form values
           form.setFieldValue(['bankAccount', activeFieldIndexForBank, 'bankName'], bankSearchForModal.trim());
           form.setFieldValue(['bankAccount', activeFieldIndexForBank, 'bankRegistryId'], undefined);
           form.setFieldValue(['bankAccount', activeFieldIndexForBank, 'branchName'], '');
           form.setFieldValue(['bankAccount', activeFieldIndexForBank, 'ifscCode'], '');
-          
+
           // Update selectedBankByField state
           setSelectedBankByField((prev) => {
             const updated = { ...prev, [activeFieldIndexForBank]: bankSearchForModal.trim() };
 
             return updated;
           });
-          
+
           // Directly fetch branches for the newly created bank (without searching finRegistries)
           // This avoids state closure issues
           try {
@@ -1846,7 +1867,7 @@ export const AddEmployeeModal: React.FC = () => {
                 ...prev,
                 [bankSearchForModal.trim()]: branches
               }));
-              
+
 
             }
           } catch (error) {
@@ -1915,7 +1936,7 @@ export const AddEmployeeModal: React.FC = () => {
     try {
       // Get the bankId from finRegistries (master bank data)
       const bankRecord = finRegistries.find((bank) => bank.name === selectedBankName);
-      
+
       if (!bankRecord?.bankId) {
 
         toastService.error("Bank ID not found. Please select a bank from the dropdown first.");
@@ -1979,7 +2000,7 @@ export const AddEmployeeModal: React.FC = () => {
       }
     } catch (error: any) {
 
-      
+
       // Extract error message from various response formats
       let errorMessage = "Failed to add branch";
       if (error.response?.data?.message) {
@@ -1990,7 +2011,7 @@ export const AddEmployeeModal: React.FC = () => {
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       toastService.error(errorMessage);
     } finally {
       setAddBranchLoading(false);
@@ -2263,7 +2284,7 @@ export const AddEmployeeModal: React.FC = () => {
       setEmployeePhotoPreview(e.target?.result as string);
     };
     reader.readAsDataURL(file);
-    
+
     // Close the modal after photo is captured/uploaded
     setIsPhotoCaptureModalOpen(false);
   };
@@ -2271,6 +2292,25 @@ export const AddEmployeeModal: React.FC = () => {
   const handleEmployeePhotoRemove = () => {
     setEmployeePhoto(null);
     setEmployeePhotoPreview('');
+  };
+
+  const handleFamilyPhotoUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toastService.error('You can only upload image files!');
+      return false;
+    }
+    setFamilyPhoto(file);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setFamilyPhotoPreview(e.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+    return false;
+  };
+
+  const handleFamilyPhotoRemove = () => {
+    setFamilyPhoto(null);
+    setFamilyPhotoPreview('');
   };
 
   const handleIdProofPhotoUpload = (file: File, fieldIndex: number, side: 'front' | 'back') => {
@@ -2337,6 +2377,36 @@ export const AddEmployeeModal: React.FC = () => {
         [side]: null
       }
     }));
+  };
+
+  const handlePassbookPhotoUpload = (file: File, fieldIndex: number) => {
+    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+      toastService.error('You can only upload image or PDF files!');
+      return false;
+    }
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      toastService.error('File must be smaller than 5MB!');
+      return false;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPassbookPhotos(prev => ({
+        ...prev,
+        [fieldIndex]: { file, preview: e.target?.result as string }
+      }));
+    };
+    reader.readAsDataURL(file);
+    return false;
+  };
+
+  const handlePassbookPhotoRemove = (fieldIndex: number) => {
+    setPassbookPhotos(prev => {
+      const newState = { ...prev };
+      delete newState[fieldIndex];
+      return newState;
+    });
   };
 
   const filteredDesignations = useMemo(() => {
@@ -2812,6 +2882,8 @@ export const AddEmployeeModal: React.FC = () => {
         }
       }
 
+
+
       // Proactive validation for dynamic lists (even if user skipped back and forth)
       if (!isDraft) {
         const eduData: any[] = form.getFieldValue('education') || [];
@@ -2846,6 +2918,13 @@ export const AddEmployeeModal: React.FC = () => {
         employeePhotoUrl = uploadResponse?.data?.url || null;
       }
 
+      // Upload family photo if provided
+      let familyPhotoUrl = null;
+      if (familyPhoto) {
+        const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto, 'employee');
+        familyPhotoUrl = uploadResponse?.data?.url || null;
+      }
+
       // Upload ID proof photos and keep returned URLs (front & back)
       const idProofFields = form.getFieldValue('idProof') || [];
       const idProofData: any[] = [];
@@ -2867,6 +2946,17 @@ export const AddEmployeeModal: React.FC = () => {
         }
 
         idProofData.push({ ...idProof, documentPhotoUrl, documentPhotoBackUrl });
+      }
+
+      // Upload passbook photos
+      const bankFields = form.getFieldValue('bankAccount') || [];
+      const uploadedPassbookUrls: { [key: number]: string } = {};
+      for (let i = 0; i < bankFields.length; i++) {
+        const pPhoto = passbookPhotos[i]?.file;
+        if (pPhoto) {
+          const resp = await fileUploadService.uploadPhoto(pPhoto, 'bank');
+          uploadedPassbookUrls[i] = resp?.data?.url || null;
+        }
       }
 
       // Validate required fields only (core identifiers + contact)
@@ -2962,7 +3052,8 @@ export const AddEmployeeModal: React.FC = () => {
           acNo: bank.acNo,
           status: statusLabel || 'Operative',
           accountType: bank.accountType || "SALARY",
-          isPrimary: bank.isPrimary === true || index === 0
+          isPrimary: bank.isPrimary === true || index === 0,
+          passbookImage: uploadedPassbookUrls[index] || bank.passbookImage || null
         };
       });
 
@@ -3016,11 +3107,13 @@ export const AddEmployeeModal: React.FC = () => {
         lastName,
         empName,
         photo: employeePhotoUrl,
+        familyPhoto: familyPhotoUrl,
         genderId: allFormValues.genderId ? Number(allFormValues.genderId) : null,
         dob: allFormValues.dob ? dayjs(allFormValues.dob).format('YYYY-MM-DD') : null,
         maritalStatus: maritalStatusString,
         motherTongueId: allFormValues.motherTongueId ? Number(allFormValues.motherTongueId) : null,
         nationalityId: allFormValues.nationalityId ? Number(allFormValues.nationalityId) : null,
+        religionId: allFormValues.religionId ? Number(allFormValues.religionId) : null,
         isUser: !!allFormValues.isUser,
         roleIds: selectedRoleIds.length > 0 ? selectedRoleIds : undefined,
         isDraft: isDraft,
@@ -3094,7 +3187,6 @@ export const AddEmployeeModal: React.FC = () => {
 
         jobDetail: {
           dateOfJoining: allFormValues.dateOfJoining ? dayjs(allFormValues.dateOfJoining).format('YYYY-MM-DD') : null,
-          categoryId: allFormValues.category ?? null,
           divisionId: allFormValues.division ?? null,
           departmentId: allFormValues.department ?? null,
           designationId: allFormValues.designation ?? null,
@@ -3121,7 +3213,8 @@ export const AddEmployeeModal: React.FC = () => {
           isResidence: !!allFormValues.benefitDetail?.isResidence,
           pfNo: allFormValues.benefitDetail?.pfNo || null,
           uanNo: allFormValues.benefitDetail?.uanNo || null,
-          esiNo: allFormValues.benefitDetail?.esiNo || null
+          esiNo: allFormValues.benefitDetail?.esiNo || null,
+          uhIdNo: allFormValues.benefitDetail?.uhIdNo || null
         },
 
         // Education
@@ -3152,7 +3245,8 @@ export const AddEmployeeModal: React.FC = () => {
             nameInKyc: kyc.nameOnKYC || null,
             kycNo: kyc.kycNo || null,
             expiryDate: kyc.expiryDate ? dayjs(kyc.expiryDate).format('YYYY-MM-DD') : null,
-            attachment: kyc.documentPhotoUrl || null
+            attachment: kyc.documentPhotoUrl || null,
+            attachmentBack: kyc.documentPhotoBackUrl || null
           }))
           .filter((kyc: any) => kyc.kycTypeId !== null && kyc.nameInKyc && kyc.kycNo),
 
@@ -3166,6 +3260,7 @@ export const AddEmployeeModal: React.FC = () => {
             heirshipPct: family.heirshipPercent || 0,
             occupation: family.occupation || null,
             mobileNo: family.mobileNo || null,
+            uhIdNo: family.uhIdNo || null,
           }))
           .filter((family: any) => family.relationTypeId != null && family.relationName && family.relationName.trim() !== '')
       };
@@ -3270,7 +3365,7 @@ export const AddEmployeeModal: React.FC = () => {
     switch (current) {
       case 0:
         return (
-          <Row gutter={[16, 16]}>
+          <Row gutter={[16, 16]} align="middle">
             {/* Row 1: Photo and Key Details */}
             <Col xs={24} sm={24} md={3} lg={3}>
               <Form.Item name="employeePhoto" className="photo-form-item">
@@ -3299,6 +3394,7 @@ export const AddEmployeeModal: React.FC = () => {
                       type="text"
                       size="small"
                       danger
+                      htmlType="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleEmployeePhotoRemove();
@@ -3393,7 +3489,7 @@ export const AddEmployeeModal: React.FC = () => {
                 validateTrigger="onBlur"
                 rules={[
                   { required: true, message: "Employee number is required" },
-                  { pattern: /^[A-Za-z0-9]{6,10}$/, message: "Must be alphanumeric and 6-10 characters" },
+                  { pattern: /^[0-9]{6,10}$/, message: "Must be numeric and 6-10 digits" },
                   {
                     validator: async (_, value) => {
                       if (!value || value.length < 6 || value.length > 10) return Promise.resolve();
@@ -3410,7 +3506,7 @@ export const AddEmployeeModal: React.FC = () => {
                   }
                 ]}
               >
-                <Input placeholder="e.g. EMP001" className="emp-no-input" />
+                <Input placeholder="e.g. 100001" className="emp-no-input" />
               </Form.Item>
             </Col>
 
@@ -3500,12 +3596,12 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={8}>
               <Form.Item name="nationalityId" label="Nationality">
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select nationality"
                   loading={apiLoading}
                   allowClear
                   showSearch
-                  filterOption={false}
+
                   onSearch={handleNationalitySearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3538,12 +3634,12 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={8}>
               <Form.Item name="motherTongueId" label="Mother Tongue">
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select mother tongue"
                   loading={apiLoading || searchLoading}
                   allowClear
                   showSearch
-                  filterOption={false}
+
                   onSearch={handleMotherTongueSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3573,75 +3669,74 @@ export const AddEmployeeModal: React.FC = () => {
                 </Select>
               </Form.Item>
             </Col>
-            <Col xs={24}>
-              <div className="account-setup-panel">
-                <div className="account-setup-header">
-                  <span className="account-setup-title">🔐 Account Setup</span>
-                </div>
 
-                <Row gutter={[24, 24]} align="middle" className="account-setup-row">
+            <Col xs={24} md={8}>
+              <Form.Item name="religionId" label="Religion">
+                <Select placeholder="Select religion" loading={apiLoading} allowClear showSearch optionFilterProp="children">
+                  {religionOptions.map((r: any) => (
+                    <Option key={r.id ?? r.lookupId ?? r.value} value={r.id ?? r.lookupId ?? r.value}>
+                      {r.name ?? r.lookupValue ?? r.value ?? r.code}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+
+            <Col xs={24}>
+                <Row gutter={[24, 24]} align="top" className="account-setup-row">
                   <Col xs={24} md={12}>
                     <Form.Item
-                      name="isUser"
-                      label={<span className="account-setup-label">Enable Login Access?</span>}
-                      valuePropName="checked"
-                      className="minimal-form-item"
+                      label={<span className="account-setup-label">Assign Role</span>}
                     >
-                      <Switch
-                        checkedChildren="YES"
-                        unCheckedChildren="NO"
-                      />
+                      <Select
+                        placeholder="Select a role"
+                        value={selectedRoleIds.length > 0 ? selectedRoleIds[0] : undefined}
+                        onChange={(val) => {
+                          const newRoleIds = val ? [val] : [];
+                          setSelectedRoleIds(newRoleIds);
+                          form.setFieldValue('roleIds', newRoleIds);
+                        }}
+                        loading={availableRoles.length === 0}
+                        style={{ width: '100%' }}
+                        allowClear
+                      >
+                        {availableRoles.map(role => (
+                          <Select.Option key={role.roleId} value={role.roleId}>
+                            {role.roleDisplayName || role.roleCode}
+                          </Select.Option>
+                        ))}
+                      </Select>
                     </Form.Item>
+                    
+                    {selectedRoleIds.length === 0 && (
+                      <div className="role-warning-text" style={{ marginTop: '-12px', marginBottom: '16px' }}>
+                        No role selected — the user will have no access until a role is assigned.
+                      </div>
+                    )}
+                  </Col>
+
+                  <Col xs={24} md={12}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <Form.Item
+                        name="isUser"
+                        label={<span className="account-setup-label">Enable Login Access?</span>}
+                        valuePropName="checked"
+                        className="minimal-form-item"
+                        style={{ marginBottom: 0 }}
+                      >
+                        <Switch
+                          checkedChildren="YES"
+                          unCheckedChildren="NO"
+                        />
+                      </Form.Item>
+                      {allFormValues?.isUser && (
+                        <div className="password-alert" style={{ marginTop: '28px', padding: '4px 12px', marginBottom: 0 }}>
+                          Default password: <strong>Welcome@123</strong> | Reset on first login.
+                        </div>
+                      )}
+                    </div>
                   </Col>
                 </Row>
-
-                {/* Role Assignment Container */}
-                <div className="role-assignment-container">
-                  <div className="role-assignment-title">
-                    Assign Roles
-                  </div>
-                  <div className="role-chip-list">
-                    {availableRoles.map(role => {
-                      const isSelected = selectedRoleIds.includes(role.roleId);
-                      return (
-                        <div
-                          key={role.roleId}
-                          onClick={() => {
-                            const newRoleIds = [role.roleId];
-                            setSelectedRoleIds(newRoleIds);
-                            form.setFieldValue('roleIds', newRoleIds);
-                          }}
-                          className={`role-chip ${isSelected ? 'role-chip--selected' : 'role-chip--unselected'}`}
-                        >
-                          {isSelected && <CheckOutlined className="role-chip-check" />}
-                          {role.roleCode}
-                          {role.roleDescription && (
-                            <span className={`role-chip-desc ${isSelected ? 'role-chip-desc--selected' : 'role-chip-desc--unselected'}`}>
-                              ({role.roleDescription})
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {availableRoles.length === 0 && (
-                      <span className="role-loading-text">Loading roles...</span>
-                    )}
-                  </div>
-
-                  {selectedRoleIds.length === 0 && (
-                    <div className="role-warning-text">
-                      No role selected — the user will have no access until a role is assigned.
-                    </div>
-                  )}
-
-                  {/* Password Alert - Shown only when Login is enabled */}
-                  {allFormValues?.isUser && (
-                    <div className="password-alert">
-                      Default password: <strong>Welcome@123</strong> &nbsp;|&nbsp; Reset on first login.
-                    </div>
-                  )}
-                </div>
-              </div>
             </Col>
           </Row>
         );
@@ -3660,47 +3755,7 @@ export const AddEmployeeModal: React.FC = () => {
                 <DatePicker className="date-picker-full" placeholder="Select joining date" />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="category" label="Job Nature">
-                <Select
-                  placeholder="Select job nature"
-                  loading={apiLoading || searchLoading}
-                  showSearch
-                  filterOption={false}
-                  onSearch={handleCategorySearch}
-                  notFoundContent={
-                    searchLoading ? <Spin size="small" /> : (
-                      <div className="not-found-container">
-                        <div className="not-found-text">No category found</div>
-                        <Button
-                          type="primary"
-                          size="small"
-                          icon={<PlusOutlined />}
-                          onClick={() => {
-                            setNewLookupValue(categorySearch);
-                            setActiveLookupCategory("CATEGORY");
-                            setIsAddLookupModalOpen(true);
-                          }}
-                        >
-                          Add "{categorySearch}"
-                        </Button>
-                      </div>
-                    )
-                  }
-                  allowClear
-                >
-                  {filteredCategories.map((category: any) => {
-                    const id = category.id;
-                    const name = category.name;
-                    return (
-                      <Option key={id} value={id}>
-                        {name}
-                      </Option>
-                    );
-                  })}
-                </Select>
-              </Form.Item>
-            </Col>
+
             <Col xs={24} md={12}>
               <Form.Item
                 name="salaryCategoryId"
@@ -3724,11 +3779,11 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="division" label="Division" rules={[{ required: true, message: 'Please select a division' }]}>
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select division"
                   loading={apiLoading || searchLoading}
                   showSearch
-                  filterOption={false}
+
                   onSearch={handleDivisionSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3766,11 +3821,11 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={12}>
               <Form.Item name="department" label="Department" rules={[{ required: true }]}>
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select department"
                   loading={apiLoading || searchLoading}
                   showSearch
-                  filterOption={false}
+
                   onSearch={handleDepartmentSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3806,11 +3861,11 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="designation" label="Designation" rules={[{ required: true }]}>
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select designation"
                   loading={apiLoading}
                   showSearch
-                  filterOption={false}
+
                   onSearch={handleDesignationSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -3930,15 +3985,15 @@ export const AddEmployeeModal: React.FC = () => {
                 name="weekOffDayId"
                 label="Week off"
               >
-                <Select
+                <Select showSearch optionFilterProp="children"
                   className="week-off-select"
                   placeholder="Select week-off pattern"
                   allowClear
                 >
-                <Option key="placeholder" value="">Select week-off pattern</Option>
-                {weekOffPatternOptions.map((opt: any) => (
-                  <Option key={opt.value} value={opt.value}>{opt.label}</Option>
-                ))}
+                  <Option key="placeholder" value="">Select week-off pattern</Option>
+                  {weekOffPatternOptions.map((opt: any) => (
+                    <Option key={opt.value} value={opt.value}>{opt.label}</Option>
+                  ))}
                 </Select>
               </Form.Item>
             </Col>
@@ -3969,8 +4024,8 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item 
-                name={['benefitDetail', 'pfNo']} 
+              <Form.Item
+                name={['benefitDetail', 'pfNo']}
                 label="PF Number"
                 normalize={(value) => value ? value.replace(/[^0-9]/g, '') : value}
               >
@@ -3978,8 +4033,8 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item 
-                name={['benefitDetail', 'uanNo']} 
+              <Form.Item
+                name={['benefitDetail', 'uanNo']}
                 label="UAN Number"
                 normalize={(value) => value ? value.replace(/[^0-9]/g, '') : value}
               >
@@ -3997,8 +4052,8 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item 
-                name={['benefitDetail', 'esiNo']} 
+              <Form.Item
+                name={['benefitDetail', 'esiNo']}
                 label="ESI Number"
                 normalize={(value) => value ? value.replace(/[^0-9]/g, '') : value}
               >
@@ -4018,6 +4073,14 @@ export const AddEmployeeModal: React.FC = () => {
             <Col span={12}>
               <Form.Item name={['benefitDetail', 'isResidence']} label="Residence Allowance" valuePropName="checked">
                 <Switch />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name={['benefitDetail', 'uhIdNo']}
+                label="UH ID Number"
+              >
+                <Input placeholder="UH ID Number" />
               </Form.Item>
             </Col>
           </Row>
@@ -4040,12 +4103,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'qualification']} label="Qualification" rules={[{ required: true }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select qualification"
                             showSearch
                             allowClear
                             loading={apiLoading}
-                            filterOption={false}
+
                             onSearch={handleQualificationSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4078,11 +4141,11 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'universityBoard']} label="University/Board" rules={[{ required: true, message: 'University is required' }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select university/board"
                             showSearch
                             allowClear
-                            filterOption={false}
+
                             onSearch={handleUniversitySearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4145,12 +4208,12 @@ export const AddEmployeeModal: React.FC = () => {
                                 label="Institution"
                                 rules={[{ required: true, message: 'Institution is required' }]}
                               >
-                                <Select
+                                <Select optionFilterProp="children"
                                   placeholder={universityId ? "Select institution" : "Select University first"}
                                   showSearch
                                   allowClear
                                   disabled={!universityId}
-                                  filterOption={false}
+
                                   onSearch={handleInstitutionSearch}
                                   notFoundContent={
                                     searchLoading ? <Spin size="small" /> : (
@@ -4194,12 +4257,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'department']} label="Department/Specialization">
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select department"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+
                             onSearch={handleEduDepartmentSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4270,12 +4333,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'designation']} label="Designation" rules={[{ required: true }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select designation"
                             showSearch
                             allowClear
                             loading={apiLoading}
-                            filterOption={false}
+
                             onSearch={handleDesignationSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4307,13 +4370,13 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'company']} label="Company" rules={[]}>
-                          <Select
-                            placeholder="Select company (optional)"
+                        <Form.Item {...restField} name={[name, 'company']} label="Previous Employer/Company" rules={[]}>
+                          <Select optionFilterProp="children"
+                            placeholder="Select previous employer/company (optional)"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+
                             onSearch={handleCompanySearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4372,12 +4435,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={24}>
                         <Form.Item {...restField} name={[name, 'specialitySkill']} label="Special Skills">
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select common skills (optional)"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+
                             onSearch={handleSkillSearch}
                             mode="tags"
                             notFoundContent={
@@ -4435,9 +4498,9 @@ export const AddEmployeeModal: React.FC = () => {
                   { pattern: /^[6-9][0-9]{9}$/, message: "Must be a valid 10-digit Indian mobile starting with 6-9" }
                 ]}
               >
-                <Input 
-                  placeholder="Enter mobile number" 
-                  maxLength={10} 
+                <Input
+                  placeholder="Enter mobile number"
+                  maxLength={10}
                   onKeyPress={(e) => {
                     if (!/[0-9]/.test(e.key)) {
                       e.preventDefault();
@@ -4448,8 +4511,8 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item name="resMobileNo" label="Residence Mobile">
-                <Input 
-                  placeholder="Enter residence mobile (optional)" 
+                <Input
+                  placeholder="Enter residence mobile (optional)"
                   maxLength={10}
                   onKeyPress={(e) => {
                     if (!/[0-9]/.test(e.key)) {
@@ -4465,12 +4528,14 @@ export const AddEmployeeModal: React.FC = () => {
                 label="Email"
                 validateTrigger={["onBlur"]} // Validate on blur to reduce API calls
                 rules={[
-                  { required: true, type: 'email', message: 'Please enter a valid email' },
+                  { required: true, message: 'Please enter a valid email' },
+                  { type: 'email', transform: (value) => value ? value.trim() : value, message: 'Please enter a valid email' },
                   {
                     validator: async (_, value) => {
                       if (!value) return Promise.resolve();
+                      const trimmedValue = value.trim();
                       try {
-                        const res = await superAdmin.checkUniqueness({ email: value });
+                        const res = await superAdmin.checkUniqueness({ email: trimmedValue });
                         if (res && res.data && res.data.emailExists) {
                           return Promise.reject(new Error("Email already registered"));
                         }
@@ -4498,24 +4563,12 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
 
-            <Col span={8}>
-              <Form.Item
-                name="townPostal"
-                label="Town/Postal"
-                rules={[
-                  { pattern: /^[0-9]{6}$/, message: "Pincode must be exactly 6 digits" }
-                ]}
-              >
-                <Input placeholder="e.g., 400001" maxLength={6} />
-              </Form.Item>
-            </Col>
-
-            <Col span={8}>
+            <Col span={6}>
               <Form.Item name="nation" label="Country" rules={[{ required: true, message: 'Please select a country' }]}>
-                <Select 
-                  showSearch 
-                  placeholder="Select country" 
-                  onChange={handleCurrentCountryChange} 
+                <Select optionFilterProp="children"
+                  showSearch
+                  placeholder="Select country"
+                  onChange={handleCurrentCountryChange}
                   filterOption={(i, o) => (o?.children as unknown as string).toLowerCase().includes(i.toLowerCase())}
                   onSearch={setGeoCountrySearch}
                   notFoundContent={
@@ -4546,13 +4599,13 @@ export const AddEmployeeModal: React.FC = () => {
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={8}>
+            <Col span={6}>
               <Form.Item name="contactState" label="State" rules={[{ required: true, message: 'Please select a state' }]}>
-                <Select 
+                <Select optionFilterProp="children"
                   showSearch
-                  placeholder={currentCountryId ? "Select or search state" : "Select Country first"} 
+                  placeholder={currentCountryId ? "Select or search state" : "Select Country first"}
                   onChange={handleCurrentStateChange}
-                  disabled={!currentCountryId} 
+                  disabled={!currentCountryId}
                   loading={currentLoadingStates}
                   filterOption={(input, option) =>
                     (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
@@ -4575,12 +4628,12 @@ export const AddEmployeeModal: React.FC = () => {
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={24}>
+            <Col span={6}>
               <Form.Item name="district" label="District">
-                <Select 
+                <Select optionFilterProp="children"
                   showSearch
-                  placeholder={currentStateId ? "Select or search district" : "Select State first"} 
-                  loading={currentLoadingDistricts} 
+                  placeholder={currentStateId ? "Select or search district" : "Select State first"}
+                  loading={currentLoadingDistricts}
                   disabled={!currentStateId}
                   filterOption={(input, option) =>
                     (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
@@ -4601,6 +4654,17 @@ export const AddEmployeeModal: React.FC = () => {
                     </Option>
                   ))}
                 </Select>
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item
+                name="townPostal"
+                label="Pincode"
+                rules={[
+                  { pattern: /^[0-9]{6}$/, message: "Pincode must be exactly 6 digits" }
+                ]}
+              >
+                <Input placeholder="e.g., 400001" maxLength={6} />
               </Form.Item>
             </Col>
 
@@ -4630,26 +4694,7 @@ export const AddEmployeeModal: React.FC = () => {
                     <TextArea rows={2} placeholder="Enter street name / house no" />
                   </Form.Item>
                   <Row gutter={[24, 0]}>
-                    <Col span={8}>
-                      <Form.Item
-                        name="permanentTownPostal"
-                        label="Town/Postal"
-                        rules={[
-                          {
-                            validator: (_, value) => {
-                              if (!value) return Promise.resolve();
-                              return /^[0-9]{6}$/.test(value)
-                                ? Promise.resolve()
-                                : Promise.reject(new Error("Pincode must be exactly 6 digits"));
-                            }
-                          }
-                        ]}
-                      >
-                        <Input placeholder="e.g., 400001" maxLength={6} />
-                      </Form.Item>
-                    </Col>
-
-                    <Col span={8}>
+                    <Col span={6}>
                       <Form.Item
                         name="permanentNation"
                         label="Country"
@@ -4660,10 +4705,10 @@ export const AddEmployeeModal: React.FC = () => {
                           }
                         }]}
                       >
-                        <Select 
-                          showSearch 
-                          placeholder="Select country" 
-                          onChange={handlePermanentCountryChange} 
+                        <Select optionFilterProp="children"
+                          showSearch
+                          placeholder="Select country"
+                          onChange={handlePermanentCountryChange}
                           filterOption={(i, o) => (o?.children as unknown as string).toLowerCase().includes(i.toLowerCase())}
                           onSearch={setGeoPermanentCountrySearch}
                           notFoundContent={
@@ -4694,8 +4739,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Select>
                       </Form.Item>
                     </Col>
-
-                    <Col span={8}>
+                    <Col span={6}>
                       <Form.Item
                         name="permanentState"
                         label="State"
@@ -4706,10 +4750,10 @@ export const AddEmployeeModal: React.FC = () => {
                           }
                         }]}
                       >
-                        <Select 
+                        <Select optionFilterProp="children"
                           showSearch
-                          placeholder={permanentCountryId ? "Select or search state" : "Select Country first"} 
-                          onChange={handlePermanentStateChange} 
+                          placeholder={permanentCountryId ? "Select or search state" : "Select Country first"}
+                          onChange={handlePermanentStateChange}
                           disabled={!permanentCountryId}
                           loading={permanentLoadingStates}
                           filterOption={(input, option) =>
@@ -4733,10 +4777,9 @@ export const AddEmployeeModal: React.FC = () => {
                         </Select>
                       </Form.Item>
                     </Col>
-
-                    <Col span={24}>
+                    <Col span={6}>
                       <Form.Item name="permanentDistrict" label="District">
-                        <Select
+                        <Select optionFilterProp="children"
                           showSearch
                           placeholder={permanentStateId ? "Select or search district" : "Select State first"}
                           loading={permanentLoadingDistricts}
@@ -4760,6 +4803,24 @@ export const AddEmployeeModal: React.FC = () => {
                             </Option>
                           ))}
                         </Select>
+                      </Form.Item>
+                    </Col>
+                    <Col span={6}>
+                      <Form.Item
+                        name="permanentTownPostal"
+                        label="Pincode"
+                        rules={[
+                          {
+                            validator: (_, value) => {
+                              if (!value) return Promise.resolve();
+                              return /^[0-9]{6}$/.test(value)
+                                ? Promise.resolve()
+                                : Promise.reject(new Error("Pincode must be exactly 6 digits"));
+                            }
+                          }
+                        ]}
+                      >
+                        <Input placeholder="e.g., 400001" maxLength={6} />
                       </Form.Item>
                     </Col>
                   </Row>
@@ -4786,12 +4847,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'kycType']} label="KYC Type" rules={[{ required: true }]}>
-                          <Select
+                          <Select optionFilterProp="children"
                             placeholder="Select KYC type"
                             showSearch
                             allowClear
                             loading={apiLoading || searchLoading}
-                            filterOption={false}
+
                             onSearch={handleKycSearch}
                             notFoundContent={
                               searchLoading ? <Spin size="small" /> : (
@@ -4977,14 +5038,12 @@ export const AddEmployeeModal: React.FC = () => {
                     <Row gutter={16}>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'bankName']} label="Bank Name" rules={[{ required: true, message: 'Please select a bank' }]}>
-                          <Select
+                          <Select showSearch optionFilterProp="children"
                             placeholder="Select bank"
                             onChange={(value) => handleBankNameSelect(value as string, name)}
                             onSearch={setBankSearch}
                             loading={apiLoading}
-                            showSearch
                             allowClear
-                            optionFilterProp="children"
                             notFoundContent={
                               bankSearch.trim() ? (
                                 <div className="not-found-container">
@@ -5017,14 +5076,12 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'bankRegistryId']} label="IFSC Code / Branch" rules={[{ required: true, message: 'Please select branch' }]}>
-                          <Select
+                          <Select showSearch optionFilterProp="children"
                             placeholder="Select IFSC / Branch"
                             onChange={(value) => handleBranchSelect(value as number, name)}
                             onSearch={setBranchSearch}
                             loading={apiLoading}
-                            showSearch
                             allowClear
-                            optionFilterProp="children"
                             disabled={!selectedBankByField[name]}
                             notFoundContent={
                               !selectedBankByField[name] ? (
@@ -5071,6 +5128,69 @@ export const AddEmployeeModal: React.FC = () => {
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'nameInBank']} label="name of the account holder" rules={[{ required: true }]}>
                           <Input placeholder="Name as per bank account" />
+                        </Form.Item>
+                      </Col>
+                      <Col span={12}>
+                        <Form.Item label="Passbook / Cheque Image">
+                          <Upload
+                            name="passbookPhoto"
+                            showUploadList={false}
+                            beforeUpload={(file) => handlePassbookPhotoUpload(file, name)}
+                            accept="image/*,application/pdf"
+                            disabled={photoUploading}
+                          >
+                            <div
+                              style={{ 
+                                width: '100%', 
+                                minHeight: '38px', 
+                                border: '1px dashed #d9d9d9', 
+                                borderRadius: '6px', 
+                                padding: '4px 11px', 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                cursor: 'pointer',
+                                background: '#fafafa',
+                                transition: 'border-color 0.3s'
+                              }}
+                              onMouseOver={(e) => e.currentTarget.style.borderColor = '#1890ff'}
+                              onMouseOut={(e) => e.currentTarget.style.borderColor = '#d9d9d9'}
+                            >
+                              {!passbookPhotos[name] ? (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1890ff', width: '100%', justifyContent: 'center' }}>
+                                  <PlusOutlined />
+                                  <span>Upload Image</span>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                  <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px' }}>
+                                    {passbookPhotos[name]?.file?.name || 'Uploaded Passbook'}
+                                  </div>
+                                  {passbookPhotos[name]?.preview && (
+                                    <img
+                                      src={passbookPhotos[name]?.preview}
+                                      alt="Passbook"
+                                      style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}
+                                    />
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </Upload>
+                          {passbookPhotos[name] && (
+                            <Button
+                              type="primary"
+                              danger
+                              shape="circle"
+                              icon={<DeleteOutlined />}
+                              size="small"
+                              className="compact-photo-remove-btn"
+                              style={{ position: 'absolute', top: '-10px', right: '-10px' }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePassbookPhotoRemove(name);
+                              }}
+                            />
+                          )}
                         </Form.Item>
                       </Col>
                       <Col span={12}>
@@ -5149,12 +5269,12 @@ export const AddEmployeeModal: React.FC = () => {
           <Row gutter={rowGutter}>
             <Col xs={24} md={8}>
               <Form.Item name="bloodGroup" label="Blood Group">
-                <Select
+                <Select optionFilterProp="children"
                   placeholder="Select blood group"
                   loading={apiLoading}
                   allowClear
                   showSearch
-                  filterOption={false}
+
                   onSearch={handleBloodGroupSearch}
                   notFoundContent={
                     searchLoading ? <Spin size="small" /> : (
@@ -5186,9 +5306,9 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="height" label="Height (cm)">
-                <InputNumber 
-                  className="fitness-input-number" 
-                  placeholder="Height in cm" 
+                <InputNumber
+                  className="fitness-input-number"
+                  placeholder="Height in cm"
                   min={0}
                   onKeyPress={(e) => {
                     if (!/[0-9.]/.test(e.key)) {
@@ -5200,9 +5320,9 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="weight" label="Weight (kg)">
-                <InputNumber 
-                  className="fitness-input-number" 
-                  placeholder="Weight in kg" 
+                <InputNumber
+                  className="fitness-input-number"
+                  placeholder="Weight in kg"
                   min={0}
                   onKeyPress={(e) => {
                     if (!/[0-9.]/.test(e.key)) {
@@ -5271,6 +5391,54 @@ export const AddEmployeeModal: React.FC = () => {
       case 9: // Family Data (Multiple records)
         return (
           <>
+            {/* Family Photo Upload */}
+            <div className="premium-list-item" style={{ marginBottom: '24px', padding: '16px' }}>
+              <Title level={5} style={{ marginTop: 0, marginBottom: '16px' }}>Family Photo (Single photo for entire family)</Title>
+              <div className="compact-photo-upload" style={{ width: '150px', height: '150px', margin: '0' }}>
+                <Upload
+                  name="familyPhoto"
+                  showUploadList={false}
+                  beforeUpload={handleFamilyPhotoUpload}
+                  accept="image/*"
+                  disabled={photoUploading}
+                >
+                  <div
+                    className="compact-upload-placeholder upload-placeholder-clickable"
+                    style={{ width: '150px', height: '150px' }}
+                  >
+                    {!familyPhoto ? (
+                      <div className="compact-upload-content">
+                        <UserOutlined className="compact-upload-icon" />
+                        <div className="compact-upload-text">Upload</div>
+                      </div>
+                    ) : (
+                      <img
+                        src={familyPhotoPreview}
+                        alt="Family"
+                        className="compact-upload-image"
+                        style={{ width: '150px', height: '150px', objectFit: 'cover' }}
+                      />
+                    )}
+                  </div>
+                </Upload>
+                {familyPhoto && (
+                  <Button
+                    type="primary"
+                    danger
+                    shape="circle"
+                    icon={<DeleteOutlined />}
+                    size="small"
+                    htmlType="button"
+                    className="compact-photo-remove-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleFamilyPhotoRemove();
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+
             <Form.List name="familyData">
               {(fields, { add, remove }) => (
                 <>
@@ -5291,11 +5459,11 @@ export const AddEmployeeModal: React.FC = () => {
                         </Col>
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, 'relationType']} label="Relationship Type" rules={[{ required: true }]}>
-                            <Select
+                            <Select optionFilterProp="children"
                               placeholder="Select relationship"
                               loading={apiLoading || searchLoading}
                               showSearch
-                              filterOption={false}
+
                               onSearch={handleRelationSearch}
                               notFoundContent={
                                 searchLoading ? <Spin size="small" /> : (
@@ -5362,8 +5530,8 @@ export const AddEmployeeModal: React.FC = () => {
                         </Col>
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, 'mobileNo']} label="Mobile No">
-                            <Input 
-                              placeholder="Enter mobile number" 
+                            <Input
+                              placeholder="Enter mobile number"
                               maxLength={10}
                               onKeyPress={(e) => {
                                 if (!/[0-9]/.test(e.key)) {
@@ -5376,6 +5544,11 @@ export const AddEmployeeModal: React.FC = () => {
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, 'occupation']} label="Occupation">
                             <Input placeholder="Enter occupation" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                          <Form.Item {...restField} name={[name, 'uhIdNo']} label="UH ID No">
+                            <Input placeholder="Enter UH ID Number" />
                           </Form.Item>
                         </Col>
                         <Col span={12}>
@@ -5553,15 +5726,7 @@ export const AddEmployeeModal: React.FC = () => {
             </>
           ) : (
             <>
-              <Button
-                onClick={async () => {
-                  form.setFieldValue('status', '2');
-                  await handleSave(false);
-                }}
-                loading={saving}
-              >
-                Send for Approval
-              </Button>
+
               <Button
                 type="primary"
                 onClick={async () => {

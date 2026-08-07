@@ -48,11 +48,11 @@ const CreateJobDetail: React.FC<CreateJobDetailProps> = ({
 
       if (editData && editData.id) {
         const response = await superAdmin.updateJobDetail(editData.id, payload);
-        toastService.success("Job Detail updated successfully");
+        toastService.success("Job Description updated successfully");
         onSuccess({ ...response, status: response.isActive });
       } else {
         const response = await superAdmin.createJobDetail(payload);
-        toastService.success("Job Detail added successfully");
+        toastService.success("Job Description added successfully");
         onSuccess({ ...response, status: response.isActive });
       }
     } catch (error: any) {
@@ -64,7 +64,7 @@ const CreateJobDetail: React.FC<CreateJobDetailProps> = ({
 
   return (
     <Modal
-      title={editData ? "Edit Job Detail" : "Add Job Detail"}
+      title={editData ? "Edit Job Description" : "Add Job Description"}
       open={open}
       onCancel={onCancel}
       footer={null}
@@ -77,11 +77,11 @@ const CreateJobDetail: React.FC<CreateJobDetailProps> = ({
         initialValues={{ status: 1 }}
       >
         <Form.Item
-          label="Job Detail"
+          label="Job Description"
           name="jobDetailName"
-          rules={[{ required: true, message: "Please enter Job Detail name" }]}
+          rules={[{ required: true, message: "Please enter Job Description name" }]}
         >
-          <Input placeholder="Enter Job Detail name" />
+          <Input placeholder="Enter Job Description name" />
         </Form.Item>
 
         {editData && (

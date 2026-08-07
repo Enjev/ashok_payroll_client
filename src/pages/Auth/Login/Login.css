@@ -230,19 +230,25 @@ html {
 
 .form-header {
   margin-bottom: 40px;
+  text-align: center;
 }
 
-.form-header h2 {
+.form-header h2,
+.form-header .ant-typography {
   font-size: 2rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0 0 8px 0;
+  text-align: center;
 }
 
-.form-header p {
+.form-header p,
+.form-header span.ant-typography {
   color: var(--text-secondary);
   font-size: 1rem;
   margin: 0;
+  text-align: center;
+  display: block;
 }
 
 /* Form Styles */

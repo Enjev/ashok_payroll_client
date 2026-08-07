@@ -30,6 +30,8 @@ interface MachineAssignmentData {
   machineNo?: string;
   workCapacity?: string[];
   jobDescription?: string[];
+  workCapacityIds?: number[];
+  jobDetailIds?: number[];
 
   // Performance values
   efficiencyText?: string;
@@ -53,6 +55,7 @@ const MachineAssignment: React.FC = () => {
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
+  const [selectedShift, setSelectedShift] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [totalCompanyEmployees, setTotalCompanyEmployees] = useState<number>(0);
 
@@ -109,6 +112,13 @@ const MachineAssignment: React.FC = () => {
     } catch (e) {
       console.error("Error fetching divisions", e);
     }
+    try {
+      const shiftResp = await superAdmin.getAllShifts();
+      const rawS = shiftResp?.data && Array.isArray(shiftResp.data) ? shiftResp.data : Array.isArray(shiftResp) ? shiftResp : [];
+      setShifts(rawS.map((s: any) => ({ id: s.shiftId || s.id, name: s.shiftName || s.name })).filter((item: any) => item.id != null && item.name != null));
+    } catch (e) {
+      console.error("Error fetching shifts", e);
+    }
   };
 
   const getFilteredData = (data: MachineAssignmentData[]) => {
@@ -126,6 +136,10 @@ const MachineAssignment: React.FC = () => {
       if (divName) {
         filtered = filtered.filter(item => item.division === divName);
       }
+    }
+
+    if (selectedShift) {
+      filtered = filtered.filter(item => item.shiftId === selectedShift || (item.shiftName && shifts.find(s => s.id === selectedShift)?.name === item.shiftName));
     }
 
     if (searchText) {
@@ -197,6 +211,12 @@ const MachineAssignment: React.FC = () => {
   const handleAssignClick = (record: MachineAssignmentData) => {
     setSelectedEmp(record);
     assignForm.resetFields();
+    if (record.workCapacityIds || record.jobDetailIds) {
+      assignForm.setFieldsValue({
+        workCapacityIds: record.workCapacityIds,
+        jobDetailIds: record.jobDetailIds,
+      });
+    }
     setIsAssignModalOpen(true);
   };
 
@@ -208,8 +228,8 @@ const MachineAssignment: React.FC = () => {
           empNo: selectedEmp.empNo,
           machineId: values.machineId,
           shiftId: selectedEmp.shiftId,
-          workCapacityId: values.workCapacityId,
-          jobDetailId: values.jobDetailId
+          workCapacityIds: values.workCapacityIds,
+          jobDetailIds: values.jobDetailIds
         });
         toastService.success("Machine assigned successfully");
         setIsAssignModalOpen(false);
@@ -516,6 +536,20 @@ const MachineAssignment: React.FC = () => {
             />
           </div>
 
+          <div className="filter-item-200">
+            <div className="filter-label">Shift</div>
+            <Select
+              placeholder="Select Shift"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedShift}
+              onChange={(val) => setSelectedShift(val ?? null)}
+              options={shifts.map(s => ({ label: s.name, value: s.id }))}
+            />
+          </div>
+
           <div className="filter-item-flex">
             <div className="filter-label">Search</div>
             <Input
@@ -560,6 +594,7 @@ const MachineAssignment: React.FC = () => {
                 setSelectedBranch(null);
                 setSelectedDept(null);
                 setSelectedDiv(null);
+                setSelectedShift(null);
                 setSelectedStatus(null);
               }}
             >
@@ -631,7 +666,7 @@ const MachineAssignment: React.FC = () => {
           <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
           <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
-          <p><strong>Job Detail:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
+          <p><strong>Job Description:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
         </div>
         <Form form={performanceForm} layout="vertical">
             <Form.Item name="efficiencyText" label="Efficiency (Text)" rules={[{ required: true }]}>
@@ -668,13 +703,13 @@ const MachineAssignment: React.FC = () => {
                     {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
             </Form.Item>
-            <Form.Item name="workCapacityId" label="Work Capacity" rules={[{ required: true }]}>
-                <Select placeholder="Select Work Capacity" showSearch optionFilterProp="label">
+            <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true }]}>
+                <Select placeholder="Select Work Capacity" mode="multiple" showSearch optionFilterProp="label">
                     {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
                 </Select>
             </Form.Item>
-            <Form.Item name="jobDetailId" label="Job Detail" rules={[{ required: true }]}>
-                <Select placeholder="Select Job Detail" showSearch optionFilterProp="label">
+            <Form.Item name="jobDetailIds" label="Job Description" rules={[{ required: true }]}>
+                <Select placeholder="Select Job Description" mode="multiple" showSearch optionFilterProp="label">
                     {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
                 </Select>
             </Form.Item>

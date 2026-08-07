@@ -232,7 +232,7 @@ const Profile: React.FC = () => {
             <Col span={12}>
               <InfoRow label="Department" value={job.department} />
               <InfoRow label="Designation" value={job.designation} />
-              <InfoRow label="Week Off" value={job.weekOffDays?.join(", ") || "-"} />
+              <InfoRow label="Week Off" value={job.weekOffDayLabel || "-"} />
               <InfoRow label="Accommodation" value={job.accommodationName} />
             </Col>
           </Row>

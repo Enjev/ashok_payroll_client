@@ -34,6 +34,9 @@ import { superAdmin } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
 import AddEditShiftModal, { ShiftRow } from "./Dialogs/AddEditShiftModal";
 import './Shift.css';
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+dayjs.extend(customParseFormat);
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -127,19 +130,25 @@ const Shift: React.FC = () => {
     {
       title: "Timing",
       key: "timing",
-      render: (_: any, record: ShiftRow) => (
-        <span>{record.startTime} - {record.endTime}</span>
-      )
+      render: (_: any, record: ShiftRow) => {
+        const formatTime = (time?: string) => time ? dayjs(time, "HH:mm").format("hh:mm A") : '';
+        return (
+          <span>
+            {formatTime(record.startTime)} - {formatTime(record.endTime)} 
+            {record.isNextDay && <Tag color="purple" style={{marginLeft: 8, fontSize: '10px'}}>+1 Day</Tag>}
+          </span>
+        );
+      }
     },
     {
       title: "Grace In",
       dataIndex: "graceInTime",
-      render: (time: string) => time || '-'
+      render: (time: string) => time ? dayjs(time, "HH:mm").format("hh:mm A") : '-'
     },
     {
       title: "Grace Out",
       dataIndex: "graceOutTime",
-      render: (time: string) => time || '-'
+      render: (time: string) => time ? dayjs(time, "HH:mm").format("hh:mm A") : '-'
     },
     {
       title: "Work (min)",
@@ -157,8 +166,8 @@ const Shift: React.FC = () => {
       render: (mins: number) => mins != null ? `${mins} min` : '-'
     },
     {
-      title: "Early Out (min)",
-      dataIndex: "earlyOutMins",
+      title: "Late Out (min)",
+      dataIndex: "lateOutMins",
       render: (mins: number) => mins != null ? `${mins} min` : '-'
     },
     {
@@ -346,11 +355,12 @@ const Shift: React.FC = () => {
                       }
                     >
                       <div className="shift-card-detail">
-                        <div><strong>Start:</strong> {row.startTime}</div>
-                        <div><strong>End:</strong> {row.endTime}</div>
-                        <div><strong>Punch In:</strong> {row.inPunchTime}</div>
-                        <div><strong>Punch Out:</strong> {row.outPunchTime}</div>
-                        <div><strong>Duration:</strong> {row.shiftInMinutes} min</div>
+                        <div><strong>Start:</strong> {dayjs(row.startTime, "HH:mm").format("hh:mm A")}</div>
+                        <div>
+                          <strong>End:</strong> {dayjs(row.endTime, "HH:mm").format("hh:mm A")}
+                          {row.isNextDay && <Tag color="purple" style={{marginLeft: 8, fontSize: '10px'}}>+1 Day</Tag>}
+                        </div>
+                        <div><strong>Duration:</strong> {row.workDurationMins} min</div>
                       </div>
                     </Card>
                   </Col>
