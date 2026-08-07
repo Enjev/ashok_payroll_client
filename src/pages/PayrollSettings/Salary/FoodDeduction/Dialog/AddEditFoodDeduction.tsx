@@ -44,6 +44,35 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
+    const [categories, setCategories] = useState<any[]>([]);
+    const [accommodations, setAccommodations] = useState<any[]>([]);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                const catRes = await superAdmin.getAllCategories();
+                if (catRes?.content) {
+                    setCategories(catRes.content);
+                } else if (catRes?.data?.content) {
+                    setCategories(catRes.data.content);
+                } else if (Array.isArray(catRes)) {
+                    setCategories(catRes);
+                } else if (Array.isArray(catRes?.data)) {
+                    setCategories(catRes.data);
+                }
+
+                const accomRes = await superAdmin.getCommonLookups("ACCOMMODATION");
+                if (accomRes?.data) {
+                    setAccommodations(accomRes.data);
+                } else if (Array.isArray(accomRes)) {
+                    setAccommodations(accomRes);
+                }
+            } catch (error) {
+                console.error("Failed to fetch data", error);
+            }
+        };
+        fetchData();
+    }, []);
 
     useEffect(() => {
         if (open) {
@@ -51,7 +80,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                 form.setFieldsValue({
                     ruleName: initialData.ruleName,
                     salaryCategory: initialData.salaryCategory,
-                    accommodationProvided: initialData.accommodationProvided === 1,
+                    accommodationProvided: initialData.accommodationProvided,
                     deductionAmountPerDay: initialData.deductionAmountPerDay,
                     deductOnLeave: initialData.deductOnLeave === 1,
                     deductOnAbsent: initialData.deductOnAbsent === 1,
@@ -60,7 +89,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
             } else {
                 form.resetFields();
                 form.setFieldsValue({
-                    accommodationProvided: false,
+                    accommodationProvided: 0,
                     deductOnLeave: false,
                     deductOnAbsent: true, // Default as per user request
                     status: "Active",
@@ -82,7 +111,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
             const payload = {
                 ruleName: values.ruleName,
                 salaryCategory: values.salaryCategory,
-                accommodationProvided: values.accommodationProvided ? 1 : 0,
+                accommodationProvided: values.accommodationProvided,
                 deductionAmountPerDay: values.deductionAmountPerDay,
                 deductOnLeave: values.deductOnLeave ? 1 : 0,
                 deductOnAbsent: values.deductOnAbsent ? 1 : 0,
@@ -152,9 +181,15 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                             label="Salary Category"
                             rules={[{ required: true, message: "Please select salary category" }]}
                         >
-                            <Select placeholder="Select category">
-                                <Option value="Labour">Labour</Option>
-                                <Option value="Staff">Staff</Option>
+                            <Select placeholder="Select category" showSearch optionFilterProp="children">
+                                {categories.map(cat => {
+                                    const catName = cat.categoryName || cat.lookupValue || cat.name;
+                                    return (
+                                        <Option key={cat.id || cat.lookupId || catName} value={catName}>
+                                            {catName}
+                                        </Option>
+                                    );
+                                })}
                             </Select>
                         </Form.Item>
                     </Col>
@@ -177,11 +212,16 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                     <Col span={12}>
                         <Form.Item
                             name="accommodationProvided"
-                            label="Accommodation Filter"
-                            valuePropName="checked"
-                            tooltip="Does this rule apply to employees with accommodation?"
+                            label="Accommodation"
+                            rules={[{ required: true, message: "Please select accommodation" }]}
                         >
-                            <Switch checkedChildren="Yes" unCheckedChildren="No" />
+                            <Select placeholder="Select accommodation" showSearch optionFilterProp="children">
+                                {accommodations.map(acc => (
+                                    <Option key={acc.lookupId || acc.id} value={acc.lookupId || acc.id}>
+                                        {acc.lookupValue || acc.name}
+                                    </Option>
+                                ))}
+                            </Select>
                         </Form.Item>
                     </Col>
                 </Row>
@@ -194,7 +234,15 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                             valuePropName="checked"
                             tooltip="If Yes, we will deduct the food amount even if the employee takes a leave."
                         >
-                            <Switch checkedChildren="Yes" unCheckedChildren="No" />
+                            <Switch 
+                                checkedChildren="Yes" 
+                                unCheckedChildren="No" 
+                                onChange={(checked) => {
+                                    if (checked) {
+                                        form.setFieldsValue({ deductOnAbsent: false });
+                                    }
+                                }} 
+                            />
                         </Form.Item>
                     </Col>
                     <Col span={12}>
@@ -204,7 +252,15 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                             valuePropName="checked"
                             tooltip="If Yes, we will deduct the food amount if the employee is absent."
                         >
-                            <Switch checkedChildren="Yes" unCheckedChildren="No" />
+                            <Switch 
+                                checkedChildren="Yes" 
+                                unCheckedChildren="No" 
+                                onChange={(checked) => {
+                                    if (checked) {
+                                        form.setFieldsValue({ deductOnLeave: false });
+                                    }
+                                }} 
+                            />
                         </Form.Item>
                     </Col>
                 </Row>

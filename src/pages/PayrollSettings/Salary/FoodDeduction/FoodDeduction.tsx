@@ -13,6 +13,7 @@ import {
   Input,
   Space,
   Grid,
+  Switch,
 } from "antd";
 import {
   EditOutlined,
@@ -22,6 +23,7 @@ import {
   HomeOutlined,
   TableOutlined,
   AppstoreOutlined,
+  ArrowLeftOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import toastService from "../../../../utils/toastService";
@@ -43,6 +45,7 @@ const FoodDeductionPage: React.FC = () => {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<FoodDeductionData | null>(null);
   const [records, setRecords] = useState<FoodDeductionData[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [pagination, setPagination] = useState({
@@ -55,7 +58,21 @@ const FoodDeductionPage: React.FC = () => {
 
   useEffect(() => {
     fetchRecords();
+    fetchAccommodations();
   }, []);
+
+  const fetchAccommodations = async () => {
+    try {
+      const response = await superAdmin.getCommonLookups("ACCOMMODATION");
+      if (response?.data) {
+        setAccommodations(response.data);
+      } else if (Array.isArray(response)) {
+        setAccommodations(response);
+      }
+    } catch (error) {
+      console.error("Failed to fetch accommodations");
+    }
+  };
 
   const fetchRecords = async (
     page: number = 1,
@@ -130,7 +147,10 @@ const FoodDeductionPage: React.FC = () => {
       title: "Accom.",
       dataIndex: "accommodationProvided",
       key: "accommodationProvided",
-      render: (val: number) => (val === 1 ? "Yes" : "No"),
+      render: (val: number) => {
+        const match = accommodations.find(a => a.lookupId === val || a.id === val);
+        return match ? (match.lookupValue || match.name) : val;
+      },
     },
     {
       title: "Amt/Day",
@@ -174,64 +194,78 @@ const FoodDeductionPage: React.FC = () => {
   ];
 
   return (
-    <div className="page-container" style={{ padding: isMobile ? 12 : 24 }}>
-      <Breadcrumb
-        style={{ marginBottom: 16 }}
-        items={[
-          { title: <HomeOutlined />, onClick: () => navigate("/") },
-          { title: "Payroll Settings", onClick: () => navigate("/payrollsettings") },
-          { title: "Salary" },
-          { title: "Food Deduction" },
-        ]}
-      />
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/payrollsettings")}
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  Food Deduction
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: "4px" }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    {
+                      title: "Payroll Settings",
+                      onClick: () => navigate("/payrollsettings"),
+                    },
+                    { title: "Salary" },
+                    { title: "Food Deduction" },
+                  ]}
+                />
+              </div>
+            </Flex>
+            <Flex align="center" gap="middle">
+              {!isMobile && (
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked: boolean) =>
+                      setViewMode(checked ? "table" : "card")
+                    }
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              )}
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                Add Rule
+              </Button>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
 
-      <Flex
-        justify="space-between"
-        align="center"
-        wrap="wrap"
-        style={{ marginBottom: 24, gap: 16 }}
-      >
-        <Title level={isMobile ? 4 : 3} style={{ margin: 0 }}>
-          Food Deduction
-        </Title>
-        <Space wrap>
-          {!isMobile && (
-            <Space className="view-toggle">
-              <Button
-                type={viewMode === "table" ? "primary" : "default"}
-                icon={<TableOutlined />}
-                onClick={() => setViewMode("table")}
-              />
-              <Button
-                type={viewMode === "card" ? "primary" : "default"}
-                icon={<AppstoreOutlined />}
-                onClick={() => setViewMode("card")}
-              />
-            </Space>
-          )}
-          <Input
-            placeholder="Search by rule or category"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            onPressEnter={handleSearch}
-            style={{ width: isMobile ? "100%" : 250 }}
-            prefix={<SearchOutlined style={{ color: "rgba(0,0,0,.25)" }} />}
-          />
-          <Button icon={<SearchOutlined />} onClick={handleSearch}>
-            Search
-          </Button>
-          <Button icon={<ReloadOutlined />} onClick={handleReset}>
-            Reset
-          </Button>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleAdd}
-            style={{ width: isMobile ? "100%" : "auto" }}
-          >
-            Add Rule
-          </Button>
-        </Space>
+      <Flex gap="small" style={{ marginBottom: 16 }}>
+        <Input
+          placeholder="Search by rule or category"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onPressEnter={handleSearch}
+          allowClear
+          style={{ height: '32px', width: isMobile ? "100%" : 250 }}
+        />
+        <Button
+          type="primary"
+          icon={<SearchOutlined />}
+          onClick={handleSearch}
+          style={{ height: '32px' }}
+        >
+          {!isMobile && "Search"}
+        </Button>
+        <Button icon={<ReloadOutlined />} onClick={handleReset} style={{ height: '32px' }}>
+          {!isMobile && "Reset"}
+        </Button>
       </Flex>
 
       {currentViewMode === "table" ? (
@@ -268,6 +302,15 @@ const FoodDeductionPage: React.FC = () => {
                   <Flex justify="space-between">
                     <span style={{ color: "gray" }}>Category</span>
                     <span>{item.salaryCategory}</span>
+                  </Flex>
+                  <Flex justify="space-between">
+                    <span style={{ color: "gray" }}>Accom.</span>
+                    <span>
+                      {(() => {
+                        const match = accommodations.find(a => a.lookupId === item.accommodationProvided || a.id === item.accommodationProvided);
+                        return match ? (match.lookupValue || match.name) : item.accommodationProvided;
+                      })()}
+                    </span>
                   </Flex>
                   <Flex justify="space-between">
                     <span style={{ color: "gray" }}>Amount/Day</span>
