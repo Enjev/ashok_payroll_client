@@ -36,6 +36,9 @@ const categories = [
       { name: "Variable", path: "/payrollsettings/variable" },
       { name: "Salary Category", path: "/payrollsettings/salarycategory" },
       { name: "Benefits Norms", path: "/payrollsettings/benefits-norms" },
+      { name: "Rate Multiplier", path: "/payrollsettings/rate-multiplier" },
+      { name: "Attendance Reward", path: "/payrollsettings/attendance-reward" },
+      { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
     ],
   },
   {

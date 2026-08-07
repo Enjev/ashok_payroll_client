@@ -44,6 +44,9 @@ import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprov
 import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
 import PayrollSettings from "../pages/PayrollSettings/Settings/PayrollSettings";
 import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/SalaryCategory";
+import RateMultiplierPage from "../pages/PayrollSettings/Salary/RateMultiplier/RateMultiplier";
+import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceReward/AttendanceReward";
+import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
 import NationalityPage from "../pages/PayrollSettings/General/Nationality/Nationality";
 import BloodGroupPage from "../pages/PayrollSettings/General/BloodGroup/BloodGroup";
@@ -333,6 +336,30 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <SalaryCategoryPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/rate-multiplier",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <RateMultiplierPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/attendance-reward",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <AttendanceRewardPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/food-deduction",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <FoodDeductionPage />
                 </PermissionRoute>
               ),
             },
