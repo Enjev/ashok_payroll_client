@@ -722,7 +722,7 @@ export default function ViewEmployee() {
     familyForm.resetFields();
     // Reset lifted photo states when any edit modal is closed
     setBankPassbookPhotos({});
-    setBankPassbookPhotos({});
+    setFamilyPhoto(null);
     setKycIdProofPhotos({});
   };
 

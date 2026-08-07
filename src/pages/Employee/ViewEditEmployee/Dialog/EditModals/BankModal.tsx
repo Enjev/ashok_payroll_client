@@ -88,7 +88,7 @@ export function BankModal({
   const [passbookPhotos, setPassbookPhotos] = useState<{ [key: number]: { file?: File, preview?: string } }>({});
 
   useEffect(() => {
-    if (open) {
+    if (open && !dropdownLoading) {
       setTimeout(() => {
         const bankAccounts = form.getFieldValue("bankAccount") || [];
         const initialPhotos: any = {};
@@ -100,11 +100,11 @@ export function BankModal({
         setPassbookPhotos(initialPhotos);
         if (onPassbookPhotosChange) onPassbookPhotosChange(initialPhotos);
       }, 50);
-    } else {
+    } else if (!open) {
       setPassbookPhotos({});
       if (onPassbookPhotosChange) onPassbookPhotosChange({});
     }
-  }, [open, form]);
+  }, [open, dropdownLoading, form]);
 
   const handlePassbookPhotoUpload = (file: any, fieldIndex: number) => {
     const isJpgOrPngOrPdf =
