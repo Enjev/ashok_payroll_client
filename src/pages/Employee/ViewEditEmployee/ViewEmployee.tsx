@@ -580,6 +580,7 @@ export default function ViewEmployee() {
           uanNo: benefits.uanNo,
           isEsi: benefits.esi === "Yes" || benefits.esi === true,
           esiNo: benefits.esiNo,
+          uhIdNo: benefits.uhIdNo,
           volPfPct: benefits.voluntaryPfPercent,
           isTravel: benefits.travel === "Yes" || benefits.travel === true,
           isFood: benefits.food === "Yes" || benefits.food === true,
@@ -897,6 +898,7 @@ export default function ViewEmployee() {
           uanNo: fv.uanNo,
           isEsi: !!fv.isEsi,
           esiNo: fv.esiNo,
+          uhIdNo: fv.uhIdNo,
           volPfPct: fv.volPfPct,
           isTravel: !!fv.isTravel,
           isFood: !!fv.isFood,
@@ -2062,6 +2064,7 @@ export default function ViewEmployee() {
                       </Col>
                       <Col span={12}>
                         <InfoRow label="ESI No" value={benefits.esiNo} />
+                        <InfoRow label="UH ID No" value={benefits.uhIdNo} />
                         <InfoRow label="Voluntary PF %" value={benefits.voluntaryPfPercent} />
                         <InfoRow label="Travel" value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
                         <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
@@ -2472,6 +2475,7 @@ export default function ViewEmployee() {
         saveLoading={saveLoading}
         dropdownLoading={dropdownLoading}
         form={benefitsForm}
+        initialData={data?.employeeBenefits || {}}
       />
 
       {/* Contact Info Modal */}
