@@ -580,6 +580,7 @@ export default function ViewEmployee() {
           uanNo: benefits.uanNo,
           isEsi: benefits.esi === "Yes" || benefits.esi === true,
           esiNo: benefits.esiNo,
+          uhIdNo: benefits.uhIdNo,
           volPfPct: benefits.voluntaryPfPercent,
           isTravel: benefits.travel === "Yes" || benefits.travel === true,
           isFood: benefits.food === "Yes" || benefits.food === true,
@@ -897,6 +898,7 @@ export default function ViewEmployee() {
           uanNo: fv.uanNo,
           isEsi: !!fv.isEsi,
           esiNo: fv.esiNo,
+          uhIdNo: fv.uhIdNo,
           volPfPct: fv.volPfPct,
           isTravel: !!fv.isTravel,
           isFood: !!fv.isFood,
@@ -1218,95 +1220,124 @@ export default function ViewEmployee() {
       const employee = data?.employee || {};
       const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
 
-      // Create PDF document
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      let yPosition = 15;
+      let yPosition = 20;
+      const margin = 20;
+      const contentWidth = pageWidth - margin * 2;
 
-      // ── Header Section ──────────────────────────────────────────────────
-      // Outer border for header
-      doc.setDrawColor(200, 200, 200);
+      const fillPageBackground = () => {
+        doc.setFillColor(245, 247, 250);
+        doc.rect(0, 0, pageWidth, pageHeight, "F");
+      };
+
+      fillPageBackground();
+
+      // Header Section
+      const headerH = 46;
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(217, 217, 217);
       doc.setLineWidth(0.5);
-      doc.rect(14, yPosition, pageWidth - 28, 42, "S");
+      doc.roundedRect(margin, yPosition, contentWidth, headerH, 3, 3, "FD");
 
-      // Photo
       const photoUrl: string | undefined = employee.employeePhotoId;
-      const photoW = 28;
-      const photoH = 34;
-      const photoX = 18;
-      const photoY = yPosition + 4;
-      
-      // Draw photo border
-      doc.setDrawColor(200, 200, 200);
-      doc.rect(photoX, photoY, photoW, photoH, "S");
+      const photoSize = 34;
+      const photoX = margin + 12;
+      const photoY = yPosition + 6;
+
+      const renderFallbackPhoto = () => {
+        const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
+        doc.setFillColor(240, 240, 240);
+        doc.roundedRect(photoX, photoY, photoSize, photoSize, 3, 3, "F");
+        doc.setFontSize(16);
+        doc.setTextColor(150, 150, 150);
+        doc.text(initials, photoX + photoSize / 2, photoY + photoSize / 2 + 2, { align: "center", baseline: "middle" });
+        doc.setDrawColor(217, 217, 217);
+        doc.roundedRect(photoX, photoY, photoSize, photoSize, 3, 3, "S");
+      };
 
       if (photoUrl) {
         const base64 = await loadImageAsBase64(photoUrl);
         if (base64) {
-          doc.addImage(base64, "JPEG", photoX + 1, photoY + 1, photoW - 2, photoH - 2);
+          doc.addImage(base64, "JPEG", photoX, photoY, photoSize, photoSize);
+          doc.setDrawColor(217, 217, 217);
+          doc.roundedRect(photoX, photoY, photoSize, photoSize, 3, 3, "S");
         } else {
-          // Fallback
-          const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
-          doc.setFillColor(240, 240, 240);
-          doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2, "F");
-          doc.setFontSize(18);
-          doc.setTextColor(150, 150, 150);
-          doc.text(initials, photoX + photoW / 2, photoY + photoH / 2 + 3, { align: "center" });
+          renderFallbackPhoto();
         }
       } else {
-        const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
-        doc.setFillColor(240, 240, 240);
-        doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2, "F");
-        doc.setFontSize(18);
-        doc.setTextColor(150, 150, 150);
-        doc.text(initials, photoX + photoW / 2, photoY + photoH / 2 + 3, { align: "center" });
+        renderFallbackPhoto();
       }
 
-      // Text Info
-      const textX = photoX + photoW + 10;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(16);
-      doc.setTextColor(50, 50, 50);
-      doc.text("EMPLOYEE PROFILE", textX, yPosition + 14);
+      const textX = photoX + photoSize + 15;
       
-      doc.setFontSize(13);
-      doc.setTextColor(0, 0, 0);
-      doc.text(fullName, textX, yPosition + 24);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(21, 101, 192);
+      doc.text("EMPLOYEE PROFILE", textX, yPosition + 16);
+      
+      doc.setFontSize(14);
+      doc.setTextColor(30, 30, 30);
+      doc.text(fullName, textX, yPosition + 26);
       
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(100, 100, 100);
-      doc.text(`Employee ID : ${employee.employeeNo || "-"}`, textX, yPosition + 32);
+      doc.text(`Employee ID: ${employee.employeeNo || "-"}`, textX, yPosition + 35);
 
-      yPosition += 52;
+      yPosition += headerH + 12;
 
-      // Helper function to add a table
-      const addTableSection = (title: string, tableData: string[][], isKeyValue: boolean, currentY: number): number => {
-        // Check space
-        if (currentY + 30 > pageHeight) {
+      const addTableSection = (title: string, tableData: string[][], isKeyValue: boolean, currentY: number, skipTitle = false): number => {
+        const requiredSpace = skipTitle ? 25 : 45;
+        if (currentY + requiredSpace > pageHeight - margin) {
           doc.addPage();
-          currentY = 20;
+          fillPageBackground();
+          currentY = margin;
         }
 
-        // Section Title
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
-        doc.setTextColor(60, 60, 60);
-        
-        doc.setDrawColor(220, 220, 220);
-        doc.setLineWidth(0.5);
-        doc.line(14, currentY, pageWidth - 14, currentY);
-        currentY += 6;
-        doc.text(title, 14, currentY);
-        currentY += 4;
-        doc.line(14, currentY, pageWidth - 14, currentY);
-        currentY += 4;
+        if (!skipTitle) {
+          doc.setFillColor(21, 101, 192);
+          doc.roundedRect(margin, currentY, contentWidth, 10, 3, 3, "F");
+          doc.rect(margin, currentY + 5, contentWidth, 5, "F"); 
 
-        if (tableData.length === 0) return currentY + 5;
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10);
+          doc.setTextColor(255, 255, 255);
+          doc.text(title, margin + 12, currentY + 7);
+          
+          currentY += 10;
+        }
+
+        if (tableData.length === 0) {
+           doc.setFillColor(255, 255, 255);
+           doc.setDrawColor(217, 217, 217);
+           doc.rect(margin, currentY, contentWidth, 15, "FD");
+           return currentY + 25;
+        }
+
+        const tableStyles = {
+          theme: "grid" as const,
+          startY: currentY,
+          margin: { left: margin, right: margin },
+          styles: { 
+            fontSize: 9, 
+            cellPadding: 4, 
+            lineColor: [217, 217, 217] as [number, number, number],
+            lineWidth: 0.1,
+            fillColor: [255, 255, 255] as [number, number, number],
+            textColor: [50, 50, 50] as [number, number, number],
+            minCellHeight: 8,
+          },
+          pageBreak: "avoid" as const, 
+          didDrawPage: (data: any) => {
+             if (data.pageNumber > 1 && data.cursor.y === data.settings.startY) {
+                 fillPageBackground();
+             }
+          }
+        };
 
         if (isKeyValue) {
-          // It's a key-value layout, we can format it in 4 columns
           const formattedData: string[][] = [];
           for (let i = 0; i < tableData.length; i += 2) {
             const row = [];
@@ -1320,36 +1351,28 @@ export default function ViewEmployee() {
           }
 
           autoTable(doc, {
-            startY: currentY,
+            ...tableStyles,
             body: formattedData,
-            margin: { left: 14, right: 14 },
-            theme: "plain",
-            styles: { fontSize: 9.5, cellPadding: 2 },
             columnStyles: {
-              0: { cellWidth: 35, fontStyle: "bold", textColor: [80, 80, 80] },
-              1: { cellWidth: 55, textColor: [40, 40, 40] },
-              2: { cellWidth: 35, fontStyle: "bold", textColor: [80, 80, 80] },
-              3: { cellWidth: 55, textColor: [40, 40, 40] }
+              0: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
+              1: { cellWidth: 45 },
+              2: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
+              3: { cellWidth: 45 }
             }
           });
         } else {
-          // List layout
           autoTable(doc, {
-            startY: currentY,
+            ...tableStyles,
             head: [tableData[0]],
             body: tableData.slice(1),
-            margin: { left: 14, right: 14 },
-            theme: "plain", // cleaner look
-            headStyles: { fillColor: [250, 250, 250], textColor: [80, 80, 80], fontStyle: "bold", lineWidth: 0.1, lineColor: [220, 220, 220] },
-            bodyStyles: { textColor: [50, 50, 50] },
-            styles: { fontSize: 9.5, cellPadding: 3, lineWidth: 0.1, lineColor: [230, 230, 230] },
+            headStyles: { fillColor: [21, 101, 192] as [number, number, number], textColor: [255, 255, 255] as [number, number, number], fontStyle: "bold" },
           });
         }
 
-        return (doc as any).lastAutoTable?.finalY + 8;
+        let finalY = (doc as any).lastAutoTable?.finalY || currentY;
+        return finalY + 12;
       };
 
-      // ── Basic Information ──
       const basicInfo = [
         ["First Name", employee.firstName || "-"],
         ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
@@ -1364,9 +1387,8 @@ export default function ViewEmployee() {
         ["Residence Email", employee.resEmailId || "-"],
         ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
       ];
-      yPosition = addTableSection("BASIC INFORMATION", basicInfo, true, yPosition);
+      yPosition = addTableSection("1. Basic Information", basicInfo, true, yPosition);
 
-      // ── Job Information ──
       const job = data?.employeeJob || data?.jobDetail || {};
       if (Object.keys(job).length > 0) {
         const jobInfo = [
@@ -1381,10 +1403,9 @@ export default function ViewEmployee() {
           ["Salary Category", job.salaryCategoryName || "-"],
           ["Week Off", job.weekOffDayLabel || "-"],
         ];
-        yPosition = addTableSection("JOB INFORMATION", jobInfo, true, yPosition);
+        yPosition = addTableSection("2. Job Information", jobInfo, true, yPosition);
       }
 
-      // ── Contact Information ──
       const addresses = data?.employeeAddress || [];
       if (addresses.length > 0) {
         const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
@@ -1399,11 +1420,9 @@ export default function ViewEmployee() {
           ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
           ["Country", currentAddress.nation || currentAddress.countryName || "-", permanentAddress.nation || permanentAddress.countryName || "-"],
         ];
-        // Render this as a normal list table with 3 columns, since it compares Current vs Permanent
-        yPosition = addTableSection("CONTACT INFORMATION", contactInfo, false, yPosition);
+        yPosition = addTableSection("3. Contact Information", contactInfo, false, yPosition);
       }
 
-      // ── Fitness & Health ──
       const fitness = data?.employeeFitness || {};
       if (Object.keys(fitness).length > 0) {
         const fitnessInfo = [
@@ -1414,119 +1433,159 @@ export default function ViewEmployee() {
           ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
           ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
         ];
-        yPosition = addTableSection("FITNESS & HEALTH", fitnessInfo, true, yPosition);
+        yPosition = addTableSection("4. Fitness & Health", fitnessInfo, true, yPosition);
       }
 
-      // ── Benefits ──
       const benefits = data?.employeeBenefits || {};
       if (Object.keys(benefits).length > 0) {
         const benefitsInfo = [
           ["PF No", benefits.pfNo || "-"],
           ["ESI No", benefits.esiNo || "-"],
           ["UAN No", benefits.uanNo || "-"],
+          ["UHID", benefits.uhIdNo || "-"],
         ];
-        yPosition = addTableSection("BENEFITS", benefitsInfo, true, yPosition);
+        yPosition = addTableSection("5. Benefits", benefitsInfo, true, yPosition);
       }
 
-      // ── Education ──
       const education = data?.employeeEducation || [];
-      if (education.length > 0) {
-        const educationInfo = [
-          ["Qualification", "Institution", "University/Board", "Year"],
-          ...education.map((edu: any) => [
-            edu.qualificationName || edu.qualification || "-",
-            edu.institution || "-",
-            edu.universityBoard || edu.universityBoardName || "-",
-            edu.yearOfPass ? String(edu.yearOfPass) : "-",
-          ]),
-        ];
-        yPosition = addTableSection("EDUCATION", educationInfo, false, yPosition);
-      }
-
-      // ── Experience ──
       const experience = data?.employeeExperience || [];
-      if (experience.length > 0) {
-        const experienceInfo = [
-          ["Designation", "Previous Employer/Company", "Period", "Salary"],
-          ...experience.map((exp: any) => [
-            exp.designation || "-",
-            exp.company || "-",
-            exp.period || "-",
-            exp.salary ? `₹ ${exp.salary}` : "-",
-          ]),
-        ];
-        yPosition = addTableSection("EXPERIENCE", experienceInfo, false, yPosition);
+      if (education.length > 0 || experience.length > 0) {
+        if (yPosition + 75 > pageHeight - margin) {
+          doc.addPage();
+          fillPageBackground();
+          yPosition = margin;
+        }
+
+        doc.setFillColor(21, 101, 192);
+        doc.roundedRect(margin, yPosition, contentWidth, 10, 3, 3, "F");
+        doc.rect(margin, yPosition + 5, contentWidth, 5, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(255, 255, 255);
+        doc.text("6. Education & Experience", margin + 12, yPosition + 7);
+        yPosition += 10;
+
+        if (education.length > 0) {
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(80, 80, 80);
+          doc.text("Education", margin, yPosition + 6);
+          yPosition += 8;
+          
+          const educationInfo = [
+            ["Qualification", "Institution", "University/Board", "Year"],
+            ...education.map((edu: any) => [
+              edu.qualificationName || edu.qualification || "-",
+              edu.institution || "-",
+              edu.universityBoard || edu.universityBoardName || "-",
+              edu.yearOfPass ? String(edu.yearOfPass) : "-",
+            ]),
+          ];
+          yPosition = addTableSection("", educationInfo, false, yPosition, true);
+        }
+
+        if (experience.length > 0) {
+          if (education.length > 0) yPosition -= 7;
+          if (yPosition + 35 > pageHeight - margin) {
+            doc.addPage();
+            fillPageBackground();
+            yPosition = margin;
+          }
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(80, 80, 80);
+          doc.text("Experience", margin, yPosition + 6);
+          yPosition += 8;
+          
+          const experienceInfo = [
+            ["Designation", "Previous Employer/Company", "Period", "Salary"],
+            ...experience.map((exp: any) => [
+              exp.designation || "-",
+              exp.company || "-",
+              exp.period || "-",
+              exp.salary ? `Rs. ${exp.salary}` : "-",
+            ]),
+          ];
+          yPosition = addTableSection("", experienceInfo, false, yPosition, true);
+        }
       }
 
-      // ── Bank Accounts ──
       const bank = data?.employeeBankAcc || [];
       if (bank.length > 0) {
+        doc.addPage();
+        fillPageBackground();
+        yPosition = margin;
+
         const bankInfo = [
           ["Bank Name", "Branch", "IFSC Code", "Account Number", "Status"],
           ...bank.map((b: any) => [
             b.bankName || "-",
             b.branchName || "-",
             b.ifscCode || "-",
-            b.acNo || "-",
+            b.accountNo || b.acNo || "-",
             b.status || "-",
           ]),
         ];
-        yPosition = addTableSection("BANK ACCOUNTS", bankInfo, false, yPosition);
-
-        // Render Bank Passbook Photos below the table
-        const banksWithPhotos = [];
-        for (const b of bank) {
-          if (b.passbookImage) {
-            banksWithPhotos.push(b);
-          }
+        
+        if (bank.length === 1 && !bank.some((b: any) => b.passbookImage)) {
+           yPosition = (pageHeight - 40) / 2 - 20;
         }
 
+        yPosition = addTableSection("7. Bank Accounts", bankInfo, false, yPosition);
+
+        const banksWithPhotos = bank.filter((b: any) => b.passbookImage);
         if (banksWithPhotos.length > 0) {
-          if (yPosition + 20 > pageHeight) {
-            doc.addPage();
-            yPosition = 20;
-          }
-          
-          doc.setFontSize(10);
+          doc.setFontSize(11);
           doc.setFont("helvetica", "bold");
-          doc.setTextColor(80, 80, 80);
-          doc.text("Bank Passbooks", 14, yPosition);
+          doc.setTextColor(21, 101, 192);
+          doc.text("BANK PASSBOOKS", margin, yPosition);
           yPosition += 8;
 
           for (const b of banksWithPhotos) {
-            if (yPosition + 60 > pageHeight) {
+            if (yPosition + 75 > pageHeight - margin) {
               doc.addPage();
-              yPosition = 20;
+              fillPageBackground();
+              yPosition = margin;
+            }
+            
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(80, 80, 80);
+            doc.text(b.bankName || "Bank Account", margin, yPosition);
+            yPosition += 6;
+
+            const photoW = 85;
+            const photoH = 55;
+
+            const base64Passbook = await loadImageAsBase64(b.passbookImage);
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(217, 217, 217);
+            doc.roundedRect(margin, yPosition, photoW, photoH, 3, 3, "FD");
+            if (base64Passbook) {
+              doc.addImage(base64Passbook, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
+            } else {
+              doc.setFontSize(9);
+              doc.setFont("helvetica", "normal");
+              doc.setTextColor(100, 100, 100);
+              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
             }
             
             doc.setFontSize(9);
-            doc.setFont("helvetica", "bold");
+            doc.setFont("helvetica", "normal");
             doc.setTextColor(100, 100, 100);
-            doc.text(b.bankName || "Bank Account", 14, yPosition);
-            yPosition += 5;
-
-            const photoW = 75;
-            const photoH = 50;
-
-            const base64Passbook = await loadImageAsBase64(b.passbookImage);
-            if (base64Passbook) {
-              doc.setDrawColor(200, 200, 200);
-              doc.setLineWidth(0.2);
-              doc.rect(14, yPosition, photoW, photoH, "S");
-              doc.addImage(base64Passbook, "JPEG", 14.5, yPosition + 0.5, photoW - 1, photoH - 1);
-              doc.setFontSize(8);
-              doc.setFont("helvetica", "normal");
-              doc.text("Passbook / Cheque", 14, yPosition + photoH + 4);
-            }
+            doc.text("Passbook / Cheque", margin, yPosition + photoH + 5);
             
-            yPosition += photoH + 10;
+            yPosition += photoH + 15;
           }
         }
       }
 
-      // ── ID Proof / KYC ──
       const kyc = data?.employeeIdProof || [];
       if (kyc.length > 0) {
+        doc.addPage();
+        fillPageBackground();
+        yPosition = margin;
+
         const kycInfo = [
           ["KYC Type", "Name on KYC", "KYC Number", "Expiry Date"],
           ...kyc.map((k: any) => [
@@ -1536,95 +1595,211 @@ export default function ViewEmployee() {
             k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-",
           ]),
         ];
-        yPosition = addTableSection("ID PROOF / KYC", kycInfo, false, yPosition);
+        yPosition = addTableSection("8. ID Proof / KYC", kycInfo, false, yPosition);
 
-        // Render KYC Photos below the table
-        const photosWithData = [];
-        for (const k of kyc) {
-          if (k.documentPhoto || k.documentPhotoBack) {
-             photosWithData.push(k);
-          }
-        }
-        
+        const photosWithData = kyc.filter((k: any) => k.documentPhoto || k.documentPhotoBack);
         if (photosWithData.length > 0) {
-          // Check space for the title
-          if (yPosition + 20 > pageHeight) {
-            doc.addPage();
-            yPosition = 20;
-          }
-          
-          doc.setFontSize(10);
+          doc.setFontSize(11);
           doc.setFont("helvetica", "bold");
-          doc.setTextColor(80, 80, 80);
-          doc.text("KYC Documents", 14, yPosition);
+          doc.setTextColor(21, 101, 192);
+          doc.text("KYC DOCUMENTS", margin, yPosition);
           yPosition += 8;
 
           for (const k of photosWithData) {
-            // We need about 60 units of height for the photos
-            if (yPosition + 60 > pageHeight) {
+            if (yPosition + 75 > pageHeight - margin) {
               doc.addPage();
-              yPosition = 20;
+              fillPageBackground();
+              yPosition = margin;
             }
             
-            doc.setFontSize(9);
+            doc.setFontSize(10);
             doc.setFont("helvetica", "bold");
-            doc.setTextColor(100, 100, 100);
-            doc.text(k.kycTypeName || k.kycType || "Document", 14, yPosition);
-            yPosition += 5;
+            doc.setTextColor(80, 80, 80);
+            doc.text(k.kycTypeName || k.kycType || "Document", margin, yPosition);
+            yPosition += 6;
 
-            const photoW = 75;
-            const photoH = 50;
-            let currentX = 14;
+            const photoW = 85;
+            const photoH = 55;
+            let currentX = margin;
 
             if (k.documentPhoto) {
               const base64Front = await loadImageAsBase64(k.documentPhoto);
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(217, 217, 217);
+              doc.roundedRect(currentX, yPosition, photoW, photoH, 3, 3, "FD");
               if (base64Front) {
-                doc.setDrawColor(200, 200, 200);
-                doc.setLineWidth(0.2);
-                doc.rect(currentX, yPosition, photoW, photoH, "S");
-                doc.addImage(base64Front, "JPEG", currentX + 0.5, yPosition + 0.5, photoW - 1, photoH - 1);
-                doc.setFontSize(8);
+                doc.addImage(base64Front, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
+              } else {
+                doc.setFontSize(9);
                 doc.setFont("helvetica", "normal");
-                doc.text("Front Side", currentX, yPosition + photoH + 4);
-                currentX += photoW + 10;
+                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
               }
+              doc.setFontSize(9);
+              doc.setFont("helvetica", "normal");
+              doc.setTextColor(100, 100, 100);
+              doc.text("Front Side", currentX, yPosition + photoH + 5);
+              currentX += photoW + 15;
             }
 
             if (k.documentPhotoBack) {
               const base64Back = await loadImageAsBase64(k.documentPhotoBack);
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(217, 217, 217);
+              doc.roundedRect(currentX, yPosition, photoW, photoH, 3, 3, "FD");
               if (base64Back) {
-                doc.setDrawColor(200, 200, 200);
-                doc.setLineWidth(0.2);
-                doc.rect(currentX, yPosition, photoW, photoH, "S");
-                doc.addImage(base64Back, "JPEG", currentX + 0.5, yPosition + 0.5, photoW - 1, photoH - 1);
-                doc.setFontSize(8);
+                doc.addImage(base64Back, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
+              } else {
+                doc.setFontSize(9);
                 doc.setFont("helvetica", "normal");
-                doc.text("Back Side", currentX, yPosition + photoH + 4);
+                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
               }
+              doc.setFontSize(9);
+              doc.setFont("helvetica", "normal");
+              doc.setTextColor(100, 100, 100);
+              doc.text("Back Side", currentX, yPosition + photoH + 5);
             }
-            
-            yPosition += photoH + 10;
+            yPosition += photoH + 15;
           }
         }
       }
 
-      // ── Family Information ──
       const family = data?.employeeFamilyData || [];
       if (family.length > 0) {
+        doc.addPage();
+        fillPageBackground();
+        yPosition = margin;
+
+        doc.setFillColor(21, 101, 192);
+        doc.roundedRect(margin, yPosition, contentWidth, 10, 3, 3, "F");
+        doc.rect(margin, yPosition + 5, contentWidth, 5, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(255, 255, 255);
+        doc.text("9. Family Information", margin + 12, yPosition + 7);
+        yPosition += 10;
+
         const familyInfo = [
-          ["Member Name", "Relationship", "DOB", "Mobile", "Occupation"],
+          ["Member Name", "Relationship", "DOB", "Mobile", "Occupation", "UHID"],
           ...family.map((f: any) => [
             f.relationName || "-",
             f.relationTypeName || f.relationType || "-",
             f.dateOfBirth ? dayjs(f.dateOfBirth).format("DD/MM/YYYY") : "-",
-            f.mobileNo || "-",
+            f.mobile || f.mobileNo || "-",
             f.occupation || "-",
+            f.uhIdNo || "-",
           ]),
         ];
-        yPosition = addTableSection("FAMILY INFORMATION", familyInfo, false, yPosition);
+        
+        if (familyInfo.length === 1) {
+           doc.setFillColor(255, 255, 255);
+           doc.setDrawColor(217, 217, 217);
+           doc.rect(margin, yPosition, contentWidth, 15, "FD");
+           yPosition += 25;
+        } else {
+          autoTable(doc, {
+            theme: "grid",
+            startY: yPosition,
+            margin: { left: margin, right: margin },
+            head: [familyInfo[0]],
+            body: familyInfo.slice(1),
+            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold" },
+            styles: { 
+              fontSize: 7.5, 
+              cellPadding: 2, 
+              lineColor: [217, 217, 217],
+              lineWidth: 0.1,
+              fillColor: [255, 255, 255],
+              textColor: [50, 50, 50],
+              minCellHeight: 6,
+            },
+            pageBreak: "avoid",
+            didDrawPage: (data: any) => {
+               if (data.pageNumber > 1 && data.cursor.y === data.settings.startY) {
+                   fillPageBackground();
+               }
+            }
+          });
+          
+          yPosition = (doc as any).lastAutoTable?.finalY || yPosition;
+          yPosition += 12;
+        }
+        
+        let hasFamilyImages = false;
+        const familyImagesList: any[] = [];
+        for (const f of family) {
+          if (f.memberPhoto || f.photo || f.image) {
+            familyImagesList.push(f);
+            hasFamilyImages = true;
+          }
+        }
+
+        if (hasFamilyImages) {
+           doc.setFontSize(11);
+           doc.setFont("helvetica", "bold");
+           doc.setTextColor(21, 101, 192);
+           doc.text("FAMILY PHOTOS", margin, yPosition);
+           yPosition += 8;
+
+           for (const f of familyImagesList) {
+              if (yPosition + 75 > pageHeight - margin) {
+                doc.addPage();
+                fillPageBackground();
+                yPosition = margin;
+              }
+              
+              doc.setFontSize(10);
+              doc.setFont("helvetica", "bold");
+              doc.setTextColor(80, 80, 80);
+              doc.text(`${f.relationName || "Member"} (${f.relationTypeName || f.relationType || "Relation"})`, margin, yPosition);
+              yPosition += 6;
+
+              const photoW = 85;
+              const photoH = 55;
+              const photoUrl = f.memberPhoto || f.photo || f.image;
+              const base64Fam = await loadImageAsBase64(photoUrl);
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(217, 217, 217);
+              doc.roundedRect(margin, yPosition, photoW, photoH, 3, 3, "FD");
+              if (base64Fam) {
+                doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
+              } else {
+                doc.setFontSize(9);
+                doc.setFont("helvetica", "normal");
+                doc.setTextColor(100, 100, 100);
+                doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+              }
+              yPosition += photoH + 15;
+           }
+        } else if (data?.employee?.familyPhoto) {
+           if (yPosition + 75 > pageHeight - margin) {
+             doc.addPage();
+             fillPageBackground();
+             yPosition = margin;
+           }
+           doc.setFontSize(11);
+           doc.setFont("helvetica", "bold");
+           doc.setTextColor(21, 101, 192);
+           doc.text("FAMILY PHOTO", margin, yPosition);
+           yPosition += 8;
+
+           const photoW = 85;
+           const photoH = 55;
+           const base64Fam = await loadImageAsBase64(data.employee.familyPhoto);
+           doc.setFillColor(255, 255, 255);
+           doc.setDrawColor(217, 217, 217);
+           doc.roundedRect(margin, yPosition, photoW, photoH, 3, 3, "FD");
+           if (base64Fam) {
+             doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
+           } else {
+             doc.setFontSize(9);
+             doc.setFont("helvetica", "normal");
+             doc.setTextColor(100, 100, 100);
+             doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+           }
+           yPosition += photoH + 15;
+        }
       }
 
-      // Save the PDF
       const fileName = `${employee.employeeNo || "employee"}_profile_${dayjs().format("DD-MM-YYYY")}.pdf`;
       doc.save(fileName);
       toastService.success("Profile exported successfully");
@@ -1632,6 +1807,8 @@ export default function ViewEmployee() {
       toastService.error(error?.message || "Failed to export profile");
     }
   };
+
+
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -2062,6 +2239,7 @@ export default function ViewEmployee() {
                       </Col>
                       <Col span={12}>
                         <InfoRow label="ESI No" value={benefits.esiNo} />
+                        <InfoRow label="UH ID No" value={benefits.uhIdNo} />
                         <InfoRow label="Voluntary PF %" value={benefits.voluntaryPfPercent} />
                         <InfoRow label="Travel" value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
                         <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
@@ -2472,6 +2650,7 @@ export default function ViewEmployee() {
         saveLoading={saveLoading}
         dropdownLoading={dropdownLoading}
         form={benefitsForm}
+        initialData={data?.employeeBenefits || {}}
       />
 
       {/* Contact Info Modal */}
@@ -2643,3 +2822,10 @@ export default function ViewEmployee() {
     </div>
   );
 }
+
+
+
+
+
+
+

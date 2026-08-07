@@ -1803,6 +1803,90 @@ const superAdmin = {
     }
   },
 
+  // Rate Multiplier
+  searchRateMultipliers: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/rate-multiplier/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch rate multipliers";
+    }
+  },
+  createRateMultiplier: async (data: any) => {
+    try {
+      const response = await api.post("master/rate-multiplier", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+  updateRateMultiplier: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/rate-multiplier/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  // Attendance Reward
+  searchAttendanceRewards: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/attendance-reward/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch attendance rewards";
+    }
+  },
+  createAttendanceReward: async (data: any) => {
+    try {
+      const response = await api.post("master/attendance-reward", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+  updateAttendanceReward: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/attendance-reward/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  // Food Deduction
+  searchFoodDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/food-deduction/search", {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch food deductions";
+    }
+  },
+  createFoodDeduction: async (data: any) => {
+    try {
+      const response = await api.post("master/food-deduction", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+  updateFoodDeduction: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/food-deduction/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
   // Roles (RESTful, aligns with backend /api/v1/roles)
   getRoles: async () => {
     try {
@@ -2463,6 +2547,58 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch role permissions";
     }
   },
+
+  // ================= Permission Settings =================
+  getPermissionSettings: async (search?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/permission-settings", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permission settings";
+    }
+  },
+  createPermissionSetting: async (data: any) => {
+    try {
+      const response = await api.post("master/permission-settings", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create permission setting";
+    }
+  },
+  updatePermissionSetting: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/permission-settings/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update permission setting";
+    }
+  },
+
+  // ================= Salary Calculation Settings =================
+  getSalaryCalculationSettings: async (search?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/salary-calculation-settings", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch salary calculation settings";
+    }
+  },
+  createSalaryCalculationSetting: async (data: any) => {
+    try {
+      const response = await api.post("master/salary-calculation-settings", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create salary calculation setting";
+    }
+  },
+  updateSalaryCalculationSetting: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/salary-calculation-settings/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update salary calculation setting";
+    }
+  }
 
 };
 
@@ -3928,6 +4064,8 @@ const attendanceService = {
       throw error.response?.data?.message || "Failed to fetch assignment history";
     }
   },
+  
+
 };
 
 // ── Section F: Salary Calculation Management ───────────────────────────────

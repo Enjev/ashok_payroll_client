@@ -102,8 +102,23 @@ const LoginScreen: React.FC = () => {
         }
 
         toastService.success("Login successful!");
-        const hasDashboardPerm = userInfo?.roles?.includes("DASHBOARD:VIEW_ALL");
-        setTimeout(() => navigate(hasDashboardPerm ? "/" : "/attendance"), 3000);
+        const roles = userInfo?.roles || [];
+        const hasDashboardViewAll = roles.includes("DASHBOARD:VIEW_ALL");
+        const hasAttendanceViewAll = roles.includes("ATTENDANCE:VIEW_ALL");
+        const hasAttendanceViewOwn = roles.includes("ATTENDANCE:VIEW_OWN");
+
+        let redirectRoute = "/"; // Default fallback
+        if (hasDashboardViewAll) {
+          redirectRoute = "/";
+        } else if (hasAttendanceViewAll) {
+          redirectRoute = "/attendance/register";
+        } else if (hasAttendanceViewOwn) {
+          redirectRoute = "/attendance";
+        } else {
+          redirectRoute = "/profile"; // Fallback if no relevant permissions
+        }
+
+        setTimeout(() => navigate(redirectRoute), 3000);
       } else {
         modalRef.current?.classList.remove("login-modal--animating");
         toastService.error("Invalid Credentials Try again");
