@@ -1,6 +1,6 @@
 # ERP Payroll Client
 
-A comprehensive Enterprise Resource Planning (ERP) system built with React and TypeScript. This application manages various business functions including payroll, purchasing, sales, HR, finance, and more.
+A comprehensive Payroll system built with React and TypeScript. This application manages various business functions including payroll, HR, finance, and more.
 
 ## 🚀 Quick Start
 
