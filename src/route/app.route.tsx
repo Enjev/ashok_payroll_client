@@ -90,6 +90,8 @@ import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 import PermissionManagement from "../pages/Permission/PermissionManagement";
 import PermissionApprovals from "../pages/Permission/PermissionApproval/PermissionApprovals";
 import PermissionReport from "../pages/Permission/PermissionReport/PermissionReport";
+import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
+import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 
 
@@ -733,6 +735,22 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="ON_DUTY:VIEW_ALL">
                   <PermissionReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "permission/settings",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <PermissionSettings />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/calculation-settings",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <SalaryCalculationSettings />
                 </PermissionRoute>
               ),
             },

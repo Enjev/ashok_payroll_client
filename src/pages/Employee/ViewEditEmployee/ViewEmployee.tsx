@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Modal,
   Card,
@@ -1323,10 +1323,10 @@ export default function ViewEmployee() {
           styles: { 
             fontSize: 9, 
             cellPadding: 4, 
-            lineColor: [217, 217, 217],
+            lineColor: [217, 217, 217] as [number, number, number],
             lineWidth: 0.1,
-            fillColor: [255, 255, 255],
-            textColor: [50, 50, 50],
+            fillColor: [255, 255, 255] as [number, number, number],
+            textColor: [50, 50, 50] as [number, number, number],
             minCellHeight: 8,
           },
           pageBreak: "avoid" as const, 
@@ -1354,9 +1354,9 @@ export default function ViewEmployee() {
             ...tableStyles,
             body: formattedData,
             columnStyles: {
-              0: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] },
+              0: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
               1: { cellWidth: 45 },
-              2: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] },
+              2: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
               3: { cellWidth: 45 }
             }
           });
@@ -1365,7 +1365,7 @@ export default function ViewEmployee() {
             ...tableStyles,
             head: [tableData[0]],
             body: tableData.slice(1),
-            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold" },
+            headStyles: { fillColor: [21, 101, 192] as [number, number, number], textColor: [255, 255, 255] as [number, number, number], fontStyle: "bold" },
           });
         }
 

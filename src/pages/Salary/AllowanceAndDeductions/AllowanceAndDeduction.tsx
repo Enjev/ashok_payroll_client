@@ -78,9 +78,13 @@ const AllowanceAndDeduction: React.FC = () => {
   const fetchLookups = async () => {
     try {
       const extractData = (res: any) => {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
         if (res.status && res.data) {
           return Array.isArray(res.data) ? res.data : (res.data.content || []);
         }
+        if (res.data && Array.isArray(res.data)) return res.data;
+        if (res.content && Array.isArray(res.content)) return res.content;
         return [];
       };
 

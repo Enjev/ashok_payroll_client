@@ -2464,6 +2464,58 @@ const superAdmin = {
     }
   },
 
+  // ================= Permission Settings =================
+  getPermissionSettings: async (search?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/permission-settings", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permission settings";
+    }
+  },
+  createPermissionSetting: async (data: any) => {
+    try {
+      const response = await api.post("master/permission-settings", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create permission setting";
+    }
+  },
+  updatePermissionSetting: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/permission-settings/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update permission setting";
+    }
+  },
+
+  // ================= Salary Calculation Settings =================
+  getSalaryCalculationSettings: async (search?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/salary-calculation-settings", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch salary calculation settings";
+    }
+  },
+  createSalaryCalculationSetting: async (data: any) => {
+    try {
+      const response = await api.post("master/salary-calculation-settings", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create salary calculation setting";
+    }
+  },
+  updateSalaryCalculationSetting: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/salary-calculation-settings/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update salary calculation setting";
+    }
+  }
+
 };
 
 const Salary = {
@@ -3928,6 +3980,8 @@ const attendanceService = {
       throw error.response?.data?.message || "Failed to fetch assignment history";
     }
   },
+  
+
 };
 
 // ── Section F: Salary Calculation Management ───────────────────────────────
