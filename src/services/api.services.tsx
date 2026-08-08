@@ -1495,6 +1495,23 @@ const superAdmin = {
     }
   },
 
+  searchRateMultipliers: async (searchTerm: string = "", categoryId?: number, entity?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/rate-multiplier/search", {
+        params: {
+          searchTerm,
+          categoryId,
+          entity,
+          page,
+          size,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search Rate Multipliers";
+    }
+  },
+
   searchCategories: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/salary-category/search", {
@@ -1804,16 +1821,6 @@ const superAdmin = {
   },
 
   // Rate Multiplier
-  searchRateMultipliers: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
-    try {
-      const response = await api.get("master/rate-multiplier/search", {
-        params: { searchTerm, page, size },
-      });
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || error.message || "Failed to fetch rate multipliers";
-    }
-  },
   createRateMultiplier: async (data: any) => {
     try {
       const response = await api.post("master/rate-multiplier", data);

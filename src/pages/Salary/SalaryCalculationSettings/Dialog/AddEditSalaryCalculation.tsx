@@ -64,16 +64,20 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
 
   const fetchCategories = async () => {
     try {
-      const response = await superAdmin.searchCategories("", 0, 100);
-      if (response?.status && response.data?.content) {
-        setCategories(
-          response.data.content.map((cat: any) => ({
-            id: cat.id || cat.lookupId,
-            name: cat.categoryName || cat.lookupValue,
-            salaryType: cat.salaryTypeLabel || cat.salaryType,
-          })),
-        );
+      const response = await superAdmin.getAllCategories();
+      let data = [];
+      if (response && response.status && response.data) {
+        data = response.data;
+      } else if (Array.isArray(response)) {
+        data = response;
       }
+      setCategories(
+        data.map((cat: any) => ({
+          id: cat.id || cat.lookupId,
+          name: cat.categoryName || cat.lookupValue,
+          salaryType: cat.salaryTypeLabel || cat.salaryType,
+        })),
+      );
     } catch (error) {
       console.error("Failed to fetch salary categories", error);
     }

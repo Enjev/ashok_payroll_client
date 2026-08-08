@@ -14,6 +14,7 @@ import {
   Space,
   Grid,
   Switch,
+  Select,
 } from "antd";
 import {
   EditOutlined,
@@ -47,6 +48,9 @@ const RateMultiplierPage: React.FC = () => {
   const [records, setRecords] = useState<RateMultiplierData[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [filterCategoryId, setFilterCategoryId] = useState<number | undefined>(undefined);
+  const [filterEntity, setFilterEntity] = useState<string | undefined>(undefined);
+  const [categories, setCategories] = useState<any[]>([]);
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
@@ -57,16 +61,32 @@ const RateMultiplierPage: React.FC = () => {
 
   useEffect(() => {
     fetchMultipliers();
+    fetchCategories();
   }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await superAdmin.getAllCategories();
+      if (response && response.status && response.data) {
+        setCategories(response.data);
+      } else if (Array.isArray(response)) {
+        setCategories(response);
+      }
+    } catch (error) {
+      console.error("Failed to fetch categories:", error);
+    }
+  };
 
   const fetchMultipliers = async (
     page: number = 1,
     size: number = 10,
-    search: string = ""
+    search: string = "",
+    categoryId?: number,
+    entity?: string
   ) => {
     setLoading(true);
     try {
-      const response = await superAdmin.searchRateMultipliers(search, page - 1, size);
+      const response = await superAdmin.searchRateMultipliers(search, categoryId, entity, page - 1, size);
       if (response?.status && response.data) {
         setRecords(response.data.content || []);
         setPagination({
@@ -88,17 +108,19 @@ const RateMultiplierPage: React.FC = () => {
 
   const handleSearch = () => {
     const trimmed = searchText.trim();
-    fetchMultipliers(1, pagination.pageSize, trimmed);
+    fetchMultipliers(1, pagination.pageSize, trimmed, filterCategoryId, filterEntity);
   };
 
   const handleReset = () => {
     setSearchText("");
+    setFilterCategoryId(undefined);
+    setFilterEntity(undefined);
     fetchMultipliers(1, pagination.pageSize);
   };
 
   const handleTableChange = (page: number, pageSize?: number) => {
     const size = pageSize ?? pagination.pageSize;
-    fetchMultipliers(page, size, searchText.trim());
+    fetchMultipliers(page, size, searchText.trim(), filterCategoryId, filterEntity);
   };
 
   const handleAdd = () => {
@@ -112,7 +134,7 @@ const RateMultiplierPage: React.FC = () => {
   };
 
   const handleModalSave = () => {
-    fetchMultipliers(pagination.current, pagination.pageSize, searchText.trim());
+    fetchMultipliers(pagination.current, pagination.pageSize, searchText.trim(), filterCategoryId, filterEntity);
     setAddModalOpen(false);
     setEditModalOpen(false);
   };
@@ -120,6 +142,12 @@ const RateMultiplierPage: React.FC = () => {
   const columns: ColumnsType<RateMultiplierData> = [
     {
       title: "Salary Category",
+      dataIndex: "salaryCategoryName",
+      key: "salaryCategoryName",
+      render: (text: string) => text || "-",
+    },
+    {
+      title: "Entity (Multiplier Type)",
       dataIndex: "salaryCategory",
       key: "salaryCategory",
     },
@@ -205,13 +233,37 @@ const RateMultiplierPage: React.FC = () => {
 
       <Flex gap="small" style={{ marginBottom: 16 }}>
         <Input
-          placeholder="Search by category or multiplier"
+          placeholder="Search by multiplier"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
           allowClear
-          style={{ height: '32px', maxWidth: '300px' }}
+          style={{ height: '32px', maxWidth: '200px' }}
         />
+        <Select
+          placeholder="Salary Category"
+          value={filterCategoryId}
+          onChange={setFilterCategoryId}
+          allowClear
+          style={{ minWidth: 150, height: '32px' }}
+        >
+          {categories.map((c: any) => (
+            <Select.Option key={c.id} value={c.id}>
+              {c.categoryName}
+            </Select.Option>
+          ))}
+        </Select>
+        <Select
+          placeholder="Entity"
+          value={filterEntity}
+          onChange={setFilterEntity}
+          allowClear
+          style={{ minWidth: 120, height: '32px' }}
+        >
+          <Select.Option value="Overtime">Overtime</Select.Option>
+          <Select.Option value="Holiday">Holiday</Select.Option>
+          <Select.Option value="Leave">Leave</Select.Option>
+        </Select>
         <Button
           type="primary"
           icon={<SearchOutlined />}
