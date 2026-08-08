@@ -67,7 +67,7 @@ export function KycModal({
   }, [kycOptions, kycSearch]);
 
   useEffect(() => {
-    if (open) {
+    if (open && !dropdownLoading) {
       // Small delay to ensure form is populated
       setTimeout(() => {
         const idProofs = form.getFieldValue("idProof") || [];
@@ -85,11 +85,11 @@ export function KycModal({
         // Lift initial state to parent
         if (onIdProofPhotosChange) onIdProofPhotosChange(initialPhotos);
       }, 50);
-    } else {
+    } else if (!open) {
       setIdProofPhotos({});
       if (onIdProofPhotosChange) onIdProofPhotosChange({});
     }
-  }, [open, form]);
+  }, [open, dropdownLoading, form]);
 
   const handleKycSearch = (searchTerm: string) => {
     setSearchLoading(true);

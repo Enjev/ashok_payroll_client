@@ -216,6 +216,13 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/permission/approvals"
       });
     }
+    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+      permissionChildren.push({
+        key: "/permission/settings",
+        label: "Permission Settings",
+        path: "/permission/settings"
+      });
+    }
 
     if (permissionChildren.length > 0) {
       if (permissionChildren.length === 1) {
@@ -275,6 +282,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
+    }
+    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+      salaryChildren.push({ key: "/salary/calculation-settings", label: "Calculation Settings", path: "/salary/calculation-settings" });
     }
 
     if (hasSalaryModuleAccess && salaryChildren.length > 0) {
