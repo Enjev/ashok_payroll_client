@@ -3489,10 +3489,10 @@ export const AddEmployeeModal: React.FC = () => {
                 validateTrigger="onBlur"
                 rules={[
                   { required: true, message: "Employee number is required" },
-                  { pattern: /^[0-9]{6,10}$/, message: "Must be numeric and 6-10 digits" },
+                  { pattern: /^[0-9]{4,10}$/, message: "Must be numeric and 4-10 digits" },
                   {
                     validator: async (_, value) => {
-                      if (!value || value.length < 6 || value.length > 10) return Promise.resolve();
+                      if (!value || value.length < 4 || value.length > 10) return Promise.resolve();
                       try {
                         const res = await superAdmin.checkUniqueness({ empNo: value });
                         if (res && res.data && res.data.empNoExists) {
@@ -3506,7 +3506,15 @@ export const AddEmployeeModal: React.FC = () => {
                   }
                 ]}
               >
-                <Input placeholder="e.g. 100001" className="emp-no-input" />
+                <Input 
+                  placeholder="e.g. 100001" 
+                  className="emp-no-input" 
+                  onKeyPress={(event) => {
+                    if (!/[0-9]/.test(event.key)) {
+                      event.preventDefault();
+                    }
+                  }}
+                />
               </Form.Item>
             </Col>
 
