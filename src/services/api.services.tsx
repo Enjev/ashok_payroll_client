@@ -1817,17 +1817,23 @@ const superAdmin = {
   createRateMultiplier: async (data: any) => {
     try {
       const response = await api.post("master/rate-multiplier", data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to save Rate Multiplier" };
     } catch (error: any) {
-      throw error;
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Rate Multiplier" };
     }
   },
   updateRateMultiplier: async (id: number, data: any) => {
     try {
       const response = await api.put(`master/rate-multiplier/${id}`, data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update Rate Multiplier" };
     } catch (error: any) {
-      throw error;
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Rate Multiplier" };
     }
   },
 
@@ -1845,17 +1851,25 @@ const superAdmin = {
   createAttendanceReward: async (data: any) => {
     try {
       const response = await api.post("master/attendance-reward", data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage' to match app-wide convention
+      return { status: false, errmessage: response.data?.message || "Failed to save Attendance Reward" };
     } catch (error: any) {
-      throw error;
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Attendance Reward" };
     }
   },
   updateAttendanceReward: async (id: number, data: any) => {
     try {
       const response = await api.put(`master/attendance-reward/${id}`, data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage'
+      return { status: false, errmessage: response.data?.message || "Failed to update Attendance Reward" };
     } catch (error: any) {
-      throw error;
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Attendance Reward" };
     }
   },
 
@@ -1873,17 +1887,25 @@ const superAdmin = {
   createFoodDeduction: async (data: any) => {
     try {
       const response = await api.post("master/food-deduction", data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage' to match app-wide convention
+      return { status: false, errmessage: response.data?.message || "Failed to save Food Deduction" };
     } catch (error: any) {
-      throw error;
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Food Deduction" };
     }
   },
   updateFoodDeduction: async (id: number, data: any) => {
     try {
       const response = await api.put(`master/food-deduction/${id}`, data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage'
+      return { status: false, errmessage: response.data?.message || "Failed to update Food Deduction" };
     } catch (error: any) {
-      throw error;
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Food Deduction" };
     }
   },
 
@@ -2560,17 +2582,23 @@ const superAdmin = {
   createPermissionSetting: async (data: any) => {
     try {
       const response = await api.post("master/permission-settings", data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to create permission setting" };
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to create permission setting";
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to create permission setting" };
     }
   },
   updatePermissionSetting: async (id: number, data: any) => {
     try {
       const response = await api.put(`master/permission-settings/${id}`, data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update permission setting" };
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to update permission setting";
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update permission setting" };
     }
   },
 
@@ -2586,17 +2614,23 @@ const superAdmin = {
   createSalaryCalculationSetting: async (data: any) => {
     try {
       const response = await api.post("master/salary-calculation-settings", data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to create salary calculation setting" };
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to create salary calculation setting";
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to create salary calculation setting" };
     }
   },
   updateSalaryCalculationSetting: async (id: number, data: any) => {
     try {
       const response = await api.put(`master/salary-calculation-settings/${id}`, data);
-      return response.data;
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update salary calculation setting" };
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to update salary calculation setting";
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update salary calculation setting" };
     }
   }
 
