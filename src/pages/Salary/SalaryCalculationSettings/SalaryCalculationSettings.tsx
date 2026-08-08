@@ -63,9 +63,9 @@ const SalaryCalculationSettings: React.FC = () => {
         page - 1,
         size,
       );
-      if (response && response.content) {
-        setData(response.content);
-        setTotal(response.totalElements || 0);
+      if (response && response.data && response.data.content) {
+        setData(response.data.content);
+        setTotal(response.data.totalElements || 0);
       } else {
         setData([]);
         setTotal(0);
