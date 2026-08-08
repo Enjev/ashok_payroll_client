@@ -353,14 +353,15 @@ const SalaryCalculationSettings: React.FC = () => {
           )}
         </Row>
       )}
-
-      <AddEditSalaryCalculation
-        open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onSuccess={handleModalSuccess}
-        mode={modalMode}
-        settingData={selectedSetting}
-      />
+      {modalOpen && (
+        <AddEditSalaryCalculation
+          open={modalOpen}
+          onCancel={() => setModalOpen(false)}
+          onSuccess={handleModalSuccess}
+          mode={modalMode}
+          settingData={selectedSetting}
+        />
+      )}
     </div>
   );
 };

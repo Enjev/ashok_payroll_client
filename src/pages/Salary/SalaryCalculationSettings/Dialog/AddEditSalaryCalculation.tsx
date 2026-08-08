@@ -65,9 +65,9 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
   const fetchCategories = async () => {
     try {
       const response = await superAdmin.searchCategories("", 0, 100);
-      if (response.data && response.data.data && response.data.data.content) {
+      if (response?.status && response.data?.content) {
         setCategories(
-          response.data.data.content.map((cat: any) => ({
+          response.data.content.map((cat: any) => ({
             id: cat.id || cat.lookupId,
             name: cat.categoryName || cat.lookupValue,
             salaryType: cat.salaryTypeLabel || cat.salaryType,

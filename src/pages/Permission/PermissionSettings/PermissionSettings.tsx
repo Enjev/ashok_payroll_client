@@ -43,8 +43,8 @@ const PermissionSettings: React.FC = () => {
   usePageTitle("Permission Settings");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [selectedSetting, setSelectedSetting] = useState<PermissionSettingData | null>(null);
   const [settings, setSettings] = useState<PermissionSettingData[]>([]);
   const [loading, setLoading] = useState(false);
@@ -112,12 +112,14 @@ const PermissionSettings: React.FC = () => {
 
   const handleAdd = () => {
     setSelectedSetting(null);
-    setAddModalOpen(true);
+    setModalMode("add");
+    setModalOpen(true);
   };
 
   const handleEdit = (record: PermissionSettingData) => {
     setSelectedSetting(record);
-    setEditModalOpen(true);
+    setModalMode("edit");
+    setModalOpen(true);
   };
 
   const handleModalSave = () => {
@@ -313,20 +315,16 @@ const PermissionSettings: React.FC = () => {
           ))}
         </Row>
       )}
-      <AddEditPermissionSetting
-        open={addModalOpen}
-        settingData={selectedSetting}
-        mode="add"
-        onSave={handleModalSave}
-        onCancel={() => setAddModalOpen(false)}
-      />
-      <AddEditPermissionSetting
-        open={editModalOpen}
-        settingData={selectedSetting}
-        mode="edit"
-        onSave={handleModalSave}
-        onCancel={() => setEditModalOpen(false)}
-      />
+      {/* M5 fix: single conditionally-mounted dialog instead of two always-mounted instances */}
+      {modalOpen && (
+        <AddEditPermissionSetting
+          open={modalOpen}
+          settingData={selectedSetting}
+          mode={modalMode}
+          onSave={handleModalSave}
+          onCancel={() => setModalOpen(false)}
+        />
+      )}
     </div>
   );
 };
