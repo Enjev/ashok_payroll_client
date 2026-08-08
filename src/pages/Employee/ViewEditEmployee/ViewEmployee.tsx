@@ -1358,70 +1358,6 @@ export default function ViewEmployee() {
               1: { cellWidth: 45 },
               2: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
               3: { cellWidth: 45 }
-            },
-            willDrawCell: (data: any) => {
-              if (title === "1. Basic Information" && data.section === "body" && (data.column.index === 0 || data.column.index === 2)) {
-                if (data.cell.raw && typeof data.cell.raw === 'string' && data.cell.raw.includes('\n')) {
-                  data.cell.customRawText = data.cell.raw;
-                  data.cell.text = []; // Clear text so autoTable draws nothing; we take full control
-                }
-              }
-            },
-            didDrawCell: (data: any) => {
-              if (data.cell.customRawText) {
-                const rawParts = data.cell.customRawText.split('\n');
-                const tamilLines = rawParts.slice(0, -1);
-                const englishLine = rawParts[rawParts.length - 1]; // Already includes ' :' from formattedData
-                
-                const lineHeightMm = (9 * 1.15) / doc.internal.scaleFactor;
-                let currentLineIndex = 0;
-                
-                const canvas = document.createElement("canvas");
-                const ctx = canvas.getContext("2d");
-                if (ctx) {
-                  const scale = 4;
-                  const fontSizePt = 9;
-                  const fontSizePx = (fontSizePt * 96 / 72) * scale;
-                  const paddingPx = 16;
-                  
-                  tamilLines.forEach((line: string) => {
-                    const text = line.trim();
-                    if (text !== "") {
-                      ctx.font = `bold ${fontSizePx}px "Noto Sans Tamil", Arial, sans-serif`;
-                      const metrics = ctx.measureText(text);
-                      // Add generous padding to prevent Canvas from cutting off overhanging ligatures
-                      const textWidthPx = metrics.width * 1.4 + paddingPx * 2;
-                      const textHeightPx = fontSizePx * 1.5;
-                      
-                      canvas.width = textWidthPx;
-                      canvas.height = textHeightPx;
-                      
-                      ctx.font = `bold ${fontSizePx}px "Noto Sans Tamil", Arial, sans-serif`;
-                      ctx.fillStyle = "rgb(80, 80, 80)";
-                      ctx.textBaseline = "middle";
-                      ctx.fillText(text, paddingPx, (textHeightPx / 2));
-                      
-                      const imgData = canvas.toDataURL("image/png");
-                      const widthMm = (canvas.width / scale) * (25.4 / 96);
-                      const heightMm = (canvas.height / scale) * (25.4 / 96);
-                      const paddingMm = (paddingPx / scale) * (25.4 / 96);
-                      
-                      const xPos = data.cell.x + 4 - paddingMm;
-                      // Shift Tamil text up slightly for breathing room
-                      const yPos = data.cell.y + 4 + (currentLineIndex * lineHeightMm) - paddingMm - 0.5;
-                      
-                      doc.addImage(imgData, "PNG", xPos, yPos, widthMm, heightMm);
-                      currentLineIndex++;
-                    }
-                  });
-                }
-                
-                // Draw English line directly using jsPDF, shifted down slightly for breathing room
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(9);
-                doc.setTextColor(80, 80, 80);
-                doc.text(englishLine, data.cell.x + 4, data.cell.y + 4 + (currentLineIndex * lineHeightMm) + 0.5, { baseline: "top" });
-              }
             }
           });
         } else {
@@ -1438,18 +1374,18 @@ export default function ViewEmployee() {
       };
 
       const basicInfo = [
-        ["முதல் பெயர்\nFirst Name", employee.firstName || "-"],
-        ["பிறந்த தேதி\nDate of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
-        ["நடுப்பெயர்\nMiddle Name", employee.middleName || "-"],
-        ["பாலினம்\nGender", employee.gender || "-"],
-        ["கடைசி பெயர்\nLast Name", employee.lastName || "-"],
-        ["தேசியம்\nNationality", employee.nationality || "-"],
-        ["தாய்மொழி\nMother Tongue", employee.motherTongue || "-"],
-        ["திருமண நிலை\nMarital Status", employee.maritalStatus || "-"],
-        ["மின்னஞ்சல்\nEmail", employee.emailId || "-"],
-        ["கைபேசி எண்\nMobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
-        ["இருப்பிட\nமின்னஞ்சல்\nResidence Email", employee.resEmailId || "-"],
-        ["இருப்பிட\nகைபேசி எண்\nResidence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
+        ["First Name", employee.firstName || "-"],
+        ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
+        ["Middle Name", employee.middleName || "-"],
+        ["Gender", employee.gender || "-"],
+        ["Last Name", employee.lastName || "-"],
+        ["Nationality", employee.nationality || "-"],
+        ["Mother Tongue", employee.motherTongue || "-"],
+        ["Marital Status", employee.maritalStatus || "-"],
+        ["Email", employee.emailId || "-"],
+        ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
+        ["Residence Email", employee.resEmailId || "-"],
+        ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
       ];
       yPosition = addTableSection("1. Basic Information", basicInfo, true, yPosition);
 
@@ -1766,15 +1702,15 @@ export default function ViewEmployee() {
             margin: { left: margin, right: margin },
             head: [familyInfo[0]],
             body: familyInfo.slice(1),
-            headStyles: { fillColor: [21, 101, 192] as [number, number, number], textColor: [255, 255, 255] as [number, number, number], fontStyle: "bold" },
+            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold" },
             styles: { 
-              fontSize: 7, 
+              fontSize: 7.5, 
               cellPadding: 2, 
-              lineColor: [217, 217, 217] as [number, number, number],
+              lineColor: [217, 217, 217],
               lineWidth: 0.1,
-              fillColor: [255, 255, 255] as [number, number, number],
-              textColor: [50, 50, 50] as [number, number, number],
-              minCellHeight: 6
+              fillColor: [255, 255, 255],
+              textColor: [50, 50, 50],
+              minCellHeight: 6,
             },
             pageBreak: "avoid",
             didDrawPage: (data: any) => {
