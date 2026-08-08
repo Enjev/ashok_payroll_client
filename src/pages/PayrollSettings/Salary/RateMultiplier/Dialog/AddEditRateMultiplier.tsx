@@ -13,6 +13,8 @@ const { Option } = Select;
 
 export interface RateMultiplierData {
     id?: number;
+    salaryCategoryId?: number;
+    salaryCategoryName?: string;
     salaryCategory: string;
     multiplier: string;
     status: 0 | 1;
@@ -35,11 +37,29 @@ const AddEditRateMultiplier: React.FC<AddEditRateMultiplierProps> = ({
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
+    const [categories, setCategories] = useState<any[]>([]);
+
+    useEffect(() => {
+        const fetchCategories = async () => {
+            try {
+                const response = await superAdmin.getAllCategories();
+                if (response && response.status && response.data) {
+                    setCategories(response.data);
+                } else if (Array.isArray(response)) {
+                    setCategories(response);
+                }
+            } catch (error) {
+                console.error("Failed to fetch categories:", error);
+            }
+        };
+        fetchCategories();
+    }, []);
 
     useEffect(() => {
         if (open) {
             if (mode === "edit" && initialData) {
                 form.setFieldsValue({
+                    salaryCategoryId: initialData.salaryCategoryId,
                     salaryCategory: initialData.salaryCategory,
                     multiplier: initialData.multiplier,
                     status: initialData.status === 1 ? "Active" : "Inactive",
@@ -56,6 +76,7 @@ const AddEditRateMultiplier: React.FC<AddEditRateMultiplierProps> = ({
             setLoading(true);
 
             const payload = {
+                salaryCategoryId: values.salaryCategoryId,
                 salaryCategory: values.salaryCategory,
                 multiplier: values.multiplier,
                 status: values.status === "Active" ? 1 : 0,
@@ -116,9 +137,23 @@ const AddEditRateMultiplier: React.FC<AddEditRateMultiplierProps> = ({
                 }}
             >
                 <Form.Item
-                    name="salaryCategory"
+                    name="salaryCategoryId"
                     label="Salary Category"
                     rules={[{ required: true, message: "Please select a salary category" }]}
+                >
+                    <Select placeholder="Select category">
+                        {categories.map((c: any) => (
+                            <Option key={c.id} value={c.id}>
+                                {c.categoryName}
+                            </Option>
+                        ))}
+                    </Select>
+                </Form.Item>
+
+                <Form.Item
+                    name="salaryCategory"
+                    label="Entity (Multiplier Type)"
+                    rules={[{ required: true, message: "Please select an entity" }]}
                 >
                     <Select placeholder="Select category">
                         <Option value="Holiday">Holiday</Option>
