@@ -17,7 +17,11 @@ const { Option } = Select;
 
 export interface AttendanceRewardData {
     id?: number;
-    description: string;
+    salaryCategoryId: number;
+    salaryCategoryName?: string;
+    variableType: number;
+    variableId: number;
+    variableName?: string;
     minLeaves: number;
     maxLeaves: number;
     rewardAmount: number;
@@ -41,12 +45,40 @@ const AddEditAttendanceReward: React.FC<AddEditAttendanceRewardProps> = ({
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
+    const [categories, setCategories] = useState<{ id: number; categoryName: string }[]>([]);
+    const [variables, setVariables] = useState<{ id: number; variableName: string; type: number }[]>([]);
+
+    useEffect(() => {
+        if (open) {
+            fetchDependencies();
+        }
+    }, [open]);
+
+    const fetchDependencies = async () => {
+        try {
+            const [catRes, varRes] = await Promise.all([
+                superAdmin.getAllCategories(),
+                superAdmin.getAllVariables()
+            ]);
+            
+            if (catRes?.data) setCategories(catRes.data);
+            if (varRes?.data) {
+                // Filter to only Incentive variables (type = 1)
+                const incentiveVars = varRes.data.filter((v: any) => v.type === 1);
+                setVariables(incentiveVars);
+            }
+        } catch (error) {
+            toastService.error("Failed to load form dependencies");
+        }
+    };
 
     useEffect(() => {
         if (open) {
             if (mode === "edit" && initialData) {
                 form.setFieldsValue({
-                    description: initialData.description,
+                    salaryCategoryId: initialData.salaryCategoryId,
+                    variableType: 1, // Incentive
+                    variableId: initialData.variableId,
                     minLeaves: initialData.minLeaves,
                     maxLeaves: initialData.maxLeaves,
                     rewardAmount: initialData.rewardAmount,
@@ -54,6 +86,7 @@ const AddEditAttendanceReward: React.FC<AddEditAttendanceRewardProps> = ({
                 });
             } else {
                 form.resetFields();
+                form.setFieldsValue({ variableType: 1 }); // Default to Incentive
             }
         }
     }, [open, mode, initialData, form]);
@@ -70,7 +103,9 @@ const AddEditAttendanceReward: React.FC<AddEditAttendanceRewardProps> = ({
             }
 
             const payload = {
-                description: values.description,
+                salaryCategoryId: values.salaryCategoryId,
+                variableType: 1, // Fixed Incentive
+                variableId: values.variableId,
                 minLeaves: values.minLeaves,
                 maxLeaves: values.maxLeaves,
                 rewardAmount: values.rewardAmount,
@@ -130,18 +165,62 @@ const AddEditAttendanceReward: React.FC<AddEditAttendanceRewardProps> = ({
                 onFinish={handleSubmit}
                 initialValues={{
                     status: "Active",
+                    variableType: 1,
                     minLeaves: 0,
                     maxLeaves: 0,
                     rewardAmount: 0,
                 }}
             >
-                <Form.Item
-                    name="description"
-                    label="Description"
-                    rules={[{ required: true, message: "Please enter a description" }]}
-                >
-                    <Input placeholder="e.g. Perfect Attendance" />
-                </Form.Item>
+                <Row gutter={16}>
+                    <Col span={24}>
+                        <Form.Item
+                            name="salaryCategoryId"
+                            label="Salary Category"
+                            rules={[{ required: true, message: "Please select a salary category" }]}
+                        >
+                            <Select
+                                placeholder="Select salary category"
+                                showSearch
+                                optionFilterProp="children"
+                            >
+                                {categories.map(cat => (
+                                    <Option key={cat.id} value={cat.id}>{cat.categoryName}</Option>
+                                ))}
+                            </Select>
+                        </Form.Item>
+                    </Col>
+                </Row>
+                
+                <Row gutter={16}>
+                    <Col span={12}>
+                        <Form.Item
+                            name="variableType"
+                            label="Variable Type"
+                            rules={[{ required: true, message: "Required" }]}
+                        >
+                            <Select disabled>
+                                <Option value={1}>Incentive</Option>
+                            </Select>
+                        </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                        <Form.Item
+                            name="variableId"
+                            label="Variable Name"
+                            rules={[{ required: true, message: "Please select a variable" }]}
+                        >
+                            <Select
+                                placeholder="Select incentive variable"
+                                showSearch
+                                optionFilterProp="children"
+                            >
+                                {variables.map(v => (
+                                    <Option key={v.id} value={v.id}>{v.variableName}</Option>
+                                ))}
+                            </Select>
+                        </Form.Item>
+                    </Col>
+                </Row>
 
                 <Row gutter={16}>
                     <Col span={12}>

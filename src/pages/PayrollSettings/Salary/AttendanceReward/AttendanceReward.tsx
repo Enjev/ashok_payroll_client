@@ -14,6 +14,7 @@ import {
   Space,
   Grid,
   Switch,
+  Select,
 } from "antd";
 import {
   EditOutlined,
@@ -55,14 +56,30 @@ const AttendanceRewardPage: React.FC = () => {
 
   const currentViewMode = isMobile ? "card" : viewMode;
 
+  const [categories, setCategories] = useState<{ id: number; categoryName: string }[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+
   useEffect(() => {
     fetchRewards();
+    fetchCategories();
   }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await superAdmin.getAllCategories();
+      if (response?.data) {
+        setCategories(response.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch salary categories:", error);
+    }
+  };
 
   const fetchRewards = async (
     page: number = 1,
     size: number = 10,
-    search: string = ""
+    search: string = "",
+    categoryId: number | null = selectedCategory
   ) => {
     setLoading(true);
     try {
@@ -88,17 +105,18 @@ const AttendanceRewardPage: React.FC = () => {
 
   const handleSearch = () => {
     const trimmed = searchText.trim();
-    fetchRewards(1, pagination.pageSize, trimmed);
+    fetchRewards(1, pagination.pageSize, trimmed, selectedCategory);
   };
 
   const handleReset = () => {
     setSearchText("");
-    fetchRewards(1, pagination.pageSize);
+    setSelectedCategory(null);
+    fetchRewards(1, pagination.pageSize, "", null);
   };
 
   const handleTableChange = (page: number, pageSize?: number) => {
     const size = pageSize ?? pagination.pageSize;
-    fetchRewards(page, size, searchText.trim());
+    fetchRewards(page, size, searchText.trim(), selectedCategory);
   };
 
   const handleAdd = () => {
@@ -112,16 +130,21 @@ const AttendanceRewardPage: React.FC = () => {
   };
 
   const handleModalSave = () => {
-    fetchRewards(pagination.current, pagination.pageSize, searchText.trim());
+    fetchRewards(pagination.current, pagination.pageSize, searchText.trim(), selectedCategory);
     setAddModalOpen(false);
     setEditModalOpen(false);
   };
 
   const columns: ColumnsType<AttendanceRewardData> = [
     {
-      title: "Description",
-      dataIndex: "description",
-      key: "description",
+      title: "Salary Category",
+      dataIndex: "salaryCategoryName",
+      key: "salaryCategoryName",
+    },
+    {
+      title: "Variable Name",
+      dataIndex: "variableName",
+      key: "variableName",
     },
     {
       title: "Leaves Criteria (From - To)",
@@ -210,8 +233,23 @@ const AttendanceRewardPage: React.FC = () => {
       </Row>
 
       <Flex gap="small" style={{ marginBottom: 16 }}>
+        <Select
+          placeholder="Select Salary Category"
+          value={selectedCategory}
+          onChange={(val) => setSelectedCategory(val)}
+          allowClear
+          style={{ width: '250px', height: '32px' }}
+          showSearch
+          optionFilterProp="children"
+        >
+          {categories.map((cat) => (
+            <Select.Option key={cat.id} value={cat.id}>
+              {cat.categoryName}
+            </Select.Option>
+          ))}
+        </Select>
         <Input
-          placeholder="Search by description"
+          placeholder="Search by category or variable"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
@@ -251,7 +289,7 @@ const AttendanceRewardPage: React.FC = () => {
           {records.map((item) => (
             <Col xs={24} sm={12} md={8} lg={6} key={item.id}>
               <Card
-                title={item.description}
+                title={`${item.salaryCategoryName} - ${item.variableName}`}
                 size={isMobile ? "default" : "small"}
                 extra={
                   <Button
