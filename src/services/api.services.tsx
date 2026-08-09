@@ -145,6 +145,32 @@ const superAdmin = {
     }
   },
 
+  // Recommendation Master
+  searchRecommendation: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/recommendation/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch recommendations";
+    }
+  },
+  createRecommendation: async (data: any) => {
+    try {
+      const response = await api.post("master/recommendation", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create recommendation";
+    }
+  },
+  updateRecommendation: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/recommendation/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update recommendation";
+    }
+  },
+
   // Machine Master
   searchMachine: async (search: string = "", page: number = 0, size: number = 10) => {
     try {

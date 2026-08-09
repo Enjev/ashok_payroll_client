@@ -71,6 +71,7 @@ import StatePage from "../pages/PayrollSettings/General/Location/State/StatePage
 import DistrictPage from "../pages/PayrollSettings/General/Location/District/DistrictPage";
 import PreviousEmployerPage from "../pages/PayrollSettings/General/PreviousEmployer/PreviousEmployer";
 import ReligionPage from "../pages/PayrollSettings/General/Religion/Religion";
+import RecommendationPage from "../pages/PayrollSettings/General/Recommendation/Recommendation";
 
 // Leave Management
 import LeaveApply from "../pages/Leave/LeaveApply/LeaveApply";
@@ -272,6 +273,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <DepartmentPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/recommendation",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <RecommendationPage />
                 </PermissionRoute>
               ),
             },
