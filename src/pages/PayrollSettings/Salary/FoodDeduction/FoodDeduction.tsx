@@ -14,6 +14,7 @@ import {
   Space,
   Grid,
   Switch,
+  Select,
 } from "antd";
 import {
   EditOutlined,
@@ -56,10 +57,25 @@ const FoodDeductionPage: React.FC = () => {
 
   const currentViewMode = isMobile ? "card" : viewMode;
 
+  const [categories, setCategories] = useState<{ id: number; categoryName: string }[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+
   useEffect(() => {
     fetchRecords();
     fetchAccommodations();
+    fetchCategories();
   }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await superAdmin.getAllCategories();
+      if (response?.data) {
+        setCategories(response.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch salary categories:", error);
+    }
+  };
 
   const fetchAccommodations = async () => {
     try {
@@ -77,11 +93,12 @@ const FoodDeductionPage: React.FC = () => {
   const fetchRecords = async (
     page: number = 1,
     size: number = 10,
-    search: string = ""
+    search: string = "",
+    categoryId: number | null = selectedCategory
   ) => {
     setLoading(true);
     try {
-      const response = await superAdmin.searchFoodDeductions(search, page - 1, size);
+      const response = await superAdmin.searchFoodDeductions(search, page - 1, size, categoryId);
       if (response?.status && response.data) {
         setRecords(response.data.content || []);
         setPagination({
@@ -103,17 +120,18 @@ const FoodDeductionPage: React.FC = () => {
 
   const handleSearch = () => {
     const trimmed = searchText.trim();
-    fetchRecords(1, pagination.pageSize, trimmed);
+    fetchRecords(1, pagination.pageSize, trimmed, selectedCategory);
   };
 
   const handleReset = () => {
     setSearchText("");
-    fetchRecords(1, pagination.pageSize);
+    setSelectedCategory(null);
+    fetchRecords(1, pagination.pageSize, "", null);
   };
 
   const handleTableChange = (page: number, pageSize?: number) => {
     const size = pageSize ?? pagination.pageSize;
-    fetchRecords(page, size, searchText.trim());
+    fetchRecords(page, size, searchText.trim(), selectedCategory);
   };
 
   const handleAdd = () => {
@@ -127,21 +145,21 @@ const FoodDeductionPage: React.FC = () => {
   };
 
   const handleModalSave = () => {
-    fetchRecords(pagination.current, pagination.pageSize, searchText.trim());
+    fetchRecords(pagination.current, pagination.pageSize, searchText.trim(), selectedCategory);
     setAddModalOpen(false);
     setEditModalOpen(false);
   };
 
   const columns: ColumnsType<FoodDeductionData> = [
     {
-      title: "Rule Name",
-      dataIndex: "ruleName",
-      key: "ruleName",
+      title: "Salary Category",
+      dataIndex: "salaryCategoryName",
+      key: "salaryCategoryName",
     },
     {
-      title: "Salary Category",
-      dataIndex: "salaryCategory",
-      key: "salaryCategory",
+      title: "Variable Name",
+      dataIndex: "variableName",
+      key: "variableName",
     },
     {
       title: "Accom.",
@@ -247,8 +265,23 @@ const FoodDeductionPage: React.FC = () => {
       </Row>
 
       <Flex gap="small" style={{ marginBottom: 16 }}>
+        <Select
+          placeholder="Select Salary Category"
+          value={selectedCategory}
+          onChange={(val) => setSelectedCategory(val)}
+          allowClear
+          style={{ width: '250px', height: '32px' }}
+          showSearch
+          optionFilterProp="children"
+        >
+          {categories.map((cat) => (
+            <Select.Option key={cat.id} value={cat.id}>
+              {cat.categoryName}
+            </Select.Option>
+          ))}
+        </Select>
         <Input
-          placeholder="Search by rule or category"
+          placeholder="Search by category or variable"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
@@ -288,7 +321,7 @@ const FoodDeductionPage: React.FC = () => {
           {records.map((item) => (
             <Col xs={24} sm={12} md={8} lg={6} key={item.id}>
               <Card
-                title={item.ruleName}
+                title={`${item.salaryCategoryName} - ${item.variableName}`}
                 size={isMobile ? "default" : "small"}
                 extra={
                   <Button
@@ -301,7 +334,7 @@ const FoodDeductionPage: React.FC = () => {
                 <Flex vertical gap="small">
                   <Flex justify="space-between">
                     <span style={{ color: "gray" }}>Category</span>
-                    <span>{item.salaryCategory}</span>
+                    <span>{item.salaryCategoryName}</span>
                   </Flex>
                   <Flex justify="space-between">
                     <span style={{ color: "gray" }}>Accom.</span>

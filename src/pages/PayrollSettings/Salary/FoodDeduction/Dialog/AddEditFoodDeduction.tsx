@@ -17,9 +17,11 @@ import { superAdmin } from "../../../../../services/api.services";
 const { Option } = Select;
 
 export interface FoodDeductionData {
-    id?: number;
-    ruleName: string;
-    salaryCategory: string;
+    salaryCategoryId: number;
+    salaryCategoryName?: string;
+    variableType: number;
+    variableId: number;
+    variableName?: string;
     accommodationProvided: 0 | 1;
     deductionAmountPerDay: number;
     deductOnLeave: 0 | 1;
@@ -44,42 +46,43 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
-    const [categories, setCategories] = useState<any[]>([]);
+    const [categories, setCategories] = useState<{ id: number; categoryName: string }[]>([]);
+    const [variables, setVariables] = useState<{ id: number; variableName: string; type: number }[]>([]);
     const [accommodations, setAccommodations] = useState<any[]>([]);
 
     useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const catRes = await superAdmin.getAllCategories();
-                if (catRes?.content) {
-                    setCategories(catRes.content);
-                } else if (catRes?.data?.content) {
-                    setCategories(catRes.data.content);
-                } else if (Array.isArray(catRes)) {
-                    setCategories(catRes);
-                } else if (Array.isArray(catRes?.data)) {
-                    setCategories(catRes.data);
-                }
+        if (open) {
+            fetchData();
+        }
+    }, [open]);
 
-                const accomRes = await superAdmin.getCommonLookups("ACCOMMODATION");
-                if (accomRes?.data) {
-                    setAccommodations(accomRes.data);
-                } else if (Array.isArray(accomRes)) {
-                    setAccommodations(accomRes);
-                }
-            } catch (error) {
-                console.error("Failed to fetch data", error);
+    const fetchData = async () => {
+        try {
+            const [catRes, accomRes, varRes] = await Promise.all([
+                superAdmin.getAllCategories(),
+                superAdmin.getCommonLookups("ACCOMMODATION"),
+                superAdmin.getAllVariables()
+            ]);
+
+            if (catRes?.data) setCategories(catRes.data);
+            if (accomRes?.data) setAccommodations(accomRes.data);
+            if (varRes?.data) {
+                // Filter to only Deduction variables (type = 2)
+                const deductionVars = varRes.data.filter((v: any) => v.type === 2);
+                setVariables(deductionVars);
             }
-        };
-        fetchData();
-    }, []);
+        } catch (error) {
+            toastService.error("Failed to fetch dependencies");
+        }
+    };
 
     useEffect(() => {
         if (open) {
             if (mode === "edit" && initialData) {
                 form.setFieldsValue({
-                    ruleName: initialData.ruleName,
-                    salaryCategory: initialData.salaryCategory,
+                    salaryCategoryId: initialData.salaryCategoryId,
+                    variableType: 2, // Deduction
+                    variableId: initialData.variableId,
                     accommodationProvided: initialData.accommodationProvided,
                     deductionAmountPerDay: initialData.deductionAmountPerDay,
                     deductOnLeave: initialData.deductOnLeave === 1,
@@ -89,6 +92,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
             } else {
                 form.resetFields();
                 form.setFieldsValue({
+                    variableType: 2,
                     accommodationProvided: 0,
                     deductOnLeave: false,
                     deductOnAbsent: true, // Default as per user request
@@ -109,8 +113,9 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
             setLoading(true);
 
             const payload = {
-                ruleName: values.ruleName,
-                salaryCategory: values.salaryCategory,
+                salaryCategoryId: values.salaryCategoryId,
+                variableType: 2, // Fixed Deduction
+                variableId: values.variableId,
                 accommodationProvided: values.accommodationProvided,
                 deductionAmountPerDay: values.deductionAmountPerDay,
                 deductOnLeave: values.deductOnLeave ? 1 : 0,
@@ -166,30 +171,49 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                 onFinish={handleSubmit}
             >
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col span={24}>
                         <Form.Item
-                            name="ruleName"
-                            label="Rule Name"
-                            rules={[{ required: true, message: "Please enter rule name" }]}
-                        >
-                            <Input placeholder="e.g. Labour Food Deduction" />
-                        </Form.Item>
-                    </Col>
-                    <Col span={12}>
-                        <Form.Item
-                            name="salaryCategory"
+                            name="salaryCategoryId"
                             label="Salary Category"
                             rules={[{ required: true, message: "Please select salary category" }]}
                         >
                             <Select placeholder="Select category" showSearch optionFilterProp="children">
-                                {categories.map(cat => {
-                                    const catName = cat.categoryName || cat.lookupValue || cat.name;
-                                    return (
-                                        <Option key={cat.id || cat.lookupId || catName} value={catName}>
-                                            {catName}
-                                        </Option>
-                                    );
-                                })}
+                                {categories.map(cat => (
+                                    <Option key={cat.id} value={cat.id}>
+                                        {cat.categoryName}
+                                    </Option>
+                                ))}
+                            </Select>
+                        </Form.Item>
+                    </Col>
+                </Row>
+
+                <Row gutter={16}>
+                    <Col span={12}>
+                        <Form.Item
+                            name="variableType"
+                            label="Variable Type"
+                            rules={[{ required: true, message: "Required" }]}
+                        >
+                            <Select disabled>
+                                <Option value={2}>Deduction</Option>
+                            </Select>
+                        </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                        <Form.Item
+                            name="variableId"
+                            label="Variable Name"
+                            rules={[{ required: true, message: "Please select a variable" }]}
+                        >
+                            <Select
+                                placeholder="Select deduction variable"
+                                showSearch
+                                optionFilterProp="children"
+                            >
+                                {variables.map(v => (
+                                    <Option key={v.id} value={v.id}>{v.variableName}</Option>
+                                ))}
                             </Select>
                         </Form.Item>
                     </Col>
