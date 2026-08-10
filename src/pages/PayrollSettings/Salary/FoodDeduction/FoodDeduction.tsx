@@ -286,7 +286,7 @@ const FoodDeductionPage: React.FC = () => {
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
           allowClear
-          style={{ height: '32px', width: isMobile ? "100%" : 250 }}
+          style={{ height: '32px', flex: 1 }}
         />
         <Button
           type="primary"
@@ -319,7 +319,7 @@ const FoodDeductionPage: React.FC = () => {
       ) : (
         <Row gutter={[16, 16]}>
           {records.map((item) => (
-            <Col xs={24} sm={12} md={8} lg={6} key={item.id}>
+            <Col xs={24} sm={12} md={8} lg={6} key={`${item.salaryCategoryId}-${item.variableId}-${item.accommodationProvided}`}>
               <Card
                 title={`${item.salaryCategoryName} - ${item.variableName}`}
                 size={isMobile ? "default" : "small"}

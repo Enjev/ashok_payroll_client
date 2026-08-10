@@ -39,6 +39,7 @@ const { Dragger } = Upload;
 interface ImportRow {
   rowNumber: number;
   status: "VALID" | "FAILED";
+  empNo?: string;
   firstName?: string;
   lastName?: string;
   emailId?: string;
@@ -46,6 +47,8 @@ interface ImportRow {
   dateOfJoining?: string;
   department?: string;
   designation?: string;
+  isPf?: string;
+  isEsi?: string;
   errors?: string[];
 }
 
@@ -176,6 +179,12 @@ const ExcelImportTab: React.FC = () => {
         ) : (
           <Tag icon={<CloseCircleOutlined />} color="error">FAILED</Tag>
         ),
+    },
+    {
+      title: "Employee ID",
+      dataIndex: "empNo",
+      key: "empNo",
+      render: (v: string) => <Text style={{ fontWeight: 500 }}>{v || "—"}</Text>,
     },
     {
       title: "Name",
