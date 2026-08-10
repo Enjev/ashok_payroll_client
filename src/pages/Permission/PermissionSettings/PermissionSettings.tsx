@@ -236,7 +236,7 @@ const PermissionSettings: React.FC = () => {
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
           allowClear
-          style={{ height: '32px', maxWidth: '300px' }}
+          style={{ height: '32px' }}
         />
         <Button
           type="primary"

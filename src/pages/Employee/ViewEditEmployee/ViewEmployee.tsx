@@ -528,16 +528,16 @@ export default function ViewEmployee() {
 
     const employee = data.employee || {};
     const job = data.employeeJob || data.jobDetail || {};
-    const benefits = data.employeeBenefits || {};
-    const addresses = data.employeeAddress || [];
+    const benefits = data.employeeBenefits || data.benefitDetail || {};
+    const addresses = data.employeeAddress || data.contactDetails || [];
     const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
     const permanentAddress = addresses.find((a: any) => a.addressType === "PERMANENT") || {};
-    const fitness = data.employeeFitness || {};
-    const kyc = data.employeeIdProof || [];
-    const education = data.employeeEducation || [];
-    const experience = data.employeeExperience || [];
-    const family = data.employeeFamilyData || [];
-    const bank = data.employeeBankAcc || [];
+    const fitness = data.employeeFitness || data.fitnessDetail || {};
+    const kyc = data.employeeIdProof || data.kycDetails || [];
+    const education = data.employeeEducation || data.educationDetails || [];
+    const experience = data.employeeExperience || data.experienceDetails || [];
+    const family = data.employeeFamilyData || data.familyDetails || [];
+    const bank = data.employeeBankAcc || data.bankDetails || [];
 
     // Delay by one tick so React commits dropdown option states before AntD resolves labels
     setTimeout(() => {
@@ -1423,7 +1423,7 @@ export default function ViewEmployee() {
         yPosition = addTableSection("3. Contact Information", contactInfo, false, yPosition);
       }
 
-      const fitness = data?.employeeFitness || {};
+      const fitness = data?.employeeFitness || data?.fitnessDetail || {};
       if (Object.keys(fitness).length > 0) {
         const fitnessInfo = [
           ["Blood Group", fitness.bloodGroup || "-"],
@@ -1436,7 +1436,7 @@ export default function ViewEmployee() {
         yPosition = addTableSection("4. Fitness & Health", fitnessInfo, true, yPosition);
       }
 
-      const benefits = data?.employeeBenefits || {};
+      const benefits = data?.employeeBenefits || data?.benefitDetail || {};
       if (Object.keys(benefits).length > 0) {
         const benefitsInfo = [
           ["PF No", benefits.pfNo || "-"],
@@ -1447,8 +1447,8 @@ export default function ViewEmployee() {
         yPosition = addTableSection("5. Benefits", benefitsInfo, true, yPosition);
       }
 
-      const education = data?.employeeEducation || [];
-      const experience = data?.employeeExperience || [];
+      const education = data?.employeeEducation || data?.educationDetails || [];
+      const experience = data?.employeeExperience || data?.experienceDetails || [];
       if (education.length > 0 || experience.length > 0) {
         if (yPosition + 75 > pageHeight - margin) {
           doc.addPage();
@@ -1823,17 +1823,17 @@ export default function ViewEmployee() {
   if (!data) return null;
 
   const employee = data.employee || {};
-  const fitness = data.employeeFitness || {};
+  const fitness = data.employeeFitness || data.fitnessDetail || {};
   const job = data.employeeJob || data.jobDetail || {};
-  const addresses = data.employeeAddress || [];
+  const addresses = data.employeeAddress || data.contactDetails || [];
   const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
   const permanentAddress = addresses.find((a: any) => a.addressType === "PERMANENT") || {};
-  const benefits = data.employeeBenefits || {};
-  const education = data.employeeEducation || [];
-  const experience = data.employeeExperience || [];
-  const family = data.employeeFamilyData || [];
-  const kyc = data.employeeIdProof || [];
-  const bank = data.employeeBankAcc || [];
+  const benefits = data.employeeBenefits || data.benefitDetail || {};
+  const education = data.employeeEducation || data.educationDetails || [];
+  const experience = data.employeeExperience || data.experienceDetails || [];
+  const family = data.employeeFamilyData || data.familyDetails || [];
+  const kyc = data.employeeIdProof || data.kycDetails || [];
+  const bank = data.employeeBankAcc || data.bankDetails || [];
 
   const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
 
@@ -2650,7 +2650,7 @@ export default function ViewEmployee() {
         saveLoading={saveLoading}
         dropdownLoading={dropdownLoading}
         form={benefitsForm}
-        initialData={data?.employeeBenefits || {}}
+        initialData={data?.employeeBenefits || data?.benefitDetail || {}}
       />
 
       {/* Contact Info Modal */}

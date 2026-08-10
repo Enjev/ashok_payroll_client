@@ -93,7 +93,7 @@ const AddEditRecommendation: React.FC<AddEditRecommendationProps> = ({
                 // Form validation error
                 return;
             }
-            const errorMessage = error?.response?.data?.message || error?.message || "Recommendation save failed";
+            const errorMessage = typeof error === "string" ? error : (error?.response?.data?.message || error?.message || "Recommendation save failed");
             toastService.error(errorMessage);
         } finally {
             setLoading(false);
