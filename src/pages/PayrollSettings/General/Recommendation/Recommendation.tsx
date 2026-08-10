@@ -78,7 +78,7 @@ const RecommendationPage: React.FC = () => {
         const pageSize = response.data.pageSize || size;
 
         const mappedRecommendations: RecommendationData[] = resultData.map((item: any) => ({
-          recommendationId: item.id || item.recommendationId,
+          recommendationId: item.recommendationId,
           name: item.name,
           phoneNumber: item.phoneNumber,
           status: item.isActive ? 1 : 0,
@@ -109,10 +109,6 @@ const RecommendationPage: React.FC = () => {
 
   const handleSearch = () => {
     const trimmed = searchText.trim();
-    if (!trimmed) {
-      toastService.error("Enter at least one character");
-      return;
-    }
     fetchRecommendations(1, pagination.pageSize, trimmed);
   };
 
@@ -175,7 +171,7 @@ const RecommendationPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+    <div className="recommendation-page" style={{ padding: isMobile ? "16px" : "24px" }}>
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
