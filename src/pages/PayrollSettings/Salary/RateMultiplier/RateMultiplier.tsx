@@ -238,7 +238,7 @@ const RateMultiplierPage: React.FC = () => {
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
           allowClear
-          style={{ height: '32px', maxWidth: '200px' }}
+          style={{ height: '32px', flex: 1 }}
         />
         <Select
           placeholder="Salary Category"

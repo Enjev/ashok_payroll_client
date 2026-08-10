@@ -1,0 +1,26 @@
+.ant-modal-header {
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+}
+
+.ant-modal-title {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.ant-form-item-label > label {
+  font-weight: 500;
+  color: #475569;
+}
+
+.ant-input,
+.ant-select-selector {
+  border-radius: 6px !important;
+}
+
+.ant-input:focus,
+.ant-input-focused,
+.ant-select-focused .ant-select-selector {
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+}

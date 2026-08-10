@@ -145,6 +145,32 @@ const superAdmin = {
     }
   },
 
+  // Recommendation Master
+  searchRecommendation: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/recommendation/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch recommendations";
+    }
+  },
+  createRecommendation: async (data: any) => {
+    try {
+      const response = await api.post("master/recommendation", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create recommendation";
+    }
+  },
+  updateRecommendation: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/recommendation/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update recommendation";
+    }
+  },
+
   // Machine Master
   searchMachine: async (search: string = "", page: number = 0, size: number = 10) => {
     try {
@@ -1845,11 +1871,11 @@ const superAdmin = {
   },
 
   // Attendance Reward
-  searchAttendanceRewards: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+  searchAttendanceRewards: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
     try {
-      const response = await api.get("master/attendance-reward/search", {
-        params: { searchTerm, page, size },
-      });
+      const params: any = { searchTerm, page, size };
+      if (categoryId) params.categoryId = categoryId;
+      const response = await api.get("master/attendance-reward/search", { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to fetch attendance rewards";
@@ -1881,11 +1907,11 @@ const superAdmin = {
   },
 
   // Food Deduction
-  searchFoodDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+  searchFoodDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
     try {
-      const response = await api.get("master/food-deduction/search", {
-        params: { searchTerm, page, size },
-      });
+      const params: any = { searchTerm, page, size };
+      if (categoryId) params.categoryId = categoryId;
+      const response = await api.get("master/food-deduction/search", { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to fetch food deductions";
