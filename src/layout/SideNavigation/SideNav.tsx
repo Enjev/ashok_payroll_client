@@ -16,6 +16,7 @@ import {
   FieldTimeOutlined,
   CarryOutOutlined,
   BarChartOutlined,
+  LayoutOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/images/site-logo.png";
@@ -71,8 +72,11 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
     }
 
-    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+    if (hasAnyPermission(['EMPLOYEE:APPROVE'])) {
       employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
+    }
+
+    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL', 'EMPLOYEE:CREATE', 'EMPLOYEE:UPDATE'])) {
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
     }
 
@@ -212,6 +216,13 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/permission/approvals"
       });
     }
+    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+      permissionChildren.push({
+        key: "/permission/settings",
+        label: "Permission Settings",
+        path: "/permission/settings"
+      });
+    }
 
     if (permissionChildren.length > 0) {
       if (permissionChildren.length === 1) {
@@ -272,6 +283,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
     }
+    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+      salaryChildren.push({ key: "/salary/calculation-settings", label: "Calculation Settings", path: "/salary/calculation-settings" });
+    }
 
     if (hasSalaryModuleAccess && salaryChildren.length > 0) {
       baseItems.push({
@@ -292,15 +306,23 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       });
     }
 
-    // Payroll Settings
+    // Master Setting
     if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
       baseItems.push({
         key: "/payrollsettings",
         icon: <SettingOutlined />,
-        label: "Payroll Settings",
+        label: "Master Setting",
         path: "/payrollsettings",
       });
     }
+
+    // Web Settings
+    baseItems.push({
+      key: "/superadmin/website-settings",
+      icon: <LayoutOutlined />,
+      label: "Web Settings",
+      path: "/superadmin/website-settings",
+    });
 
     return baseItems;
   };

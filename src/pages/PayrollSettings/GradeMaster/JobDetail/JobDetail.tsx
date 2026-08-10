@@ -39,7 +39,7 @@ const JobDetail: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
-  usePageTitle("Job Detail");
+  usePageTitle("Job Description");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -179,17 +179,17 @@ const JobDetail: React.FC = () => {
               </span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
-                  Job Detail
+                  Job Description
                 </Title>
                 <Breadcrumb
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
-                      title: "Payroll Settings",
+                      title: "Master Setting",
                       onClick: () => navigate("/payrollsettings"),
                     },
-                    { title: "Job Detail" },
+                    { title: "Job Description" },
                   ]}
                 />
               </div>
@@ -210,7 +210,7 @@ const JobDetail: React.FC = () => {
                 </Space>
               )}
               <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Job Detail
+                Add Job Description
               </Button>
             </Flex>
           </Flex>

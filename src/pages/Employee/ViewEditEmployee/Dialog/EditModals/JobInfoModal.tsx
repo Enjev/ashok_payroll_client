@@ -32,6 +32,7 @@ interface JobInfoModalProps {
   onDivisionAdded?: (newDiv: { id: number; name: string }) => void;
   onDepartmentAdded?: (newDept: { id: number; name: string }) => void;
   onDesignationAdded?: (newDesg: { id: number; name: string }) => void;
+  weekOffOptions: any[];
 }
 
 export function JobInfoModal({
@@ -51,6 +52,7 @@ export function JobInfoModal({
   onDivisionAdded,
   onDepartmentAdded,
   onDesignationAdded,
+  weekOffOptions,
 }: JobInfoModalProps) {
   const [divisionSearch, setDivisionSearch] = useState("");
   const [departmentSearch, setDepartmentSearch] = useState("");
@@ -69,21 +71,9 @@ export function JobInfoModal({
   const [addDeptLoading, setAddDeptLoading] = useState(false);
   const [addDesgLoading, setAddDesgLoading] = useState(false);
 
-  // Week-off options fetched from WEEK_OFF lookup
-  const [weekOffOptions, setWeekOffOptions] = useState<{ value: number; label: string }[]>([]);
-  useEffect(() => {
-    if (!open) return;
-    superAdmin.getCommonLookups("WEEK_OFF").then((res: any) => {
-      const items = Array.isArray(res?.data) ? res.data : res?.data?.content ?? res ?? [];
-      setWeekOffOptions(
-        items
-          .filter((o: any) => o.isActive !== false)
-          .map((o: any) => ({ value: o.lookupId || o.id, label: o.lookupValue || o.name }))
-      );
-    }).catch(() => {
-      // silently ignore — dropdown will be empty
-    });
-  }, [open]);
+
+
+  // Week-off options are now passed via props
 
   // Filtered options
   const filteredDivisions = useMemo(() => {
@@ -241,14 +231,9 @@ export function JobInfoModal({
           <Row gutter={[24, 8]}>
             <Col span={12}>
               <Form.Item name="dateOfJoining" label="Date of Joining" rules={[{ required: true, message: "Please select a date" }]} style={{ marginBottom: 8 }}>
-                <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" placeholder="Select date" />
+                <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" placeholder="Select date" disabled />
               </Form.Item>
-              <Form.Item name="categoryId" label="Job Type" style={{ marginBottom: 8 }}>
-                <Select
-                  placeholder="Select type"
-                  options={catOptions.map((o) => ({ value: o.id, label: o.name }))}
-                />
-              </Form.Item>
+
               <Form.Item
                 name="divisionId"
                 label="Division"
@@ -289,10 +274,26 @@ export function JobInfoModal({
                   }))}
                 />
               </Form.Item>
-              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 8 }}>
                 <Select
+                  allowClear
+                  showSearch
                   placeholder="Select category"
+                  filterOption={(input, option) =>
+                    (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
+                  }
                   options={salaryCatOptions.map((o) => ({ value: o.id, label: o.name }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="weekOffDayId"
+                label="Week off"
+                style={{ marginBottom: 0 }}
+              >
+                <Select
+                  allowClear
+                  placeholder="Select week-off pattern"
+                  options={weekOffOptions}
                 />
               </Form.Item>
             </Col>
@@ -379,6 +380,7 @@ export function JobInfoModal({
               </Form.Item>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 8 }}>
                 <Select
+                  allowClear
                   showSearch
                   placeholder="Search branch"
                   filterOption={(i, o) =>
@@ -389,21 +391,9 @@ export function JobInfoModal({
               </Form.Item>
               <Form.Item name="accommodationId" label="Accommodation" style={{ marginBottom: 0 }}>
                 <Select
+                  allowClear
                   placeholder="Select option"
                   options={accommodationOptions.map((o) => ({ value: o.id, label: o.name }))}
-                />
-              </Form.Item>
-            </Col>
-            <Col span={12} style={{ marginTop: 16 }}>
-              <Form.Item
-                name="weekOffDayId"
-                label="Week off"
-                style={{ marginBottom: 0 }}
-              >
-                <Select
-                  placeholder="Select week-off pattern"
-                  allowClear
-                  options={weekOffOptions}
                 />
               </Form.Item>
             </Col>

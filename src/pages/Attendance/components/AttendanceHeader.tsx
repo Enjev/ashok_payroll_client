@@ -342,12 +342,11 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = () => {
                     marginBottom: 24,
                     boxShadow: "0 4px 20px rgba(0,0,0,0.05)",
                     borderRadius: 16,
-                    background: "linear-gradient(to right, #ffffff, #f8faff)",
                 }}
             >
                 <Row gutter={[24, 24]} align="middle">
                     {/* Shift Info */}
-                    <Col xs={24} md={7}>
+                    <Col xs={24} sm={24} md={24} lg={6} xl={6}>
                         <div style={{ padding: "0 8px" }}>
                             <div style={{ display: "flex", alignItems: "center", marginBottom: 8, color: "#8c8c8c" }}>
                                 <CalendarOutlined style={{ marginRight: 6 }} />
@@ -372,11 +371,11 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = () => {
                     </Col>
 
                     {/* Punch Action - Center */}
-                    <Col xs={24} md={10} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", paddingLeft: 80 }}>
+                    <Col xs={24} sm={24} md={24} lg={8} xl={8} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                             <div style={{ marginBottom: 16, textAlign: "center" }}>
                                 <div style={{ fontSize: 32, fontWeight: 700, fontFamily: "monospace", color: "#262626", lineHeight: 1 }}>
-                                    {currentTime.format("HH:mm:ss")}
+                                    {currentTime.format("hh:mm:ss A")}
                                 </div>
                                 <div style={{ fontSize: 12, color: "#8c8c8c", letterSpacing: 1 }}>CURRENT TIME</div>
                             </div>
@@ -419,15 +418,15 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = () => {
                     </Col>
 
                     {/* Daily Stats - Right */}
-                    <Col xs={24} md={7}>
+                    <Col xs={24} sm={24} md={24} lg={10} xl={10}>
                         <div
                             style={{
                                 display: "flex",
-                                justifyContent: "flex-end",
+                                flexWrap: "wrap",
+                                justifyContent: "space-around",
                                 alignItems: "center",
-                                height: "100%",
-                                gap: 32,
-                                paddingRight: 100,
+                                gap: "16px 24px",
+                                width: "100%",
                             }}
                         >
                             {/* First In */}

@@ -64,6 +64,8 @@ interface EmployeeRecord {
   employeeDesignation?: string;
   employeePhone?: string;
   status?: string; // "DRAFT", "ACTIVE", "INACTIVE"
+  employeePhotoId?: string;
+  photo?: string;
 }
 
 const initialMockData: EmployeeRecord[] = [];
@@ -230,11 +232,11 @@ const Employee: React.FC = () => {
       const response = await superAdmin.getAllEmployees(request);
 
       if (response.status && response.data) {
-        // Backend returns: { content, totalElements, totalPages, currentPage, pageSize }
+        // Backend returns: { content, totalElements, totalPages, page, size }
         setEmployees(response.data.content || []);
         setPagination({
-          current: (response.data.currentPage || 0) + 1, // Convert 0-based to 1-based
-          pageSize: response.data.pageSize || size,
+          current: (response.data.page ?? 0) + 1, // Convert 0-based to 1-based
+          pageSize: response.data.size ?? size,
           total: response.data.totalElements || 0,
         });
       } else {
@@ -857,7 +859,7 @@ const Employee: React.FC = () => {
                     }}
                   >
                     <img
-                      src="/images/user-profile.png"
+                      src={emp.employeePhotoId || emp.photo || "/images/user-profile.png"}
                       alt="Profile"
                       style={{
                         width: 64,
@@ -904,6 +906,7 @@ const Employee: React.FC = () => {
       )}
 
       <Modal
+        title="Import Employees"
         open={isImportModalOpen}
         onCancel={() => setIsImportModalOpen(false)}
         footer={null}

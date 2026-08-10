@@ -83,7 +83,7 @@ const Header: React.FC<HeaderProps> = ({
       case "/rmc-bills":
         return "RMC Bills";
       case "/payrollsettings":
-        return "Payroll Settings";
+        return "Master Setting";
       case "/payrollsettings/categories":
         return "Categories";
       case "/payrollsettings/division-department":
@@ -198,7 +198,7 @@ const Header: React.FC<HeaderProps> = ({
               <Avatar
                 size="small"
                 icon={<UserOutlined />}
-                src="/broken-image.jpg"
+                src={user?.employeePhotoId || undefined}
                 className="header-user-avatar"
               />
               {!isMobile && (

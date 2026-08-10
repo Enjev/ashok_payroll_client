@@ -19,6 +19,7 @@ interface BenefitsModalProps {
   saveLoading: boolean;
   dropdownLoading: boolean;
   form: FormInstance;
+  initialData?: any;
 }
 
 export function BenefitsModal({
@@ -28,6 +29,7 @@ export function BenefitsModal({
   saveLoading,
   dropdownLoading,
   form,
+  initialData,
 }: BenefitsModalProps) {
   return (
     <Modal
@@ -52,22 +54,25 @@ export function BenefitsModal({
             <Col span={12}>
               <div style={{ marginBottom: 16 }}>
                 <Form.Item name="isPf" valuePropName="checked" noStyle>
-                  <Checkbox>PF Eligible</Checkbox>
+                  <Checkbox disabled={initialData?.pf === "Yes" || initialData?.pf === true}>PF Eligible</Checkbox>
                 </Form.Item>
               </div>
               <Form.Item name="pfNo" label="PF Number">
-                <Input placeholder="Enter PF number" />
+                <Input placeholder="Enter PF number" disabled={!!initialData?.pfNo} />
               </Form.Item>
               <Form.Item name="uanNo" label="UAN Number">
-                <Input placeholder="Enter UAN number" />
+                <Input placeholder="Enter UAN number" disabled={!!initialData?.uanNo} />
               </Form.Item>
               <div style={{ marginBottom: 16 }}>
                 <Form.Item name="isEsi" valuePropName="checked" noStyle>
-                  <Checkbox>ESI Eligible</Checkbox>
+                  <Checkbox disabled={initialData?.esi === "Yes" || initialData?.esi === true}>ESI Eligible</Checkbox>
                 </Form.Item>
               </div>
               <Form.Item name="esiNo" label="ESI Number">
-                <Input placeholder="Enter ESI number" />
+                <Input placeholder="Enter ESI number" disabled={!!initialData?.esiNo} />
+              </Form.Item>
+              <Form.Item name="uhIdNo" label="UH ID Number">
+                <Input placeholder="Enter UH ID number" disabled={!!initialData?.uhIdNo} />
               </Form.Item>
             </Col>
             <Col span={12}>

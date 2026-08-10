@@ -691,6 +691,231 @@ th.compact-filter-column .ant-table-column-title {
 }
 
 .menu-item-overwrite:hover {
+    line-height: 1.5;
+    color: var(--river-bed);
+}
+
+.action-icons button:nth-child(2) {
+    margin-left: 5px;
+}
+
+.action-icons .edit-icon-container:hover {
+    filter: brightness(0) saturate(100%) invert(65%) sepia(9%) saturate(221%) hue-rotate(177deg) brightness(88%) contrast(85%);
+}
+
+.action-icons .delete-icon-container:hover {
+    filter: brightness(80%);
+}
+
+.resource-download {
+    transition: 0.2s all ease-in-out;
+}
+
+.resource-download:hover {
+    filter: brightness(0) saturate(100%) invert(43%) sepia(10%) saturate(451%) hue-rotate(179deg) brightness(92%) contrast(84%);
+}
+
+.action-icons button,
+table button {
+    border: none;
+    background-color: transparent;
+    cursor: pointer;
+    transition: 0.2s all ease-in-out;
+}
+
+table .sort-icon::after {
+    position: relative;
+    top: 2px;
+    margin-left: 5px;
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    background-image: url('./assets/images/table-head-sort-icon.svg');
+    content: '';
+}
+
+table .text-center {
+    text-align: center;
+}
+
+.success-mes span {
+    font-family: var(--font-family);
+    padding: 6px 14px;
+    font-weight: var(--fw-medium);
+    line-height: 1.21;
+    color: var(--success-mes);
+    background-color: var(--success-bg);
+    border-radius: 20px;
+}
+
+table .text-uppercase {
+    text-transform: uppercase;
+}
+
+.error-mes span {
+    font-family: var(--font-family);
+    padding: 6px 14px;
+    font-weight: var(--fw-medium);
+    line-height: 1.21;
+    color: var(--error-mes);
+    background-color: var(--error-bg);
+    border-radius: 20px;
+}
+
+.closed-mes span {
+    font-family: var(--font-family);
+    padding: 6px 14px;
+    font-weight: var(--fw-medium);
+    line-height: 1.21;
+    color: var(--closed-mes);
+    background-color: var(--closed-bg);
+    border-radius: 20px;
+}
+
+.dot-on span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+}
+
+.dot-on span::before {
+    width: 7px;
+    height: 7px;
+    border-radius: 100%;
+    background-color: currentColor;
+    content: '';
+}
+
+table tr:has(input[type="checkbox"]:checked) {
+    background-color: var(--table-heading-bg);
+}
+
+.equal-width-columns .table-heading th:last-child {
+    width: 16%;
+}
+
+.equal-width-columns .table-heading th:nth-child(4) {
+    width: 13%;
+}
+
+@media only screen and (max-width: 500px) {
+    .table-search {
+        width: 100%;
+    }
+
+    .table-search-field::placeholder {
+        font-size: var(--paragraph-small);
+    }
+}
+
+/* style for the table pagination */
+.pagination-content {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: var(--space-xlarge);
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-large);
+    color: var(--table-pagination);
+}
+
+.button-container {
+    display: flex;
+    gap: var(--space-small);
+}
+
+.pagination-footer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-large);
+}
+
+@media only screen and (max-width: 600px) {
+    .pagination-content {
+        justify-content: flex-start;
+    }
+
+    .pagination-footer {
+        gap: var(--space-small);
+    }
+}
+
+/* Reset some default browser styles */
+body,
+html {
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', sans-serif;
+    background: #f7f9fb;
+    color: #222;
+}
+
+/* Ant Design Table header bold and background */
+.ant-table-thead>tr>th {
+    font-weight: 700 !important;
+    background: #f4f6fa !important;
+    color: #222 !important;
+}
+
+/* Ant Design Card */
+.ant-card {
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(60, 72, 88, 0.06) !important;
+    background: #fff !important;
+}
+
+/* Ensure React Toastify is always on top of modals and veils */
+.Toastify__toast-container {
+    z-index: 999999 !important;
+}
+
+/* Compact filter column to reduce gap between text and filter icon */
+th.compact-filter-column .ant-table-filter-column {
+    justify-content: flex-start !important;
+    gap: 4px;
+}
+
+th.compact-filter-column .ant-table-column-title {
+    flex: none !important;
+}
+
+/* Custom Overwrite menu item hover styles */
+.menu-item-overwrite {
+    color: #faad14 !important;
+}
+
+.menu-item-overwrite:hover {
     background-color: #faad14 !important;
     color: #fff !important;
+}
+/* --- Global Report Filter Bar Layout --- */
+.filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.filter-bar .field {
+  min-width: 0;
+}
+.filter-bar .actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  align-items: flex-end;
+}
+@media (max-width: 768px) {
+  .filter-bar {
+    grid-template-columns: 1fr;
+  }
+  .filter-bar .field.search {
+    grid-column: span 1 !important;
+  }
+  .filter-bar .actions {
+    grid-column: span 1 !important;
+  }
 }

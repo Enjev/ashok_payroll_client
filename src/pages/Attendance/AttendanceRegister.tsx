@@ -190,7 +190,7 @@ const AttendanceRegister: React.FC = () => {
             }
             if (branchRes.status === "fulfilled" && branchRes.value?.status) {
                 const rawBranches = extractApiData(branchRes.value);
-                setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+                setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name, companyName: b.companyName })));
             }
         } catch (error) {
             console.error("Error fetching lookups:", error);
@@ -635,10 +635,27 @@ const AttendanceRegister: React.FC = () => {
     };
 
     const exportToPDF = () => {
-        const doc = new jsPDF();
+        const doc = new jsPDF({ orientation: "landscape" });
+        const selectedBranchObj = branches.find(b => b.id === selectedBranch);
+        const branchText = selectedBranchObj ? selectedBranchObj.name : "--";
+        const companyText = selectedBranchObj?.companyName ? selectedBranchObj.companyName : "--";
+
         doc.setFontSize(16);
         doc.text(getTitle(), 14, 15);
+        
+        const pageWidth = doc.internal.pageSize.getWidth();
         doc.setFontSize(10);
+        doc.setTextColor(100);
+        
+        const companyStr = `Company: ${companyText}`;
+        const branchStr = `Branch: ${branchText}`;
+        const companyWidth = doc.getTextWidth(companyStr);
+        const branchWidth = doc.getTextWidth(branchStr);
+        const maxWidth = Math.max(companyWidth, branchWidth);
+        const startX = pageWidth - 14 - maxWidth;
+
+        doc.text(companyStr, startX, 15);
+        doc.text(branchStr, startX, 20);
 
         const tableColumn = ["Emp ID", "Date", "Employee Name", "Shift", "In Time", "Out Time", "Work Hours", "Status"];
         const tableRows: any[] = [];
@@ -660,7 +677,10 @@ const AttendanceRegister: React.FC = () => {
         autoTable(doc, {
             head: [tableColumn],
             body: tableRows,
-            startY: 20,
+            startY: 32,
+            styles: { fontSize: 9, cellPadding: 3 },
+            headStyles: { fillColor: [22, 119, 255], textColor: 255, fontStyle: "bold" },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
         });
 
         doc.save(`Attendance_Register_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);

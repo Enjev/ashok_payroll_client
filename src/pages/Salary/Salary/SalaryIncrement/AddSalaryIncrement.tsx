@@ -566,68 +566,68 @@ const AddSalaryIncrement: React.FC = () => {
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "24px" } }} title="Bulk Revision Configuration">
         <Form form={filterForm} layout="vertical">
-          <Row gutter={8} className="uniform-filter-bar" wrap={false} style={{ overflowX: 'auto', paddingBottom: 8 }}>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+          <Row gutter={[16, 16]} className="uniform-filter-bar">
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="branchId" label="Branch" rules={[{ required: true, message: "Please select a branch" }]} style={{ marginBottom: 0 }}>
-                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
-                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
-                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
-                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="currentCategoryId" label="Current Category" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <Select placeholder="Current Category" allowClear showSearch optionFilterProp="label" options={categoryOptions} style={{ width: "100%" }} />
+                <Select placeholder="Current Category" allowClear showSearch optionFilterProp="label" options={categoryOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex={1} style={{ minWidth: 120 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
-                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
-                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
-            <Col flex="1 1 140px" style={{ minWidth: 140 }}>
+            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
               <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-                <Input placeholder="No or Name" prefix={<SearchOutlined />} onPressEnter={() => fetchEmployees(1, pagination.pageSize)} style={{ width: "100%" }} />
+                <Input placeholder="No or Name" prefix={<SearchOutlined />} onPressEnter={() => fetchEmployees(1, pagination.pageSize)} style={{ width: "100%", height: "38px" }} />
               </Form.Item>
             </Col>
           </Row>
 
           <Divider style={{ margin: "24px 0" }} dashed />
-          <Row gutter={16} className="uniform-filter-bar">
-            <Col flex="none" style={{ width: 250 }}>
+          <Row gutter={[16, 16]} className="uniform-filter-bar">
+            <Col xs={24} sm={12} md={8} lg={6} xl={4}>
               <Form.Item name="effectiveDate" label="Effective From Date" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+                <DatePicker style={{ width: "100%", height: "38px" }} format="YYYY-MM-DD" />
               </Form.Item>
             </Col>
 
-            <Col flex="none">
-              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
-                <Button onClick={handleReset} icon={<ReloadOutlined />}>
-                  Reset Filters
+            <Col xs={12} sm={6} md={4} lg={3} xl={2}>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+                <Button type="primary" onClick={() => fetchEmployees(1, pagination.pageSize)} icon={<SearchOutlined />} loading={loading} disabled={!currentCategoryId || !effectiveDate || !branchId} block style={{ height: "38px" }} title="Apply">
+                  {screens.xl ? "Apply" : null}
                 </Button>
               </Form.Item>
             </Col>
-            <Col flex="none">
-              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
-                <Button type="primary" onClick={() => fetchEmployees(1, pagination.pageSize)} icon={<SearchOutlined />} loading={loading} disabled={!currentCategoryId || !effectiveDate || !branchId}>
-                  Apply
+            <Col xs={12} sm={6} md={4} lg={3} xl={2}>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+                <Button onClick={handleReset} icon={<ReloadOutlined />} block style={{ height: "38px" }} title="Reset Filters">
+                  {screens.xl ? "Reset Filters" : null}
                 </Button>
               </Form.Item>
             </Col>

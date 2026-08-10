@@ -59,7 +59,7 @@ export interface EmployeeSummary {
 }
 
 // =============================================================================
-// Payroll Settings Domain Types
+// Master Setting Domain Types
 // =============================================================================
 
 /** Bank branch data */

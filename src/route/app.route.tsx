@@ -36,6 +36,7 @@ import AddSalaryIncrement from "../pages/Salary/Salary/SalaryIncrement/AddSalary
 import SalaryAuditLogs from "../pages/Salary/Salary/SalaryAudit/SalaryAuditLogs";
 import SalaryAssignmentApprovals from "../pages/Salary/Salary/SalaryApproval/SalaryAssignmentApprovals";
 import SalaryCalculation from "../pages/Salary/Salary/SalaryCalculation/SalaryCalculation";
+import PayrollRuns from "../pages/Salary/Salary/PayrollRuns/PayrollRuns";
 import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
 
 import Overtime from "../pages/Overtime/Overtime";
@@ -43,7 +44,12 @@ import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprov
 import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
 import PayrollSettings from "../pages/PayrollSettings/Settings/PayrollSettings";
 import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/SalaryCategory";
+import RateMultiplierPage from "../pages/PayrollSettings/Salary/RateMultiplier/RateMultiplier";
+import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceReward/AttendanceReward";
+import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
+import NationalityPage from "../pages/PayrollSettings/General/Nationality/Nationality";
+import BloodGroupPage from "../pages/PayrollSettings/General/BloodGroup/BloodGroup";
 import WorkCapacityPage from "../pages/PayrollSettings/GradeMaster/WorkCapacity/WorkCapacity";
 import DesignationPage from "../pages/PayrollSettings/General/Designation/Designation";
 import DivisionPage from "../pages/PayrollSettings/General/Division/Division";
@@ -60,6 +66,12 @@ import BenefitsNormsPage from "../pages/PayrollSettings/Salary/BenefitsNorms/Ben
 import JobDetail from "../pages/PayrollSettings/GradeMaster/JobDetail/JobDetail";
 import WorkGrade from "../pages/PayrollSettings/GradeMaster/WorkGrade/WorkGrade";
 import RequiredManPowerPage from "../pages/PayrollSettings/GradeMaster/RequiredManPower/RequiredManPower";
+import CountryPage from "../pages/PayrollSettings/General/Location/Country/CountryPage";
+import StatePage from "../pages/PayrollSettings/General/Location/State/StatePage";
+import DistrictPage from "../pages/PayrollSettings/General/Location/District/DistrictPage";
+import PreviousEmployerPage from "../pages/PayrollSettings/General/PreviousEmployer/PreviousEmployer";
+import ReligionPage from "../pages/PayrollSettings/General/Religion/Religion";
+import RecommendationPage from "../pages/PayrollSettings/General/Recommendation/Recommendation";
 
 // Leave Management
 import LeaveApply from "../pages/Leave/LeaveApply/LeaveApply";
@@ -76,17 +88,29 @@ import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
 import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
 import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
 import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 
 // Permission/On-Duty
 import PermissionManagement from "../pages/Permission/PermissionManagement";
 import PermissionApprovals from "../pages/Permission/PermissionApproval/PermissionApprovals";
 import PermissionReport from "../pages/Permission/PermissionReport/PermissionReport";
+import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
+import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { PermissionRoute } from "./PermissionRoute";
+
+// Superadmin
+import WebsiteSettings from "../pages/superadmin/WebsiteSettings/WebsiteSettings";
+import Roles from "../pages/superadmin/Roles/Roles";
+import Operation from "../pages/superadmin/Operation/Operation";
+import EntityAndOperation from "../pages/superadmin/EntityAndOperation/EntityAndOperation";
+import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
+import Entity from "../pages/superadmin/Entity/Entity";
+import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
 
 export function AppRoutes() {
   const router = createBrowserRouter([
@@ -175,7 +199,7 @@ export function AppRoutes() {
             {
               path: "employee/exitprocess/resignation-approvals",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permission="EMPLOYEE:APPROVE">
                   <ResignationApprovals />
                 </PermissionRoute>
               ),
@@ -253,6 +277,38 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "payrollsettings/recommendation",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <RecommendationPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/religion",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <ReligionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/nationality",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <NationalityPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/bloodgroup",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <BloodGroupPage />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "payrollsettings/work-capacity",
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
@@ -289,6 +345,30 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <SalaryCategoryPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/rate-multiplier",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <RateMultiplierPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/attendance-reward",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <AttendanceRewardPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/food-deduction",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <FoodDeductionPage />
                 </PermissionRoute>
               ),
             },
@@ -357,6 +437,38 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "payrollsettings/location/countries",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <CountryPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/location/countries/:countryId/states",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <StatePage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/location/countries/:countryId/states/:stateId/districts",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <DistrictPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/previous-employers",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <PreviousEmployerPage />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "payrollsettings/branch",
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
@@ -377,6 +489,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <BenefitsNormsPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/devices",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <DeviceManagement />
                 </PermissionRoute>
               ),
             },
@@ -441,6 +561,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
                   <SalaryCalculation />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/payroll-runs",
+              element: (
+                <PermissionRoute permissionsAny={["PROCESS_PAYROLL", "APPROVE_PAYROLL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <PayrollRuns />
                 </PermissionRoute>
               ),
             },
@@ -647,10 +775,34 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "permission/settings",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <PermissionSettings />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/calculation-settings",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <SalaryCalculationSettings />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "shift/roster",
               element: (
                 <PermissionRoute permission="SHIFT:VIEW_ALL">
                   <ShiftRoster />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/devices",
+              element: (
+                <PermissionRoute permission="ATTENDANCE_DEVICE:VIEW">
+                  <DeviceManagement />
                 </PermissionRoute>
               ),
             },
@@ -661,6 +813,35 @@ export function AppRoutes() {
                   <BulkAssignShift />
                 </PermissionRoute>
               ),
+            },
+            // Superadmin Routes
+            {
+              path: "superadmin/website-settings",
+              element: <WebsiteSettings />,
+            },
+            {
+              path: "superadmin/roles",
+              element: <Roles />,
+            },
+            {
+              path: "superadmin/entity",
+              element: <Entity />,
+            },
+            {
+              path: "superadmin/operation",
+              element: <Operation />,
+            },
+            {
+              path: "superadmin/entity-and-operation",
+              element: <EntityAndOperation />,
+            },
+            {
+              path: "superadmin/access-roles",
+              element: <AccessRoles />,
+            },
+            {
+              path: "superadmin/role-permissions-again",
+              element: <RolePermission />,
             },
           ],
         },

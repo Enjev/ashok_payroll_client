@@ -6,6 +6,7 @@ import dayjs, { Dayjs } from "dayjs";
 import { Pie, Column } from "@ant-design/plots";
 import "./PermissionReport.css";
 import { permissionService, superAdmin } from "../../../services/api.services";
+import { useGridFiller } from "../../../hooks/useGridFiller";
 import toastService from "../../../utils/toastService";
 import { useAuth } from "../../../route/AppContext";
 import * as ExcelJS from 'exceljs';
@@ -37,6 +38,7 @@ interface PermissionFilters {
   status?: string;
   reqType?: string;
   branchId?: number;
+  divisionId?: number;
   departmentId?: number;
   designationId?: number;
 }
@@ -46,11 +48,15 @@ const initialFilters: PermissionFilters = {
   status: undefined,
   reqType: undefined,
   branchId: undefined,
+  divisionId: undefined,
   departmentId: undefined,
   designationId: undefined
 };
 
 const PermissionReport: React.FC = () => {
+  const filterBarRef = useRef<HTMLDivElement>(null);
+  useGridFiller(filterBarRef, '.field, .actions');
+
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
@@ -62,6 +68,7 @@ const PermissionReport: React.FC = () => {
   const [appliedFilters, setAppliedFilters] = useState<PermissionFilters>(initialFilters);
   
   const [branches, setBranches] = useState<{ label: string, value: number }[]>([]);
+  const [divisions, setDivisions] = useState<{ label: string, value: number }[]>([]);
   const [departments, setDepartments] = useState<{ label: string, value: number, parentId?: number, divisionName?: string }[]>([]);
   const [designations, setDesignations] = useState<{ label: string, value: number }[]>([]);
   const reportTableRef = useRef<HTMLDivElement>(null);
@@ -94,6 +101,15 @@ const PermissionReport: React.FC = () => {
       const branchData = branchResp?.data || (Array.isArray(branchResp) ? branchResp : []);
       if (branchData) {
         setBranches(branchData.map((b: any) => ({ label: b.branchName, value: b.branchId })));
+      }
+
+      const divResp = await superAdmin.getCommonLookups('DIV');
+      const divData = divResp?.data || (Array.isArray(divResp) ? divResp : []);
+      if (divData) {
+        setDivisions(divData.map((d: any) => ({
+          label: d.lookupValue || d.name || d.label,
+          value: d.lookupId || d.id || d.value,
+        })));
       }
 
       const deptResp = await superAdmin.getCommonLookups('DEPT');
@@ -210,7 +226,11 @@ const PermissionReport: React.FC = () => {
     loadAllData();
   }, [fetchMetaData, fetchData, selectedDate, dateRange, viewMode, isLoadingPermissions, canViewReport]);
 
-  const filteredDepartments = departments;
+  const filteredDepartments = useMemo(() => {
+    if (!appliedFilters.divisionId && !selectedFilters.divisionId) return departments;
+    const currentDivId = selectedFilters.divisionId || appliedFilters.divisionId;
+    return departments.filter(d => d.parentId === currentDivId);
+  }, [departments, appliedFilters.divisionId, selectedFilters.divisionId]);
 
   const handleApplyFilters = () => {
     setAppliedFilters(selectedFilters);
@@ -462,7 +482,7 @@ const PermissionReport: React.FC = () => {
                 <Breadcrumb
                   style={{ marginTop: "4px" }}
                   items={[
-                    { title: <HomeOutlined />, onClick: () => { } },
+                    { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
                     { title: "Permission" },
                     { title: "Report" },
                   ]}
@@ -477,13 +497,13 @@ const PermissionReport: React.FC = () => {
       </Row>
 
       {/* Filters */}
-      <div className="permission-report-filter-section">
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">View Mode</div>
+      <div className="filter-bar" ref={filterBarRef}>
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
           <Select
             value={viewMode}
             onChange={(value) => setViewMode(value)}
-            style={{ width: "100%" }}
+            style={{ width: "100%", height: 32 }}
             options={[
               { value: 'daily', label: 'Daily' },
               { value: 'weekly', label: 'Weekly' },
@@ -494,18 +514,18 @@ const PermissionReport: React.FC = () => {
           />
         </div>
 
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">Period</div>
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Select Period</div>
           <div style={{ width: "100%" }}>
             {getDatePicker()}
           </div>
         </div>
 
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">Branch</div>
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
           <Select
             placeholder="All Branches"
-            style={{ width: "100%" }}
+            style={{ width: "100%", height: 32 }}
             allowClear
             showSearch
             optionFilterProp="label"
@@ -516,22 +536,25 @@ const PermissionReport: React.FC = () => {
           />
         </div>
 
-        <div className="permission-report-filter-item large">
-          <div className="permission-report-filter-label">Employee Search</div>
-          <Input
-            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-            placeholder="Search by Name..."
-            value={selectedFilters.search}
-            onChange={e => setSelectedFilters(prev => ({ ...prev, search: e.target.value }))}
-            style={{ width: "100%", height: "32px" }}
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+          <Select
+            placeholder="All Divisions"
+            style={{ width: "100%", height: 32 }}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedFilters.divisionId}
+            onChange={(val) => setSelectedFilters(prev => ({ ...prev, divisionId: val, departmentId: undefined }))}
+            options={divisions}
           />
         </div>
 
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">Department</div>
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
           <Select
             placeholder="All Departments"
-            style={{ width: "100%" }}
+            style={{ width: "100%", height: 32 }}
             allowClear
             showSearch
             optionFilterProp="label"
@@ -541,11 +564,11 @@ const PermissionReport: React.FC = () => {
           />
         </div>
 
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">Designation</div>
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
           <Select
             placeholder="All Designations"
-            style={{ width: "100%" }}
+            style={{ width: "100%", height: 32 }}
             allowClear
             showSearch
             optionFilterProp="label"
@@ -555,11 +578,22 @@ const PermissionReport: React.FC = () => {
           />
         </div>
 
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">Request Type</div>
+        <div className="field search">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Employee Search</div>
+          <Input
+            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+            placeholder="Search by Name..."
+            value={selectedFilters.search}
+            onChange={e => setSelectedFilters(prev => ({ ...prev, search: e.target.value }))}
+            style={{ width: "100%", height: "32px" }}
+          />
+        </div>
+
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Request Type</div>
           <Select
             placeholder="All Types"
-            style={{ width: "100%" }}
+            style={{ width: "100%", height: 32 }}
             allowClear
             showSearch
             optionFilterProp="label"
@@ -572,11 +606,11 @@ const PermissionReport: React.FC = () => {
           />
         </div>
 
-        <div className="permission-report-filter-item">
-          <div className="permission-report-filter-label">Status</div>
+        <div className="field">
+          <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
           <Select
             placeholder="All Status"
-            style={{ width: "100%" }}
+            style={{ width: "100%", height: 32 }}
             allowClear
             showSearch
             optionFilterProp="label"
@@ -591,7 +625,7 @@ const PermissionReport: React.FC = () => {
           />
         </div>
 
-        <div className="permission-report-filter-buttons">
+        <div className="actions">
           <Tooltip title="Apply Filters">
             <Button 
               type="primary" 
@@ -600,7 +634,7 @@ const PermissionReport: React.FC = () => {
               onClick={handleApplyFilters}
               style={{ whiteSpace: 'nowrap', minWidth: 'auto' }}
             >
-              {!isMobile && <span className="btn-label">Apply</span>}
+              {!isMobile && <span className="btn-text">Apply</span>}
             </Button>
           </Tooltip>
           <Tooltip title="Reset all filters">
@@ -610,7 +644,7 @@ const PermissionReport: React.FC = () => {
               onClick={handleResetFilters}
               style={{ whiteSpace: 'nowrap', minWidth: 'auto' }}
             >
-              {!isMobile && <span className="btn-label">Reset</span>}
+              {!isMobile && <span className="btn-text">Reset</span>}
             </Button>
           </Tooltip>
           <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />

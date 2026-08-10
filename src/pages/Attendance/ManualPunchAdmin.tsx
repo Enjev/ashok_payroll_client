@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Tag, Input, Breadcrumb, Flex, Divider, Space,
-    Spin, Empty, Badge, Tooltip, Alert, Modal
+    Spin, Empty, Badge, Tooltip, Alert, Modal, Grid
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -46,6 +46,7 @@ const fmt12 = (t: string | null | undefined) =>
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ManualPunchAdmin: React.FC = () => {
+    const screens = Grid.useBreakpoint();
     const navigate = useNavigate();
     const [form] = Form.useForm();
     const punchDirection = Form.useWatch("punchDirection", form);
@@ -528,23 +529,10 @@ const ManualPunchAdmin: React.FC = () => {
                             >
                                 Bulk Manual Punch
                             </Button>
-                            <Tag color="blue" style={{ padding: "4px 12px", fontSize: 13 }}>
-                                HR / Admin View
-                            </Tag>
                         </Space>
                     </Flex>
                 </Col>
             </Row>
-
-            <Alert
-                type="warning"
-                showIcon
-                icon={<WarningOutlined />}
-                message="Admin Manual Entry"
-                description="This page allows authorized HR/Admin personnel to record punch entries on behalf of any employee. All entries are logged and attributed to your account."
-                style={{ marginBottom: 24 }}
-                closable
-            />
 
             <Row gutter={[24, 24]}>
                 {/* ── LEFT: Entry Form ───────────────────────────────────────── */}
@@ -559,7 +547,7 @@ const ManualPunchAdmin: React.FC = () => {
                         }
                         style={{ height: "100%" }}
                     >
-                        <Form form={form} layout="vertical" size="large">
+                        <Form form={form} layout="vertical" size="middle">
                             {/* Employee Search */}
                             <div style={{
                                 background: "#f6f8ff",
@@ -568,33 +556,51 @@ const ManualPunchAdmin: React.FC = () => {
                                 marginBottom: 20,
                                 border: "1px dashed #91caff",
                             }}>
-                                <Text strong style={{ display: "block", marginBottom: 10, fontSize: 14 }}>
+                                <Text strong style={{ display: "block", marginBottom: 12, fontSize: 14 }}>
                                     <SearchOutlined style={{ marginRight: 6 }} />
                                     Find Employee
                                 </Text>
-                                <Flex gap={12} align="flex-end">
-                                    <Form.Item
-                                        name="empNo"
-                                        label="Employee ID/ Name"
-                                        style={{ flex: 1, marginBottom: 0 }}
-                                        rules={[{ required: true, message: "Enter employee number or name" }]}
-                                    >
-                                        <Input
-                                            prefix={<UserOutlined />}
-                                            placeholder="e.g. EMP001"
-                                            onPressEnter={handleEmpNoSearch}
-                                        />
-                                    </Form.Item>
+                                <label style={{ display: "block", fontSize: 13, fontWeight: 500, marginBottom: 8, color: "#262626" }}>
+                                    Employee ID / Name <span style={{ color: "#ff4d4f" }}>*</span>
+                                </label>
+                                <div style={{
+                                    display: "flex",
+                                    flexDirection: screens.xs ? "column" : "row",
+                                    alignItems: screens.xs ? "stretch" : "flex-start",
+                                    gap: "10px",
+                                    width: "100%",
+                                }}>
+                                    <div style={{ flex: "1 1 auto", width: screens.xs ? "100%" : undefined }}>
+                                        <Form.Item
+                                            name="empNo"
+                                            style={{ marginBottom: 0, width: "100%" }}
+                                            rules={[{ required: true, message: "Enter employee number or name" }]}
+                                        >
+                                            <Input
+                                                prefix={<UserOutlined style={{ color: "#bfbfbf" }} />}
+                                                placeholder="e.g. EMP001 or Name (Praveen Kumar) "
+                                                onPressEnter={handleEmpNoSearch}
+                                                style={{ height: "40px", borderRadius: "6px", width: "100%" }}
+                                            />
+                                        </Form.Item>
+                                    </div>
                                     <Button
                                         type="primary"
                                         icon={<SearchOutlined />}
                                         onClick={handleEmpNoSearch}
                                         loading={searchLoading || rosterLoading}
-                                        style={{ marginBottom: 0 }}
+                                        style={{
+                                            height: "40px",
+                                            width: screens.xs ? "100%" : "130px",
+                                            flex: "0 0 auto",
+                                            borderRadius: "6px",
+                                            marginBottom: 0,
+                                            fontWeight: 500,
+                                        }}
                                     >
                                         Search
                                     </Button>
-                                </Flex>
+                                </div>
 
                                 {/* Employee card after search */}
                                 {selectedEmployee && (

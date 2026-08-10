@@ -12,12 +12,16 @@ import {
   Switch,
   Button,
   Spin,
+  Upload,
+  Typography
 } from "antd";
-import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined, UserOutlined } from "@ant-design/icons";
 import type { FormInstance } from "antd";
 import dayjs from "dayjs";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
+
+const { Text } = Typography;
 
 interface FamilyModalProps {
   open: boolean;
@@ -42,6 +46,9 @@ interface FamilyModalProps {
   deleteConfirmIndex: number | null;
   setDeleteConfirmIndex: (idx: number | null) => void;
   onRelationshipAdded?: (newRelation: { id: number; name: string }) => void;
+  familyPhoto?: any;
+  setFamilyPhoto?: (val: any) => void;
+  photoUploading?: boolean;
 }
 
 export function FamilyModal({
@@ -57,12 +64,43 @@ export function FamilyModal({
   deleteConfirmIndex,
   setDeleteConfirmIndex,
   onRelationshipAdded,
+  familyPhoto,
+  setFamilyPhoto,
+  photoUploading,
 }: FamilyModalProps) {
   const [relationshipSearch, setRelationshipSearch] = useState("");
   const [searchLoading, setSearchLoading] = useState(false);
   const [isAddRelationshipModalOpen, setIsAddRelationshipModalOpen] = useState(false);
   const [relationshipNameForModal, setRelationshipNameForModal] = useState("");
   const [addRelationshipLoading, setAddRelationshipLoading] = useState(false);
+
+  const handleFamilyPhotoUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toastService.error('You can only upload image files!');
+      return false;
+    }
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      toastService.error('Image must be smaller than 5MB!');
+      return false;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (setFamilyPhoto) {
+        setFamilyPhoto({ kind: 'new', file, preview: e.target?.result as string });
+        
+        // Auto-add an empty family member form if list is empty
+        const currentData = form.getFieldValue("familyData") || [];
+        if (currentData.length === 0) {
+          form.setFieldsValue({
+            familyData: [{}]
+          });
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+    return false;
+  };
 
   const filteredRelationOptions = useMemo(() => {
     if (!relationshipSearch.trim()) return relationOptions;
@@ -126,6 +164,59 @@ export function FamilyModal({
       <Spin spinning={dropdownLoading} tip="Loading options...">
         <div id="modal-container-family">
           <Form form={form} layout="vertical">
+            <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <Text strong style={{ fontSize: '15px' }}>
+                Family Photo (Single photo for entire family)
+              </Text>
+              <div className="compact-photo-upload" style={{ width: '80px', height: '80px', margin: '0', position: 'relative' }}>
+                <Upload
+                  name="familyPhoto"
+                  showUploadList={false}
+                  beforeUpload={handleFamilyPhotoUpload}
+                  accept="image/*"
+                  disabled={photoUploading}
+                >
+                  <div 
+                    className="compact-upload-placeholder upload-placeholder-clickable" 
+                    style={{ width: '80px', height: '80px' }}
+                  >
+                    {!familyPhoto ? (
+                      <div className="compact-upload-content" style={{ gap: '4px' }}>
+                        <UserOutlined className="compact-upload-icon" style={{ fontSize: '20px', marginBottom: 0 }} />
+                        <div className="compact-upload-text" style={{ fontSize: '10px' }}>Upload</div>
+                      </div>
+                    ) : (
+                      <img 
+                        src={familyPhoto.preview} 
+                        alt="Family" 
+                        className="compact-upload-image"
+                        style={{ width: '80px', height: '80px', objectFit: 'cover' }}
+                      />
+                    )}
+                  </div>
+                </Upload>
+                {familyPhoto && (
+                  <Button
+                    type="primary"
+                    danger
+                    shape="circle"
+                    icon={<DeleteOutlined />}
+                    size="small"
+                    className="compact-photo-remove-btn"
+                    style={{ position: 'absolute', top: '-10px', right: '-10px', zIndex: 10 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (setFamilyPhoto) setFamilyPhoto(null);
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <Text strong style={{ fontSize: '16px' }}>Family Members</Text>
+            </div>
+
             <Form.List name="familyData">
               {(fields, { add, remove }) => (
                 <>
@@ -264,6 +355,11 @@ export function FamilyModal({
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, "occupation"]} label="Occupation">
                             <Input placeholder="Enter occupation" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                          <Form.Item {...restField} name={[name, "uhIdNo"]} label="UH ID No">
+                            <Input placeholder="Enter UH ID number" />
                           </Form.Item>
                         </Col>
                         <Col span={12}>

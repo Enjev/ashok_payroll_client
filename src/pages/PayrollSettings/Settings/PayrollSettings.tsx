@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Typography, Breadcrumb, Flex } from "antd";
-import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined, MobileOutlined } from "@ant-design/icons";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./PayrollSettings.css";
@@ -19,8 +19,14 @@ const categories = [
       { name: "Divisions", path: "/payrollsettings/division" },
       { name: "Accommodation", path: "/payrollsettings/accommodation" },
       { name: "Banks", path: "/payrollsettings/banklisting" },
+      { name: "Blood Group", path: "/payrollsettings/bloodgroup" },
       { name: "KYC Type", path: "/payrollsettings/kyc-category" },
+      { name: "Previous Employers", path: "/payrollsettings/previous-employers" },
       { name: "Universities", path: "/payrollsettings/universities" },
+      { name: "Location", path: "/payrollsettings/location/countries" },
+      { name: "Nationality", path: "/payrollsettings/nationality" },
+      { name: "Religion", path: "/payrollsettings/religion" },
+      { name: "Recommendation", path: "/payrollsettings/recommendation" },
     ],
   },
   {
@@ -31,6 +37,9 @@ const categories = [
       { name: "Variable", path: "/payrollsettings/variable" },
       { name: "Salary Category", path: "/payrollsettings/salarycategory" },
       { name: "Benefits Norms", path: "/payrollsettings/benefits-norms" },
+      { name: "Rate Multiplier", path: "/payrollsettings/rate-multiplier" },
+      { name: "Attendance Reward", path: "/payrollsettings/attendance-reward" },
+      { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
     ],
   },
   {
@@ -38,11 +47,11 @@ const categories = [
     icon: <StarOutlined />,
     color: "#fa8c16", // Orange
     links: [
-      { name: "Job Detail", path: "/payrollsettings/job-detail" },
-      { name: "Work Grade", path: "/payrollsettings/work-grade" },
-      { name: "Work Capacity", path: "/payrollsettings/work-capacity" },
       { name: "Machine", path: "/payrollsettings/machine" },
+      { name: "Work Capacity", path: "/payrollsettings/work-capacity" },
+      { name: "Job Description", path: "/payrollsettings/job-detail" },
       { name: "Required Man Power", path: "/payrollsettings/required-man-power" },
+      { name: "Work Grade", path: "/payrollsettings/work-grade" },
     ],
   },
   {
@@ -54,12 +63,20 @@ const categories = [
       { name: "Branch", path: "/payrollsettings/branch" },
     ],
   },
+  {
+    title: "Attendance",
+    icon: <MobileOutlined />,
+    color: "#eb2f96", // Pink
+    links: [
+      { name: "Device Management", path: "/payrollsettings/devices" },
+    ],
+  },
 ];
 
 const PayrollSettings: React.FC = () => {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
-  usePageTitle("Payroll Settings");
+  usePageTitle("Master Setting");
 
   useEffect(() => {
     if (!hasPermission("PAYROLL_SETTINGS:VIEW_ALL")) {
@@ -78,13 +95,13 @@ const PayrollSettings: React.FC = () => {
         </span>
         <div>
           <Title level={2} style={{ margin: 0 }}>
-            Payroll Settings
+            Master Setting
           </Title>
           <Breadcrumb
             style={{ marginTop: "4px" }}
             items={[
               { title: <HomeOutlined />, onClick: () => navigate("/") },
-              { title: "Payroll Settings" },
+              { title: "Master Setting" },
             ]}
           />
         </div>
