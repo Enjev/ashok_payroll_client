@@ -52,7 +52,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return storedPermissions ? JSON.parse(storedPermissions) : [];
     });
 
-    const [isLoadingPermissions, setIsLoadingPermissions] = useState<boolean>(false);
+    const [isLoadingPermissions, setIsLoadingPermissions] = useState<boolean>(() => {
+        const storedUser = localStorage.getItem("user");
+        return storedUser ? true : false;
+    });
     const [permissionsError, setPermissionsError] = useState<string | null>(null);
 
     const login = (userData: User) => {
@@ -127,10 +130,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
     }, [user, refreshPermissions]);
 
-    // Global profile check - ensure empNo and employeePhotoId are stored in state and localStorage
+    // Global profile check - ensure empNo is stored in state and localStorage
     useEffect(() => {
         const ensureUserProfileInLocalStorage = async () => {
-            if (user && (!user.empNo || !user.employeePhotoId)) {
+            if (user && !user.empNo) {
                 try {
                     let updatedUser = { ...user };
                     let changed = false;
@@ -141,19 +144,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                         if (userProfile?.empNo) {
                             updatedUser.empNo = userProfile.empNo;
                             changed = true;
-                        }
-                    }
-
-                    // Fetch detailed profile for photo if it's missing
-                    if (!user.employeePhotoId) {
-                        try {
-                            const ownProfile = await userService.getOwnProfile();
-                            if (ownProfile?.data?.employee?.employeePhotoId) {
-                                updatedUser.employeePhotoId = ownProfile.data.employee.employeePhotoId;
-                                changed = true;
-                            }
-                        } catch (e) {
-                            // Ignore errors for detailed profile fetch
                         }
                     }
 

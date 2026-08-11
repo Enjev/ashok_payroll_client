@@ -67,6 +67,7 @@ const LoginScreen: React.FC = () => {
             last_name: '',
             email: userInfo.username || values.email,
             empNo: userInfo.empNo,
+            employeePhotoId: userInfo.employeePhotoId,
           };
           login(userDetails as any);
 
@@ -115,7 +116,7 @@ const LoginScreen: React.FC = () => {
         } else if (hasAttendanceViewOwn) {
           redirectRoute = "/attendance";
         } else {
-          redirectRoute = "/profile"; // Fallback if no relevant permissions
+          redirectRoute = "/unauthorized"; // Fallback if no relevant permissions
         }
 
         setTimeout(() => navigate(redirectRoute), 3000);
