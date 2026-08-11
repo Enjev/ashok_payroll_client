@@ -1615,6 +1615,17 @@ const superAdmin = {
     }
   },
 
+  searchLanguages: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode: "LANG", searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search languages";
+    }
+  },
+
   searchReligions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/common-lookup/search", {

@@ -27,6 +27,7 @@ const categories = [
       { name: "Nationality", path: "/payrollsettings/nationality" },
       { name: "Religion", path: "/payrollsettings/religion" },
       { name: "Recommendation", path: "/payrollsettings/recommendation" },
+      { name: "Language", path: "/payrollsettings/language" },
     ],
   },
   {
