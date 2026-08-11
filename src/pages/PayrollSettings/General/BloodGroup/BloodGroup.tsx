@@ -69,7 +69,7 @@ const BloodGroupPage: React.FC = () => {
   ) => {
     setLoading(true);
     try {
-      const response = await superAdmin.searchBloodGroups(search, page - 1, size);
+      const response = await superAdmin.searchCommonLookups("BLOOD", search, page - 1, size);
 
       if (response?.status && response.data) {
         const resultData = response.data.content || [];

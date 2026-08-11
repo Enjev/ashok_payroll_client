@@ -46,15 +46,13 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
         }
     }, [open, mode, countryData, form]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (values: any) => {
         try {
-            const values = await form.validateFields();
             setLoading(true);
 
             const payload = {
                 nodeName: values.nodeName,
                 nodeType: "COUNTRY" as const,
-                parentGeoId: undefined,
             };
 
             let response;

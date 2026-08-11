@@ -1416,9 +1416,9 @@ export default function ViewEmployee() {
           ["", "Current Address", "Permanent Address"],
           ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
           ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
-          ["State", currentAddress.state || currentAddress.stateName || "-", permanentAddress.state || permanentAddress.stateName || "-"],
+          ["State", currentAddress.currentState || currentAddress.state || currentAddress.stateName || "-", permanentAddress.currentState || permanentAddress.state || permanentAddress.stateName || "-"],
           ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
-          ["Country", currentAddress.nation || currentAddress.countryName || "-", permanentAddress.nation || permanentAddress.countryName || "-"],
+          ["Country", currentAddress.country || currentAddress.nation || currentAddress.countryName || "-", permanentAddress.country || permanentAddress.nation || permanentAddress.countryName || "-"],
         ];
         yPosition = addTableSection("3. Contact Information", contactInfo, false, yPosition);
       }
@@ -2406,8 +2406,8 @@ export default function ViewEmployee() {
                     <InfoRow label="Street Name / House No" value={currentAddress.address} />
                     <InfoRow label="Town/Postal" value={currentAddress.townPostal} />
                     <InfoRow label="District" value={currentAddress.district || currentAddress.districtName} />
-                    <InfoRow label="State" value={currentAddress.state || currentAddress.stateName} />
-                    <InfoRow label="Country" value={currentAddress.nation || currentAddress.countryName} />
+                    <InfoRow label="State" value={currentAddress.currentState || currentAddress.state || currentAddress.stateName} />
+                    <InfoRow label="Country" value={currentAddress.country || currentAddress.nation || currentAddress.countryName} />
 
                     <Divider className="address-display-divider" />
                     <Flex align="center" gap="small" className="address-permanent-header">
