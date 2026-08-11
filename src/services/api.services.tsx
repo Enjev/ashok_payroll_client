@@ -732,10 +732,12 @@ const superAdmin = {
     }
   },
 
-  // Get branches by bank ID - returns all branches without filtering/sorting
-  getBranchesByBankId: async (bankId: number) => {
+  // Get branches by bank ID with pagination
+  getBranchesByBankId: async (bankId: number, page: number = 0, size: number = 10, searchTerm: string = "") => {
     try {
-      const response = await api.get(`master/bank/${bankId}/branches`);
+      const response = await api.get(`master/bank/${bankId}/branches`, {
+        params: { page, size, searchTerm }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to fetch branches by bank ID";
