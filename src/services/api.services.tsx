@@ -1,6 +1,6 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
-import { api, debounceEmployeeSearch } from "./api.client";
+import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
 
 /**
  * Auth Service (Login, Logout, Register)
@@ -4459,11 +4459,22 @@ const employeeImportService = {
   validateImport: async (file: File): Promise<any> => {
     const formData = new FormData();
     formData.append("file", file);
+    const token = localStorage.getItem("token");
     try {
-      const response = await api.post("employees/import/validate", formData);
-      return response.data;
+      const response = await fetch(`${API_BASE_URL}employees/import/validate`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        body: formData
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || `Validation failed with status ${response.status}`);
+      }
+      return await response.json();
     } catch (error: any) {
-      throw error.response?.data?.message || "Validation failed";
+      throw error.message || "Validation failed";
     }
   },
 
@@ -4473,10 +4484,18 @@ const employeeImportService = {
   downloadResultExcel: async (file: File): Promise<Blob> => {
     const formData = new FormData();
     formData.append("file", file);
-    const response = await api.post("employees/import/validate/result-excel", formData, {
-      responseType: "blob",
+    const token = localStorage.getItem("token");
+    const response = await fetch(`${API_BASE_URL}employees/import/validate/result-excel`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      body: formData
     });
-    return response.data;
+    if (!response.ok) {
+      throw new Error(`Download failed with status ${response.status}`);
+    }
+    return await response.blob();
   },
 
   /**
