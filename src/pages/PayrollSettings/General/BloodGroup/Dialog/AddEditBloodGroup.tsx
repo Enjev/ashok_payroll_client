@@ -49,9 +49,8 @@ const AddEditBloodGroup: React.FC<AddEditBloodGroupProps> = ({
         }
     }, [open, mode, bloodGroupData, form]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (values: any) => {
         try {
-            const values = await form.validateFields();
             setLoading(true);
 
             const lookupPayload = {

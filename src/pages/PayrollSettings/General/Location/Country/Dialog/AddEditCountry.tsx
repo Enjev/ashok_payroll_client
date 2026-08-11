@@ -38,7 +38,7 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
         if (open) {
             if (mode === "edit" && countryData) {
                 form.setFieldsValue({
-                    nodeName: countryData.nodeName,
+                    name: countryData.nodeName,
                 });
             } else {
                 form.resetFields();
@@ -46,15 +46,13 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
         }
     }, [open, mode, countryData, form]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (values: any) => {
         try {
-            const values = await form.validateFields();
             setLoading(true);
 
             const payload = {
-                nodeName: values.nodeName,
+                nodeName: values.name,
                 nodeType: "COUNTRY" as const,
-                parentGeoId: undefined,
             };
 
             let response;
@@ -113,7 +111,7 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
                 onFinish={handleSubmit}
             >
                 <Form.Item
-                    name="nodeName"
+                    name="name"
                     label="Country Name"
                     validateTrigger={["onChange", "onBlur"]}
                     rules={[
