@@ -81,6 +81,7 @@ const RecommendationPage: React.FC = () => {
           recommendationId: item.recommendationId,
           name: item.name,
           phoneNumber: item.phoneNumber,
+          amtPerDay: item.amtPerDay ?? null,
           status: item.isActive ? 1 : 0,
         }));
 
@@ -146,6 +147,13 @@ const RecommendationPage: React.FC = () => {
       title: "Phone Number",
       dataIndex: "phoneNumber",
       key: "phoneNumber",
+    },
+    {
+      title: "Amt Per Day (₹)",
+      dataIndex: "amtPerDay",
+      key: "amtPerDay",
+      render: (val: number | null) =>
+        val != null ? `₹${Number(val).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "—",
     },
     {
       title: "Status",
@@ -281,6 +289,14 @@ const RecommendationPage: React.FC = () => {
                   <Flex justify="space-between">
                     <span>Phone Number</span>
                     <span>{item.phoneNumber}</span>
+                  </Flex>
+                  <Flex justify="space-between">
+                    <span>Amt Per Day</span>
+                    <span>
+                      {item.amtPerDay != null
+                        ? `₹${Number(item.amtPerDay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`
+                        : "—"}
+                    </span>
                   </Flex>
                   <Flex justify="space-between">
                     <span>Status</span>
