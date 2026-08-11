@@ -49,6 +49,7 @@ import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceRewa
 import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
 import LanguagePage from "../pages/PayrollSettings/General/Language/Language";
+import SkillsPage from "../pages/PayrollSettings/General/Skills/Skills";
 import NationalityPage from "../pages/PayrollSettings/General/Nationality/Nationality";
 import BloodGroupPage from "../pages/PayrollSettings/General/BloodGroup/BloodGroup";
 import WorkCapacityPage from "../pages/PayrollSettings/GradeMaster/WorkCapacity/WorkCapacity";
@@ -282,6 +283,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <LanguagePage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/skills",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <SkillsPage />
                 </PermissionRoute>
               ),
             },

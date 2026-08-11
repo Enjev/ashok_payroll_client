@@ -1626,6 +1626,17 @@ const superAdmin = {
     }
   },
 
+  searchSkills: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode: "SKILL", searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search skills";
+    }
+  },
+
   searchReligions: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/common-lookup/search", {
