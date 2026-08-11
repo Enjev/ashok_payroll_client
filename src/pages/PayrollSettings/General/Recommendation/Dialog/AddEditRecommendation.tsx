@@ -3,6 +3,7 @@ import {
     Modal,
     Form,
     Input,
+    InputNumber,
     Select,
     Button,
     Space,
@@ -17,6 +18,7 @@ export interface RecommendationData {
     recommendationId?: number;
     name: string;
     phoneNumber: string;
+    amtPerDay?: number | null;
     status: 0 | 1; // 0 = Inactive, 1 = Active
 }
 
@@ -44,6 +46,7 @@ const AddEditRecommendation: React.FC<AddEditRecommendationProps> = ({
                 form.setFieldsValue({
                     name: recommendationData.name,
                     phoneNumber: recommendationData.phoneNumber,
+                    amtPerDay: recommendationData.amtPerDay ?? null,
                     status: recommendationData.status === 1 ? "Active" : "Inactive",
                 });
             } else {
@@ -60,6 +63,7 @@ const AddEditRecommendation: React.FC<AddEditRecommendationProps> = ({
             const payload = {
                 name: values.name,
                 phoneNumber: values.phoneNumber,
+                amtPerDay: values.amtPerDay ?? null,
                 isActive: values.status === "Active",
             };
 
@@ -145,6 +149,23 @@ const AddEditRecommendation: React.FC<AddEditRecommendationProps> = ({
                     ]}
                 >
                     <Input placeholder="Enter phone number" />
+                </Form.Item>
+
+                <Form.Item
+                    name="amtPerDay"
+                    label="Amount Per Day (₹)"
+                    validateTrigger={["onChange", "onBlur"]}
+                    rules={[
+                        { type: "number", min: 0, message: "Amount must be 0 or greater" },
+                    ]}
+                >
+                    <InputNumber
+                        placeholder="Enter amount per day"
+                        min={0}
+                        precision={2}
+                        style={{ width: "100%" }}
+                        prefix="₹"
+                    />
                 </Form.Item>
 
                 <Form.Item
