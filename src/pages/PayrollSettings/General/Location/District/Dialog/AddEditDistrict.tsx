@@ -40,7 +40,7 @@ const AddEditDistrict: React.FC<AddEditDistrictProps> = ({
         if (open) {
             if (mode === "edit" && districtData) {
                 form.setFieldsValue({
-                    nodeName: districtData.nodeName,
+                    name: districtData.nodeName,
                 });
             } else {
                 form.resetFields();
@@ -48,13 +48,12 @@ const AddEditDistrict: React.FC<AddEditDistrictProps> = ({
         }
     }, [open, mode, districtData, form]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (values: any) => {
         try {
-            const values = await form.validateFields();
             setLoading(true);
 
             const payload = {
-                nodeName: values.nodeName,
+                nodeName: values.name,
                 nodeType: "DISTRICT" as const,
                 parentGeoId: stateId,
             };
@@ -115,7 +114,7 @@ const AddEditDistrict: React.FC<AddEditDistrictProps> = ({
                 onFinish={handleSubmit}
             >
                 <Form.Item
-                    name="nodeName"
+                    name="name"
                     label="District Name"
                     validateTrigger={["onChange", "onBlur"]}
                     rules={[

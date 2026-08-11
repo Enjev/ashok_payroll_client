@@ -1,0 +1,58 @@
+/* AddEditLanguage Modal Styles */
+
+.ant-modal-header {
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.ant-modal-title {
+    font-weight: 600;
+    color: #262626;
+}
+
+.ant-form-item-label>label {
+    font-weight: 500;
+    color: #595959;
+}
+
+.ant-input,
+.ant-select-selector {
+    border-radius: 6px;
+}
+
+.ant-input:focus,
+.ant-select-focused .ant-select-selector {
+    border-color: #1890ff;
+    box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+}
+
+.ant-btn {
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.ant-btn-primary {
+    background: #1890ff;
+    border-color: #1890ff;
+}
+
+.ant-btn-primary:hover {
+    background: #40a9ff;
+    border-color: #40a9ff;
+}
+
+.ant-modal-footer {
+    border-top: 1px solid #f0f0f0;
+    padding: 16px 24px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .ant-modal {
+        margin: 16px;
+        max-width: calc(100vw - 32px);
+    }
+
+    .ant-modal-content {
+        border-radius: 8px;
+    }
+}

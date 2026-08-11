@@ -49,6 +49,9 @@ export interface CompanyData {
     companyCode: string;
     companyName: string;
     companyRegNo?: string;
+    pfRegNo?: string;
+    esiRegNo?: string;
+    ebServiceNo?: string;
     gstNo?: string;
     panNo?: string;
     cinNo?: string;
@@ -112,6 +115,9 @@ const CompanyPage: React.FC = () => {
                     companyCode: item.companyCode,
                     companyName: item.companyName,
                     companyRegNo: item.companyRegNo,
+                    pfRegNo: item.pfRegNo,
+                    esiRegNo: item.esiRegNo,
+                    ebServiceNo: item.ebServiceNo,
                     gstNo: item.gstNo,
                     panNo: item.panNo,
                     cinNo: item.cinNo,
