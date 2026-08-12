@@ -857,11 +857,10 @@ export const AddEmployeeModal: React.FC = () => {
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
       setReligionOptions(processLookup(religionRes));
-      
       const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
-        id: rec.recommendationId,
-        name: rec.name
-      }));
+        id: rec.recommendationId ?? rec.id ?? rec.value,
+        name: rec.name ?? rec.label
+      })).filter((item: any) => item.id != null && item.name != null);
       setRecommendationOptions(recommendationList);
 
       setApiSpecialitySkills(processLookup(skillRes));
