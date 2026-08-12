@@ -230,6 +230,7 @@ const LoginScreen: React.FC = () => {
                   placeholder="Password"
                   autoComplete="current-password"
                   prefix={<LockOutlined />}
+                  visibilityToggle={false}
                 />
               </Form.Item>
 
