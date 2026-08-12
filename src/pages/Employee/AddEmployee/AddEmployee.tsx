@@ -445,7 +445,6 @@ export const AddEmployeeModal: React.FC = () => {
         break;
       case 3: // Contact
         if (!formValues.mobileNo) missing.push("Mobile Number");
-        if (!formValues.emailId) missing.push("Email");
         if (!formValues.address) missing.push("Address");
         if (!formValues.nation) missing.push("Country");
         if (!formValues.contactState) missing.push("State");
@@ -2467,7 +2466,7 @@ export const AddEmployeeModal: React.FC = () => {
           return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct && bd.volPfPct > 0)));
         case 3: // Contact
           const samePermanent = formValues.permanentSameAsCurrent !== false;
-          const hasCurrentContact = !!(formValues.mobileNo && formValues.emailId && formValues.address &&
+          const hasCurrentContact = !!(formValues.mobileNo && formValues.address &&
             formValues.nation && formValues.contactState);
           if (samePermanent) return hasCurrentContact;
           return hasCurrentContact && !!(formValues.permanentAddress && formValues.permanentNation && formValues.permanentState);
@@ -2530,8 +2529,8 @@ export const AddEmployeeModal: React.FC = () => {
       case 3: // Contact
         const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
         return sameAsCurrent !== false
-          ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
-          : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+          ? ['mobileNo', 'address', 'nation', 'contactState']
+          : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
       case 4: // Bank Account - optional, modal handles own validation
         return [];
       case 5: // ID Proof - optional list
@@ -2612,14 +2611,13 @@ export const AddEmployeeModal: React.FC = () => {
           if (isCurrentStep) {
             const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
             const contactFields = sameAsCurrent !== false
-              ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
-              : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+              ? ['mobileNo', 'address', 'nation', 'contactState']
+              : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
             await form.validateFields(contactFields as any);
             return { valid: true };
           }
           const missing3: string[] = [];
           if (!v.mobileNo) missing3.push('Mobile Number');
-          if (!v.emailId) missing3.push('Email');
           if (!v.address) missing3.push('Address');
           if (!v.nation) missing3.push('Country');
           if (!v.contactState) missing3.push('State');
@@ -4528,7 +4526,6 @@ export const AddEmployeeModal: React.FC = () => {
                 label="Email"
                 validateTrigger={["onBlur"]} // Validate on blur to reduce API calls
                 rules={[
-                  { required: true, message: 'Please enter a valid email' },
                   { type: 'email', transform: (value) => value ? value.trim() : value, message: 'Please enter a valid email' },
                   {
                     validator: async (_, value) => {
