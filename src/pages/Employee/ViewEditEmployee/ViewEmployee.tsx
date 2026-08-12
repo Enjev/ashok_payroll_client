@@ -372,7 +372,7 @@ export default function ViewEmployee() {
       if (section === 'basic') {
         const results = await Promise.allSettled([
           superAdmin.getCommonLookups('GENDER'),
-          superAdmin.getCommonLookups('MARITAL'),
+          superAdmin.getCommonLookups('MARITAL_STATUS'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
           (superAdmin as any).getActiveRoles(),

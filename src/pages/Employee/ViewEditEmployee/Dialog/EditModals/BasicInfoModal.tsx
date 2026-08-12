@@ -131,17 +131,17 @@ export function BasicInfoModal({
           <Row gutter={[24, 8]}>
             <Col span={24}>
               <Form.Item name="firstName" label="First Name" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <Input placeholder="Enter first name" disabled />
+                <Input placeholder="Enter first name" />
               </Form.Item>
             </Col>
             <Col span={24}>
               <Form.Item name="middleName" label="Middle Name" style={{ marginBottom: 0 }}>
-                <Input placeholder="Enter middle name" disabled />
+                <Input placeholder="Enter middle name" />
               </Form.Item>
             </Col>
             <Col span={24}>
               <Form.Item name="lastName" label="Last Name" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <Input placeholder="Enter last name" disabled />
+                <Input placeholder="Enter last name" />
               </Form.Item>
             </Col>
             <Col span={24}>
@@ -171,7 +171,6 @@ export function BasicInfoModal({
                   format="DD/MM/YYYY"
                   placeholder="DD/MM/YYYY"
                   placement="topLeft"
-                  disabled
                   disabledDate={(current) =>
                     current && current > dayjs().subtract(18, "year").endOf("day")
                   }
@@ -184,7 +183,6 @@ export function BasicInfoModal({
               <Form.Item name="genderId" label="Gender" rules={[{ required: true, message: "Please select a gender" }]} style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Select gender"
-                  disabled
                   options={genderOptions.map((o) => ({ value: o.id, label: o.name }))}
                 />
               </Form.Item>
@@ -202,7 +200,6 @@ export function BasicInfoModal({
                 <Select
                   showSearch
                   placeholder="Search nationality"
-                  disabled
                   filterOption={(i, o) =>
                     (o?.label as string)?.toLowerCase().includes(i.toLowerCase())
                   }
@@ -215,7 +212,6 @@ export function BasicInfoModal({
                 <Select
                   showSearch
                   placeholder="Search language"
-                  disabled
                   allowClear
                   filterOption={false}
                   onSearch={setLangSearch}
