@@ -239,6 +239,8 @@ export default function ViewEmployee() {
   const [maritalOptions, setMaritalOptions] = useState<any[]>([]);
   const [nationOptions, setNationOptions] = useState<any[]>([]);
   const [langOptions, setLangOptions] = useState<any[]>([]);
+  const [religionOptions, setReligionOptions] = useState<any[]>([]);
+  const [recommendationOptions, setRecommendationOptions] = useState<any[]>([]);
   const [deptOptions, setDeptOptions] = useState<any[]>([]);
   const [desgOptions, setDesgOptions] = useState<any[]>([]);
   const [divOptions, setDivOptions] = useState<any[]>([]);
@@ -375,13 +377,23 @@ export default function ViewEmployee() {
           superAdmin.getCommonLookups('MARITAL_STATUS'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
+          superAdmin.getCommonLookups('RELIGION'),
           (superAdmin as any).getActiveRoles(),
+          superAdmin.getActiveRecommendations(),
         ]);
-        const [gR, mR, nR, lR, rolesR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+        const [gR, mR, nR, lR, rR, rolesR, recR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (gR) setGenderOptions(processLookup(gR));
         if (mR) setMaritalOptions(processLookup(mR));
         if (nR) setNationOptions(processLookup(nR));
         if (lR) setLangOptions(processLookup(lR));
+        if (rR) setReligionOptions(processLookup(rR));
+        if (recR) {
+          const recList = extractApiData(recR).map((rec: any) => ({
+            id: rec.recommendationId,
+            name: rec.name
+          }));
+          setRecommendationOptions(recList);
+        }
         if (rolesR) setAvailableRoles(extractApiData(rolesR));
 
       } else if (section === 'job') {
@@ -551,6 +563,7 @@ export default function ViewEmployee() {
           maritalStatusId: employee.maritalStatusId || null,
           nationalityId: employee.nationalityId || null,
           motherTongueId: employee.motherTongueId || null,
+          religionId: employee.religionId || null,
           isUser: !!employee.isUser || !!employee.userId,
           roleIds: employee.roleIds && employee.roleIds.length > 0 ? employee.roleIds[0]
             : (employee.roles && employee.roles.length > 0 ? (employee.roles[0].roleId || employee.roles[0].id) : undefined),
@@ -876,6 +889,7 @@ export default function ViewEmployee() {
           maritalStatusId: fv.maritalStatusId,
           nationalityId: fv.nationalityId,
           motherTongueId: fv.motherTongueId,
+          religionId: fv.religionId,
           isUser: fv.isUser,
           roleIds: selectedRoleId !== null && !Number.isNaN(selectedRoleId) ? [selectedRoleId] : [],
         });
@@ -1925,11 +1939,11 @@ export default function ViewEmployee() {
   };
 
   const handleDobKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    handleGenericDobKeyDown(e, basicForm, 'dob', 18);
+    handleGenericDobKeyDown(e, basicForm, 'dob', 15);
   };
 
   const handleDobChange = (date: dayjs.Dayjs | null) => {
-    handleGenericDobChange(date, basicForm, 'dob', 18);
+    handleGenericDobChange(date, basicForm, 'dob', 15);
   };
 
   const handleBankNameSelect = (bankName: string, fieldIndex: number) => {
@@ -2215,6 +2229,8 @@ export default function ViewEmployee() {
                         <InfoRow label="Gender" value={employee.gender} />
                         <InfoRow label="Date of Birth" value={employee.dateOfBirth} />
                         <InfoRow label="Mother Tongue" value={employee.motherTongue} />
+                        <InfoRow label="Religion" value={employee.religion} />
+                        <InfoRow label="Recommendation" value={employee.recommendation} />
                       </Col>
                       <Col span={12}>
                         <InfoRow label="Marital Status" value={employee.maritalStatus} />
@@ -2615,6 +2631,8 @@ export default function ViewEmployee() {
         maritalOptions={maritalOptions}
         nationOptions={nationOptions}
         langOptions={langOptions}
+        religionOptions={religionOptions}
+        recommendationOptions={recommendationOptions}
         availableRoles={availableRoles}
         handleDobKeyDown={handleDobKeyDown}
         handleDobChange={handleDobChange}

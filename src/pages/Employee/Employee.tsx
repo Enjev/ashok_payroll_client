@@ -417,7 +417,7 @@ const Employee: React.FC = () => {
       employeeBenefits: {
         pf: benefit.isPf ? "Yes" : "No",
         esi: benefit.isEsi ? "Yes" : "No",
-        voluntaryPfPercent: benefit.volPfPct || "",
+        voluntaryPfPercent: benefit.volPfPct !== null && benefit.volPfPct !== undefined ? benefit.volPfPct : "",
         travel: benefit.isTravel ? "Yes" : "No",
         food: benefit.isFood ? "Yes" : "No",
         residence: benefit.isResidence ? "Yes" : "No",
