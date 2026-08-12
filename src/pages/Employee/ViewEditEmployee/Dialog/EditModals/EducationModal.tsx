@@ -252,7 +252,6 @@ export function EducationModal({
                           {...restField}
                           name={[name, "universityBoard"]}
                           label="University / Board"
-                          rules={[{ required: true }]}
                         >
                           <Select
                             showSearch
@@ -307,7 +306,6 @@ export function EducationModal({
                                 {...restField}
                                 name={[name, "institution"]}
                                 label="Institution"
-                                rules={[{ required: true }]}
                               >
                                 <Select
                                   showSearch
