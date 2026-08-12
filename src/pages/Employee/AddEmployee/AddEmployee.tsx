@@ -777,7 +777,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.searchDivisionsForForms(),
         superAdmin.getCommonLookups('BLOOD'),
         superAdmin.getCommonLookups('KYC_TYPE'),
-        superAdmin.getCommonLookups('MARITAL'),
+        superAdmin.getCommonLookups('MARITAL_STATUS'),
         superAdmin.getCommonLookups('GENDER'),
         superAdmin.getCommonLookups('CATEGORY'),
         superAdmin.getCommonLookups('HANDICAP'),
@@ -924,7 +924,7 @@ export const AddEmployeeModal: React.FC = () => {
       if (stepIndex === 0) {
         const [genderRes, maritalRes, nationRes, langRes, religionRes2, rolesRes] = await Promise.allSettled([
           superAdmin.getCommonLookups('GENDER'),
-          superAdmin.getCommonLookups('MARITAL'),
+          superAdmin.getCommonLookups('MARITAL_STATUS'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
           superAdmin.getCommonLookups('RELIGION'),
@@ -3489,10 +3489,10 @@ export const AddEmployeeModal: React.FC = () => {
                 validateTrigger="onBlur"
                 rules={[
                   { required: true, message: "Employee number is required" },
-                  { pattern: /^[0-9]{6,10}$/, message: "Must be numeric and 6-10 digits" },
+                  { pattern: /^[0-9]{4,10}$/, message: "Must be numeric and 4-10 digits" },
                   {
                     validator: async (_, value) => {
-                      if (!value || value.length < 6 || value.length > 10) return Promise.resolve();
+                      if (!value || value.length < 4 || value.length > 10) return Promise.resolve();
                       try {
                         const res = await superAdmin.checkUniqueness({ empNo: value });
                         if (res && res.data && res.data.empNoExists) {
@@ -3987,10 +3987,10 @@ export const AddEmployeeModal: React.FC = () => {
               >
                 <Select showSearch optionFilterProp="children"
                   className="week-off-select"
-                  placeholder="Select week-off pattern"
+                  placeholder="Select week-off day"
                   allowClear
                 >
-                  <Option key="placeholder" value="">Select week-off pattern</Option>
+                  <Option key="placeholder" value="">Select week-off day</Option>
                   {weekOffPatternOptions.map((opt: any) => (
                     <Option key={opt.value} value={opt.value}>{opt.label}</Option>
                   ))}
