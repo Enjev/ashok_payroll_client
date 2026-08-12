@@ -240,6 +240,7 @@ export default function ViewEmployee() {
   const [nationOptions, setNationOptions] = useState<any[]>([]);
   const [langOptions, setLangOptions] = useState<any[]>([]);
   const [religionOptions, setReligionOptions] = useState<any[]>([]);
+  const [recommendationOptions, setRecommendationOptions] = useState<any[]>([]);
   const [deptOptions, setDeptOptions] = useState<any[]>([]);
   const [desgOptions, setDesgOptions] = useState<any[]>([]);
   const [divOptions, setDivOptions] = useState<any[]>([]);
@@ -378,13 +379,21 @@ export default function ViewEmployee() {
           superAdmin.getCommonLookups('LANG'),
           superAdmin.getCommonLookups('RELIGION'),
           (superAdmin as any).getActiveRoles(),
+          superAdmin.getActiveRecommendations(),
         ]);
-        const [gR, mR, nR, lR, rR, rolesR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+        const [gR, mR, nR, lR, rR, rolesR, recR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (gR) setGenderOptions(processLookup(gR));
         if (mR) setMaritalOptions(processLookup(mR));
         if (nR) setNationOptions(processLookup(nR));
         if (lR) setLangOptions(processLookup(lR));
         if (rR) setReligionOptions(processLookup(rR));
+        if (recR) {
+          const recList = extractApiData(recR).map((rec: any) => ({
+            id: rec.recommendationId,
+            name: rec.name
+          }));
+          setRecommendationOptions(recList);
+        }
         if (rolesR) setAvailableRoles(extractApiData(rolesR));
 
       } else if (section === 'job') {
@@ -2221,6 +2230,7 @@ export default function ViewEmployee() {
                         <InfoRow label="Date of Birth" value={employee.dateOfBirth} />
                         <InfoRow label="Mother Tongue" value={employee.motherTongue} />
                         <InfoRow label="Religion" value={employee.religion} />
+                        <InfoRow label="Recommendation" value={employee.recommendation} />
                       </Col>
                       <Col span={12}>
                         <InfoRow label="Marital Status" value={employee.maritalStatus} />
@@ -2622,6 +2632,7 @@ export default function ViewEmployee() {
         nationOptions={nationOptions}
         langOptions={langOptions}
         religionOptions={religionOptions}
+        recommendationOptions={recommendationOptions}
         availableRoles={availableRoles}
         handleDobKeyDown={handleDobKeyDown}
         handleDobChange={handleDobChange}

@@ -154,6 +154,14 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch recommendations";
     }
   },
+  getActiveRecommendations: async () => {
+    try {
+      const response = await api.get("master/recommendation/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active recommendations";
+    }
+  },
   createRecommendation: async (data: any) => {
     try {
       const response = await api.post("master/recommendation", data);

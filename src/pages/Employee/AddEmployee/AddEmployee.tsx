@@ -86,6 +86,7 @@ export interface EmployeeFormData {
 
   motherTongueId?: number;
   religionId?: number;
+  recommendationId?: number;
 
   // Step 2: Fitness & Health
   bloodGroup: string;
@@ -263,6 +264,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [maritalOptions, setMaritalOptions] = useState<any[]>([]);
   const [genderOptions, setGenderOptions] = useState<any[]>([]);
   const [religionOptions, setReligionOptions] = useState<any[]>([]);
+  const [recommendationOptions, setRecommendationOptions] = useState<any[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<any[]>([]);
   const [handicapOptions, setHandicapOptions] = useState<any[]>([]);
   const [relationOptions, setRelationOptions] = useState<any[]>([]);
@@ -444,7 +446,6 @@ export const AddEmployeeModal: React.FC = () => {
         break;
       case 3: // Contact
         if (!formValues.mobileNo) missing.push("Mobile Number");
-        if (!formValues.emailId) missing.push("Email");
         if (!formValues.address) missing.push("Address");
         if (!formValues.nation) missing.push("Country");
         if (!formValues.contactState) missing.push("State");
@@ -481,9 +482,6 @@ export const AddEmployeeModal: React.FC = () => {
         if (education.length > 0) {
           education.forEach((edu: any, idx: number) => {
             if (!edu.qualification) missing.push(`Education ${idx + 1}: Qualification required`);
-            if (!edu.institution) missing.push(`Education ${idx + 1}: Institution required`);
-            if (!edu.universityBoard) missing.push(`Education ${idx + 1}: University/Board required`);
-            if (!edu.yearOfPass) missing.push(`Education ${idx + 1}: Year of passing required`);
           });
         }
         break;
@@ -575,9 +573,6 @@ export const AddEmployeeModal: React.FC = () => {
           for (let idx = 0; idx < education.length; idx++) {
             await form.validateFields([
               ['education', idx, 'qualification'],
-              ['education', idx, 'institution'],
-              ['education', idx, 'universityBoard'],
-              ['education', idx, 'yearOfPass'],
             ] as any);
           }
         } catch (error: any) {
@@ -762,7 +757,8 @@ export const AddEmployeeModal: React.FC = () => {
         branchesRes,
         salaryCatsRes,
         accommodationRes,
-        weekOffRes
+        weekOffRes,
+        recommendationRes
       ] = await Promise.allSettled([
         (superAdmin as any).getGeoTree('COUNTRY'),
         (superAdmin as any).getGeoTree('STATE'),
@@ -790,7 +786,8 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getActiveBranches(),
         (superAdmin as any).getAllCategories(),
         superAdmin.getCommonLookups('ACCOMMODATION'),
-        superAdmin.getCommonLookups('WEEK_OFF')
+        superAdmin.getCommonLookups('WEEK_OFF'),
+        superAdmin.getActiveRecommendations()
       ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
       const countriesData = extractApiData(geoCountriesRes).map((node: any) => ({
@@ -860,6 +857,13 @@ export const AddEmployeeModal: React.FC = () => {
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
       setReligionOptions(processLookup(religionRes));
+      
+      const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
+        id: rec.recommendationId,
+        name: rec.name
+      }));
+      setRecommendationOptions(recommendationList);
+
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
 
@@ -2179,7 +2183,11 @@ export const AddEmployeeModal: React.FC = () => {
         });
 
         // Auto-populate the district field with newly created district
-        form.setFieldValue('district', newDistrictData.id);
+        if (addressTypeForCountry === 'permanent') {
+          form.setFieldValue('permanentDistrict', newDistrictData.id);
+        } else {
+          form.setFieldValue('district', newDistrictData.id);
+        }
 
         // Close modal and reset
         setIsAddDistrictModalOpen(false);
@@ -2484,11 +2492,12 @@ export const AddEmployeeModal: React.FC = () => {
         case 6: // Fitness (Optional)
           return !!(formValues.bloodGroup || formValues.height || formValues.weight || formValues.identificationMark1 || formValues.identificationMark2 || formValues.physicalChallenge === true);
         case 7: // Education
-          const education = formValues.education || [];
-          if (education.length === 0) return false;
-          return education.every((edu: any) =>
-            edu.qualification && edu.institution && edu.universityBoard && edu.yearOfPass
+          const eduList = formValues.education || [];
+          if (eduList.length === 0) return false;
+          const hasEducation = eduList.every((edu: any) =>
+            edu.qualification
           );
+          return hasEducation;
         case 8: // Experience
           const experience = formValues.experience || [];
           if (experience.length === 0) return false;
@@ -2528,8 +2537,8 @@ export const AddEmployeeModal: React.FC = () => {
       case 3: // Contact
         const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
         return sameAsCurrent !== false
-          ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
-          : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+          ? ['mobileNo', 'address', 'nation', 'contactState']
+          : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
       case 4: // Bank Account - optional, modal handles own validation
         return [];
       case 5: // ID Proof - optional list
@@ -2609,14 +2618,13 @@ export const AddEmployeeModal: React.FC = () => {
           if (isCurrentStep) {
             const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
             const contactFields = sameAsCurrent !== false
-              ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
-              : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+              ? ['mobileNo', 'address', 'nation', 'contactState']
+              : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
             await form.validateFields(contactFields as any);
             return { valid: true };
           }
           const missing3: string[] = [];
           if (!v.mobileNo) missing3.push('Mobile Number');
-          if (!v.emailId) missing3.push('Email');
           if (!v.address) missing3.push('Address');
           if (!v.nation) missing3.push('Country');
           if (!v.contactState) missing3.push('State');
@@ -2693,10 +2701,7 @@ export const AddEmployeeModal: React.FC = () => {
             const eduFields: (string | number)[][] = [];
             eduList.forEach((_: any, idx: number) => {
               eduFields.push(
-                ['education', idx, 'qualification'],
-                ['education', idx, 'institution'],
-                ['education', idx, 'universityBoard'],
-                ['education', idx, 'yearOfPass'],
+                ['education', idx, 'qualification']
               );
             });
             await form.validateFields(eduFields as any);
@@ -2705,9 +2710,6 @@ export const AddEmployeeModal: React.FC = () => {
           const missing7: string[] = [];
           eduList.forEach((edu: any, idx: number) => {
             if (!edu.qualification) missing7.push(`Education ${idx + 1}: Qualification`);
-            if (!edu.institution) missing7.push(`Education ${idx + 1}: Institution`);
-            if (!edu.universityBoard) missing7.push(`Education ${idx + 1}: University/Board`);
-            if (!edu.yearOfPass) missing7.push(`Education ${idx + 1}: Year of passing`);
           });
           if (missing7.length > 0) return { valid: false, errorMessage: missing7.slice(0, 3).join(', ') };
           return { valid: true };
@@ -2889,7 +2891,6 @@ export const AddEmployeeModal: React.FC = () => {
           eduData.forEach((_: any, idx: number) => {
             eduFields.push(
               ['education', idx, 'qualification'],
-              ['education', idx, 'universityBoard'],
             );
           });
           await form.validateFields(eduFields as any);
@@ -2961,7 +2962,7 @@ export const AddEmployeeModal: React.FC = () => {
         ? ['empNo', 'firstName']
         : [
           'empNo', 'firstName', 'lastName', 'genderId', 'dob',
-          'dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos', 'mobileNo', 'emailId', 'address'
+          'dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos', 'mobileNo', 'address'
         ];
       await form.validateFields(requiredFields as any);
 
@@ -3075,8 +3076,6 @@ export const AddEmployeeModal: React.FC = () => {
         for (const edu of educationList) {
           validateLookup("qualification", edu?.qualification, qualificationOptions);
           validateLookup("education department", edu?.department, eduDeptOptions);
-          validateLookup("institution", edu?.institution, eduInstitutions);
-          validateLookup("university/board", edu?.universityBoard, eduUniversities);
         }
 
         // Validate experience selections
@@ -3111,6 +3110,7 @@ export const AddEmployeeModal: React.FC = () => {
         motherTongueId: allFormValues.motherTongueId ? Number(allFormValues.motherTongueId) : null,
         nationalityId: allFormValues.nationalityId ? Number(allFormValues.nationalityId) : null,
         religionId: allFormValues.religionId ? Number(allFormValues.religionId) : null,
+        recommendationId: allFormValues.recommendationId ? Number(allFormValues.recommendationId) : null,
         isUser: !!allFormValues.isUser,
         roleIds: selectedRoleIds.length > 0 ? selectedRoleIds : undefined,
         isDraft: isDraft,
@@ -3230,7 +3230,7 @@ export const AddEmployeeModal: React.FC = () => {
           expDesignationId: exp.designation ?? null,
           companyId: exp.company ?? null,
           responsibility: exp.responsibility || null,
-          period: exp.period || null,
+          period: exp.period ?? null,
           salary: exp.salary ? exp.salary.toString() : null,
           specialitySkill: Array.isArray(exp.specialitySkill) ? exp.specialitySkill.join(', ') : (exp.specialitySkill || null)
         })),
@@ -3673,6 +3673,18 @@ export const AddEmployeeModal: React.FC = () => {
                   {religionOptions.map((r: any) => (
                     <Option key={r.id ?? r.lookupId ?? r.value} value={r.id ?? r.lookupId ?? r.value}>
                       {r.name ?? r.lookupValue ?? r.value ?? r.code}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} md={8}>
+              <Form.Item name="recommendationId" label="Recommendation">
+                <Select placeholder="Select recommendation" loading={apiLoading} allowClear showSearch optionFilterProp="children">
+                  {recommendationOptions.map((r: any) => (
+                    <Option key={r.id} value={r.id}>
+                      {r.name}
                     </Option>
                   ))}
                 </Select>
@@ -4135,7 +4147,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'universityBoard']} label="University/Board" rules={[{ required: true, message: 'University is required' }]}>
+                        <Form.Item {...restField} name={[name, 'universityBoard']} label="University/Board">
                           <Select optionFilterProp="children"
                             placeholder="Select university/board"
                             showSearch
@@ -4201,7 +4213,6 @@ export const AddEmployeeModal: React.FC = () => {
                                 {...restField}
                                 name={[name, 'institution']}
                                 label="Institution"
-                                rules={[{ required: true, message: 'Institution is required' }]}
                               >
                                 <Select optionFilterProp="children"
                                   placeholder={universityId ? "Select institution" : "Select University first"}
@@ -4289,7 +4300,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'yearOfPass']} label="Year of Passing" rules={[{ required: true }]}>
+                        <Form.Item {...restField} name={[name, 'yearOfPass']} label="Year of Passing">
                           <InputNumber className="input-number-full" placeholder="e.g., 2020" min={1950} max={2030} />
                         </Form.Item>
                       </Col>
@@ -4523,7 +4534,6 @@ export const AddEmployeeModal: React.FC = () => {
                 label="Email"
                 validateTrigger={["onBlur"]} // Validate on blur to reduce API calls
                 rules={[
-                  { required: true, message: 'Please enter a valid email' },
                   { type: 'email', transform: (value) => value ? value.trim() : value, message: 'Please enter a valid email' },
                   {
                     validator: async (_, value) => {
@@ -4627,16 +4637,61 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item name="district" label="District">
                 <Select optionFilterProp="children"
                   showSearch
+                  onSearch={(val) => setGeoDistrictSearch(val)}
                   placeholder={currentStateId ? "Select or search district" : "Select State first"}
                   loading={currentLoadingDistricts}
                   disabled={!currentStateId}
                   filterOption={(input, option) =>
                     (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
                   }
+                  dropdownRender={(menu) => (
+                    <>
+                      {menu}
+                      {!currentLoadingDistricts &&
+                        geoDistrictSearch.trim() &&
+                        filteredCurrentDistricts.filter(d => d.name.toLowerCase() === geoDistrictSearch.trim().toLowerCase()).length === 0 ? (
+                        <>
+                          <Divider style={{ margin: '8px 0' }} />
+                          <div style={{ padding: '0 8px 4px' }}>
+                            <Button
+                              type="text"
+                              icon={<PlusOutlined />}
+                              onClick={() => {
+                                setAddressTypeForCountry('current');
+                                setSelectedStateIdForDistrict(Number(currentStateId));
+                                setDistrictSearchForModal(geoDistrictSearch);
+                                setIsAddDistrictModalOpen(true);
+                              }}
+                              style={{ width: '100%', textAlign: 'left', color: '#1890ff' }}
+                            >
+                              Add "{geoDistrictSearch}"
+                            </Button>
+                          </div>
+                        </>
+                      ) : null}
+                    </>
+                  )}
                   notFoundContent={
                     currentLoadingDistricts ? (
                       <div className="not-found-container">
                         <Spin size="small" /> Loading districts...
+                      </div>
+                    ) : geoDistrictSearch.trim() ? (
+                      <div className="not-found-container">
+                        <div className="not-found-text">No district found</div>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<PlusOutlined />}
+                          onClick={() => {
+                            setAddressTypeForCountry('current');
+                            setSelectedStateIdForDistrict(Number(currentStateId));
+                            setDistrictSearchForModal(geoDistrictSearch);
+                            setIsAddDistrictModalOpen(true);
+                          }}
+                        >
+                          Add "{geoDistrictSearch}"
+                        </Button>
                       </div>
                     ) : (
                       <div className="not-found-container">No districts available</div>
@@ -4776,16 +4831,61 @@ export const AddEmployeeModal: React.FC = () => {
                       <Form.Item name="permanentDistrict" label="District">
                         <Select optionFilterProp="children"
                           showSearch
+                          onSearch={(val) => setGeoDistrictSearch(val)}
                           placeholder={permanentStateId ? "Select or search district" : "Select State first"}
                           loading={permanentLoadingDistricts}
                           disabled={!permanentStateId}
                           filterOption={(input, option) =>
                             (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
                           }
+                          dropdownRender={(menu) => (
+                            <>
+                              {menu}
+                              {!permanentLoadingDistricts &&
+                                geoDistrictSearch.trim() &&
+                                filteredPermanentDistricts.filter(d => d.name.toLowerCase() === geoDistrictSearch.trim().toLowerCase()).length === 0 ? (
+                                <>
+                                  <Divider style={{ margin: '8px 0' }} />
+                                  <div style={{ padding: '0 8px 4px' }}>
+                                    <Button
+                                      type="text"
+                                      icon={<PlusOutlined />}
+                                      onClick={() => {
+                                        setAddressTypeForCountry('permanent');
+                                        setSelectedStateIdForDistrict(Number(permanentStateId));
+                                        setDistrictSearchForModal(geoDistrictSearch);
+                                        setIsAddDistrictModalOpen(true);
+                                      }}
+                                      style={{ width: '100%', textAlign: 'left', color: '#1890ff' }}
+                                    >
+                                      Add "{geoDistrictSearch}"
+                                    </Button>
+                                  </div>
+                                </>
+                              ) : null}
+                            </>
+                          )}
                           notFoundContent={
                             permanentLoadingDistricts ? (
                               <div className="not-found-container">
                                 <Spin size="small" /> Loading districts...
+                              </div>
+                            ) : geoDistrictSearch.trim() ? (
+                              <div className="not-found-container">
+                                <div className="not-found-text">No district found</div>
+                                <Button
+                                  type="primary"
+                                  size="small"
+                                  icon={<PlusOutlined />}
+                                  onClick={() => {
+                                    setAddressTypeForCountry('permanent');
+                                    setSelectedStateIdForDistrict(Number(permanentStateId));
+                                    setDistrictSearchForModal(geoDistrictSearch);
+                                    setIsAddDistrictModalOpen(true);
+                                  }}
+                                >
+                                  Add "{geoDistrictSearch}"
+                                </Button>
                               </div>
                             ) : (
                               <div className="not-found-container">No districts available</div>
