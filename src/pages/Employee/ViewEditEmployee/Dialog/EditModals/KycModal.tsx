@@ -313,7 +313,7 @@ export function KycModal({
                                 label="Document Number"
                                 rules={[{ required: true }]}
                               >
-                                <Input placeholder="Enter ID number" disabled={isRestricted} />
+                                <Input placeholder="Enter ID number" />
                               </Form.Item>
                             );
                           }}
@@ -334,7 +334,7 @@ export function KycModal({
                                          : typeName.includes("driving") || typeName.includes("passport"); // fallback
                             return (
                               <Form.Item {...restField} name={[name, "expiryDate"]} label="Expiry Date">
-                                <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Select date" disabled={isRestricted} />
+                                <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Select date" />
                               </Form.Item>
                             );
                           }}
