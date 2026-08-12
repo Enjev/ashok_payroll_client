@@ -31,6 +31,7 @@ interface BasicInfoModalProps {
   maritalOptions: any[];
   nationOptions: any[];
   langOptions: any[];
+  religionOptions: any[];
   availableRoles: any[];
   handleDobKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
   handleDobChange: (date: dayjs.Dayjs | null) => void;
@@ -48,6 +49,7 @@ export function BasicInfoModal({
   maritalOptions,
   nationOptions,
   langOptions,
+  religionOptions,
   availableRoles,
   handleDobKeyDown,
   handleDobChange,
@@ -157,8 +159,8 @@ export function BasicInfoModal({
                         return Promise.reject(new Error("Please Enter valid age"));
                       }
                       const age = dayjs().diff(value, "year");
-                      if (age < 18) {
-                        return Promise.reject(new Error("Employee must be above 18 years of age"));
+                      if (age < 15) {
+                        return Promise.reject(new Error("Employee must be above 15 years of age"));
                       }
                       return Promise.resolve();
                     },
@@ -172,7 +174,7 @@ export function BasicInfoModal({
                   placeholder="DD/MM/YYYY"
                   placement="topLeft"
                   disabledDate={(current) =>
-                    current && current > dayjs().subtract(18, "year").endOf("day")
+                    current && current > dayjs().subtract(15, "year").endOf("day")
                   }
                   onKeyDown={handleDobKeyDown}
                   onChange={handleDobChange}
@@ -234,6 +236,18 @@ export function BasicInfoModal({
                     ) : null
                   }
                   options={filteredLanguages.map((o) => ({ value: o.id, label: o.name }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="religionId" label="Religion" style={{ marginBottom: 0 }}>
+                <Select
+                  showSearch
+                  placeholder="Select religion"
+                  filterOption={(i, o) =>
+                    (o?.label as string)?.toLowerCase().includes(i.toLowerCase())
+                  }
+                  options={religionOptions.map((o) => ({ value: o.id, label: o.name }))}
                 />
               </Form.Item>
             </Col>

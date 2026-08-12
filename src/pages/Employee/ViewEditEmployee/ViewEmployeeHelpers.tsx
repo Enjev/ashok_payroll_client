@@ -27,7 +27,7 @@ export const InfoRow = ({ label, value }: { label: string; value: any }) => (
       <Text strong className="info-row-label">{label}</Text>
     </Col>
     <Col flex="auto" style={{ minWidth: 0, wordBreak: 'break-word' }}>
-      <Text className="info-row-value">{value || "-"}</Text>
+      <Text className="info-row-value">{value !== null && value !== undefined && value !== "" ? value : "-"}</Text>
     </Col>
   </Row>
 );

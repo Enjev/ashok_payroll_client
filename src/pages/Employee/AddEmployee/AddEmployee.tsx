@@ -441,7 +441,6 @@ export const AddEmployeeModal: React.FC = () => {
         if (!formValues.department) missing.push("Department");
         if (!formValues.designation) missing.push("Designation");
         if (!formValues.salaryCategoryId) missing.push("Salary Category");
-        if (!formValues.reportsNos || formValues.reportsNos.length === 0) missing.push("Reporting Manager");
         break;
       case 3: // Contact
         if (!formValues.mobileNo) missing.push("Mobile Number");
@@ -2460,11 +2459,10 @@ export const AddEmployeeModal: React.FC = () => {
             formValues.genderId && formValues.dob && dayjs(formValues.dob).isValid());
         case 1: // Job
           return !!(formValues.dateOfJoining && dayjs(formValues.dateOfJoining).isValid() &&
-            formValues.division && formValues.department && formValues.designation &&
-            formValues.salaryCategoryId && formValues.reportsNos && formValues.reportsNos.length > 0);
+            formValues.salaryCategoryId);
         case 2: // Benefits (Optional, but check if touched/filled)
           const bd = formValues.benefitDetail;
-          return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct && bd.volPfPct > 0)));
+          return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct !== undefined && bd.volPfPct !== null)));
         case 3: // Contact
           const samePermanent = formValues.permanentSameAsCurrent !== false;
           const hasCurrentContact = !!(formValues.mobileNo && formValues.emailId && formValues.address &&
@@ -2524,7 +2522,7 @@ export const AddEmployeeModal: React.FC = () => {
       case 0: // Basic Info
         return ['empNo', 'firstName', 'lastName', 'genderId', 'dob', 'isUser'];
       case 1: // Job
-        return ['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos'];
+        return ['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId'];
       case 2: // Benefits - optional
         return [];
       case 3: // Contact
@@ -2593,7 +2591,7 @@ export const AddEmployeeModal: React.FC = () => {
         // ── Mandatory: Job ────────────────────────────────────────────────────
         case 1: {
           if (isCurrentStep) {
-            await form.validateFields(['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos'] as any);
+            await form.validateFields(['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId'] as any);
             return { valid: true };
           }
           const missing1: string[] = [];
@@ -2602,7 +2600,6 @@ export const AddEmployeeModal: React.FC = () => {
           if (!v.department) missing1.push('Department');
           if (!v.designation) missing1.push('Designation');
           if (!v.salaryCategoryId) missing1.push('Salary Category');
-          if (!v.reportsNos || v.reportsNos.length === 0) missing1.push('Reporting Manager');
           if (missing1.length > 0) return { valid: false, errorMessage: missing1.slice(0, 3).join(', ') };
           return { valid: true };
         }
@@ -3207,7 +3204,7 @@ export const AddEmployeeModal: React.FC = () => {
         benefitDetail: {
           isPf: !!allFormValues.benefitDetail?.isPf,
           isEsi: !!allFormValues.benefitDetail?.isEsi,
-          volPfPct: allFormValues.benefitDetail?.volPfPct || 0,
+          volPfPct: allFormValues.benefitDetail?.volPfPct !== undefined && allFormValues.benefitDetail?.volPfPct !== null ? allFormValues.benefitDetail.volPfPct : null,
           isTravel: !!allFormValues.benefitDetail?.isTravel,
           isFood: !!allFormValues.benefitDetail?.isFood,
           isResidence: !!allFormValues.benefitDetail?.isResidence,
@@ -3337,11 +3334,11 @@ export const AddEmployeeModal: React.FC = () => {
         const parsedDate = dayjs(`${newVal.slice(4, 8)}-${newVal.slice(2, 4)}-${newVal.slice(0, 2)}`);
         if (parsedDate.isValid()) {
           const age = dayjs().diff(parsedDate, "year");
-          if (age < 18 || parsedDate.isAfter(dayjs())) {
+          if (age < 15 || parsedDate.isAfter(dayjs())) {
             form.setFieldsValue({ dob: undefined });
             target.value = '';
             setTimeout(() => {
-              form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 18 years of age'] }]);
+              form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 15 years of age'] }]);
             }, 50);
           }
         }
@@ -3352,10 +3349,10 @@ export const AddEmployeeModal: React.FC = () => {
   const handleDobChange = (date: dayjs.Dayjs | null) => {
     if (date && date.isValid()) {
       const age = dayjs().diff(date, "year");
-      if (age < 18 || date.isAfter(dayjs())) {
+      if (age < 15 || date.isAfter(dayjs())) {
         form.setFieldsValue({ dob: undefined });
         setTimeout(() => {
-          form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 18 years of age'] }]);
+          form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 15 years of age'] }]);
         }, 50);
       }
     }
@@ -3532,11 +3529,11 @@ export const AddEmployeeModal: React.FC = () => {
                     validator: (_: any, value: any) => {
                       if (!value) return Promise.resolve();
                       if (value.isAfter(dayjs())) {
-                        return Promise.reject(new Error("Employee must be above 18 years of age"));
+                        return Promise.reject(new Error("Employee must be above 15 years of age"));
                       }
                       const age = dayjs().diff(value, "year");
-                      if (age < 18) {
-                        return Promise.reject(new Error("Employee must be above 18 years of age"));
+                      if (age < 15) {
+                        return Promise.reject(new Error("Employee must be above 15 years of age"));
                       }
                       const firstName = form.getFieldValue('firstName');
                       const lastName = form.getFieldValue('lastName');
@@ -3568,7 +3565,7 @@ export const AddEmployeeModal: React.FC = () => {
                   placeholder="DD/MM/YYYY"
                   placement="topLeft"
                   disabledDate={(current) =>
-                    current && current > dayjs().subtract(18, "year").endOf("day")
+                    current && current > dayjs().subtract(15, "year").endOf("day")
                   }
                   onKeyDown={handleDobKeyDown}
                   onChange={handleDobChange}
@@ -3922,13 +3919,11 @@ export const AddEmployeeModal: React.FC = () => {
             <Col xs={24} md={12}>
               <Form.Item
                 label="Reporting To (Max 5)"
-                required
               >
                 <Form.Item
                   name="reportsNos"
                   noStyle
                   rules={[
-                    { required: true, message: 'Please select at least one reporting manager' },
                     {
                       validator: (_, value) => {
                         if (value && value.length > 5) {
