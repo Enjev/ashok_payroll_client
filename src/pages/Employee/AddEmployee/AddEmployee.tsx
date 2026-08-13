@@ -859,17 +859,11 @@ export const AddEmployeeModal: React.FC = () => {
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
       setReligionOptions(processLookup(religionRes));
-      try {
-        const recommendationRes = await superAdmin.getActiveRecommendations();
-        const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
-          id: rec.recommendationId ?? rec.id ?? rec.value,
-          name: rec.name ?? rec.label
-        })).filter((item: any) => item.id != null && item.name != null);
-        setRecommendationOptions(recommendationList);
-      } catch (recError) {
-        console.error("Failed to fetch recommendations in AddEmployee:", recError);
-        setRecommendationOptions([]);
-      }
+      const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
+        id: rec.recommendationId ?? rec.id ?? rec.value,
+        name: rec.name ?? rec.label
+      })).filter((item: any) => item.id != null && item.name != null);
+      setRecommendationOptions(recommendationList);
 
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
