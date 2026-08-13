@@ -322,6 +322,10 @@ export const AddEmployeeModal: React.FC = () => {
 
   // Generic Add Lookup Modal State
   const [isAddLookupModalOpen, setIsAddLookupModalOpen] = useState(false);
+  const [recommendationSearch, setRecommendationSearch] = useState("");
+  const [isAddRecommendationModalOpen, setIsAddRecommendationModalOpen] = useState(false);
+  const [addRecommendationLoading, setAddRecommendationLoading] = useState(false);
+  const [recommendationForm] = Form.useForm();
   const [newLookupValue, setNewLookupValue] = useState("");
   const [activeLookupCategory, setActiveLookupCategory] = useState<string | null>(null);
   const [addLookupLoading, setAddLookupLoading] = useState(false);
@@ -963,8 +967,7 @@ export const AddEmployeeModal: React.FC = () => {
             name: rec.name ?? rec.label
           })).filter((item: any) => item.id != null && item.name != null);
           setRecommendationOptions(recList);
-        } catch (recErr) {
-          console.error('Failed to load recommendations:', recErr);
+        } catch {
           setRecommendationOptions([]);
         }
       }
@@ -1115,6 +1118,10 @@ export const AddEmployeeModal: React.FC = () => {
     setSearchLoading(true);
     setDesignationSearch(searchTerm);
     setTimeout(() => setSearchLoading(false), 300);
+  };
+
+  const handleRecommendationSearch = (searchTerm: string) => {
+    setRecommendationSearch(searchTerm);
   };
 
   const handleDivisionSearch = (searchTerm: string) => {
@@ -1804,6 +1811,43 @@ export const AddEmployeeModal: React.FC = () => {
     }
   };
 
+  const handleAddRecommendation = async () => {
+    try {
+      const values = await recommendationForm.validateFields();
+      setAddRecommendationLoading(true);
+
+      const response = await superAdmin.createRecommendation({
+        name: values.name.trim(),
+        phoneNumber: values.phoneNumber.trim(),
+        isActive: true
+      });
+
+      if (response && response.status === "success") {
+        toastService.success("Recommendation added successfully");
+
+        const newRec = {
+          id: response.data.recommendationId ?? response.data.id,
+          name: response.data.name
+        };
+
+        setRecommendationOptions(prev => [...prev, newRec]);
+        form.setFieldsValue({ recommendationId: newRec.id });
+        setRecommendationSearch("");
+        setIsAddRecommendationModalOpen(false);
+        recommendationForm.resetFields();
+      } else {
+        toastService.error("Failed to add recommendation");
+      }
+    } catch (error: any) {
+      if (error?.errorFields) {
+        return; // Form validation failed, handled by Ant Design
+      }
+      toastService.error(error.message || "Failed to add recommendation");
+    } finally {
+      setAddRecommendationLoading(false);
+    }
+  };
+
   // Handle adding a new bank
   const handleAddBank = async () => {
     if (!bankSearchForModal.trim()) {
@@ -2438,6 +2482,11 @@ export const AddEmployeeModal: React.FC = () => {
     if (!designationSearch.trim()) return safeDesignations;
     return safeDesignations.filter((desig: any) => desig.name.toLowerCase().includes(designationSearch.toLowerCase()));
   }, [safeDesignations, designationSearch]);
+
+  const filteredRecommendations = useMemo(() => {
+    if (!recommendationSearch.trim()) return recommendationOptions;
+    return recommendationOptions.filter((rec: any) => rec.name.toLowerCase().includes(recommendationSearch.toLowerCase()));
+  }, [recommendationOptions, recommendationSearch]);
 
   const filteredDivisions = useMemo(() => {
     if (!divisionSearch.trim()) return safeDivisions;
@@ -3699,8 +3748,33 @@ export const AddEmployeeModal: React.FC = () => {
 
             <Col xs={24} md={8}>
               <Form.Item name="recommendationId" label="Recommendation">
-                <Select placeholder="Select recommendation" loading={apiLoading} allowClear showSearch optionFilterProp="children">
-                  {recommendationOptions.map((r: any) => (
+                <Select
+                  placeholder="Select recommendation"
+                  loading={apiLoading}
+                  allowClear
+                  showSearch
+                  optionFilterProp="children"
+                  onSearch={handleRecommendationSearch}
+                  notFoundContent={
+                    apiLoading ? <Spin size="small" /> : (
+                      <div className="not-found-container">
+                        <div className="not-found-text">No recommendation found</div>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<PlusOutlined />}
+                          onClick={() => {
+                            recommendationForm.setFieldsValue({ name: recommendationSearch });
+                            setIsAddRecommendationModalOpen(true);
+                          }}
+                        >
+                          Add "{recommendationSearch}"
+                        </Button>
+                      </div>
+                    )
+                  }
+                >
+                  {filteredRecommendations.map((r: any) => (
                     <Option key={r.id} value={r.id}>
                       {r.name}
                     </Option>
@@ -6119,6 +6193,39 @@ export const AddEmployeeModal: React.FC = () => {
               onPressEnter={handleAddDistrict}
               autoFocus
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Add New Recommendation"
+        open={isAddRecommendationModalOpen}
+        onOk={handleAddRecommendation}
+        onCancel={() => {
+          setIsAddRecommendationModalOpen(false);
+          recommendationForm.resetFields();
+        }}
+        confirmLoading={addRecommendationLoading}
+        okText="Add Recommendation"
+      >
+        <Form form={recommendationForm} layout="vertical">
+          <Form.Item
+            name="name"
+            label="Name"
+            rules={[{ required: true, message: "Please enter a name" }, { max: 200, message: "Name must not exceed 200 characters" }]}
+          >
+            <Input placeholder="Enter recommendation name" />
+          </Form.Item>
+          <Form.Item
+            name="phoneNumber"
+            label="Phone Number"
+            rules={[
+              { required: true, message: "Please enter a phone number" },
+              { max: 50, message: "Phone number must not exceed 50 characters" },
+              { pattern: /^[0-9]+$/, message: "Phone number must contain only digits" }
+            ]}
+          >
+            <Input placeholder="Enter phone number" />
           </Form.Item>
         </Form>
       </Modal>

@@ -136,8 +136,9 @@
 }
 
 .header-logo-img {
-  height: 40px;
-  width: auto;
+  height: 85px;
+  width: 215px;
+  object-fit: fill;
   transition: var(--theme-transition);
 }
 

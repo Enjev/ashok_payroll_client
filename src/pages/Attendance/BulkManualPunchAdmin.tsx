@@ -38,6 +38,7 @@ const BulkManualPunchAdmin: React.FC = () => {
     const [designations, setDesignations] = useState<any[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
     const [divisions, setDivisions] = useState<any[]>([]);
+    const [shifts, setShifts] = useState<any[]>([]);
 
     // Employees data
     const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
@@ -79,12 +80,13 @@ const BulkManualPunchAdmin: React.FC = () => {
 
     const loadFilters = async () => {
         try {
-            const [brRes, deptRes, desigRes, catRes, divRes] = await Promise.all([
+            const [brRes, deptRes, desigRes, catRes, divRes, shiftRes] = await Promise.all([
                 superAdmin.getBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
-                superAdmin.getAllCategories(),
+                (superAdmin as any).getAllCategories(),
                 superAdmin.getCommonLookups("DIV"),
+                superAdmin.getShifts(),
             ]);
 
             const extractApiData = (response: any) => {
@@ -116,6 +118,12 @@ const BulkManualPunchAdmin: React.FC = () => {
             setDesignations(processLookup(desigRes));
             setCategories(processLookup(catRes));
             setDivisions(processLookup(divRes));
+            
+            // Map shifts manually since they usually have shiftId/shiftName
+            setShifts(extractApiData(shiftRes).map((s: any) => ({
+                id: s.shiftId ?? s.id,
+                name: s.shiftName ?? s.name
+            })));
         } catch (err) {
             console.error("Failed to load filters", err);
         }
@@ -133,6 +141,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                 branchId: values.branchId,
                 categoryId: values.categoryId,
                 divisionId: values.divisionId,
+                shiftId: values.shiftId,
             };
             const res = await superAdmin.getAllEmployees(request);
             if (res?.data?.content) {
@@ -279,7 +288,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={4}>
+                        <Col span={3}>
                             <Form.Item name="searchTerm" label="Search Employee">
                                 <Input 
                                     placeholder="Emp No or Name" 
@@ -290,7 +299,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={4}>
+                        <Col span={3}>
                             <Form.Item name="departmentId" label="Department">
                                 <Select
                                     placeholder="Department"
@@ -301,7 +310,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={4}>
+                        <Col span={3}>
                             <Form.Item name="designationId" label="Designation">
                                 <Select
                                     placeholder="Designation"
@@ -323,7 +332,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={4}>
+                        <Col span={3}>
                             <Form.Item name="divisionId" label="Division">
                                 <Select
                                     placeholder="Division"
@@ -334,7 +343,18 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={2}>
+                        <Col span={3}>
+                            <Form.Item name="shiftId" label="Shift">
+                                <Select
+                                    placeholder="Shift"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    options={shifts.map(s => ({ label: s.name, value: s.id }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col span={3}>
                             <Form.Item>
                                 <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} block loading={loading}>
                                     Filter
