@@ -129,7 +129,7 @@ const JobDetail: React.FC = () => {
 
   const columns: ColumnsType<JobDetailData> = [
     {
-      title: "JOB DETAIL NAME",
+      title: "JOB DESCRIPTION",
       dataIndex: "jobDetailName",
       key: "jobDetailName",
       width: "33%",
