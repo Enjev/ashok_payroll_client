@@ -378,8 +378,7 @@ export default function ViewEmployee() {
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
           superAdmin.getCommonLookups('RELIGION'),
-          (superAdmin as any).getActiveRoles(),
-          superAdmin.getActiveRecommendations(),
+          (superAdmin as any).getActiveRoles()
         ]);
         const [gR, mR, nR, lR, rR, rolesR, recR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (gR) setGenderOptions(processLookup(gR));
@@ -394,7 +393,6 @@ export default function ViewEmployee() {
           })).filter((item: any) => item.id != null && item.name != null);
           setRecommendationOptions(recList);
         }
-        if (rolesR) setAvailableRoles(extractApiData(rolesR));
 
       } else if (section === 'job') {
         const results = await Promise.allSettled([
@@ -564,6 +562,7 @@ export default function ViewEmployee() {
           nationalityId: employee.nationalityId || null,
           motherTongueId: employee.motherTongueId || null,
           religionId: employee.religionId || null,
+          recommendationId: employee.recommendationId || null,
           isUser: !!employee.isUser || !!employee.userId,
           roleIds: employee.roleIds && employee.roleIds.length > 0 ? employee.roleIds[0]
             : (employee.roles && employee.roles.length > 0 ? (employee.roles[0].roleId || employee.roles[0].id) : undefined),

@@ -87,7 +87,7 @@ const debounceEmployeeSearch = (
 // Create an Axios instance
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 60000, // Increased to 60 seconds to prevent premature timeouts on slow endpoints
+  timeout: 90000, // Increased to 60 seconds to prevent premature timeouts on slow endpoints
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",

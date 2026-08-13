@@ -22,7 +22,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../route/AppContext";
 import "./Header.css";
 import WarningDialog from "../../components/WarningDialog";
-import logo from "../../assets/logo/jeevan-tech-logo.svg";
+import logo from "../../assets/logo/Rubesh logo.png";
 import toastService from "../../utils/toastService";
 import NotificationDrawer from "../../components/Notification/NotificationDrawer";
 import { useNotifications } from "../../contexts/NotificationContext";
@@ -51,12 +51,13 @@ const Header: React.FC<HeaderProps> = ({
   const { unreadCount, fetchNotifications } = useNotifications();
 
   // Fetch notifications on mount whenever the logged-in empNo is available
-  useEffect(() => {
-    if (user?.empNo) {
-      const hasApprovePermission = hasPermission("APPROVE_PERMISSION");
-      fetchNotifications(user.empNo, hasApprovePermission);
-    }
-  }, [user?.empNo, fetchNotifications, hasPermission]);
+  // TEMPORARILY DISABLED — re-enable when needed
+  // useEffect(() => {
+  //   if (user?.empNo) {
+  //     const hasApprovePermission = hasPermission("APPROVE_PERMISSION");
+  //     fetchNotifications(user.empNo, hasApprovePermission);
+  //   }
+  // }, [user?.empNo, fetchNotifications, hasPermission]);
 
   // Function to get page title based on current route
   const getPageTitle = () => {
