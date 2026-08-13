@@ -392,9 +392,6 @@ export default function ViewEmployee() {
             name: rec.name ?? rec.label
           })).filter((item: any) => item.id != null && item.name != null);
           setRecommendationOptions(recList);
-        } catch (recErr) {
-          console.error("Failed to fetch recommendations in ViewEmployee:", recErr);
-          setRecommendationOptions([]);
         }
 
       } else if (section === 'job') {
