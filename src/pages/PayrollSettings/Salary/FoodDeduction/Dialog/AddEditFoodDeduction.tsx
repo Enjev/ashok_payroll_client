@@ -17,6 +17,7 @@ import { superAdmin } from "../../../../../services/api.services";
 const { Option } = Select;
 
 export interface FoodDeductionData {
+    id?: number;
     salaryCategoryId: number;
     salaryCategoryName?: string;
     variableType: number;

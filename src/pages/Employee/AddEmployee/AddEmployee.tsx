@@ -1480,7 +1480,7 @@ export const AddEmployeeModal: React.FC = () => {
             name: bankName,
             branchName: branch.branchName,
             ifscCode: branch.ifscCode,
-            bankId: branch.bankId || bankRecord.bankId
+            bankId: branch.bankId || bankRecord?.bankId
           }));
 
           // Update branchesByBank with fetched branches
@@ -2024,12 +2024,13 @@ export const AddEmployeeModal: React.FC = () => {
         // Optimistically update the branchesByBank mapping
         setBranchesByBank((prev) => {
           const updated = { ...prev };
-          if (!updated[selectedBankName]) {
-            updated[selectedBankName] = [];
+          const validBankName = selectedBankName as string;
+          if (!updated[validBankName]) {
+            updated[validBankName] = [];
           }
           // Avoid duplicates
-          if (!updated[selectedBankName].some((b) => b.id === newBranch.id)) {
-            updated[selectedBankName] = [...updated[selectedBankName], newBranch];
+          if (!updated[validBankName].some((b: BankOption) => b.id === newBranch.id)) {
+            updated[validBankName] = [...updated[validBankName], newBranch];
           }
           return updated;
         });
