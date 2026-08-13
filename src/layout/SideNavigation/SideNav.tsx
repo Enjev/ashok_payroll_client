@@ -17,9 +17,10 @@ import {
   CarryOutOutlined,
   BarChartOutlined,
   LayoutOutlined,
+  CustomerServiceOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
-import logo from "../../assets/images/site-logo.png";
+import logo from "../../assets/logo/ashok-logo.png";
 const { Sider } = Layout;
 
 interface SideNavProps {
@@ -479,10 +480,22 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
               borderRight: 0,
               background: "#ffffff",
               overflowY: "auto",
-              height: "calc(100vh - 65px)",
+              height: "calc(100vh - 145px)", // Adjusted to make room for support widget
               paddingBottom: "20px",
             }}
           />
+
+          {!collapsed && (
+            <div className="support-widget">
+              <div className="support-icon-wrapper">
+                <CustomerServiceOutlined className="support-icon" />
+              </div>
+              <div className="support-text">
+                <span className="support-title">Call for Support</span>
+                <span className="support-phone">+91 9500310465</span>
+              </div>
+            </div>
+          )}
         </Sider>
       )}
     </>
