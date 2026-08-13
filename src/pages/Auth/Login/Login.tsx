@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import "./Login.css";
 import logoFull from "../../../assets/logo/logo.png";
 import logo from "../../../assets/logo/jeevan-tech-logo.svg";
@@ -18,11 +18,21 @@ import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 
 const LoginScreen: React.FC = () => {
-  const { login, setPermissions } = useAuth();
+  const { login, setPermissions, isLoadingPermissions } = useAuth();
   const navigate = useNavigate();
+  // Holds the route to navigate to once permissions are confirmed loaded
+  const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const [form] = Form.useForm();
   const modalRef = useRef<HTMLElement | null>(null);
   const overlayLogoRef = useRef<HTMLImageElement | null>(null);
+
+  // Navigate only after permissions have been fully fetched from backend
+  useEffect(() => {
+    if (pendingRedirect !== null && !isLoadingPermissions) {
+      navigate(pendingRedirect);
+      setPendingRedirect(null);
+    }
+  }, [pendingRedirect, isLoadingPermissions, navigate]);
   usePageTitle("Login");
 
   const triggerSuccessAnimation = () => {
@@ -119,7 +129,9 @@ const LoginScreen: React.FC = () => {
           redirectRoute = "/unauthorized"; // Fallback if no relevant permissions
         }
 
-        setTimeout(() => navigate(redirectRoute), 3000);
+        // Wait for permissions to finish loading before navigating
+        // (avoids the unauthorized page flash caused by the race condition)
+        setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {
         modalRef.current?.classList.remove("login-modal--animating");
         toastService.error("Invalid Credentials Try again");

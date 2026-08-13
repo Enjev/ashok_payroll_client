@@ -757,8 +757,7 @@ export const AddEmployeeModal: React.FC = () => {
         branchesRes,
         salaryCatsRes,
         accommodationRes,
-        weekOffRes,
-        recommendationRes
+        weekOffRes
       ] = await Promise.allSettled([
         (superAdmin as any).getGeoTree('COUNTRY'),
         (superAdmin as any).getGeoTree('STATE'),
@@ -786,8 +785,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getActiveBranches(),
         (superAdmin as any).getAllCategories(),
         superAdmin.getCommonLookups('ACCOMMODATION'),
-        superAdmin.getCommonLookups('WEEK_OFF'),
-        superAdmin.getActiveRecommendations()
+        superAdmin.getCommonLookups('WEEK_OFF')
       ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
       const countriesData = extractApiData(geoCountriesRes).map((node: any) => ({
@@ -857,11 +855,17 @@ export const AddEmployeeModal: React.FC = () => {
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
       setReligionOptions(processLookup(religionRes));
-      const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
-        id: rec.recommendationId ?? rec.id ?? rec.value,
-        name: rec.name ?? rec.label
-      })).filter((item: any) => item.id != null && item.name != null);
-      setRecommendationOptions(recommendationList);
+      try {
+        const recommendationRes = await superAdmin.getActiveRecommendations();
+        const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
+          id: rec.recommendationId ?? rec.id ?? rec.value,
+          name: rec.name ?? rec.label
+        })).filter((item: any) => item.id != null && item.name != null);
+        setRecommendationOptions(recommendationList);
+      } catch (recError) {
+        console.error("Failed to fetch recommendations in AddEmployee:", recError);
+        setRecommendationOptions([]);
+      }
 
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
@@ -947,6 +951,21 @@ export const AddEmployeeModal: React.FC = () => {
         if (employeeRole) {
           setSelectedRoleIds([employeeRole.roleId]);
           form.setFieldValue('roleIds', [employeeRole.roleId]);
+        }
+
+        // Fetch active recommendations independently so it never gets silently dropped
+        try {
+          const recRes = await superAdmin.getActiveRecommendations();
+          const recData = recRes?.data ?? recRes ?? [];
+          const recArray = Array.isArray(recData) ? recData : [];
+          const recList = recArray.map((rec: any) => ({
+            id: rec.recommendationId ?? rec.id ?? rec.value,
+            name: rec.name ?? rec.label
+          })).filter((item: any) => item.id != null && item.name != null);
+          setRecommendationOptions(recList);
+        } catch (recErr) {
+          console.error('Failed to load recommendations:', recErr);
+          setRecommendationOptions([]);
         }
       }
       else if (stepIndex === 1) {
