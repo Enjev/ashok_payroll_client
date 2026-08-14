@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import { Modal, Form, Input, Button, Switch, Select, InputNumber, Row, Col } from "antd";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";

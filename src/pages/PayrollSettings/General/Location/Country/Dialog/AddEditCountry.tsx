@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -119,7 +120,8 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
                         { min: 2, message: "Country name must be at least 2 characters" },
                         { max: 200, message: "Country name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter country name" />
                 </Form.Item>
 

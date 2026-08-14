@@ -11,6 +11,7 @@ import {
   ArrowLeftOutlined,
   HomeOutlined,
 } from "@ant-design/icons";
+import { usePermissions } from "../../../hooks/usePermission";
 import "./WebsiteSettings.css";
 
 const { Title, Text } = Typography;
@@ -65,6 +66,16 @@ const modules = [
 
 const WebsiteSettings: React.FC = () => {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
+
+  if (!hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
+    return (
+      <div style={{ textAlign: 'center', marginTop: '50px' }}>
+        <Title level={3}>Access Denied</Title>
+        <Text>You do not have permission to view this page.</Text>
+      </div>
+    );
+  }
 
   return (
     <div className="website-settings-container">

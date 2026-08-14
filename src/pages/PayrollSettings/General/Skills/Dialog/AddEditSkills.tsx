@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -131,7 +132,8 @@ const AddEditSkills: React.FC<AddEditSkillsProps> = ({
                         { min: 2, message: "Skill name must be at least 2 characters" },
                         { max: 200, message: "Skill name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter skill name" />
                 </Form.Item>
 

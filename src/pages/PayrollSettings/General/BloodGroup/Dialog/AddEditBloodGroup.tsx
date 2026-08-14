@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -129,7 +130,8 @@ const AddEditBloodGroup: React.FC<AddEditBloodGroupProps> = ({
                         { min: 1, message: "Blood Group name must be at least 1 character" },
                         { max: 20, message: "Blood Group name must not exceed 20 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter blood group name" />
                 </Form.Item>
 
