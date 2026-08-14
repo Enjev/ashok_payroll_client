@@ -859,17 +859,7 @@ export const AddEmployeeModal: React.FC = () => {
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
       setReligionOptions(processLookup(religionRes));
-      try {
-        const recommendationRes = await superAdmin.getActiveRecommendations();
-        const recommendationList = extractApiData(recommendationRes).map((rec: any) => ({
-          id: rec.recommendationId ?? rec.id ?? rec.value,
-          name: rec.name ?? rec.label
-        })).filter((item: any) => item.id != null && item.name != null);
-        setRecommendationOptions(recommendationList);
-      } catch (recError) {
-        console.error("Failed to fetch recommendations in AddEmployee:", recError);
-        setRecommendationOptions([]);
-      }
+
 
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
@@ -2541,7 +2531,7 @@ export const AddEmployeeModal: React.FC = () => {
           return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct !== undefined && bd.volPfPct !== null)));
         case 3: // Contact
           const samePermanent = formValues.permanentSameAsCurrent !== false;
-          const hasCurrentContact = !!(formValues.mobileNo && formValues.emailId && formValues.address &&
+          const hasCurrentContact = !!(formValues.mobileNo && formValues.address &&
             formValues.nation && formValues.contactState);
           if (samePermanent) return hasCurrentContact;
           return hasCurrentContact && !!(formValues.permanentAddress && formValues.permanentNation && formValues.permanentState);

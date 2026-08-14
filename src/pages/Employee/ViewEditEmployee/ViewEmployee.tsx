@@ -387,18 +387,12 @@ export default function ViewEmployee() {
         if (nR) setNationOptions(processLookup(nR));
         if (lR) setLangOptions(processLookup(lR));
         if (rR) setReligionOptions(processLookup(rR));
-        if (rolesR) setAvailableRoles(extractApiData(rolesR));
-
-        try {
-          const recRes = await superAdmin.getActiveRecommendations();
-          const recList = extractApiData(recRes).map((rec: any) => ({
+        if (recR) {
+          const recList = extractApiData(recR).map((rec: any) => ({
             id: rec.recommendationId ?? rec.id ?? rec.value,
             name: rec.name ?? rec.label
           })).filter((item: any) => item.id != null && item.name != null);
           setRecommendationOptions(recList);
-        } catch (recErr) {
-          console.error("Failed to fetch recommendations in ViewEmployee:", recErr);
-          setRecommendationOptions([]);
         }
 
       } else if (section === 'job') {
