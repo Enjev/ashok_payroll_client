@@ -387,6 +387,7 @@ export default function ViewEmployee() {
         if (nR) setNationOptions(processLookup(nR));
         if (lR) setLangOptions(processLookup(lR));
         if (rR) setReligionOptions(processLookup(rR));
+        if (rolesR) setAvailableRoles(extractApiData(rolesR));
         if (recR) {
           const recList = extractApiData(recR).map((rec: any) => ({
             id: rec.recommendationId ?? rec.id ?? rec.value,
