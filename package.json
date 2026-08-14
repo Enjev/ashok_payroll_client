@@ -39,7 +39,8 @@
     "postcss": "^8.4.31",
     "webpack-dev-server": "^4.15.1",
     "fast-csv": "^4.3.6",
-    "tmp": "^0.2.6"
+    "tmp": "^0.2.6",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "start": "react-scripts start",

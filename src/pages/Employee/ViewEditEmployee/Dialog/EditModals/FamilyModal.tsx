@@ -16,11 +16,12 @@ import {
   Typography
 } from "antd";
 import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined, UserOutlined } from "@ant-design/icons";
-const { Text } = Typography;
 import type { FormInstance } from "antd";
 import dayjs from "dayjs";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
+
+const { Text } = Typography;
 
 interface FamilyModalProps {
   open: boolean;
