@@ -274,11 +274,7 @@ const ResetPassword: React.FC = () => {
                 label="New Password"
                 rules={[
                   { required: true, message: "Please enter your new password" },
-                  { min: 8, message: "Password must be at least 8 characters" },
-                  {
-                    pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&].*$/,
-                    message: "Password must contain uppercase, lowercase, digit, and special character"
-                  }
+                  { min: 8, message: "Password must be at least 8 characters" }
                 ]}
               >
                 <Input.Password

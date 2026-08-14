@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -129,7 +130,8 @@ const AddEditReligion: React.FC<AddEditReligionProps> = ({
                         { min: 2, message: "Religion name must be at least 2 characters" },
                         { max: 100, message: "Religion name must not exceed 100 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter religion name" />
                 </Form.Item>
 

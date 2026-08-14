@@ -318,12 +318,14 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Web Settings
-    baseItems.push({
-      key: "/superadmin/website-settings",
-      icon: <LayoutOutlined />,
-      label: "Web Settings",
-      path: "/superadmin/website-settings",
-    });
+    if (hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
+      baseItems.push({
+        key: "/superadmin/website-settings",
+        icon: <LayoutOutlined />,
+        label: "Web Settings",
+        path: "/superadmin/website-settings",
+      });
+    }
 
     return baseItems;
   };
