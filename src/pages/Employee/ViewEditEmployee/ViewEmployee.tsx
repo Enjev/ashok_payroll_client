@@ -378,7 +378,8 @@ export default function ViewEmployee() {
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
           superAdmin.getCommonLookups('RELIGION'),
-          (superAdmin as any).getActiveRoles()
+          (superAdmin as any).getActiveRoles(),
+          (superAdmin as any).getActiveRecommendations()
         ]);
         const [gR, mR, nR, lR, rR, rolesR, recR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (gR) setGenderOptions(processLookup(gR));
