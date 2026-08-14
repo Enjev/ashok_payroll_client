@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -131,7 +132,8 @@ const AddEditDivision: React.FC<AddEditDivisionProps> = ({
                         { min: 2, message: "Division name must be at least 2 characters" },
                         { max: 200, message: "Division name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter division name" />
                 </Form.Item>
 

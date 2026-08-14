@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -138,7 +139,8 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
                         { min: 1, message: "Benefit name is required" },
                         { max: 100, message: "Benefit name must not exceed 100 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter benefit name" />
                 </Form.Item>
 

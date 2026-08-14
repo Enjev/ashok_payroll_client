@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
   Modal,
   Form,
@@ -126,7 +127,8 @@ const AddEditPreviousEmployer: React.FC<AddEditPreviousEmployerProps> = ({
             { min: 2, message: "Name must be at least 2 characters" },
             { max: 100, message: "Name must not exceed 100 characters" },
           ]}
-        >
+        
+                    normalize={toProperCase}>
           <Input placeholder="Enter previous employer name" />
         </Form.Item>
 
