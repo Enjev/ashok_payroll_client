@@ -387,6 +387,7 @@ export default function ViewEmployee() {
         if (nR) setNationOptions(processLookup(nR));
         if (lR) setLangOptions(processLookup(lR));
         if (rR) setReligionOptions(processLookup(rR));
+        if (rolesR) setAvailableRoles(extractApiData(rolesR));
         if (recR) {
           const recList = extractApiData(recR).map((rec: any) => ({
             id: rec.recommendationId ?? rec.id ?? rec.value,
@@ -2615,11 +2616,7 @@ export default function ViewEmployee() {
           <Form.Item name="password" label="New Password"
             rules={[
               { required: true, message: "Please enter a password" },
-              { min: 8, message: "Min 8 characters" },
-              { 
-                pattern: /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/, 
-                message: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character" 
-              }
+              { min: 8, message: "Min 8 characters" }
             ]}>
             <Input.Password placeholder="Enter at least 8 characters" />
           </Form.Item>

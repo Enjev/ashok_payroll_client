@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -135,7 +136,8 @@ const AddEditRecommendation: React.FC<AddEditRecommendationProps> = ({
                         { min: 2, message: "Name must be at least 2 characters" },
                         { max: 200, message: "Name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter name" />
                 </Form.Item>
 
@@ -147,7 +149,8 @@ const AddEditRecommendation: React.FC<AddEditRecommendationProps> = ({
                         { required: true, message: "Please enter phone number" },
                         { pattern: /^[0-9]+$/, message: "Please enter a valid phone number" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter phone number" />
                 </Form.Item>
 

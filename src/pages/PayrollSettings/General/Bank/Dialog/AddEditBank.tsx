@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -124,7 +125,8 @@ const AddEditBank: React.FC<AddEditBankProps> = ({
                         { required: true, message: "Please enter bank name" },
                         { max: 100, message: "Bank name must not exceed 100 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter bank name" />
                 </Form.Item>
 
@@ -134,7 +136,8 @@ const AddEditBank: React.FC<AddEditBankProps> = ({
                     rules={[
                         { max: 20, message: "Bank code must not exceed 20 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter bank code (e.g., HDFC, ICIC)" />
                 </Form.Item>
 

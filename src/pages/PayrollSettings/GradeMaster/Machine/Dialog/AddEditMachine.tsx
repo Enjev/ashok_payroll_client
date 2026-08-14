@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -184,7 +185,8 @@ const AddEditMachine: React.FC<AddEditMachineProps> = ({
                         { min: 2, message: "Machine name must be at least 2 characters" },
                         { max: 200, message: "Machine name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter machine name" />
                 </Form.Item>
 
