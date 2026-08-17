@@ -73,8 +73,8 @@ import { KycModal } from "./Dialog/EditModals/KycModal";
 import { EducationModal } from "./Dialog/EditModals/EducationModal";
 import { ExperienceModal } from "./Dialog/EditModals/ExperienceModal";
 import { FamilyModal } from "./Dialog/EditModals/FamilyModal";
-import { bi } from "../../../utils/employeeProfileLabels";
-import { registerTamilFont, TAMIL_FONT_FAMILY } from "../../../utils/pdfTamilFont";
+import { bi, ExportLang } from "../../../utils/employeeProfileLabels";
+import { renderTranslatedLabel, renderTranslatedLabels, LabelImage } from "../../../utils/pdfLabelImage";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -208,6 +208,8 @@ export default function ViewEmployee() {
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
   const [familyPhoto, setFamilyPhoto] = useState<any>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [exportLang, setExportLang] = useState<ExportLang>("ta");
+  const [exporting, setExporting] = useState(false);
 
   // Lifted photo states — filled by modal callbacks so save logic can read them
   const [bankPassbookPhotos, setBankPassbookPhotos] = useState<{
@@ -1232,14 +1234,12 @@ export default function ViewEmployee() {
     });
   };
 
-  const handleExportProfile = async () => {
+  const handleExportProfile = async (lang: ExportLang) => {
     try {
       const employee = data?.employee || {};
       const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
 
       const doc = new jsPDF();
-      await registerTamilFont(doc);
-      doc.setFont(TAMIL_FONT_FAMILY, "normal");
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       let yPosition = 20;
@@ -1251,17 +1251,47 @@ export default function ViewEmployee() {
         doc.rect(0, 0, pageWidth, pageHeight, "F");
       };
 
-      // Bilingual titles are "English\nதமிழ்" - draws a taller bar for 2-line titles.
-      const drawBlueHeaderBar = (title: string, y: number): number => {
-        const barH = title.includes("\n") ? 16 : 10;
+      // jsPDF can't shape Tamil/Hindi glyphs correctly (no complex-script text engine),
+      // so translated text is rasterized via the browser's real text engine (which does
+      // shape it correctly - same as the on-screen view) and embedded as a small image
+      // beneath the real, selectable English text.
+      const drawBlueHeaderBar = async (titleEn: string, y: number, number?: number): Promise<number> => {
+        const displayTitle = number ? `${number}. ${titleEn}` : titleEn;
+        const img = await renderTranslatedLabel(titleEn, lang, { sizePt: 11, bold: true, color: "#FFFFFF" });
+        const barH = 10 + img.heightMm + 3;
         doc.setFillColor(21, 101, 192);
         doc.roundedRect(margin, y, contentWidth, barH, 3, 3, "F");
         doc.rect(margin, y + barH - 5, contentWidth, 5, "F");
-        doc.setFont(TAMIL_FONT_FAMILY, "bold");
+        doc.setFont("helvetica", "bold");
         doc.setFontSize(10);
         doc.setTextColor(255, 255, 255);
-        doc.text(title, margin + 12, y + (barH > 10 ? 6 : 7));
+        doc.text(displayTitle, margin + 12, y + 7);
+        doc.addImage(img.dataUrl, "PNG", margin + 12, y + 9, img.widthMm, img.heightMm);
         return y + barH;
+      };
+
+      // Draws English text, then the rasterized translation directly beneath it, returning the new y.
+      const drawTextWithTranslation = async (
+        textEn: string,
+        x: number,
+        y: number,
+        opts: { fontSize?: number; bold?: boolean; color?: [number, number, number] } = {}
+      ): Promise<number> => {
+        const fontSize = opts.fontSize ?? 9;
+        const bold = opts.bold ?? false;
+        const [r, g, b] = opts.color ?? [100, 100, 100];
+        doc.setFontSize(fontSize);
+        doc.setFont("helvetica", bold ? "bold" : "normal");
+        doc.setTextColor(r, g, b);
+        doc.text(textEn, x, y);
+        const img = await renderTranslatedLabel(textEn, lang, {
+          sizePt: fontSize,
+          bold,
+          color: `rgb(${r},${g},${b})`,
+        });
+        const imgY = y + fontSize * 0.3528 * 0.35;
+        doc.addImage(img.dataUrl, "PNG", x, imgY, img.widthMm, img.heightMm);
+        return imgY + img.heightMm;
       };
 
       fillPageBackground();
@@ -1304,24 +1334,33 @@ export default function ViewEmployee() {
 
       const textX = photoX + photoSize + 15;
 
-      doc.setFont(TAMIL_FONT_FAMILY, "bold");
-      doc.setFontSize(14);
-      doc.setTextColor(21, 101, 192);
-      doc.text(bi("EMPLOYEE PROFILE"), textX, yPosition + 13);
+      await drawTextWithTranslation("EMPLOYEE PROFILE", textX, yPosition + 13, { fontSize: 14, bold: true, color: [21, 101, 192] });
 
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
       doc.setTextColor(30, 30, 30);
       doc.text(fullName, textX, yPosition + 29);
 
-      doc.setFont(TAMIL_FONT_FAMILY, "normal");
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(100, 100, 100);
       doc.text(`Employee ID: ${employee.employeeNo || "-"}`, textX, yPosition + 38);
 
       yPosition += headerH + 12;
 
-      const addTableSection = (title: string, tableData: string[][], isKeyValue: boolean, currentY: number, skipTitle = false): number => {
-        const requiredSpace = skipTitle ? 25 : 51;
+      // PADDING must match styles.cellPadding below - used to position each label's translation image.
+      const LABEL_CELL_PADDING = 4;
+      const oneLineHeightMm = (fontSizePt: number) => fontSizePt * 0.3528 * 1.2;
+
+      const addTableSection = async (
+        titleEn: string,
+        tableData: string[][],
+        isKeyValue: boolean,
+        currentY: number,
+        skipTitle = false,
+        titleNumber?: number
+      ): Promise<number> => {
+        const requiredSpace = skipTitle ? 25 : 55;
         if (currentY + requiredSpace > pageHeight - margin) {
           doc.addPage();
           fillPageBackground();
@@ -1329,7 +1368,7 @@ export default function ViewEmployee() {
         }
 
         if (!skipTitle) {
-          currentY = drawBlueHeaderBar(title, currentY);
+          currentY = await drawBlueHeaderBar(titleEn, currentY, titleNumber);
         }
 
         if (tableData.length === 0) {
@@ -1339,14 +1378,18 @@ export default function ViewEmployee() {
           return currentY + 25;
         }
 
+        // Labels are always the actual (untranslated) English text at this point -
+        // fetch every label's translation once, up front, so didDrawCell below stays synchronous.
+        const labelTexts = isKeyValue ? tableData.map((row) => row[0]) : tableData[0].filter(Boolean);
+
         const tableStyles = {
           theme: "grid" as const,
           startY: currentY,
           margin: { left: margin, right: margin },
           styles: {
-            font: TAMIL_FONT_FAMILY,
+            font: "helvetica",
             fontSize: 9,
-            cellPadding: 4,
+            cellPadding: LABEL_CELL_PADDING,
             lineColor: [217, 217, 217] as [number, number, number],
             lineWidth: 0.1,
             fillColor: [255, 255, 255] as [number, number, number],
@@ -1362,6 +1405,7 @@ export default function ViewEmployee() {
         };
 
         if (isKeyValue) {
+          const labelImgs = await renderTranslatedLabels(labelTexts, lang, { sizePt: 9, bold: true, color: "#505050" });
           const formattedData: string[][] = [];
           for (let i = 0; i < tableData.length; i += 2) {
             const row = [];
@@ -1376,20 +1420,45 @@ export default function ViewEmployee() {
 
           autoTable(doc, {
             ...tableStyles,
+            styles: { ...tableStyles.styles, minCellHeight: 18 },
             body: formattedData,
             columnStyles: {
               0: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
               1: { cellWidth: 45 },
               2: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
               3: { cellWidth: 45 }
-            }
+            },
+            didDrawCell: (data: any) => {
+              if (data.section !== "body" || (data.column.index !== 0 && data.column.index !== 2)) return;
+              const labelEn = String(data.cell.raw || "").replace(/\s*:$/, "");
+              const img: LabelImage | undefined = labelImgs.get(labelEn);
+              if (!img) return;
+              const x = data.cell.x + LABEL_CELL_PADDING;
+              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) - 1.5;
+              doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
+            },
           });
         } else {
+          const labelImgs = await renderTranslatedLabels(labelTexts, lang, { sizePt: 9, bold: true, color: "#FFFFFF" });
           autoTable(doc, {
             ...tableStyles,
             head: [tableData[0]],
             body: tableData.slice(1),
-            headStyles: { fillColor: [21, 101, 192] as [number, number, number], textColor: [255, 255, 255] as [number, number, number], fontStyle: "bold" },
+            headStyles: {
+              fillColor: [21, 101, 192] as [number, number, number],
+              textColor: [255, 255, 255] as [number, number, number],
+              fontStyle: "bold",
+              minCellHeight: 18,
+            },
+            didDrawCell: (data: any) => {
+              if (data.section !== "head") return;
+              const labelEn = String(data.cell.raw || "");
+              const img: LabelImage | undefined = labelImgs.get(labelEn);
+              if (!img) return;
+              const x = data.cell.x + LABEL_CELL_PADDING;
+              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) - 1.5;
+              doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
+            },
           });
         }
 
@@ -1398,36 +1467,36 @@ export default function ViewEmployee() {
       };
 
       const basicInfo = [
-        [bi("First Name"), employee.firstName || "-"],
-        [bi("Date of Birth"), employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
-        [bi("Middle Name"), employee.middleName || "-"],
-        [bi("Gender"), employee.gender || "-"],
-        [bi("Last Name"), employee.lastName || "-"],
-        [bi("Nationality"), employee.nationality || "-"],
-        [bi("Mother Tongue"), employee.motherTongue || "-"],
-        [bi("Marital Status"), employee.maritalStatus || "-"],
-        [bi("Email"), employee.emailId || "-"],
-        [bi("Mobile"), employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
-        [bi("Residence Email"), employee.resEmailId || "-"],
-        [bi("Residence Mobile"), employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
+        ["First Name", employee.firstName || "-"],
+        ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
+        ["Middle Name", employee.middleName || "-"],
+        ["Gender", employee.gender || "-"],
+        ["Last Name", employee.lastName || "-"],
+        ["Nationality", employee.nationality || "-"],
+        ["Mother Tongue", employee.motherTongue || "-"],
+        ["Marital Status", employee.maritalStatus || "-"],
+        ["Email", employee.emailId || "-"],
+        ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
+        ["Residence Email", employee.resEmailId || "-"],
+        ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
       ];
-      yPosition = addTableSection(`1. ${bi("Basic Information")}`, basicInfo, true, yPosition);
+      yPosition = await addTableSection("Basic Information", basicInfo, true, yPosition, false, 1);
 
       const job = data?.employeeJob || data?.jobDetail || {};
       if (Object.keys(job).length > 0) {
         const jobInfo = [
-          [bi("Employee Status"), employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
-          [bi("Date of Joining"), job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
-          [bi("Department"), job.department || "-"],
-          [bi("Designation"), job.designation || "-"],
-          [bi("Branch"), job.branchName || "-"],
-          [bi("Division"), job.division || "-"],
-          [bi("Reporting Manager"), job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
-          [bi("Accommodation"), job.accommodationName || "-"],
-          [bi("Salary Category"), job.salaryCategoryName || "-"],
-          [bi("Week Off"), job.weekOffDayLabel || "-"],
+          ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
+          ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
+          ["Department", job.department || "-"],
+          ["Designation", job.designation || "-"],
+          ["Branch", job.branchName || "-"],
+          ["Division", job.division || "-"],
+          ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
+          ["Accommodation", job.accommodationName || "-"],
+          ["Salary Category", job.salaryCategoryName || "-"],
+          ["Week Off", job.weekOffDayLabel || "-"],
         ];
-        yPosition = addTableSection(`2. ${bi("Job Information")}`, jobInfo, true, yPosition);
+        yPosition = await addTableSection("Job Information", jobInfo, true, yPosition, false, 2);
       }
 
       const addresses = data?.employeeAddress || [];
@@ -1437,38 +1506,38 @@ export default function ViewEmployee() {
         const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
 
         const contactInfo = [
-          ["", bi("Current Address"), bi("Permanent Address")],
-          [bi("Address Line"), currentAddress.address || "-", permanentAddress.address || "-"],
-          [bi("City/Town"), currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
-          [bi("State"), currentAddress.currentState || currentAddress.state || currentAddress.stateName || "-", permanentAddress.currentState || permanentAddress.state || permanentAddress.stateName || "-"],
-          [bi("District"), currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
-          [bi("Country"), currentAddress.country || currentAddress.nation || currentAddress.countryName || "-", permanentAddress.country || permanentAddress.nation || permanentAddress.countryName || "-"],
+          ["", "Current Address", "Permanent Address"],
+          ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
+          ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
+          ["State", currentAddress.currentState || currentAddress.state || currentAddress.stateName || "-", permanentAddress.currentState || permanentAddress.state || permanentAddress.stateName || "-"],
+          ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
+          ["Country", currentAddress.country || currentAddress.nation || currentAddress.countryName || "-", permanentAddress.country || permanentAddress.nation || permanentAddress.countryName || "-"],
         ];
-        yPosition = addTableSection(`3. ${bi("Contact Information")}`, contactInfo, false, yPosition);
+        yPosition = await addTableSection("Contact Information", contactInfo, false, yPosition, false, 3);
       }
 
       const fitness = data?.employeeFitness || data?.fitnessDetail || {};
       if (Object.keys(fitness).length > 0) {
         const fitnessInfo = [
-          [bi("Blood Group"), fitness.bloodGroup || "-"],
-          [bi("Height"), fitness.height ? `${fitness.height} cm` : "-"],
-          [bi("Weight"), fitness.weight ? `${fitness.weight} kg` : "-"],
-          [bi("Physical Challenge"), fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
-          [bi("ID Mark 1"), fitness.identificationMark1 || fitness.idMark1 || "-"],
-          [bi("ID Mark 2"), fitness.identificationMark2 || fitness.idMark2 || "-"],
+          ["Blood Group", fitness.bloodGroup || "-"],
+          ["Height", fitness.height ? `${fitness.height} cm` : "-"],
+          ["Weight", fitness.weight ? `${fitness.weight} kg` : "-"],
+          ["Physical Challenge", fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
+          ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
+          ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
         ];
-        yPosition = addTableSection(`4. ${bi("Fitness & Health")}`, fitnessInfo, true, yPosition);
+        yPosition = await addTableSection("Fitness & Health", fitnessInfo, true, yPosition, false, 4);
       }
 
       const benefits = data?.employeeBenefits || data?.benefitDetail || {};
       if (Object.keys(benefits).length > 0) {
         const benefitsInfo = [
-          [bi("PF No"), benefits.pfNo || "-"],
-          [bi("ESI No"), benefits.esiNo || "-"],
-          [bi("UAN No"), benefits.uanNo || "-"],
-          [bi("UHID"), benefits.uhIdNo || "-"],
+          ["PF No", benefits.pfNo || "-"],
+          ["ESI No", benefits.esiNo || "-"],
+          ["UAN No", benefits.uanNo || "-"],
+          ["UHID", benefits.uhIdNo || "-"],
         ];
-        yPosition = addTableSection(`5. ${bi("Benefits")}`, benefitsInfo, true, yPosition);
+        yPosition = await addTableSection("Benefits", benefitsInfo, true, yPosition, false, 5);
       }
 
       const education = data?.employeeEducation || data?.educationDetails || [];
@@ -1480,18 +1549,13 @@ export default function ViewEmployee() {
           yPosition = margin;
         }
 
-        yPosition = drawBlueHeaderBar(`6. ${bi("Education & Experience")}`, yPosition);
+        yPosition = await drawBlueHeaderBar("Education & Experience", yPosition, 6);
 
         if (education.length > 0) {
-          const eduLabel = bi("Education");
-          doc.setFontSize(10);
-          doc.setFont(TAMIL_FONT_FAMILY, "bold");
-          doc.setTextColor(80, 80, 80);
-          doc.text(eduLabel, margin, yPosition + 6);
-          yPosition += eduLabel.includes("\n") ? 13 : 8;
+          yPosition = (await drawTextWithTranslation("Education", margin, yPosition + 6, { fontSize: 10, bold: true, color: [80, 80, 80] })) + 2;
 
           const educationInfo = [
-            [bi("Qualification"), bi("Institution"), bi("University/Board"), bi("Year")],
+            ["Qualification", "Institution", "University/Board", "Year"],
             ...education.map((edu: any) => [
               edu.qualificationName || edu.qualification || "-",
               edu.institution || "-",
@@ -1499,7 +1563,7 @@ export default function ViewEmployee() {
               edu.yearOfPass ? String(edu.yearOfPass) : "-",
             ]),
           ];
-          yPosition = addTableSection("", educationInfo, false, yPosition, true);
+          yPosition = await addTableSection("", educationInfo, false, yPosition, true);
         }
 
         if (experience.length > 0) {
@@ -1509,15 +1573,10 @@ export default function ViewEmployee() {
             fillPageBackground();
             yPosition = margin;
           }
-          const expLabel = bi("Experience");
-          doc.setFontSize(10);
-          doc.setFont(TAMIL_FONT_FAMILY, "bold");
-          doc.setTextColor(80, 80, 80);
-          doc.text(expLabel, margin, yPosition + 6);
-          yPosition += expLabel.includes("\n") ? 13 : 8;
+          yPosition = (await drawTextWithTranslation("Experience", margin, yPosition + 6, { fontSize: 10, bold: true, color: [80, 80, 80] })) + 2;
 
           const experienceInfo = [
-            [bi("Designation"), bi("Previous Employer/Company"), bi("Period"), bi("Salary")],
+            ["Designation", "Previous Employer/Company", "Period", "Salary"],
             ...experience.map((exp: any) => [
               exp.designation || "-",
               exp.company || "-",
@@ -1525,7 +1584,7 @@ export default function ViewEmployee() {
               exp.salary ? `Rs. ${exp.salary}` : "-",
             ]),
           ];
-          yPosition = addTableSection("", experienceInfo, false, yPosition, true);
+          yPosition = await addTableSection("", experienceInfo, false, yPosition, true);
         }
       }
 
@@ -1536,7 +1595,7 @@ export default function ViewEmployee() {
         yPosition = margin;
 
         const bankInfo = [
-          [bi("Bank Name"), bi("Branch"), bi("IFSC Code"), bi("Account Number"), bi("Status")],
+          ["Bank Name", "Branch", "IFSC Code", "Account Number", "Status"],
           ...bank.map((b: any) => [
             b.bankName || "-",
             b.branchName || "-",
@@ -1550,16 +1609,11 @@ export default function ViewEmployee() {
           yPosition = (pageHeight - 40) / 2 - 20;
         }
 
-        yPosition = addTableSection(`7. ${bi("Bank Accounts")}`, bankInfo, false, yPosition);
+        yPosition = await addTableSection("Bank Accounts", bankInfo, false, yPosition, false, 7);
 
         const banksWithPhotos = bank.filter((b: any) => b.passbookImage);
         if (banksWithPhotos.length > 0) {
-          const passbooksLabel = bi("BANK PASSBOOKS");
-          doc.setFontSize(11);
-          doc.setFont(TAMIL_FONT_FAMILY, "bold");
-          doc.setTextColor(21, 101, 192);
-          doc.text(passbooksLabel, margin, yPosition);
-          yPosition += passbooksLabel.includes("\n") ? 13 : 8;
+          yPosition = (await drawTextWithTranslation("BANK PASSBOOKS", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
 
           for (const b of banksWithPhotos) {
             if (yPosition + 75 > pageHeight - margin) {
@@ -1569,7 +1623,7 @@ export default function ViewEmployee() {
             }
 
             doc.setFontSize(10);
-            doc.setFont(TAMIL_FONT_FAMILY, "bold");
+            doc.setFont("helvetica", "bold");
             doc.setTextColor(80, 80, 80);
             doc.text(b.bankName || "Bank Account", margin, yPosition);
             yPosition += 6;
@@ -1585,15 +1639,12 @@ export default function ViewEmployee() {
               doc.addImage(base64Passbook, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
             } else {
               doc.setFontSize(9);
-              doc.setFont(TAMIL_FONT_FAMILY, "normal");
+              doc.setFont("helvetica", "normal");
               doc.setTextColor(100, 100, 100);
-              doc.text(bi("No Image Available"), margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
             }
 
-            doc.setFontSize(9);
-            doc.setFont(TAMIL_FONT_FAMILY, "normal");
-            doc.setTextColor(100, 100, 100);
-            doc.text(bi("Passbook / Cheque"), margin, yPosition + photoH + 5);
+            await drawTextWithTranslation("Passbook / Cheque", margin, yPosition + photoH + 5, { fontSize: 9, color: [100, 100, 100] });
 
             yPosition += photoH + 15;
           }
@@ -1607,7 +1658,7 @@ export default function ViewEmployee() {
         yPosition = margin;
 
         const kycInfo = [
-          [bi("KYC Type"), bi("Name on KYC"), bi("KYC Number"), bi("Expiry Date")],
+          ["KYC Type", "Name on KYC", "KYC Number", "Expiry Date"],
           ...kyc.map((k: any) => [
             k.kycTypeName || k.kycType || "-",
             k.nameOnKyc || k.nameOnKYC || "-",
@@ -1615,16 +1666,11 @@ export default function ViewEmployee() {
             k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-",
           ]),
         ];
-        yPosition = addTableSection(`8. ${bi("ID Proof / KYC")}`, kycInfo, false, yPosition);
+        yPosition = await addTableSection("ID Proof / KYC", kycInfo, false, yPosition, false, 8);
 
         const photosWithData = kyc.filter((k: any) => k.documentPhoto || k.documentPhotoBack);
         if (photosWithData.length > 0) {
-          const kycDocsLabel = bi("KYC DOCUMENTS");
-          doc.setFontSize(11);
-          doc.setFont(TAMIL_FONT_FAMILY, "bold");
-          doc.setTextColor(21, 101, 192);
-          doc.text(kycDocsLabel, margin, yPosition);
-          yPosition += kycDocsLabel.includes("\n") ? 13 : 8;
+          yPosition = (await drawTextWithTranslation("KYC DOCUMENTS", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
 
           for (const k of photosWithData) {
             if (yPosition + 75 > pageHeight - margin) {
@@ -1634,7 +1680,7 @@ export default function ViewEmployee() {
             }
 
             doc.setFontSize(10);
-            doc.setFont(TAMIL_FONT_FAMILY, "bold");
+            doc.setFont("helvetica", "bold");
             doc.setTextColor(80, 80, 80);
             doc.text(k.kycTypeName || k.kycType || "Document", margin, yPosition);
             yPosition += 6;
@@ -1652,13 +1698,10 @@ export default function ViewEmployee() {
                 doc.addImage(base64Front, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
               } else {
                 doc.setFontSize(9);
-                doc.setFont(TAMIL_FONT_FAMILY, "normal");
-                doc.text(bi("No Image Available"), currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+                doc.setFont("helvetica", "normal");
+                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
               }
-              doc.setFontSize(9);
-              doc.setFont(TAMIL_FONT_FAMILY, "normal");
-              doc.setTextColor(100, 100, 100);
-              doc.text(bi("Front Side"), currentX, yPosition + photoH + 5);
+              await drawTextWithTranslation("Front Side", currentX, yPosition + photoH + 5, { fontSize: 9, color: [100, 100, 100] });
               currentX += photoW + 15;
             }
 
@@ -1671,13 +1714,10 @@ export default function ViewEmployee() {
                 doc.addImage(base64Back, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
               } else {
                 doc.setFontSize(9);
-                doc.setFont(TAMIL_FONT_FAMILY, "normal");
-                doc.text(bi("No Image Available"), currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+                doc.setFont("helvetica", "normal");
+                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
               }
-              doc.setFontSize(9);
-              doc.setFont(TAMIL_FONT_FAMILY, "normal");
-              doc.setTextColor(100, 100, 100);
-              doc.text(bi("Back Side"), currentX, yPosition + photoH + 5);
+              await drawTextWithTranslation("Back Side", currentX, yPosition + photoH + 5, { fontSize: 9, color: [100, 100, 100] });
             }
             yPosition += photoH + 15;
           }
@@ -1690,10 +1730,10 @@ export default function ViewEmployee() {
         fillPageBackground();
         yPosition = margin;
 
-        yPosition = drawBlueHeaderBar(`9. ${bi("Family Information")}`, yPosition);
+        yPosition = await drawBlueHeaderBar("Family Information", yPosition, 9);
 
         const familyInfo = [
-          [bi("Member Name"), bi("Relationship"), bi("DOB"), bi("Mobile"), bi("Occupation"), bi("UHID")],
+          ["Member Name", "Relationship", "DOB", "Mobile", "Occupation", "UHID"],
           ...family.map((f: any) => [
             f.relationName || "-",
             f.relationTypeName || f.relationType || "-",
@@ -1710,15 +1750,20 @@ export default function ViewEmployee() {
           doc.rect(margin, yPosition, contentWidth, 15, "FD");
           yPosition += 25;
         } else {
+          const familyHeaderImgs = await renderTranslatedLabels(familyInfo[0].filter(Boolean), lang, {
+            sizePt: 7.5,
+            bold: true,
+            color: "#FFFFFF",
+          });
           autoTable(doc, {
             theme: "grid",
             startY: yPosition,
             margin: { left: margin, right: margin },
             head: [familyInfo[0]],
             body: familyInfo.slice(1),
-            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold" },
+            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold", minCellHeight: 14 },
             styles: {
-              font: TAMIL_FONT_FAMILY,
+              font: "helvetica",
               fontSize: 7.5,
               cellPadding: 2,
               lineColor: [217, 217, 217],
@@ -1732,7 +1777,16 @@ export default function ViewEmployee() {
               if (data.pageNumber > 1 && data.cursor.y === data.settings.startY) {
                 fillPageBackground();
               }
-            }
+            },
+            didDrawCell: (data: any) => {
+              if (data.section !== "head") return;
+              const labelEn = String(data.cell.raw || "");
+              const img = familyHeaderImgs.get(labelEn);
+              if (!img) return;
+              const x = data.cell.x + 2;
+              const y = data.cell.y + 2 + oneLineHeightMm(7.5) - 1;
+              doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
+            },
           });
 
           yPosition = (doc as any).lastAutoTable?.finalY || yPosition;
@@ -1749,12 +1803,7 @@ export default function ViewEmployee() {
         }
 
         if (hasFamilyImages) {
-          const familyPhotosLabel = bi("FAMILY PHOTOS");
-          doc.setFontSize(11);
-          doc.setFont(TAMIL_FONT_FAMILY, "bold");
-          doc.setTextColor(21, 101, 192);
-          doc.text(familyPhotosLabel, margin, yPosition);
-          yPosition += familyPhotosLabel.includes("\n") ? 13 : 8;
+          yPosition = (await drawTextWithTranslation("FAMILY PHOTOS", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
 
           for (const f of familyImagesList) {
             if (yPosition + 75 > pageHeight - margin) {
@@ -1764,7 +1813,7 @@ export default function ViewEmployee() {
             }
 
             doc.setFontSize(10);
-            doc.setFont(TAMIL_FONT_FAMILY, "bold");
+            doc.setFont("helvetica", "bold");
             doc.setTextColor(80, 80, 80);
             doc.text(`${f.relationName || "Member"} (${f.relationTypeName || f.relationType || "Relation"})`, margin, yPosition);
             yPosition += 6;
@@ -1780,9 +1829,9 @@ export default function ViewEmployee() {
               doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
             } else {
               doc.setFontSize(9);
-              doc.setFont(TAMIL_FONT_FAMILY, "normal");
+              doc.setFont("helvetica", "normal");
               doc.setTextColor(100, 100, 100);
-              doc.text(bi("No Image Available"), margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
             }
             yPosition += photoH + 15;
           }
@@ -1792,12 +1841,7 @@ export default function ViewEmployee() {
             fillPageBackground();
             yPosition = margin;
           }
-          const familyPhotoLabel = bi("FAMILY PHOTO");
-          doc.setFontSize(11);
-          doc.setFont(TAMIL_FONT_FAMILY, "bold");
-          doc.setTextColor(21, 101, 192);
-          doc.text(familyPhotoLabel, margin, yPosition);
-          yPosition += familyPhotoLabel.includes("\n") ? 13 : 8;
+          yPosition = (await drawTextWithTranslation("FAMILY PHOTO", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
 
           const photoW = 85;
           const photoH = 55;
@@ -1809,9 +1853,9 @@ export default function ViewEmployee() {
             doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
           } else {
             doc.setFontSize(9);
-            doc.setFont(TAMIL_FONT_FAMILY, "normal");
+            doc.setFont("helvetica", "normal");
             doc.setTextColor(100, 100, 100);
-            doc.text(bi("No Image Available"), margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+            doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
           }
           yPosition += photoH + 15;
         }
@@ -2029,10 +2073,27 @@ export default function ViewEmployee() {
           <Title level={3} className="page-title">Employee Details</Title>
         </Flex>
         <Flex align="center" gap="small">
+          <Select
+            value={exportLang}
+            onChange={(v) => setExportLang(v)}
+            options={[
+              { value: "ta", label: "English + Tamil" },
+              { value: "hi", label: "English + Hindi" },
+            ]}
+            style={{ width: 160 }}
+          />
           <Button
             type="primary"
             icon={<DownloadOutlined />}
-            onClick={handleExportProfile}
+            loading={exporting}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await handleExportProfile(exportLang);
+              } finally {
+                setExporting(false);
+              }
+            }}
           >
             Export Profile
           </Button>
