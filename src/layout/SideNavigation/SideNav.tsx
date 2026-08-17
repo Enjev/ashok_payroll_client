@@ -181,10 +181,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasPermission('HOLIDAY:VIEW_ALL')) {
       leaveChildren.push({ key: "/leave/holidays", label: "Holiday Calendar", path: "/leave/holidays" });
     }
-    // Leave Settings usually requires managing leave types
-    if (hasAnyPermission(['LEAVE_TYPE:CREATE', 'LEAVE_TYPE:UPDATE', 'LEAVE_TYPE:DELETE'])) {
-      leaveChildren.push({ key: "/leave/settings", label: "Leave Settings", path: "/leave/settings" });
-    }
+    // Leave Settings moved to PayrollSettings (Configuration Settings)
 
     if (leaveChildren.length > 0) {
       baseItems.push({
@@ -217,13 +214,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/permission/approvals"
       });
     }
-    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
-      permissionChildren.push({
-        key: "/permission/settings",
-        label: "Permission Settings",
-        path: "/permission/settings"
-      });
-    }
+    // Permission Settings moved to PayrollSettings (Master Setting)
 
     if (permissionChildren.length > 0) {
       if (permissionChildren.length === 1) {
