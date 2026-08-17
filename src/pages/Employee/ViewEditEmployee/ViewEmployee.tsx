@@ -1352,6 +1352,9 @@ export default function ViewEmployee() {
       // PADDING must match styles.cellPadding below - used to position each label's translation image.
       const LABEL_CELL_PADDING = 4;
       const oneLineHeightMm = (fontSizePt: number) => fontSizePt * 0.3528 * 1.2;
+      // Small breathing room between the English text line and the translation image below it -
+      // Devanagari's shirorekha (top head-line) sits close to the line above without this gap.
+      const TRANSLATION_GAP_MM = 0.6;
 
       const addTableSection = async (
         titleEn: string,
@@ -1435,7 +1438,7 @@ export default function ViewEmployee() {
               const img: LabelImage | undefined = labelImgs.get(labelEn);
               if (!img) return;
               const x = data.cell.x + LABEL_CELL_PADDING;
-              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) - 1.5;
+              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) + TRANSLATION_GAP_MM;
               doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
             },
           });
@@ -1457,7 +1460,7 @@ export default function ViewEmployee() {
               const img: LabelImage | undefined = labelImgs.get(labelEn);
               if (!img) return;
               const x = data.cell.x + LABEL_CELL_PADDING;
-              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) - 1.5;
+              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) + TRANSLATION_GAP_MM;
               doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
             },
           });
@@ -1785,7 +1788,7 @@ export default function ViewEmployee() {
               const img = familyHeaderImgs.get(labelEn);
               if (!img) return;
               const x = data.cell.x + 2;
-              const y = data.cell.y + 2 + oneLineHeightMm(7.5) - 1;
+              const y = data.cell.y + 2 + oneLineHeightMm(7.5) + TRANSLATION_GAP_MM;
               doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
             },
           });
