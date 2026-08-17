@@ -73,6 +73,8 @@ import { KycModal } from "./Dialog/EditModals/KycModal";
 import { EducationModal } from "./Dialog/EditModals/EducationModal";
 import { ExperienceModal } from "./Dialog/EditModals/ExperienceModal";
 import { FamilyModal } from "./Dialog/EditModals/FamilyModal";
+import { bi } from "../../../utils/employeeProfileLabels";
+import { registerTamilFont, TAMIL_FONT_FAMILY } from "../../../utils/pdfTamilFont";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -1236,6 +1238,8 @@ export default function ViewEmployee() {
       const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
 
       const doc = new jsPDF();
+      await registerTamilFont(doc);
+      doc.setFont(TAMIL_FONT_FAMILY, "normal");
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       let yPosition = 20;
@@ -1247,10 +1251,23 @@ export default function ViewEmployee() {
         doc.rect(0, 0, pageWidth, pageHeight, "F");
       };
 
+      // Bilingual titles are "English\nதமிழ்" - draws a taller bar for 2-line titles.
+      const drawBlueHeaderBar = (title: string, y: number): number => {
+        const barH = title.includes("\n") ? 16 : 10;
+        doc.setFillColor(21, 101, 192);
+        doc.roundedRect(margin, y, contentWidth, barH, 3, 3, "F");
+        doc.rect(margin, y + barH - 5, contentWidth, 5, "F");
+        doc.setFont(TAMIL_FONT_FAMILY, "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(255, 255, 255);
+        doc.text(title, margin + 12, y + (barH > 10 ? 6 : 7));
+        return y + barH;
+      };
+
       fillPageBackground();
 
       // Header Section
-      const headerH = 46;
+      const headerH = 52;
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(217, 217, 217);
       doc.setLineWidth(0.5);
@@ -1287,24 +1304,24 @@ export default function ViewEmployee() {
 
       const textX = photoX + photoSize + 15;
 
-      doc.setFont("helvetica", "bold");
+      doc.setFont(TAMIL_FONT_FAMILY, "bold");
       doc.setFontSize(14);
       doc.setTextColor(21, 101, 192);
-      doc.text("EMPLOYEE PROFILE", textX, yPosition + 16);
+      doc.text(bi("EMPLOYEE PROFILE"), textX, yPosition + 13);
 
       doc.setFontSize(14);
       doc.setTextColor(30, 30, 30);
-      doc.text(fullName, textX, yPosition + 26);
+      doc.text(fullName, textX, yPosition + 29);
 
-      doc.setFont("helvetica", "normal");
+      doc.setFont(TAMIL_FONT_FAMILY, "normal");
       doc.setFontSize(10);
       doc.setTextColor(100, 100, 100);
-      doc.text(`Employee ID: ${employee.employeeNo || "-"}`, textX, yPosition + 35);
+      doc.text(`Employee ID: ${employee.employeeNo || "-"}`, textX, yPosition + 38);
 
       yPosition += headerH + 12;
 
       const addTableSection = (title: string, tableData: string[][], isKeyValue: boolean, currentY: number, skipTitle = false): number => {
-        const requiredSpace = skipTitle ? 25 : 45;
+        const requiredSpace = skipTitle ? 25 : 51;
         if (currentY + requiredSpace > pageHeight - margin) {
           doc.addPage();
           fillPageBackground();
@@ -1312,16 +1329,7 @@ export default function ViewEmployee() {
         }
 
         if (!skipTitle) {
-          doc.setFillColor(21, 101, 192);
-          doc.roundedRect(margin, currentY, contentWidth, 10, 3, 3, "F");
-          doc.rect(margin, currentY + 5, contentWidth, 5, "F");
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(10);
-          doc.setTextColor(255, 255, 255);
-          doc.text(title, margin + 12, currentY + 7);
-
-          currentY += 10;
+          currentY = drawBlueHeaderBar(title, currentY);
         }
 
         if (tableData.length === 0) {
@@ -1336,6 +1344,7 @@ export default function ViewEmployee() {
           startY: currentY,
           margin: { left: margin, right: margin },
           styles: {
+            font: TAMIL_FONT_FAMILY,
             fontSize: 9,
             cellPadding: 4,
             lineColor: [217, 217, 217] as [number, number, number],
@@ -1389,36 +1398,36 @@ export default function ViewEmployee() {
       };
 
       const basicInfo = [
-        ["First Name", employee.firstName || "-"],
-        ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
-        ["Middle Name", employee.middleName || "-"],
-        ["Gender", employee.gender || "-"],
-        ["Last Name", employee.lastName || "-"],
-        ["Nationality", employee.nationality || "-"],
-        ["Mother Tongue", employee.motherTongue || "-"],
-        ["Marital Status", employee.maritalStatus || "-"],
-        ["Email", employee.emailId || "-"],
-        ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
-        ["Residence Email", employee.resEmailId || "-"],
-        ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
+        [bi("First Name"), employee.firstName || "-"],
+        [bi("Date of Birth"), employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
+        [bi("Middle Name"), employee.middleName || "-"],
+        [bi("Gender"), employee.gender || "-"],
+        [bi("Last Name"), employee.lastName || "-"],
+        [bi("Nationality"), employee.nationality || "-"],
+        [bi("Mother Tongue"), employee.motherTongue || "-"],
+        [bi("Marital Status"), employee.maritalStatus || "-"],
+        [bi("Email"), employee.emailId || "-"],
+        [bi("Mobile"), employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
+        [bi("Residence Email"), employee.resEmailId || "-"],
+        [bi("Residence Mobile"), employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
       ];
-      yPosition = addTableSection("1. Basic Information", basicInfo, true, yPosition);
+      yPosition = addTableSection(`1. ${bi("Basic Information")}`, basicInfo, true, yPosition);
 
       const job = data?.employeeJob || data?.jobDetail || {};
       if (Object.keys(job).length > 0) {
         const jobInfo = [
-          ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
-          ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
-          ["Department", job.department || "-"],
-          ["Designation", job.designation || "-"],
-          ["Branch", job.branchName || "-"],
-          ["Division", job.division || "-"],
-          ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
-          ["Accommodation", job.accommodationName || "-"],
-          ["Salary Category", job.salaryCategoryName || "-"],
-          ["Week Off", job.weekOffDayLabel || "-"],
+          [bi("Employee Status"), employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
+          [bi("Date of Joining"), job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
+          [bi("Department"), job.department || "-"],
+          [bi("Designation"), job.designation || "-"],
+          [bi("Branch"), job.branchName || "-"],
+          [bi("Division"), job.division || "-"],
+          [bi("Reporting Manager"), job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
+          [bi("Accommodation"), job.accommodationName || "-"],
+          [bi("Salary Category"), job.salaryCategoryName || "-"],
+          [bi("Week Off"), job.weekOffDayLabel || "-"],
         ];
-        yPosition = addTableSection("2. Job Information", jobInfo, true, yPosition);
+        yPosition = addTableSection(`2. ${bi("Job Information")}`, jobInfo, true, yPosition);
       }
 
       const addresses = data?.employeeAddress || [];
@@ -1428,38 +1437,38 @@ export default function ViewEmployee() {
         const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
 
         const contactInfo = [
-          ["", "Current Address", "Permanent Address"],
-          ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
-          ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
-          ["State", currentAddress.currentState || currentAddress.state || currentAddress.stateName || "-", permanentAddress.currentState || permanentAddress.state || permanentAddress.stateName || "-"],
-          ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
-          ["Country", currentAddress.country || currentAddress.nation || currentAddress.countryName || "-", permanentAddress.country || permanentAddress.nation || permanentAddress.countryName || "-"],
+          ["", bi("Current Address"), bi("Permanent Address")],
+          [bi("Address Line"), currentAddress.address || "-", permanentAddress.address || "-"],
+          [bi("City/Town"), currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
+          [bi("State"), currentAddress.currentState || currentAddress.state || currentAddress.stateName || "-", permanentAddress.currentState || permanentAddress.state || permanentAddress.stateName || "-"],
+          [bi("District"), currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
+          [bi("Country"), currentAddress.country || currentAddress.nation || currentAddress.countryName || "-", permanentAddress.country || permanentAddress.nation || permanentAddress.countryName || "-"],
         ];
-        yPosition = addTableSection("3. Contact Information", contactInfo, false, yPosition);
+        yPosition = addTableSection(`3. ${bi("Contact Information")}`, contactInfo, false, yPosition);
       }
 
       const fitness = data?.employeeFitness || data?.fitnessDetail || {};
       if (Object.keys(fitness).length > 0) {
         const fitnessInfo = [
-          ["Blood Group", fitness.bloodGroup || "-"],
-          ["Height", fitness.height ? `${fitness.height} cm` : "-"],
-          ["Weight", fitness.weight ? `${fitness.weight} kg` : "-"],
-          ["Physical Challenge", fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
-          ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
-          ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
+          [bi("Blood Group"), fitness.bloodGroup || "-"],
+          [bi("Height"), fitness.height ? `${fitness.height} cm` : "-"],
+          [bi("Weight"), fitness.weight ? `${fitness.weight} kg` : "-"],
+          [bi("Physical Challenge"), fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
+          [bi("ID Mark 1"), fitness.identificationMark1 || fitness.idMark1 || "-"],
+          [bi("ID Mark 2"), fitness.identificationMark2 || fitness.idMark2 || "-"],
         ];
-        yPosition = addTableSection("4. Fitness & Health", fitnessInfo, true, yPosition);
+        yPosition = addTableSection(`4. ${bi("Fitness & Health")}`, fitnessInfo, true, yPosition);
       }
 
       const benefits = data?.employeeBenefits || data?.benefitDetail || {};
       if (Object.keys(benefits).length > 0) {
         const benefitsInfo = [
-          ["PF No", benefits.pfNo || "-"],
-          ["ESI No", benefits.esiNo || "-"],
-          ["UAN No", benefits.uanNo || "-"],
-          ["UHID", benefits.uhIdNo || "-"],
+          [bi("PF No"), benefits.pfNo || "-"],
+          [bi("ESI No"), benefits.esiNo || "-"],
+          [bi("UAN No"), benefits.uanNo || "-"],
+          [bi("UHID"), benefits.uhIdNo || "-"],
         ];
-        yPosition = addTableSection("5. Benefits", benefitsInfo, true, yPosition);
+        yPosition = addTableSection(`5. ${bi("Benefits")}`, benefitsInfo, true, yPosition);
       }
 
       const education = data?.employeeEducation || data?.educationDetails || [];
@@ -1471,24 +1480,18 @@ export default function ViewEmployee() {
           yPosition = margin;
         }
 
-        doc.setFillColor(21, 101, 192);
-        doc.roundedRect(margin, yPosition, contentWidth, 10, 3, 3, "F");
-        doc.rect(margin, yPosition + 5, contentWidth, 5, "F");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(255, 255, 255);
-        doc.text("6. Education & Experience", margin + 12, yPosition + 7);
-        yPosition += 10;
+        yPosition = drawBlueHeaderBar(`6. ${bi("Education & Experience")}`, yPosition);
 
         if (education.length > 0) {
+          const eduLabel = bi("Education");
           doc.setFontSize(10);
-          doc.setFont("helvetica", "bold");
+          doc.setFont(TAMIL_FONT_FAMILY, "bold");
           doc.setTextColor(80, 80, 80);
-          doc.text("Education", margin, yPosition + 6);
-          yPosition += 8;
+          doc.text(eduLabel, margin, yPosition + 6);
+          yPosition += eduLabel.includes("\n") ? 13 : 8;
 
           const educationInfo = [
-            ["Qualification", "Institution", "University/Board", "Year"],
+            [bi("Qualification"), bi("Institution"), bi("University/Board"), bi("Year")],
             ...education.map((edu: any) => [
               edu.qualificationName || edu.qualification || "-",
               edu.institution || "-",
@@ -1506,14 +1509,15 @@ export default function ViewEmployee() {
             fillPageBackground();
             yPosition = margin;
           }
+          const expLabel = bi("Experience");
           doc.setFontSize(10);
-          doc.setFont("helvetica", "bold");
+          doc.setFont(TAMIL_FONT_FAMILY, "bold");
           doc.setTextColor(80, 80, 80);
-          doc.text("Experience", margin, yPosition + 6);
-          yPosition += 8;
+          doc.text(expLabel, margin, yPosition + 6);
+          yPosition += expLabel.includes("\n") ? 13 : 8;
 
           const experienceInfo = [
-            ["Designation", "Previous Employer/Company", "Period", "Salary"],
+            [bi("Designation"), bi("Previous Employer/Company"), bi("Period"), bi("Salary")],
             ...experience.map((exp: any) => [
               exp.designation || "-",
               exp.company || "-",
@@ -1532,7 +1536,7 @@ export default function ViewEmployee() {
         yPosition = margin;
 
         const bankInfo = [
-          ["Bank Name", "Branch", "IFSC Code", "Account Number", "Status"],
+          [bi("Bank Name"), bi("Branch"), bi("IFSC Code"), bi("Account Number"), bi("Status")],
           ...bank.map((b: any) => [
             b.bankName || "-",
             b.branchName || "-",
@@ -1546,15 +1550,16 @@ export default function ViewEmployee() {
           yPosition = (pageHeight - 40) / 2 - 20;
         }
 
-        yPosition = addTableSection("7. Bank Accounts", bankInfo, false, yPosition);
+        yPosition = addTableSection(`7. ${bi("Bank Accounts")}`, bankInfo, false, yPosition);
 
         const banksWithPhotos = bank.filter((b: any) => b.passbookImage);
         if (banksWithPhotos.length > 0) {
+          const passbooksLabel = bi("BANK PASSBOOKS");
           doc.setFontSize(11);
-          doc.setFont("helvetica", "bold");
+          doc.setFont(TAMIL_FONT_FAMILY, "bold");
           doc.setTextColor(21, 101, 192);
-          doc.text("BANK PASSBOOKS", margin, yPosition);
-          yPosition += 8;
+          doc.text(passbooksLabel, margin, yPosition);
+          yPosition += passbooksLabel.includes("\n") ? 13 : 8;
 
           for (const b of banksWithPhotos) {
             if (yPosition + 75 > pageHeight - margin) {
@@ -1564,7 +1569,7 @@ export default function ViewEmployee() {
             }
 
             doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
+            doc.setFont(TAMIL_FONT_FAMILY, "bold");
             doc.setTextColor(80, 80, 80);
             doc.text(b.bankName || "Bank Account", margin, yPosition);
             yPosition += 6;
@@ -1580,15 +1585,15 @@ export default function ViewEmployee() {
               doc.addImage(base64Passbook, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
             } else {
               doc.setFontSize(9);
-              doc.setFont("helvetica", "normal");
+              doc.setFont(TAMIL_FONT_FAMILY, "normal");
               doc.setTextColor(100, 100, 100);
-              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+              doc.text(bi("No Image Available"), margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
             }
 
             doc.setFontSize(9);
-            doc.setFont("helvetica", "normal");
+            doc.setFont(TAMIL_FONT_FAMILY, "normal");
             doc.setTextColor(100, 100, 100);
-            doc.text("Passbook / Cheque", margin, yPosition + photoH + 5);
+            doc.text(bi("Passbook / Cheque"), margin, yPosition + photoH + 5);
 
             yPosition += photoH + 15;
           }
@@ -1602,7 +1607,7 @@ export default function ViewEmployee() {
         yPosition = margin;
 
         const kycInfo = [
-          ["KYC Type", "Name on KYC", "KYC Number", "Expiry Date"],
+          [bi("KYC Type"), bi("Name on KYC"), bi("KYC Number"), bi("Expiry Date")],
           ...kyc.map((k: any) => [
             k.kycTypeName || k.kycType || "-",
             k.nameOnKyc || k.nameOnKYC || "-",
@@ -1610,15 +1615,16 @@ export default function ViewEmployee() {
             k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-",
           ]),
         ];
-        yPosition = addTableSection("8. ID Proof / KYC", kycInfo, false, yPosition);
+        yPosition = addTableSection(`8. ${bi("ID Proof / KYC")}`, kycInfo, false, yPosition);
 
         const photosWithData = kyc.filter((k: any) => k.documentPhoto || k.documentPhotoBack);
         if (photosWithData.length > 0) {
+          const kycDocsLabel = bi("KYC DOCUMENTS");
           doc.setFontSize(11);
-          doc.setFont("helvetica", "bold");
+          doc.setFont(TAMIL_FONT_FAMILY, "bold");
           doc.setTextColor(21, 101, 192);
-          doc.text("KYC DOCUMENTS", margin, yPosition);
-          yPosition += 8;
+          doc.text(kycDocsLabel, margin, yPosition);
+          yPosition += kycDocsLabel.includes("\n") ? 13 : 8;
 
           for (const k of photosWithData) {
             if (yPosition + 75 > pageHeight - margin) {
@@ -1628,7 +1634,7 @@ export default function ViewEmployee() {
             }
 
             doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
+            doc.setFont(TAMIL_FONT_FAMILY, "bold");
             doc.setTextColor(80, 80, 80);
             doc.text(k.kycTypeName || k.kycType || "Document", margin, yPosition);
             yPosition += 6;
@@ -1646,13 +1652,13 @@ export default function ViewEmployee() {
                 doc.addImage(base64Front, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
               } else {
                 doc.setFontSize(9);
-                doc.setFont("helvetica", "normal");
-                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+                doc.setFont(TAMIL_FONT_FAMILY, "normal");
+                doc.text(bi("No Image Available"), currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
               }
               doc.setFontSize(9);
-              doc.setFont("helvetica", "normal");
+              doc.setFont(TAMIL_FONT_FAMILY, "normal");
               doc.setTextColor(100, 100, 100);
-              doc.text("Front Side", currentX, yPosition + photoH + 5);
+              doc.text(bi("Front Side"), currentX, yPosition + photoH + 5);
               currentX += photoW + 15;
             }
 
@@ -1665,13 +1671,13 @@ export default function ViewEmployee() {
                 doc.addImage(base64Back, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
               } else {
                 doc.setFontSize(9);
-                doc.setFont("helvetica", "normal");
-                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+                doc.setFont(TAMIL_FONT_FAMILY, "normal");
+                doc.text(bi("No Image Available"), currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
               }
               doc.setFontSize(9);
-              doc.setFont("helvetica", "normal");
+              doc.setFont(TAMIL_FONT_FAMILY, "normal");
               doc.setTextColor(100, 100, 100);
-              doc.text("Back Side", currentX, yPosition + photoH + 5);
+              doc.text(bi("Back Side"), currentX, yPosition + photoH + 5);
             }
             yPosition += photoH + 15;
           }
@@ -1684,17 +1690,10 @@ export default function ViewEmployee() {
         fillPageBackground();
         yPosition = margin;
 
-        doc.setFillColor(21, 101, 192);
-        doc.roundedRect(margin, yPosition, contentWidth, 10, 3, 3, "F");
-        doc.rect(margin, yPosition + 5, contentWidth, 5, "F");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(255, 255, 255);
-        doc.text("9. Family Information", margin + 12, yPosition + 7);
-        yPosition += 10;
+        yPosition = drawBlueHeaderBar(`9. ${bi("Family Information")}`, yPosition);
 
         const familyInfo = [
-          ["Member Name", "Relationship", "DOB", "Mobile", "Occupation", "UHID"],
+          [bi("Member Name"), bi("Relationship"), bi("DOB"), bi("Mobile"), bi("Occupation"), bi("UHID")],
           ...family.map((f: any) => [
             f.relationName || "-",
             f.relationTypeName || f.relationType || "-",
@@ -1719,6 +1718,7 @@ export default function ViewEmployee() {
             body: familyInfo.slice(1),
             headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold" },
             styles: {
+              font: TAMIL_FONT_FAMILY,
               fontSize: 7.5,
               cellPadding: 2,
               lineColor: [217, 217, 217],
@@ -1749,11 +1749,12 @@ export default function ViewEmployee() {
         }
 
         if (hasFamilyImages) {
+          const familyPhotosLabel = bi("FAMILY PHOTOS");
           doc.setFontSize(11);
-          doc.setFont("helvetica", "bold");
+          doc.setFont(TAMIL_FONT_FAMILY, "bold");
           doc.setTextColor(21, 101, 192);
-          doc.text("FAMILY PHOTOS", margin, yPosition);
-          yPosition += 8;
+          doc.text(familyPhotosLabel, margin, yPosition);
+          yPosition += familyPhotosLabel.includes("\n") ? 13 : 8;
 
           for (const f of familyImagesList) {
             if (yPosition + 75 > pageHeight - margin) {
@@ -1763,7 +1764,7 @@ export default function ViewEmployee() {
             }
 
             doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
+            doc.setFont(TAMIL_FONT_FAMILY, "bold");
             doc.setTextColor(80, 80, 80);
             doc.text(`${f.relationName || "Member"} (${f.relationTypeName || f.relationType || "Relation"})`, margin, yPosition);
             yPosition += 6;
@@ -1779,9 +1780,9 @@ export default function ViewEmployee() {
               doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
             } else {
               doc.setFontSize(9);
-              doc.setFont("helvetica", "normal");
+              doc.setFont(TAMIL_FONT_FAMILY, "normal");
               doc.setTextColor(100, 100, 100);
-              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+              doc.text(bi("No Image Available"), margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
             }
             yPosition += photoH + 15;
           }
@@ -1791,11 +1792,12 @@ export default function ViewEmployee() {
             fillPageBackground();
             yPosition = margin;
           }
+          const familyPhotoLabel = bi("FAMILY PHOTO");
           doc.setFontSize(11);
-          doc.setFont("helvetica", "bold");
+          doc.setFont(TAMIL_FONT_FAMILY, "bold");
           doc.setTextColor(21, 101, 192);
-          doc.text("FAMILY PHOTO", margin, yPosition);
-          yPosition += 8;
+          doc.text(familyPhotoLabel, margin, yPosition);
+          yPosition += familyPhotoLabel.includes("\n") ? 13 : 8;
 
           const photoW = 85;
           const photoH = 55;
@@ -1807,9 +1809,9 @@ export default function ViewEmployee() {
             doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
           } else {
             doc.setFontSize(9);
-            doc.setFont("helvetica", "normal");
+            doc.setFont(TAMIL_FONT_FAMILY, "normal");
             doc.setTextColor(100, 100, 100);
-            doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
+            doc.text(bi("No Image Available"), margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
           }
           yPosition += photoH + 15;
         }
@@ -2219,47 +2221,47 @@ export default function ViewEmployee() {
                 <Col xs={24} lg={12} className="employee-view-left-col">
                   {/* Basic Info */}
                   <SectionCard
-                    title={<EditableTitle label="Basic Information" section="basic" {...titleProps} />}
+                    title={<EditableTitle label={bi("Basic Information")} section="basic" {...titleProps} />}
                     loading={refreshingSection === "basic"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label="First Name" value={employee.firstName} />
-                        <InfoRow label="Last Name" value={employee.lastName} />
-                        <InfoRow label="Middle Name" value={employee.middleName} />
-                        <InfoRow label="Gender" value={employee.gender} />
-                        <InfoRow label="Date of Birth" value={employee.dateOfBirth} />
-                        <InfoRow label="Mother Tongue" value={employee.motherTongue} />
-                        <InfoRow label="Religion" value={employee.religion} />
-                        <InfoRow label="Recommendation" value={employee.recommendation} />
+                        <InfoRow label={bi("First Name")} value={employee.firstName} />
+                        <InfoRow label={bi("Last Name")} value={employee.lastName} />
+                        <InfoRow label={bi("Middle Name")} value={employee.middleName} />
+                        <InfoRow label={bi("Gender")} value={employee.gender} />
+                        <InfoRow label={bi("Date of Birth")} value={employee.dateOfBirth} />
+                        <InfoRow label={bi("Mother Tongue")} value={employee.motherTongue} />
+                        <InfoRow label={bi("Religion")} value={employee.religion} />
+                        <InfoRow label={bi("Recommendation")} value={employee.recommendation} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label="Marital Status" value={employee.maritalStatus} />
-                        <InfoRow label="Nationality" value={employee.nationality} />
-                        <InfoRow label="Role" value={employee.roleDisplayNames?.length > 0 ? employee.roleDisplayNames.join(", ") : "-"} />
+                        <InfoRow label={bi("Marital Status")} value={employee.maritalStatus} />
+                        <InfoRow label={bi("Nationality")} value={employee.nationality} />
+                        <InfoRow label={bi("Role")} value={employee.roleDisplayNames?.length > 0 ? employee.roleDisplayNames.join(", ") : "-"} />
                       </Col>
                     </Row>
                   </SectionCard>
 
                   {/* Benefits */}
                   <SectionCard
-                    title={<EditableTitle label="Benefits" section="benefits" {...titleProps} />}
+                    title={<EditableTitle label={bi("Benefits")} section="benefits" {...titleProps} />}
                     loading={refreshingSection === "benefits"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label="PF Eligible" value={benefits.pf === "Yes" || benefits.pf === true ? "Yes" : "No"} />
-                        <InfoRow label="PF No" value={benefits.pfNo} />
-                        <InfoRow label="UAN No" value={benefits.uanNo} />
-                        <InfoRow label="ESI Eligible" value={benefits.esi === "Yes" || benefits.esi === true ? "Yes" : "No"} />
-                        <InfoRow label="Residence" value={benefits.residence === "Yes" || benefits.residence === true ? "Yes" : "No"} />
+                        <InfoRow label={bi("PF Eligible")} value={benefits.pf === "Yes" || benefits.pf === true ? "Yes" : "No"} />
+                        <InfoRow label={bi("PF No")} value={benefits.pfNo} />
+                        <InfoRow label={bi("UAN No")} value={benefits.uanNo} />
+                        <InfoRow label={bi("ESI Eligible")} value={benefits.esi === "Yes" || benefits.esi === true ? "Yes" : "No"} />
+                        <InfoRow label={bi("Residence")} value={benefits.residence === "Yes" || benefits.residence === true ? "Yes" : "No"} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label="ESI No" value={benefits.esiNo} />
-                        <InfoRow label="UH ID No" value={benefits.uhIdNo} />
-                        <InfoRow label="Voluntary PF %" value={benefits.voluntaryPfPercent} />
-                        <InfoRow label="Travel" value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
-                        <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
+                        <InfoRow label={bi("ESI No")} value={benefits.esiNo} />
+                        <InfoRow label={bi("UH ID No")} value={benefits.uhIdNo} />
+                        <InfoRow label={bi("Voluntary PF %")} value={benefits.voluntaryPfPercent} />
+                        <InfoRow label={bi("Travel")} value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
+                        <InfoRow label={bi("Food")} value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
                   </SectionCard>
@@ -2268,7 +2270,7 @@ export default function ViewEmployee() {
                   <SectionCard
                     title={
                       <Flex align="center" justify="space-between" className="reporting-manager-header">
-                        <Text strong className="reporting-manager-title">Reporting Manager</Text>
+                        <Text strong className="reporting-manager-title" style={{ whiteSpace: 'pre-line' }}>{bi("Reporting Manager")}</Text>
                         {canEdit && (
                           <Tooltip title="Edit Reporting Manager">
                             <Button
@@ -2289,8 +2291,8 @@ export default function ViewEmployee() {
                           <div key={idx} className="reporting-manager-entry">
                             {idx > 0 && <Divider className="reporting-manager-divider" />}
                             <Text strong className="reporting-manager-index">{idx + 1}.</Text>
-                            <InfoRow label="Employee No" value={manager.empNo} />
-                            <InfoRow label="Name" value={manager.empName} />
+                            <InfoRow label={bi("Employee No")} value={manager.empNo} />
+                            <InfoRow label={bi("Name")} value={manager.empName} />
                           </div>
                         ))}
                       </div>
@@ -2303,7 +2305,7 @@ export default function ViewEmployee() {
 
                   {/* Bank Accounts */}
                   <SectionCard
-                    title={<EditableTitle label="Bank Accounts" section="bank" {...titleProps} />}
+                    title={<EditableTitle label={bi("Bank Accounts")} section="bank" {...titleProps} />}
                     loading={refreshingSection === "bank"}
                   >
                     {bank.length === 0 && <Text type="secondary">No bank accounts added.</Text>}
@@ -2315,14 +2317,14 @@ export default function ViewEmployee() {
                         </Text>
                         <Row gutter={[16, 0]}>
                           <Col span={12}>
-                            <InfoRow label="Branch" value={b.branchName} />
-                            <InfoRow label="IFSC Code" value={b.ifscCode} />
-                            <InfoRow label="Account No" value={b.accountNo || b.acNo} />
+                            <InfoRow label={bi("Branch")} value={b.branchName} />
+                            <InfoRow label={bi("IFSC Code")} value={b.ifscCode} />
+                            <InfoRow label={bi("Account No")} value={b.accountNo || b.acNo} />
                           </Col>
                           <Col span={12}>
-                            <InfoRow label="Name in Bank" value={b.nameOnKYC || b.nameInBank} />
-                            <InfoRow label="Account Type" value={b.accountType} />
-                            <InfoRow label="Status" value={b.status} />
+                            <InfoRow label={bi("Name in Bank")} value={b.nameOnKYC || b.nameInBank} />
+                            <InfoRow label={bi("Account Type")} value={b.accountType} />
+                            <InfoRow label={bi("Status")} value={b.status} />
                           </Col>
                         </Row>
                         {b.passbookImage && (
@@ -2343,27 +2345,27 @@ export default function ViewEmployee() {
 
                   {/* Fitness & Health */}
                   <SectionCard
-                    title={<EditableTitle label="Fitness & Health" section="fitness" {...titleProps} />}
+                    title={<EditableTitle label={bi("Fitness & Health")} section="fitness" {...titleProps} />}
                     loading={refreshingSection === "fitness"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label="Blood Group" value={fitness.bloodGroup} />
-                        <InfoRow label="Height (cm)" value={fitness.height} />
-                        <InfoRow label="Weight (kg)" value={fitness.weight} />
-                        <InfoRow label="Handicap Category" value={fitness.handicapCategory} />
+                        <InfoRow label={bi("Blood Group")} value={fitness.bloodGroup} />
+                        <InfoRow label={bi("Height (cm)")} value={fitness.height} />
+                        <InfoRow label={bi("Weight (kg)")} value={fitness.weight} />
+                        <InfoRow label={bi("Handicap Category")} value={fitness.handicapCategory} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label="ID Mark 1" value={fitness.identificationMark1 || fitness.idMark1} />
-                        <InfoRow label="ID Mark 2" value={fitness.identificationMark2 || fitness.idMark2} />
-                        <InfoRow label="Physical Challenge" value={fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"} />
+                        <InfoRow label={bi("ID Mark 1")} value={fitness.identificationMark1 || fitness.idMark1} />
+                        <InfoRow label={bi("ID Mark 2")} value={fitness.identificationMark2 || fitness.idMark2} />
+                        <InfoRow label={bi("Physical Challenge")} value={fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
                   </SectionCard>
 
                   {/* Experience */}
                   <SectionCard
-                    title={<EditableTitle label="Experience" section="experience" {...titleProps} />}
+                    title={<EditableTitle label={bi("Experience")} section="experience" {...titleProps} />}
                     loading={refreshingSection === "experience"}
                   >
                     {experience.length === 0 && <Text type="secondary">No experience details added.</Text>}
@@ -2373,9 +2375,9 @@ export default function ViewEmployee() {
                         <Text strong className="detail-entry-title">
                           {exp.designation} at {exp.company}
                         </Text>
-                        <InfoRow label="Period" value={exp.period} />
-                        <InfoRow label="Responsibility" value={exp.responsibility} />
-                        <InfoRow label="Skills" value={exp.specialitySkill} />
+                        <InfoRow label={bi("Period")} value={exp.period} />
+                        <InfoRow label={bi("Responsibility")} value={exp.responsibility} />
+                        <InfoRow label={bi("Skills")} value={exp.specialitySkill} />
                       </div>
                     ))}
                   </SectionCard>
@@ -2384,51 +2386,51 @@ export default function ViewEmployee() {
                 <Col xs={24} lg={12} className="employee-view-right-col">
                   {/* Job Info */}
                   <SectionCard
-                    title={<EditableTitle label="Job Information" section="job" {...titleProps} />}
+                    title={<EditableTitle label={bi("Job Information")} section="job" {...titleProps} />}
                     loading={refreshingSection === "job"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label="Date of Joining" value={job.dateOfJoining} />
-                        <InfoRow label="Salary Category" value={job.salaryCategoryName} />
-                        <InfoRow label="Division" value={job.division} />
-                        <InfoRow label="Branch" value={job.branchName} />
+                        <InfoRow label={bi("Date of Joining")} value={job.dateOfJoining} />
+                        <InfoRow label={bi("Salary Category")} value={job.salaryCategoryName} />
+                        <InfoRow label={bi("Division")} value={job.division} />
+                        <InfoRow label={bi("Branch")} value={job.branchName} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label="Department" value={job.department} />
-                        <InfoRow label="Designation" value={job.designation} />
-                        <InfoRow label="Week Off" value={job.weekOffDayLabel || "-"} />
-                        <InfoRow label="Accommodation" value={job.accommodationName} />
+                        <InfoRow label={bi("Department")} value={job.department} />
+                        <InfoRow label={bi("Designation")} value={job.designation} />
+                        <InfoRow label={bi("Week Off")} value={job.weekOffDayLabel || "-"} />
+                        <InfoRow label={bi("Accommodation")} value={job.accommodationName} />
                       </Col>
                     </Row>
                   </SectionCard>
 
                   {/* Contact Information */}
                   <SectionCard
-                    title={<EditableTitle label="Contact Information" section="contact" {...titleProps} />}
+                    title={<EditableTitle label={bi("Contact Information")} section="contact" {...titleProps} />}
                     loading={refreshingSection === "contact"}
                   >
-                    <InfoRow label="Email" value={employee.emailId} />
-                    <InfoRow label="Residence Email" value={employee.resEmailId} />
-                    <InfoRow label="Mobile Number" value={employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"} />
-                    <InfoRow label="Residence Mobile" value={employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"} />
+                    <InfoRow label={bi("Email")} value={employee.emailId} />
+                    <InfoRow label={bi("Residence Email")} value={employee.resEmailId} />
+                    <InfoRow label={bi("Mobile Number")} value={employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"} />
+                    <InfoRow label={bi("Residence Mobile")} value={employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"} />
                   </SectionCard>
 
                   {/* Address */}
                   <SectionCard
-                    title={<EditableTitle label="Address" section="address" {...titleProps} />}
+                    title={<EditableTitle label={bi("Address")} section="address" {...titleProps} />}
                     loading={refreshingSection === "address"}
                   >
-                    <Text strong className="address-display-title">Current Address</Text>
-                    <InfoRow label="Street Name / House No" value={currentAddress.address} />
-                    <InfoRow label="Town/Postal" value={currentAddress.townPostal} />
-                    <InfoRow label="District" value={currentAddress.district || currentAddress.districtName} />
-                    <InfoRow label="State" value={currentAddress.currentState || currentAddress.state || currentAddress.stateName} />
-                    <InfoRow label="Country" value={currentAddress.country || currentAddress.nation || currentAddress.countryName} />
+                    <Text strong className="address-display-title" style={{ whiteSpace: 'pre-line' }}>{bi("Current Address")}</Text>
+                    <InfoRow label={bi("Street Name / House No")} value={currentAddress.address} />
+                    <InfoRow label={bi("Town/Postal")} value={currentAddress.townPostal} />
+                    <InfoRow label={bi("District")} value={currentAddress.district || currentAddress.districtName} />
+                    <InfoRow label={bi("State")} value={currentAddress.currentState || currentAddress.state || currentAddress.stateName} />
+                    <InfoRow label={bi("Country")} value={currentAddress.country || currentAddress.nation || currentAddress.countryName} />
 
                     <Divider className="address-display-divider" />
                     <Flex align="center" gap="small" className="address-permanent-header">
-                      <Text strong className="address-permanent-label">Permanent Address</Text>
+                      <Text strong className="address-permanent-label" style={{ whiteSpace: 'pre-line' }}>{bi("Permanent Address")}</Text>
                       {(!permanentAddress.address || (
                         permanentAddress.address === currentAddress.address &&
                         permanentAddress.townPostal === currentAddress.townPostal &&
@@ -2444,18 +2446,18 @@ export default function ViewEmployee() {
                       permanentAddress.districtGeoId === currentAddress.districtGeoId
                     ) && (
                         <>
-                          <InfoRow label="Street Name / House No" value={permanentAddress.address} />
-                          <InfoRow label="Town/Postal" value={permanentAddress.townPostal} />
-                          <InfoRow label="District" value={permanentAddress.district || permanentAddress.districtName} />
-                          <InfoRow label="State" value={permanentAddress.state || permanentAddress.stateName} />
-                          <InfoRow label="Country" value={permanentAddress.nation || permanentAddress.countryName} />
+                          <InfoRow label={bi("Street Name / House No")} value={permanentAddress.address} />
+                          <InfoRow label={bi("Town/Postal")} value={permanentAddress.townPostal} />
+                          <InfoRow label={bi("District")} value={permanentAddress.district || permanentAddress.districtName} />
+                          <InfoRow label={bi("State")} value={permanentAddress.state || permanentAddress.stateName} />
+                          <InfoRow label={bi("Country")} value={permanentAddress.nation || permanentAddress.countryName} />
                         </>
                       )}
                   </SectionCard>
 
                   {/* ID Proof */}
                   <SectionCard
-                    title={<EditableTitle label="ID Proof" section="kyc" {...titleProps} />}
+                    title={<EditableTitle label={bi("ID Proof")} section="kyc" {...titleProps} />}
                     loading={refreshingSection === "kyc"}
                   >
                     {kyc.length === 0 && <Text type="secondary">No ID proofs added.</Text>}
@@ -2463,9 +2465,9 @@ export default function ViewEmployee() {
                       <div key={idx} className="detail-entry">
                         {idx > 0 && <Divider className="detail-entry-divider" />}
                         <Text strong className="detail-entry-title">{k.kycType}</Text>
-                        <InfoRow label="Name on KYC" value={k.nameOnKYC} />
-                        <InfoRow label="KYC Number" value={k.kycNo} />
-                        <InfoRow label="Expiry Date" value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
+                        <InfoRow label={bi("Name on KYC")} value={k.nameOnKYC} />
+                        <InfoRow label={bi("KYC Number")} value={k.kycNo} />
+                        <InfoRow label={bi("Expiry Date")} value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
 
                         {(k.documentPhoto || k.documentPhotoBack) && (
                           <div style={{ marginTop: 16 }}>
@@ -2503,7 +2505,7 @@ export default function ViewEmployee() {
 
                   {/* Education */}
                   <SectionCard
-                    title={<EditableTitle label="Education" section="education" {...titleProps} />}
+                    title={<EditableTitle label={bi("Education")} section="education" {...titleProps} />}
                     loading={refreshingSection === "education"}
                   >
                     {education.length === 0 && <Text type="secondary">No education details added.</Text>}
@@ -2511,18 +2513,18 @@ export default function ViewEmployee() {
                       <div key={idx} className="detail-entry">
                         {idx > 0 && <Divider className="detail-entry-divider" />}
                         <Text strong className="detail-entry-title">{edu.qualification}</Text>
-                        <InfoRow label="Institution" value={edu.institution} />
-                        <InfoRow label="University/Board" value={edu.universityBoard} />
-                        <InfoRow label="Department" value={edu.department} />
-                        <InfoRow label="Rank/Score" value={edu.score || edu.rank} />
-                        <InfoRow label="Year of Pass" value={edu.yearPass || edu.yearOfPass} />
+                        <InfoRow label={bi("Institution")} value={edu.institution} />
+                        <InfoRow label={bi("University/Board")} value={edu.universityBoard} />
+                        <InfoRow label={bi("Department")} value={edu.department} />
+                        <InfoRow label={bi("Rank/Score")} value={edu.score || edu.rank} />
+                        <InfoRow label={bi("Year of Pass")} value={edu.yearPass || edu.yearOfPass} />
                       </div>
                     ))}
                   </SectionCard>
 
                   {/* Family */}
                   <SectionCard
-                    title={<EditableTitle label="Family" section="family" {...titleProps} />}
+                    title={<EditableTitle label={bi("Family")} section="family" {...titleProps} />}
                     loading={refreshingSection === "family"}
                   >
                     {data?.employee?.familyPhoto && (
@@ -2544,13 +2546,13 @@ export default function ViewEmployee() {
                         </Text>
                         <Row gutter={[16, 0]}>
                           <Col span={12}>
-                            <InfoRow label="Date of Birth" value={fam.dateOfBirth} />
-                            <InfoRow label="Mobile" value={fam.mobile} />
+                            <InfoRow label={bi("Date of Birth")} value={fam.dateOfBirth} />
+                            <InfoRow label={bi("Mobile")} value={fam.mobile} />
                           </Col>
                           <Col span={12}>
-                            <InfoRow label="Occupation" value={fam.occupation} />
-                            <InfoRow label="Heirship Status" value={fam.heirshipStatus === "Yes" || fam.heirshipStatus === true ? "Yes" : "No"} />
-                            <InfoRow label="Heirship %" value={fam.heirshipPercent} />
+                            <InfoRow label={bi("Occupation")} value={fam.occupation} />
+                            <InfoRow label={bi("Heirship Status")} value={fam.heirshipStatus === "Yes" || fam.heirshipStatus === true ? "Yes" : "No"} />
+                            <InfoRow label={bi("Heirship %")} value={fam.heirshipPercent} />
                           </Col>
                         </Row>
                       </div>
