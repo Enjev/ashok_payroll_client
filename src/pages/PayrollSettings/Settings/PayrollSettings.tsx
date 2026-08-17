@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Typography, Breadcrumb, Flex } from "antd";
-import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined, MobileOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined, MobileOutlined, SafetyOutlined } from "@ant-design/icons";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./PayrollSettings.css";
@@ -71,6 +71,15 @@ const categories = [
     color: "#eb2f96", // Pink
     links: [
       { name: "Device Management", path: "/payrollsettings/devices" },
+    ],
+  },
+  {
+    title: "Configuration Settings",
+    icon: <SafetyOutlined />,
+    color: "#13c2c2", // Cyan
+    links: [
+      { name: "Permission Settings", path: "/permission/settings" },
+      { name: "Leave Settings", path: "/leave/settings" },
     ],
   },
 ];

@@ -339,8 +339,8 @@ const SalaryAssignmentApprovals: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
@@ -364,74 +364,66 @@ const SalaryAssignmentApprovals: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Space>
-              <TableOutlined />
-              <Switch
-                checked={viewMode === "table"}
-                onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                checkedChildren="Table"
-                unCheckedChildren="Card"
-              />
-              <AppstoreOutlined />
-            </Space>
+            <Flex align="center" gap="middle">
+              {!isMobile && (
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              )}
+            </Flex>
           </Flex>
         </Col>
       </Row>
 
-      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
-        <Form form={filterForm} layout="vertical">
-          <Row gutter={16} align="bottom" className="uniform-filter-bar">
-            <Col flex="250px">
-              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Select Branch"
-                  allowClear
-                  showSearch
-                  optionFilterProp="children"
-                  onChange={handleApplyFilters}
-                >
-                  {branches.map(b => (
-                    <Select.Option key={b.branchId ?? b.lookupId ?? b.id} value={b.branchId ?? b.lookupId ?? b.id}>
-                      {b.branchName ?? b.lookupValue ?? b.name}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-            <Col flex="350px">
-              <Form.Item name="empNo" label="My Reportees" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Select Employee"
-                  allowClear
-                  showSearch
-                  optionFilterProp="children"
-                  onChange={handleApplyFilters}
-                >
-                  {subordinates.map(emp => (
-                    <Select.Option key={emp.empNo} value={emp.empNo}>
-                      {emp.empName} ({emp.empNo})
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-            <Col flex="100px">
-              <Form.Item style={{ marginBottom: 0 }}>
-                <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>
-                  Apply
-                </Button>
-              </Form.Item>
-            </Col>
-            <Col flex="100px">
-              <Form.Item style={{ marginBottom: 0 }}>
-                <Button onClick={handleReset} icon={<ReloadOutlined />} block>
-                  Reset
-                </Button>
-              </Form.Item>
-            </Col>
-          </Row>
-        </Form>
-      </Card>
+      <Form form={filterForm} layout="vertical">
+        <Flex gap="small" style={{ marginBottom: 16 }}>
+          <Form.Item name="branchId" style={{ marginBottom: 0, flex: 1 }}>
+            <Select
+              placeholder="Select Branch"
+              allowClear
+              showSearch
+              optionFilterProp="children"
+              onChange={handleApplyFilters}
+              style={{ height: "32px" }}
+            >
+              {branches.map(b => (
+                <Select.Option key={b.branchId ?? b.lookupId ?? b.id} value={b.branchId ?? b.lookupId ?? b.id}>
+                  {b.branchName ?? b.lookupValue ?? b.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item name="empNo" style={{ marginBottom: 0, flex: 3 }}>
+            <Select
+              placeholder="Select My Reportees"
+              allowClear
+              showSearch
+              optionFilterProp="children"
+              onChange={handleApplyFilters}
+              style={{ height: "32px" }}
+            >
+              {subordinates.map(emp => (
+                <Select.Option key={emp.empNo} value={emp.empNo}>
+                  {emp.empName} ({emp.empNo})
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} loading={loading} style={{ height: "32px" }}>
+            {!isMobile && "Apply"}
+          </Button>
+          <Button onClick={handleReset} icon={<ReloadOutlined />} style={{ height: "32px" }}>
+            {!isMobile && "Reset"}
+          </Button>
+        </Flex>
+      </Form>
 
       <Card loading={loading}>
         {viewMode === "table" ? (
