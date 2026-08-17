@@ -14,23 +14,34 @@ import {
   Drawer,
   Divider,
   message,
-  Flex
+  Flex,
+  Breadcrumb,
+  Grid
 } from "antd";
 import {
   SearchOutlined,
   PrinterOutlined,
   EyeOutlined,
   DownloadOutlined,
-  FileTextOutlined
+  FileTextOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
+  ReloadOutlined
 } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { superAdmin, api } from "../../../services/api.services";
 
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 const Payslips: React.FC = () => {
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const navigate = useNavigate();
+
   const [payslips, setPayslips] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -198,46 +209,85 @@ const Payslips: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 24 }}>
-        <div>
-          <Title level={2} style={{ margin: 0 }}>Payslips</Title>
-          <Text type="secondary">View and manage employee payslips</Text>
-        </div>
-      </Flex>
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/salary")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  Payslips
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: "4px" }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    {
+                      title: "Salary",
+                      onClick: () => navigate("/salary"),
+                    },
+                    { title: "Payslips" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
 
-      <Card style={{ marginBottom: 24 }}>
-        <Space size="large" wrap>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee Search</div>
-            <Input
-              placeholder="Search by Emp No..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={fetchPayslips}
-              style={{ width: 250 }}
-              allowClear
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Pay Month</div>
-            <DatePicker
-              picker="month"
-              format="MMMM YYYY"
-              value={filterMonth}
-              onChange={(val) => setFilterMonth(val)}
-              style={{ width: 200 }}
-              allowClear
-            />
-          </div>
-          <div style={{ marginTop: 22 }}>
-            <Button type="primary" onClick={fetchPayslips} loading={loading}>
-              Search
-            </Button>
-          </div>
-        </Space>
-      </Card>
+      <Flex gap="small" style={{ marginBottom: 16 }}>
+        <Input
+          placeholder="Search by Emp No..."
+          prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onPressEnter={fetchPayslips}
+          allowClear
+          style={{ height: "32px", flex: 1 }}
+        />
+        <DatePicker
+          picker="month"
+          format="MMMM YYYY"
+          value={filterMonth}
+          onChange={(val) => setFilterMonth(val)}
+          style={{ height: "32px", width: 200 }}
+          allowClear
+          placeholder="Pay Month"
+        />
+        <Button
+          type="primary"
+          icon={<SearchOutlined />}
+          onClick={fetchPayslips}
+          style={{ height: "32px" }}
+          loading={loading}
+        >
+          {!isMobile && "Search"}
+        </Button>
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={() => {
+            setSearchText("");
+            setFilterMonth(dayjs());
+          }}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Reset"}
+        </Button>
+      </Flex>
 
       <Card>
         <Table

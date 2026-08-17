@@ -9,6 +9,7 @@ import Unauthorized from "../pages/Unauthorized/Unauthorized";
 import Layout from "../layout/Layout/Layout";
 import Dashboard from "../pages/Dashboard/Dashboard";
 import HrOverview from "../pages/Dashboard/HrOverview/HrOverview";
+import PerformanceDashboard from "../pages/Dashboard/PerformanceDashboard/PerformanceDashboard";
 import Profile from "../pages/Profile/Profile";
 import ChangePassword from "../pages/Auth/ChangePassword/ChangePassword";
 import Employee from "../pages/Employee/Employee";
@@ -145,6 +146,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="HR_OVERVIEW:VIEW_ALL">
                   <HrOverview />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "performance-dashboard",
+              element: (
+                <PermissionRoute permission="DASHBOARD:VIEW_ALL">
+                  <PerformanceDashboard />
                 </PermissionRoute>
               ),
             },

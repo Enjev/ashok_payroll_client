@@ -54,7 +54,7 @@ const Header: React.FC<HeaderProps> = ({
   // TEMPORARILY DISABLED — re-enable when needed
   // useEffect(() => {
   //   if (user?.empNo) {
-  //     const hasApprovePermission = hasPermission("APPROVE_PERMISSION");
+  //     const hasApprovePermission = hasPermission("PERMISSION:APPROVE");
   //     fetchNotifications(user.empNo, hasApprovePermission);
   //   }
   // }, [user?.empNo, fetchNotifications, hasPermission]);
