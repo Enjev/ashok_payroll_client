@@ -326,6 +326,27 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch completed assignments";
     }
   },
+  getCompletedAssignmentsForMachineByRange: async (startDate: string, endDate: string, branchId?: number, departmentId?: number, designationId?: number, shiftId?: number) => {
+    try {
+      const response = await api.get('employee/machine-assignment/completed/range', {
+        params: { startDate, endDate, branchId, departmentId, designationId, shiftId }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch completed assignments for date range";
+    }
+  },
+  
+  getPerformanceDashboardData: async (startDate: string, endDate: string, branchId?: number, departmentId?: number, designationId?: number, shiftId?: number) => {
+    try {
+      const response = await api.get('dashboard/performance/data', {
+        params: { startDate, endDate, branchId, departmentId, designationId, shiftId }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch performance dashboard data";
+    }
+  },
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);

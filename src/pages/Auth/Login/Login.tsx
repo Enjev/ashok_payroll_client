@@ -13,18 +13,32 @@ import {
 } from "@ant-design/icons";
 import { authService, userService } from "../../../services/api.services";
 import { useAuth } from "../../../route/AppContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 
 const LoginScreen: React.FC = () => {
   const { login, setPermissions, isLoadingPermissions } = useAuth();
   const navigate = useNavigate();
+  const location  = useLocation();
   // Holds the route to navigate to once permissions are confirmed loaded
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const [form] = Form.useForm();
   const modalRef = useRef<HTMLElement | null>(null);
   const overlayLogoRef = useRef<HTMLImageElement | null>(null);
+
+  // Show a targeted message when the user was force-logged-out due to
+  // another device starting a new session (SESSION_INVALIDATED flow).
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("reason") === "session_expired") {
+      toastService.warning(
+        "You have been logged out because your account was signed in on another device."
+      );
+      // Clean the URL so refreshing doesn't re-trigger the toast
+      window.history.replaceState({}, document.title, "/login");
+    }
+  }, [location.search]);
 
   // Navigate only after permissions have been fully fetched from backend
   useEffect(() => {
