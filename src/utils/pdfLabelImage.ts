@@ -1,4 +1,4 @@
-import { ExportLang } from "./employeeProfileLabels";
+import { ExportLang, getTranslation } from "./employeeProfileLabels";
 
 // jsPDF has no complex-script text-shaping engine, so asking it to draw Tamil/Hindi
 // glyphs directly mis-renders pre-base vowel signs and conjuncts. Instead, each
@@ -52,12 +52,24 @@ interface RenderOpts {
 
 const cache = new Map<string, LabelImage>();
 
-/** Renders `text` in the given language/style to a PNG, sized for direct use with jsPDF's addImage (mm units). */
-export const renderTranslatedLabel = async (text: string, lang: ExportLang, opts: RenderOpts = {}): Promise<LabelImage> => {
+/**
+ * Looks up the Tamil/Hindi translation for the English label `textEn` and renders it to a PNG,
+ * sized for direct use with jsPDF's addImage (mm units). Returns undefined if no translation is
+ * registered for that label - callers should skip drawing anything in that case (not fall back to
+ * re-rendering the English text, which would just duplicate the real English text already drawn).
+ */
+export const renderTranslatedLabel = async (
+  textEn: string,
+  lang: ExportLang,
+  opts: RenderOpts = {}
+): Promise<LabelImage | undefined> => {
+  const translated = getTranslation(textEn, lang);
+  if (!translated) return undefined;
+
   const sizePt = opts.sizePt ?? 9;
   const bold = opts.bold ?? true;
   const color = opts.color ?? "#505050";
-  const cacheKey = `${lang}|${sizePt}|${bold}|${color}|${text}`;
+  const cacheKey = `${lang}|${sizePt}|${bold}|${color}|${translated}`;
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
@@ -67,7 +79,7 @@ export const renderTranslatedLabel = async (text: string, lang: ExportLang, opts
 
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   measureCtx.font = fontSpec;
-  const metrics = measureCtx.measureText(text);
+  const metrics = measureCtx.measureText(translated);
   const ascent = metrics.actualBoundingBoxAscent || fontPx * 0.85;
   const descent = metrics.actualBoundingBoxDescent || fontPx * 0.3;
   const textWidth = Math.max(1, metrics.width);
@@ -80,7 +92,7 @@ export const renderTranslatedLabel = async (text: string, lang: ExportLang, opts
   ctx.font = fontSpec;
   ctx.fillStyle = color;
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(text, padding, padding + ascent);
+  ctx.fillText(translated, padding, padding + ascent);
 
   const mmPerPx = PT_TO_MM / PX_PER_PT;
   const result: LabelImage = {
@@ -100,5 +112,10 @@ export const renderTranslatedLabels = async (
 ): Promise<Map<string, LabelImage>> => {
   const unique = Array.from(new Set(texts));
   const images = await Promise.all(unique.map((t) => renderTranslatedLabel(t, lang, opts)));
-  return new Map(unique.map((t, i) => [t, images[i]]));
+  const result = new Map<string, LabelImage>();
+  unique.forEach((t, i) => {
+    const img = images[i];
+    if (img) result.set(t, img);
+  });
+  return result;
 };

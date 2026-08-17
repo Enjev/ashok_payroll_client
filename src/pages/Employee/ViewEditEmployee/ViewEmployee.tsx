@@ -1258,7 +1258,7 @@ export default function ViewEmployee() {
       const drawBlueHeaderBar = async (titleEn: string, y: number, number?: number): Promise<number> => {
         const displayTitle = number ? `${number}. ${titleEn}` : titleEn;
         const img = await renderTranslatedLabel(titleEn, lang, { sizePt: 11, bold: true, color: "#FFFFFF" });
-        const barH = 10 + img.heightMm + 3;
+        const barH = img ? 10 + img.heightMm + 3 : 10;
         doc.setFillColor(21, 101, 192);
         doc.roundedRect(margin, y, contentWidth, barH, 3, 3, "F");
         doc.rect(margin, y + barH - 5, contentWidth, 5, "F");
@@ -1266,7 +1266,7 @@ export default function ViewEmployee() {
         doc.setFontSize(10);
         doc.setTextColor(255, 255, 255);
         doc.text(displayTitle, margin + 12, y + 7);
-        doc.addImage(img.dataUrl, "PNG", margin + 12, y + 9, img.widthMm, img.heightMm);
+        if (img) doc.addImage(img.dataUrl, "PNG", margin + 12, y + 9, img.widthMm, img.heightMm);
         return y + barH;
       };
 
@@ -1289,6 +1289,7 @@ export default function ViewEmployee() {
           bold,
           color: `rgb(${r},${g},${b})`,
         });
+        if (!img) return y + fontSize * 0.3528 * 1.2;
         const imgY = y + fontSize * 0.3528 * 0.35;
         doc.addImage(img.dataUrl, "PNG", x, imgY, img.widthMm, img.heightMm);
         return imgY + img.heightMm;
