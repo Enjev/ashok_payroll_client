@@ -140,14 +140,4 @@ const TRANSLATIONS: Record<string, { ta: string; hi: string }> = {
 /** Plain lookup — returns the translated string for a label in the given language, or undefined. */
 export const getTranslation = (en: string, lang: ExportLang): string | undefined => TRANSLATIONS[en]?.[lang];
 
-/**
- * Returns "English\nதமிழ்" for a known label (English kept first line, Tamil second),
- * or the English text unchanged if no translation is registered. Used by the on-screen
- * Employee Details view, which renders "\n" as a line break via CSS white-space: pre-line.
- */
-export const bi = (en: string): string => {
-  const ta = TRANSLATIONS[en]?.ta;
-  return ta ? `${en}\n${ta}` : en;
-};
-
 export default TRANSLATIONS;

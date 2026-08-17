@@ -23,8 +23,8 @@ const { Title, Text } = Typography;
 
 export const InfoRow = ({ label, value }: { label: string; value: any }) => (
     <Row className="info-row" wrap={false} style={{ gap: '2px' }}>
-    <Col flex="0 0 112px">
-      <Text strong className="info-row-label" style={{ whiteSpace: 'pre-line' }}>{label}</Text>
+    <Col flex="0 0 104px">
+      <Text strong className="info-row-label">{label}</Text>
     </Col>
     <Col flex="auto" style={{ minWidth: 0, wordBreak: 'break-word' }}>
       <Text className="info-row-value">{value !== null && value !== undefined && value !== "" ? value : "-"}</Text>
@@ -69,12 +69,11 @@ export const EditableTitle = ({
   canEdit,
   onEdit,
 }: EditableTitleProps) => {
-  const englishLabel = label.split("\n")[0];
   return (
     <Flex align="center" justify="space-between" className="editable-title-container">
-      <Text strong className="editable-title-text" style={{ whiteSpace: 'pre-line' }}>{label}</Text>
+      <Text strong className="editable-title-text">{label}</Text>
       {canEdit && (
-        <Tooltip title={`Edit ${englishLabel}`}>
+        <Tooltip title={`Edit ${label}`}>
           <Button
             type="text"
             size="small"

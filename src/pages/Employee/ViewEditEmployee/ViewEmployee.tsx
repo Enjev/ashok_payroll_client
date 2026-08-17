@@ -73,7 +73,7 @@ import { KycModal } from "./Dialog/EditModals/KycModal";
 import { EducationModal } from "./Dialog/EditModals/EducationModal";
 import { ExperienceModal } from "./Dialog/EditModals/ExperienceModal";
 import { FamilyModal } from "./Dialog/EditModals/FamilyModal";
-import { bi, ExportLang } from "../../../utils/employeeProfileLabels";
+import { ExportLang } from "../../../utils/employeeProfileLabels";
 import { renderTranslatedLabel, renderTranslatedLabels, LabelImage } from "../../../utils/pdfLabelImage";
 
 const { Title, Text } = Typography;
@@ -1409,7 +1409,16 @@ export default function ViewEmployee() {
         };
 
         if (isKeyValue) {
-          const labelImgs = await renderTranslatedLabels(labelTexts, lang, { sizePt: 9, bold: true, color: "#505050" });
+          // Label columns got a bit wider (40mm -> 44mm) since translated Tamil/Hindi text tends to
+          // run longer than the English label; value columns shrink to compensate (170mm total, unchanged).
+          const labelColWidth = 44;
+          const valueColWidth = 41;
+          const labelImgs = await renderTranslatedLabels(labelTexts, lang, {
+            sizePt: 9,
+            bold: true,
+            color: "#505050",
+            maxWidthMm: labelColWidth - LABEL_CELL_PADDING * 2,
+          });
           const formattedData: string[][] = [];
           for (let i = 0; i < tableData.length; i += 2) {
             const row = [];
@@ -1424,13 +1433,13 @@ export default function ViewEmployee() {
 
           autoTable(doc, {
             ...tableStyles,
-            styles: { ...tableStyles.styles, minCellHeight: 18 },
+            styles: { ...tableStyles.styles, minCellHeight: 22 },
             body: formattedData,
             columnStyles: {
-              0: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
-              1: { cellWidth: 45 },
-              2: { cellWidth: 40, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
-              3: { cellWidth: 45 }
+              0: { cellWidth: labelColWidth, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
+              1: { cellWidth: valueColWidth },
+              2: { cellWidth: labelColWidth, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
+              3: { cellWidth: valueColWidth }
             },
             didDrawCell: (data: any) => {
               if (data.section !== "body" || (data.column.index !== 0 && data.column.index !== 2)) return;
@@ -1443,7 +1452,13 @@ export default function ViewEmployee() {
             },
           });
         } else {
-          const labelImgs = await renderTranslatedLabels(labelTexts, lang, { sizePt: 9, bold: true, color: "#FFFFFF" });
+          const estColWidth = contentWidth / tableData[0].length;
+          const labelImgs = await renderTranslatedLabels(labelTexts, lang, {
+            sizePt: 9,
+            bold: true,
+            color: "#FFFFFF",
+            maxWidthMm: estColWidth - LABEL_CELL_PADDING * 2,
+          });
           autoTable(doc, {
             ...tableStyles,
             head: [tableData[0]],
@@ -1452,7 +1467,7 @@ export default function ViewEmployee() {
               fillColor: [21, 101, 192] as [number, number, number],
               textColor: [255, 255, 255] as [number, number, number],
               fontStyle: "bold",
-              minCellHeight: 18,
+              minCellHeight: 22,
             },
             didDrawCell: (data: any) => {
               if (data.section !== "head") return;
@@ -1758,6 +1773,7 @@ export default function ViewEmployee() {
             sizePt: 7.5,
             bold: true,
             color: "#FFFFFF",
+            maxWidthMm: contentWidth / familyInfo[0].length - 4,
           });
           autoTable(doc, {
             theme: "grid",
@@ -1765,7 +1781,7 @@ export default function ViewEmployee() {
             margin: { left: margin, right: margin },
             head: [familyInfo[0]],
             body: familyInfo.slice(1),
-            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold", minCellHeight: 14 },
+            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold", minCellHeight: 16 },
             styles: {
               font: "helvetica",
               fontSize: 7.5,
@@ -2286,47 +2302,47 @@ export default function ViewEmployee() {
                 <Col xs={24} lg={12} className="employee-view-left-col">
                   {/* Basic Info */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Basic Information")} section="basic" {...titleProps} />}
+                    title={<EditableTitle label="Basic Information" section="basic" {...titleProps} />}
                     loading={refreshingSection === "basic"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label={bi("First Name")} value={employee.firstName} />
-                        <InfoRow label={bi("Last Name")} value={employee.lastName} />
-                        <InfoRow label={bi("Middle Name")} value={employee.middleName} />
-                        <InfoRow label={bi("Gender")} value={employee.gender} />
-                        <InfoRow label={bi("Date of Birth")} value={employee.dateOfBirth} />
-                        <InfoRow label={bi("Mother Tongue")} value={employee.motherTongue} />
-                        <InfoRow label={bi("Religion")} value={employee.religion} />
-                        <InfoRow label={bi("Recommendation")} value={employee.recommendation} />
+                        <InfoRow label="First Name" value={employee.firstName} />
+                        <InfoRow label="Last Name" value={employee.lastName} />
+                        <InfoRow label="Middle Name" value={employee.middleName} />
+                        <InfoRow label="Gender" value={employee.gender} />
+                        <InfoRow label="Date of Birth" value={employee.dateOfBirth} />
+                        <InfoRow label="Mother Tongue" value={employee.motherTongue} />
+                        <InfoRow label="Religion" value={employee.religion} />
+                        <InfoRow label="Recommendation" value={employee.recommendation} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label={bi("Marital Status")} value={employee.maritalStatus} />
-                        <InfoRow label={bi("Nationality")} value={employee.nationality} />
-                        <InfoRow label={bi("Role")} value={employee.roleDisplayNames?.length > 0 ? employee.roleDisplayNames.join(", ") : "-"} />
+                        <InfoRow label="Marital Status" value={employee.maritalStatus} />
+                        <InfoRow label="Nationality" value={employee.nationality} />
+                        <InfoRow label="Role" value={employee.roleDisplayNames?.length > 0 ? employee.roleDisplayNames.join(", ") : "-"} />
                       </Col>
                     </Row>
                   </SectionCard>
 
                   {/* Benefits */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Benefits")} section="benefits" {...titleProps} />}
+                    title={<EditableTitle label="Benefits" section="benefits" {...titleProps} />}
                     loading={refreshingSection === "benefits"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label={bi("PF Eligible")} value={benefits.pf === "Yes" || benefits.pf === true ? "Yes" : "No"} />
-                        <InfoRow label={bi("PF No")} value={benefits.pfNo} />
-                        <InfoRow label={bi("UAN No")} value={benefits.uanNo} />
-                        <InfoRow label={bi("ESI Eligible")} value={benefits.esi === "Yes" || benefits.esi === true ? "Yes" : "No"} />
-                        <InfoRow label={bi("Residence")} value={benefits.residence === "Yes" || benefits.residence === true ? "Yes" : "No"} />
+                        <InfoRow label="PF Eligible" value={benefits.pf === "Yes" || benefits.pf === true ? "Yes" : "No"} />
+                        <InfoRow label="PF No" value={benefits.pfNo} />
+                        <InfoRow label="UAN No" value={benefits.uanNo} />
+                        <InfoRow label="ESI Eligible" value={benefits.esi === "Yes" || benefits.esi === true ? "Yes" : "No"} />
+                        <InfoRow label="Residence" value={benefits.residence === "Yes" || benefits.residence === true ? "Yes" : "No"} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label={bi("ESI No")} value={benefits.esiNo} />
-                        <InfoRow label={bi("UH ID No")} value={benefits.uhIdNo} />
-                        <InfoRow label={bi("Voluntary PF %")} value={benefits.voluntaryPfPercent} />
-                        <InfoRow label={bi("Travel")} value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
-                        <InfoRow label={bi("Food")} value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
+                        <InfoRow label="ESI No" value={benefits.esiNo} />
+                        <InfoRow label="UH ID No" value={benefits.uhIdNo} />
+                        <InfoRow label="Voluntary PF %" value={benefits.voluntaryPfPercent} />
+                        <InfoRow label="Travel" value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
+                        <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
                   </SectionCard>
@@ -2335,7 +2351,7 @@ export default function ViewEmployee() {
                   <SectionCard
                     title={
                       <Flex align="center" justify="space-between" className="reporting-manager-header">
-                        <Text strong className="reporting-manager-title" style={{ whiteSpace: 'pre-line' }}>{bi("Reporting Manager")}</Text>
+                        <Text strong className="reporting-manager-title">Reporting Manager</Text>
                         {canEdit && (
                           <Tooltip title="Edit Reporting Manager">
                             <Button
@@ -2356,8 +2372,8 @@ export default function ViewEmployee() {
                           <div key={idx} className="reporting-manager-entry">
                             {idx > 0 && <Divider className="reporting-manager-divider" />}
                             <Text strong className="reporting-manager-index">{idx + 1}.</Text>
-                            <InfoRow label={bi("Employee No")} value={manager.empNo} />
-                            <InfoRow label={bi("Name")} value={manager.empName} />
+                            <InfoRow label="Employee No" value={manager.empNo} />
+                            <InfoRow label="Name" value={manager.empName} />
                           </div>
                         ))}
                       </div>
@@ -2370,7 +2386,7 @@ export default function ViewEmployee() {
 
                   {/* Bank Accounts */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Bank Accounts")} section="bank" {...titleProps} />}
+                    title={<EditableTitle label="Bank Accounts" section="bank" {...titleProps} />}
                     loading={refreshingSection === "bank"}
                   >
                     {bank.length === 0 && <Text type="secondary">No bank accounts added.</Text>}
@@ -2382,14 +2398,14 @@ export default function ViewEmployee() {
                         </Text>
                         <Row gutter={[16, 0]}>
                           <Col span={12}>
-                            <InfoRow label={bi("Branch")} value={b.branchName} />
-                            <InfoRow label={bi("IFSC Code")} value={b.ifscCode} />
-                            <InfoRow label={bi("Account No")} value={b.accountNo || b.acNo} />
+                            <InfoRow label="Branch" value={b.branchName} />
+                            <InfoRow label="IFSC Code" value={b.ifscCode} />
+                            <InfoRow label="Account No" value={b.accountNo || b.acNo} />
                           </Col>
                           <Col span={12}>
-                            <InfoRow label={bi("Name in Bank")} value={b.nameOnKYC || b.nameInBank} />
-                            <InfoRow label={bi("Account Type")} value={b.accountType} />
-                            <InfoRow label={bi("Status")} value={b.status} />
+                            <InfoRow label="Name in Bank" value={b.nameOnKYC || b.nameInBank} />
+                            <InfoRow label="Account Type" value={b.accountType} />
+                            <InfoRow label="Status" value={b.status} />
                           </Col>
                         </Row>
                         {b.passbookImage && (
@@ -2410,27 +2426,27 @@ export default function ViewEmployee() {
 
                   {/* Fitness & Health */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Fitness & Health")} section="fitness" {...titleProps} />}
+                    title={<EditableTitle label="Fitness & Health" section="fitness" {...titleProps} />}
                     loading={refreshingSection === "fitness"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label={bi("Blood Group")} value={fitness.bloodGroup} />
-                        <InfoRow label={bi("Height (cm)")} value={fitness.height} />
-                        <InfoRow label={bi("Weight (kg)")} value={fitness.weight} />
-                        <InfoRow label={bi("Handicap Category")} value={fitness.handicapCategory} />
+                        <InfoRow label="Blood Group" value={fitness.bloodGroup} />
+                        <InfoRow label="Height (cm)" value={fitness.height} />
+                        <InfoRow label="Weight (kg)" value={fitness.weight} />
+                        <InfoRow label="Handicap Category" value={fitness.handicapCategory} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label={bi("ID Mark 1")} value={fitness.identificationMark1 || fitness.idMark1} />
-                        <InfoRow label={bi("ID Mark 2")} value={fitness.identificationMark2 || fitness.idMark2} />
-                        <InfoRow label={bi("Physical Challenge")} value={fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"} />
+                        <InfoRow label="ID Mark 1" value={fitness.identificationMark1 || fitness.idMark1} />
+                        <InfoRow label="ID Mark 2" value={fitness.identificationMark2 || fitness.idMark2} />
+                        <InfoRow label="Physical Challenge" value={fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
                   </SectionCard>
 
                   {/* Experience */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Experience")} section="experience" {...titleProps} />}
+                    title={<EditableTitle label="Experience" section="experience" {...titleProps} />}
                     loading={refreshingSection === "experience"}
                   >
                     {experience.length === 0 && <Text type="secondary">No experience details added.</Text>}
@@ -2440,9 +2456,9 @@ export default function ViewEmployee() {
                         <Text strong className="detail-entry-title">
                           {exp.designation} at {exp.company}
                         </Text>
-                        <InfoRow label={bi("Period")} value={exp.period} />
-                        <InfoRow label={bi("Responsibility")} value={exp.responsibility} />
-                        <InfoRow label={bi("Skills")} value={exp.specialitySkill} />
+                        <InfoRow label="Period" value={exp.period} />
+                        <InfoRow label="Responsibility" value={exp.responsibility} />
+                        <InfoRow label="Skills" value={exp.specialitySkill} />
                       </div>
                     ))}
                   </SectionCard>
@@ -2451,51 +2467,51 @@ export default function ViewEmployee() {
                 <Col xs={24} lg={12} className="employee-view-right-col">
                   {/* Job Info */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Job Information")} section="job" {...titleProps} />}
+                    title={<EditableTitle label="Job Information" section="job" {...titleProps} />}
                     loading={refreshingSection === "job"}
                   >
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
-                        <InfoRow label={bi("Date of Joining")} value={job.dateOfJoining} />
-                        <InfoRow label={bi("Salary Category")} value={job.salaryCategoryName} />
-                        <InfoRow label={bi("Division")} value={job.division} />
-                        <InfoRow label={bi("Branch")} value={job.branchName} />
+                        <InfoRow label="Date of Joining" value={job.dateOfJoining} />
+                        <InfoRow label="Salary Category" value={job.salaryCategoryName} />
+                        <InfoRow label="Division" value={job.division} />
+                        <InfoRow label="Branch" value={job.branchName} />
                       </Col>
                       <Col span={12}>
-                        <InfoRow label={bi("Department")} value={job.department} />
-                        <InfoRow label={bi("Designation")} value={job.designation} />
-                        <InfoRow label={bi("Week Off")} value={job.weekOffDayLabel || "-"} />
-                        <InfoRow label={bi("Accommodation")} value={job.accommodationName} />
+                        <InfoRow label="Department" value={job.department} />
+                        <InfoRow label="Designation" value={job.designation} />
+                        <InfoRow label="Week Off" value={job.weekOffDayLabel || "-"} />
+                        <InfoRow label="Accommodation" value={job.accommodationName} />
                       </Col>
                     </Row>
                   </SectionCard>
 
                   {/* Contact Information */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Contact Information")} section="contact" {...titleProps} />}
+                    title={<EditableTitle label="Contact Information" section="contact" {...titleProps} />}
                     loading={refreshingSection === "contact"}
                   >
-                    <InfoRow label={bi("Email")} value={employee.emailId} />
-                    <InfoRow label={bi("Residence Email")} value={employee.resEmailId} />
-                    <InfoRow label={bi("Mobile Number")} value={employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"} />
-                    <InfoRow label={bi("Residence Mobile")} value={employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"} />
+                    <InfoRow label="Email" value={employee.emailId} />
+                    <InfoRow label="Residence Email" value={employee.resEmailId} />
+                    <InfoRow label="Mobile Number" value={employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"} />
+                    <InfoRow label="Residence Mobile" value={employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"} />
                   </SectionCard>
 
                   {/* Address */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Address")} section="address" {...titleProps} />}
+                    title={<EditableTitle label="Address" section="address" {...titleProps} />}
                     loading={refreshingSection === "address"}
                   >
-                    <Text strong className="address-display-title" style={{ whiteSpace: 'pre-line' }}>{bi("Current Address")}</Text>
-                    <InfoRow label={bi("Street Name / House No")} value={currentAddress.address} />
-                    <InfoRow label={bi("Town/Postal")} value={currentAddress.townPostal} />
-                    <InfoRow label={bi("District")} value={currentAddress.district || currentAddress.districtName} />
-                    <InfoRow label={bi("State")} value={currentAddress.currentState || currentAddress.state || currentAddress.stateName} />
-                    <InfoRow label={bi("Country")} value={currentAddress.country || currentAddress.nation || currentAddress.countryName} />
+                    <Text strong className="address-display-title">Current Address</Text>
+                    <InfoRow label="Street Name / House No" value={currentAddress.address} />
+                    <InfoRow label="Town/Postal" value={currentAddress.townPostal} />
+                    <InfoRow label="District" value={currentAddress.district || currentAddress.districtName} />
+                    <InfoRow label="State" value={currentAddress.currentState || currentAddress.state || currentAddress.stateName} />
+                    <InfoRow label="Country" value={currentAddress.country || currentAddress.nation || currentAddress.countryName} />
 
                     <Divider className="address-display-divider" />
                     <Flex align="center" gap="small" className="address-permanent-header">
-                      <Text strong className="address-permanent-label" style={{ whiteSpace: 'pre-line' }}>{bi("Permanent Address")}</Text>
+                      <Text strong className="address-permanent-label">Permanent Address</Text>
                       {(!permanentAddress.address || (
                         permanentAddress.address === currentAddress.address &&
                         permanentAddress.townPostal === currentAddress.townPostal &&
@@ -2511,18 +2527,18 @@ export default function ViewEmployee() {
                       permanentAddress.districtGeoId === currentAddress.districtGeoId
                     ) && (
                         <>
-                          <InfoRow label={bi("Street Name / House No")} value={permanentAddress.address} />
-                          <InfoRow label={bi("Town/Postal")} value={permanentAddress.townPostal} />
-                          <InfoRow label={bi("District")} value={permanentAddress.district || permanentAddress.districtName} />
-                          <InfoRow label={bi("State")} value={permanentAddress.state || permanentAddress.stateName} />
-                          <InfoRow label={bi("Country")} value={permanentAddress.nation || permanentAddress.countryName} />
+                          <InfoRow label="Street Name / House No" value={permanentAddress.address} />
+                          <InfoRow label="Town/Postal" value={permanentAddress.townPostal} />
+                          <InfoRow label="District" value={permanentAddress.district || permanentAddress.districtName} />
+                          <InfoRow label="State" value={permanentAddress.state || permanentAddress.stateName} />
+                          <InfoRow label="Country" value={permanentAddress.nation || permanentAddress.countryName} />
                         </>
                       )}
                   </SectionCard>
 
                   {/* ID Proof */}
                   <SectionCard
-                    title={<EditableTitle label={bi("ID Proof")} section="kyc" {...titleProps} />}
+                    title={<EditableTitle label="ID Proof" section="kyc" {...titleProps} />}
                     loading={refreshingSection === "kyc"}
                   >
                     {kyc.length === 0 && <Text type="secondary">No ID proofs added.</Text>}
@@ -2530,9 +2546,9 @@ export default function ViewEmployee() {
                       <div key={idx} className="detail-entry">
                         {idx > 0 && <Divider className="detail-entry-divider" />}
                         <Text strong className="detail-entry-title">{k.kycType}</Text>
-                        <InfoRow label={bi("Name on KYC")} value={k.nameOnKYC} />
-                        <InfoRow label={bi("KYC Number")} value={k.kycNo} />
-                        <InfoRow label={bi("Expiry Date")} value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
+                        <InfoRow label="Name on KYC" value={k.nameOnKYC} />
+                        <InfoRow label="KYC Number" value={k.kycNo} />
+                        <InfoRow label="Expiry Date" value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
 
                         {(k.documentPhoto || k.documentPhotoBack) && (
                           <div style={{ marginTop: 16 }}>
@@ -2570,7 +2586,7 @@ export default function ViewEmployee() {
 
                   {/* Education */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Education")} section="education" {...titleProps} />}
+                    title={<EditableTitle label="Education" section="education" {...titleProps} />}
                     loading={refreshingSection === "education"}
                   >
                     {education.length === 0 && <Text type="secondary">No education details added.</Text>}
@@ -2578,18 +2594,18 @@ export default function ViewEmployee() {
                       <div key={idx} className="detail-entry">
                         {idx > 0 && <Divider className="detail-entry-divider" />}
                         <Text strong className="detail-entry-title">{edu.qualification}</Text>
-                        <InfoRow label={bi("Institution")} value={edu.institution} />
-                        <InfoRow label={bi("University/Board")} value={edu.universityBoard} />
-                        <InfoRow label={bi("Department")} value={edu.department} />
-                        <InfoRow label={bi("Rank/Score")} value={edu.score || edu.rank} />
-                        <InfoRow label={bi("Year of Pass")} value={edu.yearPass || edu.yearOfPass} />
+                        <InfoRow label="Institution" value={edu.institution} />
+                        <InfoRow label="University/Board" value={edu.universityBoard} />
+                        <InfoRow label="Department" value={edu.department} />
+                        <InfoRow label="Rank/Score" value={edu.score || edu.rank} />
+                        <InfoRow label="Year of Pass" value={edu.yearPass || edu.yearOfPass} />
                       </div>
                     ))}
                   </SectionCard>
 
                   {/* Family */}
                   <SectionCard
-                    title={<EditableTitle label={bi("Family")} section="family" {...titleProps} />}
+                    title={<EditableTitle label="Family" section="family" {...titleProps} />}
                     loading={refreshingSection === "family"}
                   >
                     {data?.employee?.familyPhoto && (
@@ -2611,13 +2627,13 @@ export default function ViewEmployee() {
                         </Text>
                         <Row gutter={[16, 0]}>
                           <Col span={12}>
-                            <InfoRow label={bi("Date of Birth")} value={fam.dateOfBirth} />
-                            <InfoRow label={bi("Mobile")} value={fam.mobile} />
+                            <InfoRow label="Date of Birth" value={fam.dateOfBirth} />
+                            <InfoRow label="Mobile" value={fam.mobile} />
                           </Col>
                           <Col span={12}>
-                            <InfoRow label={bi("Occupation")} value={fam.occupation} />
-                            <InfoRow label={bi("Heirship Status")} value={fam.heirshipStatus === "Yes" || fam.heirshipStatus === true ? "Yes" : "No"} />
-                            <InfoRow label={bi("Heirship %")} value={fam.heirshipPercent} />
+                            <InfoRow label="Occupation" value={fam.occupation} />
+                            <InfoRow label="Heirship Status" value={fam.heirshipStatus === "Yes" || fam.heirshipStatus === true ? "Yes" : "No"} />
+                            <InfoRow label="Heirship %" value={fam.heirshipPercent} />
                           </Col>
                         </Row>
                       </div>

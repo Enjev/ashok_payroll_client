@@ -48,9 +48,31 @@ interface RenderOpts {
   sizePt?: number;
   bold?: boolean;
   color?: string;
+  /** If the translated text is wider than this, it's greedily word-wrapped onto multiple lines
+   *  instead of overflowing the PDF cell it'll be placed in. */
+  maxWidthMm?: number;
 }
 
 const cache = new Map<string, LabelImage>();
+
+/** Greedily wraps `text` on spaces so no line exceeds maxWidthPx. A single word wider than
+ *  maxWidthPx is kept on its own line rather than dropped or split mid-word. */
+const wrapToWidth = (ctx: CanvasRenderingContext2D, text: string, maxWidthPx: number): string[] => {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (!current || ctx.measureText(candidate).width <= maxWidthPx) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+};
 
 /**
  * Looks up the Tamil/Hindi translation for the English label `textEn` and renders it to a PNG,
@@ -69,7 +91,7 @@ export const renderTranslatedLabel = async (
   const sizePt = opts.sizePt ?? 9;
   const bold = opts.bold ?? true;
   const color = opts.color ?? "#505050";
-  const cacheKey = `${lang}|${sizePt}|${bold}|${color}|${translated}`;
+  const cacheKey = `${lang}|${sizePt}|${bold}|${color}|${opts.maxWidthMm ?? "auto"}|${translated}`;
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
@@ -79,22 +101,31 @@ export const renderTranslatedLabel = async (
 
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   measureCtx.font = fontSpec;
-  const metrics = measureCtx.measureText(translated);
-  const ascent = metrics.actualBoundingBoxAscent || fontPx * 0.85;
-  const descent = metrics.actualBoundingBoxDescent || fontPx * 0.3;
-  const textWidth = Math.max(1, metrics.width);
+
+  const mmPerPx = PT_TO_MM / PX_PER_PT;
+  const maxWidthPx = opts.maxWidthMm != null ? opts.maxWidthMm / mmPerPx : Infinity;
+  const fullWidth = measureCtx.measureText(translated).width;
+  const lines = fullWidth <= maxWidthPx ? [translated] : wrapToWidth(measureCtx, translated, maxWidthPx);
+
+  const lineMetrics = lines.map((l) => measureCtx.measureText(l));
+  const ascent = Math.max(...lineMetrics.map((m) => m.actualBoundingBoxAscent || fontPx * 0.85));
+  const descent = Math.max(...lineMetrics.map((m) => m.actualBoundingBoxDescent || fontPx * 0.3));
+  const lineHeight = ascent + descent;
+  const lineGapPx = fontPx * 0.15;
+  const maxLineWidth = Math.max(1, ...lineMetrics.map((m) => m.width));
   const padding = fontPx * 0.1;
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(textWidth + padding * 2);
-  canvas.height = Math.ceil(ascent + descent + padding * 2);
+  canvas.width = Math.ceil(maxLineWidth + padding * 2);
+  canvas.height = Math.ceil(lines.length * lineHeight + (lines.length - 1) * lineGapPx + padding * 2);
   const ctx = canvas.getContext("2d")!;
   ctx.font = fontSpec;
   ctx.fillStyle = color;
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(translated, padding, padding + ascent);
+  lines.forEach((line, i) => {
+    ctx.fillText(line, padding, padding + ascent + i * (lineHeight + lineGapPx));
+  });
 
-  const mmPerPx = PT_TO_MM / PX_PER_PT;
   const result: LabelImage = {
     dataUrl: canvas.toDataURL("image/png"),
     widthMm: canvas.width * mmPerPx,
