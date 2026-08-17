@@ -326,6 +326,14 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch completed assignments";
     }
   },
+  getCompletedAssignmentsForMachineByRange: async (startDate: string, endDate: string) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/completed/range?startDate=${startDate}&endDate=${endDate}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch completed assignments for date range";
+    }
+  },
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);
