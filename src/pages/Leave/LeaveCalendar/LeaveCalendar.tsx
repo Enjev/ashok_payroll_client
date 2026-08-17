@@ -94,6 +94,24 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
     }, [propEmpNo]);
 
     useEffect(() => {
+        const fetchLeaveTypes = async () => {
+            try {
+                const resp = await leaveService.getAllLeaveTypes();
+                const data = resp?.data || (Array.isArray(resp) ? resp : []);
+                if (data && data.length > 0) {
+                    setLeaveTypes(data.map((t: any) => ({
+                        label: t.leaveName,
+                        value: t.leaveName
+                    })));
+                }
+            } catch (error) {
+                
+            }
+        };
+        fetchLeaveTypes();
+    }, []);
+
+    useEffect(() => {
         if (empNo) {
             fetchHistory();
         }
@@ -172,14 +190,6 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
                 }));
 
                 setHistory(mappedRows);
-
-                // Extract unique leave types for filter labels (keep this for the dropdown)
-                if (mappedRows.length > 0 && leaveTypes.length === 0) {
-                   const uniqueLeaveTypes = Array.from(new Set(mappedRows.map(row => row.leaveTypeName)))
-                        .filter(Boolean)
-                        .map(type => ({ label: type, value: type }));
-                    setLeaveTypes(uniqueLeaveTypes);
-                }
             } else {
                 setHistory([]);
             }
@@ -386,8 +396,8 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
                 <Col xs={24}>
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
-                            <span 
-                                onClick={() => navigate("/leave/apply")} 
+                            <span
+                                onClick={() => navigate("/leave/apply")}
                                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                             >
                                 <ArrowLeftOutlined /> Back
@@ -406,7 +416,7 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
                                 />
                             </div>
                         </Flex>
-                        
+
                         <Flex gap="middle" align="center">
                             <Space>
                                 <TableOutlined />
@@ -432,86 +442,86 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
             </Row>
 
             {/* Inline Flex Filtration (Follows Approvals Method) */}
-            <div style={{ padding: '4px 16px 16px 16px', borderRadius: '12px'}}>
-               <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
-                  <div style={{ flex: 1, minWidth: '200px' }}>
-                    <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
-                    <Input
-                        prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                        placeholder="Search name, type or status..."
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        allowClear
-                        style={{ height: '36px' }}
-                    />
-                  </div>
+            <div style={{ padding: '4px 16px 16px 16px', borderRadius: '12px' }}>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
+                    <div style={{ flex: 1, minWidth: '200px' }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+                        <Input
+                            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                            placeholder="Search name, type or status..."
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            allowClear
+                            style={{ height: '36px' }}
+                        />
+                    </div>
 
-                  <div style={{ width: 140 }}>
-                    <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
-                    <Select
-                        placeholder="Status"
-                        value={statusFilter}
-                        onChange={setStatusFilter}
-                        allowClear
-                        style={{ width: '100%', height: '36px' }}
-                        options={[
-                            { label: 'Pending', value: 'PENDING' },
-                            { label: 'Approved', value: 'APPROVED' },
-                            { label: 'Rejected', value: 'REJECTED' },
-                            { label: 'Cancelled', value: 'CANCELLED' },
-                            { label: 'Withdrawn', value: 'WITHDRAWN' },
-                        ]}
-                    />
-                  </div>
+                    <div style={{ width: 140 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
+                        <Select
+                            placeholder="Status"
+                            value={statusFilter}
+                            onChange={setStatusFilter}
+                            allowClear
+                            style={{ width: '100%', height: '36px' }}
+                            options={[
+                                { label: 'Pending', value: 'PENDING' },
+                                { label: 'Approved', value: 'APPROVED' },
+                                { label: 'Rejected', value: 'REJECTED' },
+                                { label: 'Cancelled', value: 'CANCELLED' },
+                                { label: 'Withdrawn', value: 'WITHDRAWN' },
+                            ]}
+                        />
+                    </div>
 
-                  <div style={{ width: 140 }}>
-                    <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Leave Type</div>
-                    <Select
-                        placeholder="Type"
-                        value={leaveTypeFilter}
-                        onChange={setLeaveTypeFilter}
-                        allowClear
-                        showSearch
-                        optionFilterProp="label"
-                        style={{ width: '100%', height: '36px' }}
-                        options={leaveTypes}
-                    />
-                  </div>
+                    <div style={{ width: 140 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Leave Type</div>
+                        <Select
+                            placeholder="Type"
+                            value={leaveTypeFilter}
+                            onChange={setLeaveTypeFilter}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: '100%', height: '36px' }}
+                            options={leaveTypes}
+                        />
+                    </div>
 
-                  <div style={{ width: 260 }}>
-                    <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Date Range</div>
-                    <DatePicker.RangePicker
-                        value={dateRange}
-                        onChange={setDateRange}
-                        format="DD MMM YYYY"
-                        style={{ width: '100%', height: '36px' }}
-                    />
-                  </div>
+                    <div style={{ width: 260 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Date Range</div>
+                        <DatePicker.RangePicker
+                            value={dateRange}
+                            onChange={setDateRange}
+                            format="DD MMM YYYY"
+                            style={{ width: '100%', height: '36px' }}
+                        />
+                    </div>
 
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <Button
-                        type="primary"
-                        icon={<SearchOutlined />}
-                        onClick={fetchHistory}
-                        style={{ height: '36px' }}
-                    >
-                        Apply
-                    </Button>
-                    <Button
-                        icon={<ReloadOutlined />}
-                        onClick={() => {
-                            setSearchText("");
-                            setStatusFilter(undefined);
-                            setLeaveTypeFilter(undefined);
-                            setDateRange(null);
-                            fetchHistory();
-                        }}
-                        style={{ height: '36px' }}
-                    >
-                        Reset
-                    </Button>
-                  </div>
-               </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                        <Button
+                            type="primary"
+                            icon={<SearchOutlined />}
+                            onClick={fetchHistory}
+                            style={{ height: '36px' }}
+                        >
+                            Apply
+                        </Button>
+                        <Button
+                            icon={<ReloadOutlined />}
+                            onClick={() => {
+                                setSearchText("");
+                                setStatusFilter(undefined);
+                                setLeaveTypeFilter(undefined);
+                                setDateRange(null);
+                                fetchHistory();
+                            }}
+                            style={{ height: '36px' }}
+                        >
+                            Reset
+                        </Button>
+                    </div>
+                </div>
             </div>
 
             {/* Main Content Area */}

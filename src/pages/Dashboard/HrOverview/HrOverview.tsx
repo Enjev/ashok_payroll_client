@@ -6,7 +6,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import {
   SearchOutlined, FilterOutlined, EyeOutlined, DownloadOutlined,
-  PhoneOutlined, ReloadOutlined, HomeOutlined,
+  PhoneOutlined, ReloadOutlined, HomeOutlined, ArrowLeftOutlined
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -404,16 +404,26 @@ const HrOverview: React.FC = () => {
     <div style={{ backgroundColor: "#ffffff", minHeight: "100vh", padding: "24px" }}>
       {/* Header */}
       <div style={{ marginBottom: "32px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div>
-          <Title level={2} style={{ margin: "0 0 8px 0", color: "#0f172a" }}>Custom Reports</Title>
-          <Breadcrumb
-            style={{ marginTop: 4 }}
-            items={[
-              { title: <HomeOutlined />, onClick: () => navigate("/"), className: "cursor-pointer" },
-              { title: "Dashboard", onClick: () => navigate("/"), className: "cursor-pointer" },
-              { title: "Custom Reports" },
-            ]}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+          <Button 
+            type="text" 
+            icon={<ArrowLeftOutlined />} 
+            onClick={() => navigate(-1)}
+            style={{ padding: 0, color: '#000000' }}
+          >
+            Back
+          </Button>
+          <div style={{ marginLeft: '16px' }}>
+            <Title level={2} style={{ margin: "0 0 8px 0", color: "#0f172a" }}>Custom Reports</Title>
+            <Breadcrumb
+              style={{ marginTop: 4 }}
+              items={[
+                { title: <HomeOutlined />, onClick: () => navigate("/"), className: "cursor-pointer" },
+                { title: "Dashboard", onClick: () => navigate("/"), className: "cursor-pointer" },
+                { title: "Custom Reports" },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
