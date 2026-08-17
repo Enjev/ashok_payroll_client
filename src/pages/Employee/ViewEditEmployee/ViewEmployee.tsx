@@ -2299,7 +2299,7 @@ export default function ViewEmployee() {
             label: "Overview",
             children: (
               <Row gutter={[24, 0]} className="profile-stats-row">
-                <Col xs={24} lg={12} className="employee-view-left-col">
+                <Col xs={24} lg={24} className="employee-view-left-col">
                   {/* Basic Info */}
                   <SectionCard
                     title={<EditableTitle label="Basic Information" section="basic" {...titleProps} />}
@@ -2464,7 +2464,7 @@ export default function ViewEmployee() {
                   </SectionCard>
                 </Col>
 
-                <Col xs={24} lg={12} className="employee-view-right-col">
+                <Col xs={24} lg={24} className="employee-view-right-col">
                   {/* Job Info */}
                   <SectionCard
                     title={<EditableTitle label="Job Information" section="job" {...titleProps} />}
