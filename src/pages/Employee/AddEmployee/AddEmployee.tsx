@@ -2971,14 +2971,14 @@ export const AddEmployeeModal: React.FC = () => {
       let employeePhotoUrl = null;
       if (employeePhoto) {
         const uploadResponse = await fileUploadService.uploadPhoto(employeePhoto, 'employee');
-        employeePhotoUrl = uploadResponse?.data?.url || null;
+        employeePhotoUrl = uploadResponse?.data?.key || null;
       }
 
       // Upload family photo if provided
       let familyPhotoUrl = null;
       if (familyPhoto) {
         const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto, 'employee');
-        familyPhotoUrl = uploadResponse?.data?.url || null;
+        familyPhotoUrl = uploadResponse?.data?.key || null;
       }
 
       // Upload ID proof photos and keep returned URLs (front & back)
@@ -2994,11 +2994,11 @@ export const AddEmployeeModal: React.FC = () => {
 
         if (frontPhoto) {
           const frontResp = await fileUploadService.uploadPhoto(frontPhoto, 'idProof', { kycType: idProof.kycType, side: 'front' });
-          documentPhotoUrl = frontResp?.data?.url || null;
+          documentPhotoUrl = frontResp?.data?.key || null;
         }
         if (backPhoto) {
           const backResp = await fileUploadService.uploadPhoto(backPhoto, 'idProof', { kycType: idProof.kycType, side: 'back' });
-          documentPhotoBackUrl = backResp?.data?.url || null;
+          documentPhotoBackUrl = backResp?.data?.key || null;
         }
 
         idProofData.push({ ...idProof, documentPhotoUrl, documentPhotoBackUrl });
@@ -3011,7 +3011,7 @@ export const AddEmployeeModal: React.FC = () => {
         const pPhoto = passbookPhotos[i]?.file;
         if (pPhoto) {
           const resp = await fileUploadService.uploadPhoto(pPhoto, 'bank');
-          uploadedPassbookUrls[i] = resp?.data?.url || null;
+          uploadedPassbookUrls[i] = resp?.data?.key || null;
         }
       }
 

@@ -40,6 +40,7 @@ import { usePermissions } from "../../hooks/usePermission";
 
 import { usePageTitle } from "../../hooks/usePageTitle";
 import ExcelImportTab from "./AddEmployee/ExcelImportTab";
+import RefreshableImg from "../../components/RefreshableImg";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -858,7 +859,7 @@ const Employee: React.FC = () => {
                       marginBottom: 8,
                     }}
                   >
-                    <img
+                    <RefreshableImg
                       src={emp.employeePhotoId || emp.photo || "/images/user-profile.png"}
                       alt="Profile"
                       style={{

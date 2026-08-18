@@ -15,6 +15,7 @@ import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined, MinusCircleOut
 import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
+import RefreshableImg from "../../../../../components/RefreshableImg";
 
 interface KycModalProps {
   open: boolean;
@@ -360,7 +361,7 @@ export function KycModal({
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
-                                <img
+                                <RefreshableImg
                                   src={idProofPhotos[name]?.front?.preview}
                                   alt="Front Side"
                                   className="id-proof-photo-preview"
@@ -396,7 +397,7 @@ export function KycModal({
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
-                                <img
+                                <RefreshableImg
                                   src={idProofPhotos[name]?.back?.preview}
                                   alt="Back Side"
                                   className="id-proof-photo-preview"

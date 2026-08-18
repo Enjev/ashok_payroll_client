@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Layout,
-  Avatar,
   Dropdown,
   Badge,
   Button,
@@ -26,6 +25,7 @@ import logo from "../../assets/logo/Rubesh logo.png";
 import toastService from "../../utils/toastService";
 import NotificationDrawer from "../../components/Notification/NotificationDrawer";
 import { useNotifications } from "../../contexts/NotificationContext";
+import RefreshableAvatar from "../../components/RefreshableAvatar";
 
 const { Header: AntHeader } = Layout;
 const { Text } = Typography;
@@ -196,7 +196,7 @@ const Header: React.FC<HeaderProps> = ({
             overlayClassName="header-user-dropdown"
           >
             <Button type="text" className="header-user-profile">
-              <Avatar
+              <RefreshableAvatar
                 size="small"
                 icon={<UserOutlined />}
                 src={user?.employeePhotoId || undefined}
