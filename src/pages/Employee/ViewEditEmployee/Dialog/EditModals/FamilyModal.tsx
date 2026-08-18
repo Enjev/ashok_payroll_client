@@ -20,6 +20,7 @@ import type { FormInstance } from "antd";
 import dayjs from "dayjs";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
+import RefreshableImg from "../../../../../components/RefreshableImg";
 
 const { Text } = Typography;
 
@@ -186,9 +187,9 @@ export function FamilyModal({
                         <div className="compact-upload-text" style={{ fontSize: '10px' }}>Upload</div>
                       </div>
                     ) : (
-                      <img 
-                        src={familyPhoto.preview} 
-                        alt="Family" 
+                      <RefreshableImg
+                        src={familyPhoto.preview}
+                        alt="Family"
                         className="compact-upload-image"
                         style={{ width: '80px', height: '80px', objectFit: 'cover' }}
                       />

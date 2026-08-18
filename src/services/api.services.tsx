@@ -3182,6 +3182,22 @@ const fileUploadService = {
       throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to upload file";
     }
   },
+
+  /**
+   * Re-sign a stale/expired asset URL (or a bare object key) into a fresh
+   * presigned URL. Used by the UI to self-heal an image/document link that
+   * expired after sitting idle past the backend's presigned-URL TTL.
+   * @param value - the currently held URL or object key
+   * @returns a fresh presigned URL, or null if it couldn't be refreshed
+   */
+  refreshUrl: async (value: string): Promise<string | null> => {
+    try {
+      const response = await api.post("files/refresh-url", { value });
+      return response.data?.data?.url || null;
+    } catch {
+      return null; // fail open — caller keeps the stale src rather than erroring
+    }
+  },
 };
 
 /**

@@ -4,7 +4,6 @@ import {
   Card,
   Row,
   Col,
-  Avatar,
   Typography,
   Divider,
   Tag,
@@ -75,6 +74,8 @@ import { ExperienceModal } from "./Dialog/EditModals/ExperienceModal";
 import { FamilyModal } from "./Dialog/EditModals/FamilyModal";
 import { ExportLang } from "../../../utils/employeeProfileLabels";
 import { renderTranslatedLabel, renderTranslatedLabels, LabelImage } from "../../../utils/pdfLabelImage";
+import RefreshableImg from "../../../components/RefreshableImg";
+import RefreshableAvatar from "../../../components/RefreshableAvatar";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -761,7 +762,7 @@ export default function ViewEmployee() {
     try {
       setPhotoUploading(true);
       const uploadResponse = await fileUploadService.uploadPhoto(file, 'employee');
-      const photoUrl = uploadResponse?.data?.url || null;
+      const photoUrl = uploadResponse?.data?.key || null;
       if (photoUrl) {
         await superAdmin.updateEmployeePhoto(empNo, photoUrl);
         toastService.success("Profile picture updated successfully!");
@@ -1022,7 +1023,7 @@ export default function ViewEmployee() {
           if (liftedPhoto?.file) {
             try {
               const uploadResp = await fileUploadService.uploadPhoto(liftedPhoto.file, 'employee', { docType: 'passbook' });
-              attachmentUrl = uploadResp?.data?.url || attachmentUrl;
+              attachmentUrl = uploadResp?.data?.key || attachmentUrl;
             } catch (err) {
               console.error("Failed to upload passbook photo", err);
             }
@@ -1057,7 +1058,7 @@ export default function ViewEmployee() {
           if (liftedPhotos?.front?.file) {
             try {
               const frontResp = await fileUploadService.uploadPhoto(liftedPhotos.front.file, 'idProof', { kycType: k.kycType, side: 'front' });
-              attachmentUrl = frontResp?.data?.url || attachmentUrl;
+              attachmentUrl = frontResp?.data?.key || attachmentUrl;
             } catch (err) {
               console.error("Failed to upload KYC front photo", err);
             }
@@ -1067,7 +1068,7 @@ export default function ViewEmployee() {
           if (liftedPhotos?.back?.file) {
             try {
               const backResp = await fileUploadService.uploadPhoto(liftedPhotos.back.file, 'idProof', { kycType: k.kycType, side: 'back' });
-              attachmentBackUrl = backResp?.data?.url || attachmentBackUrl;
+              attachmentBackUrl = backResp?.data?.key || attachmentBackUrl;
             } catch (err) {
               console.error("Failed to upload KYC back photo", err);
             }
@@ -1113,7 +1114,7 @@ export default function ViewEmployee() {
         if (familyPhoto?.kind === 'new' && familyPhoto.file) {
           // It's a newly selected file
           const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto.file, 'employee');
-          familyPhotoUrl = uploadResponse?.data?.url || null;
+          familyPhotoUrl = uploadResponse?.data?.key || null;
         } else if (familyPhoto?.preview) {
           // Keep existing
           familyPhotoUrl = familyPhoto.preview;
@@ -1214,6 +1215,7 @@ export default function ViewEmployee() {
   /** Converts a remote image URL to a base64 data-URL via a canvas (handles CORS). */
   const loadImageAsBase64 = (url: string): Promise<string | null> => {
     return new Promise((resolve) => {
+      let retried = false;
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
@@ -1229,7 +1231,21 @@ export default function ViewEmployee() {
           resolve(null);
         }
       };
-      img.onerror = () => resolve(null);
+      img.onerror = () => {
+        if (retried) {
+          resolve(null);
+          return;
+        }
+        retried = true;
+        // The presigned URL may have expired while the tab was idle — re-sign once and retry.
+        fileUploadService.refreshUrl(url).then((freshUrl) => {
+          if (freshUrl) {
+            img.src = freshUrl;
+          } else {
+            resolve(null);
+          }
+        });
+      };
       img.src = url;
     });
   };
@@ -2227,7 +2243,7 @@ export default function ViewEmployee() {
         <Row gutter={24} align="middle">
           <Col>
             <div className="profile-avatar-container">
-              <Avatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" />
+              <RefreshableAvatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" />
               {canEdit && (
                 <Upload
                   name="avatar"
@@ -2413,7 +2429,7 @@ export default function ViewEmployee() {
                             <Text type="secondary" style={{ display: 'block', marginBottom: '8px', fontSize: '12px' }}>
                               Passbook / Image:
                             </Text>
-                            <img
+                            <RefreshableImg
                               src={b.passbookImage}
                               alt="Passbook"
                               style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '4px', border: '1px solid #d9d9d9' }}
@@ -2558,7 +2574,7 @@ export default function ViewEmployee() {
                                   <div style={{ marginBottom: 4 }}>
                                     <Text type="secondary" style={{ fontSize: 12 }}>Front Side</Text>
                                   </div>
-                                  <img
+                                  <RefreshableImg
                                     src={k.documentPhoto}
                                     alt="KYC Front"
                                     style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }}
@@ -2570,7 +2586,7 @@ export default function ViewEmployee() {
                                   <div style={{ marginBottom: 4 }}>
                                     <Text type="secondary" style={{ fontSize: 12 }}>Back Side</Text>
                                   </div>
-                                  <img
+                                  <RefreshableImg
                                     src={k.documentPhotoBack}
                                     alt="KYC Back"
                                     style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }}
@@ -2611,7 +2627,7 @@ export default function ViewEmployee() {
                     {data?.employee?.familyPhoto && (
                       <div style={{ marginBottom: "20px" }}>
                         <Text strong style={{ display: "block", marginBottom: "8px", color: "var(--ant-color-text-secondary, #666)" }}>Family Photo</Text>
-                        <img
+                        <RefreshableImg
                           src={data.employee.familyPhoto}
                           alt="Family"
                           style={{ maxWidth: "100%", maxHeight: "200px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d9d9d9" }}

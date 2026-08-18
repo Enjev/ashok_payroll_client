@@ -18,6 +18,7 @@ import {
 } from "@ant-design/icons";
 import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
+import RefreshableImg from "../../../../../components/RefreshableImg";
 import { superAdmin } from "../../../../../services/api.services";
 
 interface BankModalProps {
@@ -461,7 +462,7 @@ export function BankModal({
                                       {passbookPhotos[name]?.file?.name || 'Uploaded Passbook'}
                                     </div>
                                     {passbookPhotos[name]?.preview && (
-                                      <img
+                                      <RefreshableImg
                                         src={passbookPhotos[name]?.preview}
                                         alt="Passbook"
                                         style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}

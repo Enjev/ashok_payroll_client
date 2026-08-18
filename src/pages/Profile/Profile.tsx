@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Card, Avatar, Typography, Row, Col, Tabs, Form, Input, Button, Space, Tag, Divider, Dropdown, Flex
+  Card, Typography, Row, Col, Tabs, Form, Input, Button, Space, Tag, Divider, Dropdown, Flex
 } from "antd";
 import {
   UserOutlined, MailOutlined, PhoneOutlined, EditOutlined, LockOutlined, EllipsisOutlined
@@ -18,6 +18,7 @@ import LoansTab from "../Employee/ViewEditEmployee/Dialog/Tabs/LoansTab";
 
 import ReleaseItDeclarationDrawer from "./ReleaseItDeclarationDrawer";
 import ReleasePoiDrawer from "./ReleasePoiDrawer";
+import RefreshableAvatar from "../../components/RefreshableAvatar";
 
 const { Title, Text } = Typography;
 
@@ -388,7 +389,7 @@ const Profile: React.FC = () => {
           {/* Left Area */}
           <Col>
             <Space size={20} align="start">
-              <Avatar
+              <RefreshableAvatar
                 size={80}
                 icon={<UserOutlined />}
                 src={employee.employeePhotoId || undefined}
