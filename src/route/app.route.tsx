@@ -84,6 +84,7 @@ import HolidayCalendar from "../pages/Leave/Holiday/Holidays";
 import LeaveSettings from "../pages/Leave/LeaveTypes/LeaveTypes";
 import Attendance from "../pages/Attendance/Attendance";
 import AttendanceRegister from "../pages/Attendance/AttendanceRegister";
+import { AttendanceDecide } from "../pages/Attendance/AttendanceDecide";
 import ShiftRoster from "../pages/Shift/ShiftRoster";
 import BulkAssignShift from "../pages/Shift/BulkAssignShift";
 import LeaveReport from "../pages/Leave/LeaveReport/LeaveReport";
@@ -750,6 +751,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
                   <AttendanceRegister />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/decide",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN"]}>
+                  <AttendanceDecide />
                 </PermissionRoute>
               ),
             },

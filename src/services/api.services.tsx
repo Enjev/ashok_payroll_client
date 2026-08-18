@@ -4185,6 +4185,88 @@ const attendanceService = {
     }
   },
   
+  // ── Section F: Attendance Decide (Staging & Review) ─────────────────────
+
+  getPendingDecideRecords: async (params: {
+    startDate: string;
+    endDate: string;
+    branchId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+  }) => {
+    try {
+      const response = await api.get("attendance/decide/pending", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending decide records";
+    }
+  },
+
+  getDecideHistory: async (params: {
+    startDate: string;
+    endDate: string;
+    branchId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+  }) => {
+    try {
+      const response = await api.get("attendance/decide/history", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch decide history";
+    }
+  },
+
+  approveDecideRecord: async (decideId: number, adminRemarks?: string) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/approve`, null, {
+        params: { adminRemarks }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve record";
+    }
+  },
+
+  editDecideRecord: async (decideId: number, data: any) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/edit`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to edit and approve record";
+    }
+  },
+
+  rejectDecideRecord: async (decideId: number, adminRemarks?: string) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/reject`, null, {
+        params: { adminRemarks }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject record";
+    }
+  },
+
+  bulkApproveDecide: async (data: { decideIds: number[]; adminRemarks?: string }) => {
+    try {
+      const response = await api.put("attendance/decide/bulk-approve", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk approve records";
+    }
+  },
+
+  bulkRejectDecide: async (data: { decideIds: number[]; adminRemarks?: string }) => {
+    try {
+      const response = await api.put("attendance/decide/bulk-reject", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk reject records";
+    }
+  },
 
 };
 
