@@ -90,6 +90,7 @@ export const AttendanceDecide: React.FC = () => {
   ]);
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedShift, setSelectedShift] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
 
   // Modal State
@@ -226,6 +227,14 @@ export const AttendanceDecide: React.FC = () => {
 
   const handleBulkApprove = async () => {
     if (!selectedRowKeys.length) return;
+
+    // Prevent bulk approving missing punch records
+    const brokenSelected = records.filter(r => selectedRowKeys.includes(r.decideId) && r.flagType && r.flagType.includes("MISSED"));
+    if (brokenSelected.length > 0) {
+      message.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
+      return;
+    }
+
     try {
       await attendanceService.bulkApproveDecide({ decideIds: selectedRowKeys as number[] });
       message.success(`Bulk approved ${selectedRowKeys.length} records`);
@@ -391,16 +400,25 @@ export const AttendanceDecide: React.FC = () => {
              </Tooltip>
           );
         }
+        const isBroken = r.flagType && r.flagType.includes("MISSED");
         return (
           <Space size="small" className="action-buttons">
-            <Button
-              type="primary"
-              size="small"
-              icon={<CheckCircleOutlined />}
-              onClick={() => openQuickAction("APPROVE", r.decideId)}
-            >
-              Approve
-            </Button>
+            {isBroken ? (
+              <Tooltip title="Cannot quick-approve a missing punch. Please use Edit.">
+                <Button type="primary" size="small" icon={<CheckCircleOutlined />} disabled>
+                  Approve
+                </Button>
+              </Tooltip>
+            ) : (
+              <Button
+                type="primary"
+                size="small"
+                icon={<CheckCircleOutlined />}
+                onClick={() => openQuickAction("APPROVE", r.decideId)}
+              >
+                Approve
+              </Button>
+            )}
             <Button
               size="small"
               icon={<EditOutlined />}
@@ -509,6 +527,17 @@ export const AttendanceDecide: React.FC = () => {
               options={branches.map((b) => ({ label: b.name, value: b.id }))}
             />
           </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
+            <Select
+              placeholder="All Shifts"
+              allowClear
+              style={{ width: 140 }}
+              value={selectedShift}
+              onChange={(v) => setSelectedShift(v ?? null)}
+              options={Array.from(new Set(records.map(r => r.shiftName).filter(Boolean))).map(s => ({ label: s, value: s }))}
+            />
+          </div>
           <Button icon={<FilterOutlined />} type="primary" onClick={fetchRecords} style={{ marginBottom: 2 }}>
             Filter
           </Button>
@@ -532,9 +561,13 @@ export const AttendanceDecide: React.FC = () => {
           rowSelection={activeTab === "PENDING" ? {
             selectedRowKeys,
             onChange: setSelectedRowKeys,
+            getCheckboxProps: (record: any) => ({
+              disabled: record.flagType && record.flagType.includes("MISSED"),
+              name: record.empName,
+            }),
           } : undefined}
           columns={columns}
-          dataSource={records}
+          dataSource={records.filter(r => !selectedShift || r.shiftName === selectedShift)}
           loading={loading}
           pagination={{ pageSize: 20 }}
           scroll={{ x: 1000 }}
