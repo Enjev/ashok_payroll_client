@@ -622,8 +622,8 @@ export default function ViewEmployee() {
           bloodGroupId: fitness.bloodGroupId,
           height: fitness.height,
           weight: fitness.weight,
-          idMark1: fitness.idMark1,
-          idMark2: fitness.idMark2,
+          idMark1: fitness.identificationMark1 || fitness.idMark1,
+          idMark2: fitness.identificationMark2 || fitness.idMark2,
           physicalChallenge: fitness.physicalChallenge === true || fitness.physicalChallenge === "Yes",
           handicapCategory: fitness.handicapCatId,
         });
