@@ -194,7 +194,7 @@ const WorkGrade: React.FC = () => {
       render: (name) => name || "-",
     },
     {
-      title: "JOB DETAIL",
+      title: "JOB DESCRIPTION",
       dataIndex: "jobDetailName",
       key: "jobDetailName",
       render: (name) => name || "-",

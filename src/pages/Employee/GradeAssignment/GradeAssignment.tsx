@@ -30,8 +30,11 @@ const GradeAssignment: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [unassignedEmployees, setUnassignedEmployees] = useState<any[]>([]);
+  const [unassignedPagination, setUnassignedPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [totalCount, setTotalCount] = useState(0);
+  const [assignedCount, setAssignedCount] = useState(0);
   const [activeTab, setActiveTab] = useState("assigned");
-  const [allAssignments, setAllAssignments] = useState<any[]>([]);
 
   // Dialog state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -102,20 +105,54 @@ const GradeAssignment: React.FC = () => {
     }
   };
 
+  const fetchUnassignedEmployees = async (page = 1, size = unassignedPagination.pageSize, search = searchText) => {
+    setLoading(true);
+    try {
+      const queryParams: any = { search: { searchTerm: search }, gridProperties: { pageNumber: page, pageSize: size }, unassignedGradeOnly: true };
+      if (selectedBranch) queryParams.branchId = selectedBranch;
+      if (selectedDept) queryParams.departmentId = selectedDept;
+      if (selectedDiv) queryParams.divisionId = selectedDiv;
+      if (selectedStatus) queryParams.status = selectedStatus;
+
+      const response = await superAdmin.getAllEmployees(queryParams);
+      const resData = response?.data || response;
+      if (resData && resData.content) {
+        setUnassignedEmployees(resData.content);
+        setUnassignedPagination({
+          current: (resData.page ?? 0) + 1,
+          pageSize: resData.size ?? size,
+          total: resData.totalElements ?? 0,
+        });
+      } else {
+        setUnassignedEmployees([]);
+        setUnassignedPagination({ current: 1, pageSize: 10, total: 0 });
+      }
+    } catch (error) {
+      console.error('Failed to fetch unassigned employees:', error);
+      toastService.error('Failed to load unassigned employees');
+      setUnassignedEmployees([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const fetchLookups = async () => {
     setLoadingLookups(true);
     try {
       const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes] = await Promise.allSettled([
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1000 } }),
+        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } }), // Just to get totalElements
         superAdmin.searchWorkGrade("", 0, 1000),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getDivisions(),
-        superAdmin.searchGradeAssignments("", 0, 1000) // Fetch all for metrics
+        superAdmin.searchGradeAssignments("", 0, 1) // Just to get totalElements
       ]);
 
-      if (empRes.status === "fulfilled" && empRes.value?.data?.content) {
-        setEmployees(empRes.value.data.content);
+      if (empRes.status === "fulfilled" && empRes.value) {
+        if (empRes.value.content) setEmployees(empRes.value.content);
+        else if (empRes.value.data?.content) setEmployees(empRes.value.data.content);
+        
+        setTotalCount(empRes.value.totalElements || empRes.value.data?.totalElements || 0);
       }
       
       if (gradeRes.status === "fulfilled" && gradeRes.value?.data?.content) {
@@ -139,8 +176,8 @@ const GradeAssignment: React.FC = () => {
       if (divRes.status === "fulfilled") {
          setDivisions(extractApiData(divRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
       }
-      if (assignmentsRes.status === "fulfilled" && assignmentsRes.value?.data?.content) {
-         setAllAssignments(assignmentsRes.value.data.content);
+      if (assignmentsRes.status === "fulfilled" && assignmentsRes.value?.data) {
+         setAssignedCount(assignmentsRes.value.data.totalElements || 0);
       }
     } catch (error) {
       console.error("Failed to load lookups", error);
@@ -150,12 +187,20 @@ const GradeAssignment: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchAssignments();
+    if (activeTab === 'assigned') {
+      fetchAssignments();
+    } else {
+      fetchUnassignedEmployees();
+    }
     fetchLookups();
-  }, []);
+  }, [activeTab]);
 
   const handleSearch = () => {
-    fetchAssignments(1, pagination.pageSize, searchText);
+    if (activeTab === 'assigned') {
+      fetchAssignments(1, pagination.pageSize, searchText);
+    } else {
+      fetchUnassignedEmployees(1, unassignedPagination.pageSize, searchText);
+    }
   };
 
   const handleReset = () => {
@@ -164,12 +209,19 @@ const GradeAssignment: React.FC = () => {
     setSelectedDept(null);
     setSelectedDiv(null);
     setSelectedStatus(null);
-    // When we reset, we should pass null for everything if backend is updated
-    fetchAssignments(1, pagination.pageSize, "");
+    if (activeTab === 'assigned') {
+      fetchAssignments(1, pagination.pageSize, "");
+    } else {
+      fetchUnassignedEmployees(1, unassignedPagination.pageSize, "");
+    }
   };
 
   const handleTableChange = (page: number, pageSize: number) => {
     fetchAssignments(page, pageSize, searchText);
+  };
+
+  const handleUnassignedTableChange = (page: number, pageSize: number) => {
+    fetchUnassignedEmployees(page, pageSize, searchText);
   };
 
   const handleAdd = (preselectedEmpNo?: string) => {
@@ -206,7 +258,9 @@ const GradeAssignment: React.FC = () => {
         try {
           await superAdmin.deleteGradeAssignment(id);
           toastService.success('Assignment deleted successfully');
-          fetchAssignments(pagination.current);
+          if (activeTab === 'assigned') fetchAssignments(pagination.current);
+          else fetchUnassignedEmployees(unassignedPagination.current);
+          fetchLookups();
         } catch (error: any) {
           toastService.error(error.message || 'Failed to delete assignment');
         }
@@ -251,7 +305,8 @@ const GradeAssignment: React.FC = () => {
         toastService.success(`Assignments created for ${empNos.length} employee(s)`);
       }
       setIsModalOpen(false);
-      fetchAssignments(pagination.current);
+      if (activeTab === 'assigned') fetchAssignments(pagination.current);
+      else fetchUnassignedEmployees(unassignedPagination.current);
       fetchLookups(); // Refresh metrics after save
     } catch (error: any) {
       toastService.error(typeof error === 'string' ? error : 'Failed to save assignment');
@@ -260,19 +315,7 @@ const GradeAssignment: React.FC = () => {
     }
   };
 
-  // Metrics computation
-  const assignedEmpNos = new Set(allAssignments.map(a => a.empNo));
-  const unassignedEmployees = employees.filter(emp => !assignedEmpNos.has(emp.empNo));
-  const filteredUnassigned = unassignedEmployees.filter(emp => 
-    !searchText || 
-    (emp.empNo && emp.empNo.toLowerCase().includes(searchText.toLowerCase())) ||
-    (emp.empName && emp.empName.toLowerCase().includes(searchText.toLowerCase())) ||
-    (emp.employeeName && emp.employeeName.toLowerCase().includes(searchText.toLowerCase()))
-  );
-
-  const totalCount = employees.length;
-  const assignedCount = assignedEmpNos.size;
-  const unassignedCount = unassignedEmployees.length;
+  const unassignedCount = totalCount - assignedCount;
 
   const columns = [
     {
@@ -566,16 +609,20 @@ const GradeAssignment: React.FC = () => {
             },
             {
               key: 'unassigned',
-              label: `Unassigned Employees (${filteredUnassigned.length})`,
+              label: `Unassigned Employees (${unassignedCount})`,
               children: (
                 <Table
                   rowKey="empNo"
                   columns={unassignedColumns}
-                  dataSource={filteredUnassigned}
-                  loading={loadingLookups}
+                  dataSource={unassignedEmployees}
+                  loading={loading}
                   pagination={{
-                    pageSize: 10,
+                    current: unassignedPagination.current,
+                    pageSize: unassignedPagination.pageSize,
+                    total: unassignedPagination.total,
                     showSizeChanger: true,
+                    onChange: handleUnassignedTableChange,
+                    onShowSizeChange: handleUnassignedTableChange,
                   }}
                 />
               )
