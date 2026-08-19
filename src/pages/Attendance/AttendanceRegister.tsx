@@ -127,12 +127,7 @@ const AttendanceRegister: React.FC = () => {
 
     const [rawData, setRawData] = useState<any[]>([]);
     const [managerMode, setManagerMode] = useState(false);
-    const [actionModalVisible, setActionModalVisible] = useState(false);
-    const [actionModalRecord, setActionModalRecord] = useState<any>(null);
-    const [actionTime, setActionTime] = useState<Dayjs | null>(null);
     const [exportFormat, setExportFormat] = useState<"pdf" | "excel">("pdf");
-    const [actionSubmitting, setActionSubmitting] = useState(false);
-    const [effectiveActionType, setEffectiveActionType] = useState<string>("");
     const [importModalVisible, setImportModalVisible] = useState(false);
     const navigate = useNavigate();
     const { hasPermission } = usePermissions();
@@ -277,58 +272,7 @@ const AttendanceRegister: React.FC = () => {
         setSelectedBranch(null);
     };
 
-    const handleActionModal = (record: any) => {
-        const ds = record.detailedStatus || {};
-        let eat: string = record.actionType || "";
-        if (!eat) {
-            if (ds.missedOut) eat = "MISSED_OUT";
-            else if (ds.missedIn) eat = "MISSED_IN";
-            else if (ds.lateEntry) eat = "LATE_ENTRY";
-            else if (record.status === "ANOMALY") {
-                if (record.inTime !== "—" && (record.outTime === "—" || !record.outTime)) {
-                    eat = "MISSED_OUT";
-                } else if ((record.inTime === "—" || !record.inTime) && record.outTime !== "—") {
-                    eat = "MISSED_IN";
-                }
-            }
-        }
-        setEffectiveActionType(eat);
-        setActionModalRecord(record);
-        setActionModalVisible(true);
-        setActionTime(null);
-    };
 
-    const closeActionModal = () => {
-        setActionModalVisible(false);
-        setActionModalRecord(null);
-        setActionTime(null);
-        setEffectiveActionType("");
-    };
-
-    const handleSubmitPunch = async () => {
-        if (!actionModalRecord || !actionTime || !actionModalRecord.rawDate) return;
-        setActionSubmitting(true);
-        try {
-            const direction: "IN" | "OUT" = effectiveActionType === "MISSED_IN" ? "IN" : "OUT";
-            await attendanceService.recordPunch({
-                empNo: actionModalRecord.empId,
-                branchId: actionModalRecord.branchId || 1,
-                punchDirection: direction,
-                punchTime: `${actionModalRecord.rawDate}T${actionTime.format("HH:mm:ss")}`,
-                punchLocation: "HR Manual Entry",
-            });
-            try {
-                await attendanceService.reprocessDailySummary(actionModalRecord.empId, actionModalRecord.rawDate);
-            } catch { /* Non-critical */ }
-            toastService.success(`Punch ${direction} recorded for ${actionModalRecord.empName}`);
-            closeActionModal();
-            fetchData();
-        } catch (err: any) {
-            toastService.error(typeof err === "string" ? err : "Failed to record punch");
-        } finally {
-            setActionSubmitting(false);
-        }
-    };
 
     // Search filter
     const filteredData = rawData.filter((r) => {
@@ -493,7 +437,11 @@ const AttendanceRegister: React.FC = () => {
                 let displayStatus = status;
 
                 // Determine which status to display (detail status takes priority if exists)
-                if (detailedStatus.detailStatus && detailedStatus.detailStatus !== "NORMAL") {
+                if (record.requiresAction && !record.isResolved) {
+                    displayStatus = "PENDING HR";
+                    color = "magenta";
+                    icon = <ExclamationCircleOutlined />;
+                } else if (detailedStatus.detailStatus && detailedStatus.detailStatus !== "NORMAL") {
                     displayStatus = detailedStatus.detailStatus.replace(/_/g, " ");
 
                     if (detailedStatus.missedOut || detailedStatus.detailStatus === "MISSED_OUT") {
@@ -548,17 +496,6 @@ const AttendanceRegister: React.FC = () => {
                 <Space>
                     <Tooltip title="View Details">
                         <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
-                    </Tooltip>
-                    <Tooltip title="Review / HR Action">
-                        <Button
-                            type="text"
-                            icon={
-                                <EditOutlined
-                                    style={{ color: record.requiresAction && !record.isResolved ? "#faad14" : "#8c8c8c" }}
-                                />
-                            }
-                            onClick={() => handleActionModal(record)}
-                        />
                     </Tooltip>
                     {record.isResolved && (
                         <Tooltip title="Resolved">
@@ -975,149 +912,7 @@ const AttendanceRegister: React.FC = () => {
                 )}
             </Card>
 
-            {/* HR Action Modal */}
-            <Modal
-                title={
-                    <Space>
-                        <FileTextOutlined style={{ color: "#1890ff" }} />
-                        <span>HR Attendance Action</span>
-                        {actionModalRecord?.isResolved && (
-                            <Tag icon={<CheckCircleOutlined />} color="success">Resolved</Tag>
-                        )}
-                    </Space>
-                }
-                open={actionModalVisible}
-                onCancel={closeActionModal}
-                footer={[
-                    <Button key="close" onClick={closeActionModal}>Close</Button>,
-                    ...(effectiveActionType === "MISSED_OUT" || effectiveActionType === "MISSED_IN"
-                        ? [<Button
-                            key="submit"
-                            type="primary"
-                            loading={actionSubmitting}
-                            disabled={!actionTime || !actionModalRecord?.rawDate}
-                            onClick={handleSubmitPunch}
-                        >
-                            Record Punch {effectiveActionType === "MISSED_IN" ? "IN" : "OUT"}
-                        </Button>]
-                        : [<Tooltip key="accept" title="Accept/Reject API coming in next release">
-                            <Button type="primary" disabled>Submit Decision</Button>
-                        </Tooltip>]
-                    ),
-                ]}
-                width={580}
-                destroyOnHidden
-            >
-                {actionModalRecord && (
-                    <div>
-                        {/* Employee & Date */}
-                        <div style={{ background: "#f6f8ff", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
-                            <div style={{ display: "flex", gap: 32, flexWrap: "wrap" }}>
-                                <div>
-                                    <Text type="secondary" style={{ fontSize: 11 }}>Employee</Text>
-                                    <div style={{ fontWeight: 600 }}>{actionModalRecord.empName}</div>
-                                    <Text type="secondary" style={{ fontSize: 12 }}>{actionModalRecord.empId}</Text>
-                                </div>
-                                <div>
-                                    <Text type="secondary" style={{ fontSize: 11 }}>Date</Text>
-                                    <div style={{ fontWeight: 600 }}>{actionModalRecord.attendDate}</div>
-                                </div>
-                                <div>
-                                    <Text type="secondary" style={{ fontSize: 11 }}>Status</Text>
-                                    <div><Tag color="blue">{actionModalRecord.status}</Tag></div>
-                                </div>
-                            </div>
-                        </div>
 
-                        {/* Punch Times */}
-                        <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
-                            <div style={{ flex: 1, background: "#f6ffed", borderRadius: 8, padding: "10px 14px" }}>
-                                <Text type="secondary" style={{ fontSize: 11 }}>Punch In</Text>
-                                <div style={{ fontWeight: 600, fontSize: 16 }}>{actionModalRecord.inTime || "—"}</div>
-                            </div>
-                            <div style={{ flex: 1, background: "#fff7e6", borderRadius: 8, padding: "10px 14px" }}>
-                                <Text type="secondary" style={{ fontSize: 11 }}>Punch Out</Text>
-                                <div style={{ fontWeight: 600, fontSize: 16 }}>{actionModalRecord.outTime || "—"}</div>
-                            </div>
-                            <div style={{ flex: 1, background: "#f5f5f5", borderRadius: 8, padding: "10px 14px" }}>
-                                <Text type="secondary" style={{ fontSize: 11 }}>Work Hours</Text>
-                                <div style={{ fontWeight: 600, fontSize: 16 }}>{actionModalRecord.totalHours || "—"}</div>
-                            </div>
-                        </div>
-
-                        {/* Context-specific HR actions */}
-                        {(() => {
-                            const isMissedPunch = effectiveActionType === "MISSED_OUT" || effectiveActionType === "MISSED_IN";
-                            const isWorkedOff = ["WORKED_ON_LEAVE", "WORKED_ON_HOLIDAY", "WORKED_ON_WEEKOFF"].includes(effectiveActionType);
-                            return (
-                                <>
-                                    {isMissedPunch && (
-                                        <div style={{ marginBottom: 16 }}>
-                                            <Text strong style={{ display: "block", marginBottom: 8 }}>
-                                                Add Missing Punch {effectiveActionType === "MISSED_IN" ? "IN" : "OUT"} Time
-                                            </Text>
-                                            <Alert
-                                                type="warning"
-                                                showIcon
-                                                message={
-                                                    effectiveActionType === "MISSED_OUT"
-                                                        ? "Employee has a punch IN but no punch OUT. Select the punch-out time to complete the record."
-                                                        : "Employee has a punch OUT but no punch IN. Select the punch-in time to complete the record."
-                                                }
-                                                style={{ marginBottom: 12 }}
-                                            />
-                                            <TimePicker
-                                                value={actionTime}
-                                                onChange={setActionTime}
-                                                use12Hours
-                                                format="hh:mm A"
-                                                style={{ width: "100%" }}
-                                                size="large"
-                                                placeholder={`Select ${effectiveActionType === "MISSED_OUT" ? "punch-out" : "punch-in"} time`}
-                                            />
-                                            {!actionModalRecord?.rawDate && (
-                                                <Alert type="error" showIcon message="Attendance date unavailable — cannot submit." style={{ marginTop: 8 }} />
-                                            )}
-                                        </div>
-                                    )}
-                                    {isWorkedOff && (
-                                        <div style={{ marginBottom: 16 }}>
-                                            <Text strong style={{ display: "block", marginBottom: 8 }}>HR Decision</Text>
-                                            <Alert type="info" showIcon
-                                                message="Employee worked during a scheduled off period. Choose how to account for this attendance."
-                                                style={{ marginBottom: 12 }}
-                                            />
-                                            <Radio.Group disabled style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                                                <Radio value="accept">
-                                                    <div style={{ padding: "8px 0" }}>
-                                                        <div style={{ fontWeight: 500 }}>Accept — Count as Working Day</div>
-                                                        <div style={{ fontSize: 12, color: "#595959" }}>Attendance is valid; leave/holiday remains unchanged</div>
-                                                    </div>
-                                                </Radio>
-                                                <Radio value="reject">
-                                                    <div style={{ padding: "8px 0" }}>
-                                                        <div style={{ fontWeight: 500 }}>Reject — Maintain Leave / Holiday</div>
-                                                        <div style={{ fontSize: 12, color: "#595959" }}>Punch is ignored; original leave/holiday status retained</div>
-                                                    </div>
-                                                </Radio>
-                                            </Radio.Group>
-                                            <Alert type="warning" showIcon message="Accept / Reject API is coming in the next backend release." style={{ marginTop: 10 }} />
-                                        </div>
-                                    )}
-                                </>
-                            );
-                        })()}
-
-                        {/* HR Notes */}
-                        <Text strong style={{ display: "block", marginBottom: 6 }}>HR Notes</Text>
-                        <Input.TextArea
-                            rows={3}
-                            placeholder="Add notes or remarks about the action taken (optional)..."
-                            style={{ borderRadius: 6 }}
-                        />
-                    </div>
-                )}
-            </Modal>
 
             {/* Import Attendance Modal */}
             <ImportAttendanceModal
