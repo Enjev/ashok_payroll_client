@@ -378,7 +378,7 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly
+        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly
       } = request;
       const params = new URLSearchParams({
         page: String((gridProperties?.pageNumber || 1) - 1), // Backend uses 0-based pagination
@@ -400,6 +400,7 @@ const superAdmin = {
         ...(shiftId && { shiftId: String(shiftId) }),
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
+        ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
       });
       const response = await api.get(`employees?${params.toString()}`);
       return response.data;

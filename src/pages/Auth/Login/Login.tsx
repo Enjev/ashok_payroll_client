@@ -156,7 +156,11 @@ const LoginScreen: React.FC = () => {
       
       // If the error came from the backend API (Axios error), show the requested invalid credentials message
       if (error?.response) {
-          toastService.error("Invalid Credentials Try again");
+          if (error.response.status === 409 || error.response.status === 403 || error.response.data?.message) {
+              toastService.error(error.response.data?.message || "Invalid Credentials Try again");
+          } else {
+              toastService.error("Invalid Credentials Try again");
+          }
       } else if (error?.request) {
           toastService.error("Unable to reach the server. Please check your connection and try again.");
       } else {
