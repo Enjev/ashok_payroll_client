@@ -2314,7 +2314,7 @@ export default function ViewEmployee() {
             key: "1",
             label: "Overview",
             children: (
-              <Row gutter={[24, 0]} className="profile-stats-row">
+              <Row gutter={[24, 24]} className="profile-stats-row">
                 <Col xs={24} lg={24} className="employee-view-left-col">
                   {/* Basic Info */}
                   <SectionCard
