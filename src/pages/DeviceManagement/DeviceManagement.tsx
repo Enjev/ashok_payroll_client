@@ -206,11 +206,7 @@ const DeviceManagement: React.FC = () => {
       key: "branchName",
       render: (val?: string) => val || "-",
     },
-    {
-      title: "Username",
-      dataIndex: "deviceUsername",
-      key: "deviceUsername",
-    },
+
     {
       title: "Status",
       dataIndex: "isActive",
@@ -309,7 +305,7 @@ const DeviceManagement: React.FC = () => {
 
       <Flex gap="small" style={{ marginBottom: 16 }}>
         <Input
-          placeholder="Search by name or username"
+          placeholder="Search by device name or serial"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
@@ -383,10 +379,7 @@ const DeviceManagement: React.FC = () => {
                       <Text code>{device.esslSerial}</Text>
                     </Flex>
                   )}
-                  <Flex justify="space-between">
-                    <Text type="secondary">Username</Text>
-                    <Text>{device.deviceUsername}</Text>
-                  </Flex>
+
                   <Flex justify="space-between">
                     <Text type="secondary">Status</Text>
                     <Tag color={device.isActive ? "success" : "error"}>
