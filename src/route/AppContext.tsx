@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useState, useCallback, useEffect } from "react";
 import { permissionService } from "../services/permission.services";
-import { userService } from "../services/api.services";
+import { userService, authService } from "../services/api.services";
 import config from "../config.json";
 
 // Define types for authentication state
@@ -22,7 +22,7 @@ interface AuthContextType {
     isLoadingPermissions: boolean;
     permissionsError: string | null;
     login: (userData: User) => void;
-    logout: () => void;
+    logout: () => Promise<void>;
     setPermissions: (permissions: string[]) => void;
     hasPermission: (permission: string) => boolean;
     hasAnyPermission: (permissions: string[]) => boolean;
@@ -63,7 +63,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         localStorage.setItem("user", JSON.stringify(userData));
     };
 
-    const logout = () => {
+    const logout = async () => {
+        try {
+            await authService.logout();
+        } catch (error) {
+            console.error("Error during logout", error);
+        }
         setUser(null);
         setPermissionsState([]);
         setPermissionsError(null);

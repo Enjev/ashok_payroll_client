@@ -23,8 +23,14 @@ const authService = {
   /**
    * Logout (Remove token)
    */
-  logout: () => {
-    localStorage.removeItem("token");
+  logout: async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch (error) {
+      console.error("Backend logout failed", error);
+    } finally {
+      localStorage.removeItem("token");
+    }
   },
 
   /**
@@ -4207,6 +4213,7 @@ const attendanceService = {
   getPendingDecideRecords: async (params: {
     startDate: string;
     endDate: string;
+    search?: string;
     branchId?: number;
     departmentId?: number;
     designationId?: number;
@@ -4223,6 +4230,7 @@ const attendanceService = {
   getDecideHistory: async (params: {
     startDate: string;
     endDate: string;
+    search?: string;
     branchId?: number;
     departmentId?: number;
     designationId?: number;
@@ -4282,6 +4290,24 @@ const attendanceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to bulk reject records";
+    }
+  },
+
+  revertDecideRecord: async (decideId: number) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/revert`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to revert record";
+    }
+  },
+
+  bulkEditDecide: async (data: any) => {
+    try {
+      const response = await api.put("attendance/decide/bulk-edit", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk edit records";
     }
   },
 
