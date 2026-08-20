@@ -144,7 +144,7 @@ const userService = {
 const superAdmin = {
   getShifts: async () => {
     try {
-      const response = await api.get("master/shift/active");
+      const response = await api.get("master/shift/active-list");
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch shifts";
@@ -312,6 +312,15 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch unassigned employees";
+    }
+  },
+
+  getAvailableMachinesForShift: async (date: string, shiftId: number) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/available-machines?date=${date}&shiftId=${shiftId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch available machines";
     }
   },
 
@@ -4690,7 +4699,10 @@ const deviceService = {
   },
 
   registerDevice: async (data: {
+    deviceNo?: number;
     deviceName: string;
+    deviceType?: string;
+    esslSerial?: string;
     deviceUsername: string;
     password: string;
     pin: string;
@@ -4706,7 +4718,10 @@ const deviceService = {
   },
 
   updateDevice: async (deviceId: number, data: {
+    deviceNo?: number;
     deviceName?: string;
+    deviceType?: string;
+    esslSerial?: string;
     locationId?: number;
     branchId?: number;
     isActive?: boolean;
