@@ -208,7 +208,7 @@ const MachineAssignment: React.FC = () => {
     setIsPerformanceModalOpen(true);
   };
 
-  const handleAssignClick = (record: MachineAssignmentData) => {
+  const handleAssignClick = async (record: MachineAssignmentData) => {
     setSelectedEmp(record);
     assignForm.resetFields();
     if (record.workCapacityIds || record.jobDetailIds) {
@@ -218,6 +218,16 @@ const MachineAssignment: React.FC = () => {
       });
     }
     setIsAssignModalOpen(true);
+
+    try {
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      if (record.shiftId) {
+        const availableMachines = await superAdmin.getAvailableMachinesForShift(dateStr, record.shiftId);
+        setMachines(availableMachines || []);
+      }
+    } catch (e) {
+      console.error("Failed to fetch available machines", e);
+    }
   };
 
   const handleSaveAssign = async () => {
@@ -226,10 +236,11 @@ const MachineAssignment: React.FC = () => {
       if (selectedEmp) {
         await superAdmin.assignMachine({
           empNo: selectedEmp.empNo,
-          machineId: values.machineId,
+          machineIds: values.machineIds,
           shiftId: selectedEmp.shiftId,
           workCapacityIds: values.workCapacityIds,
-          jobDetailIds: values.jobDetailIds
+          jobDetailIds: values.jobDetailIds,
+          date: selectedDate.format('YYYY-MM-DD')
         });
         toastService.success("Machine assigned successfully");
         setIsAssignModalOpen(false);
@@ -698,8 +709,8 @@ const MachineAssignment: React.FC = () => {
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
         </div>
         <Form form={assignForm} layout="vertical">
-            <Form.Item name="machineId" label="Machine" rules={[{ required: true }]}>
-                <Select placeholder="Select Machine" showSearch optionFilterProp="label">
+            <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
+                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label">
                     {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
             </Form.Item>

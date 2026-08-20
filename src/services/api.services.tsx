@@ -144,7 +144,7 @@ const userService = {
 const superAdmin = {
   getShifts: async () => {
     try {
-      const response = await api.get("master/shift/active");
+      const response = await api.get("master/shift/active-list");
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch shifts";
@@ -312,6 +312,15 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch unassigned employees";
+    }
+  },
+
+  getAvailableMachinesForShift: async (date: string, shiftId: number) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/available-machines?date=${date}&shiftId=${shiftId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch available machines";
     }
   },
 
