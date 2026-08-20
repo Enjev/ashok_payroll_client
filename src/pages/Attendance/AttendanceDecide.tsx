@@ -23,6 +23,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   EditOutlined,
+  UndoOutlined,
   FilterOutlined,
   SyncOutlined,
   ClockCircleOutlined,
@@ -89,14 +90,19 @@ export const AttendanceDecide: React.FC = () => {
     dayjs().endOf("month"),
   ]);
   const [branches, setBranches] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
 
   // Modal State
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingRecord, setEditingRecord] = useState<any>(null);
+  const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
   const [form] = Form.useForm();
+  const [bulkForm] = Form.useForm();
   
   // Quick Actions (Approve/Reject Modal)
   const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
@@ -105,18 +111,25 @@ export const AttendanceDecide: React.FC = () => {
   const [quickActionRemarks, setQuickActionRemarks] = useState("");
 
   useEffect(() => {
-    const fetchBranches = async () => {
+    const fetchLookups = async () => {
       try {
-        const res = await superAdmin.getActiveBranches();
-        if (res?.status) {
-          const rawBranches = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+        const [branchesRes, deptsRes] = await Promise.all([
+          superAdmin.getActiveBranches(),
+          superAdmin.getDepartments()
+        ]);
+        if (branchesRes?.status) {
+          const rawBranches = Array.isArray(branchesRes.data) ? branchesRes.data : (branchesRes.data?.data || []);
           setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
         }
+        if (deptsRes?.status) {
+          const rawDepts = Array.isArray(deptsRes.data) ? deptsRes.data : (deptsRes.data?.data || []);
+          setDepartments(rawDepts.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupName || d.name })));
+        }
       } catch (error) {
-        console.error("Failed to fetch branches", error);
+        console.error("Failed to fetch lookups", error);
       }
     };
-    fetchBranches();
+    fetchLookups();
   }, []);
 
   const fetchRecords = useCallback(async () => {
@@ -125,6 +138,8 @@ export const AttendanceDecide: React.FC = () => {
       const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
       const params: any = { startDate, endDate };
       if (selectedBranch) params.branchId = selectedBranch;
+      if (selectedDepartment) params.departmentId = selectedDepartment;
+      if (searchTerm) params.search = searchTerm;
       
       let data = [];
       if (activeTab === "PENDING") {
@@ -142,7 +157,7 @@ export const AttendanceDecide: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch]);
+  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDepartment, searchTerm]);
 
   useEffect(() => {
     fetchRecords();
@@ -255,6 +270,16 @@ export const AttendanceDecide: React.FC = () => {
     }
   };
 
+  const handleRevert = async (id: number) => {
+    try {
+      await attendanceService.revertDecideRecord(id);
+      message.success("Record reverted to pending successfully");
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || "Failed to revert record");
+    }
+  };
+
   // Edit Modal Handlers
   const openEditModal = (record: any) => {
     setEditingRecord(record);
@@ -286,6 +311,32 @@ export const AttendanceDecide: React.FC = () => {
     } catch (err: any) {
       if (err.errorFields) return; // validation error
       message.error(err || "Failed to edit record");
+    }
+  };
+
+  const openBulkEditModal = () => {
+    if (!selectedRowKeys.length) return;
+    bulkForm.resetFields();
+    setIsBulkEditModalVisible(true);
+  };
+
+  const submitBulkEdit = async () => {
+    try {
+      const values = await bulkForm.validateFields();
+      const payload = {
+        decideIds: selectedRowKeys,
+        decidedOtMins: values.decidedOtMins,
+        decidedStatus: values.decidedStatus,
+        adminRemarks: values.adminRemarks,
+      };
+      
+      await attendanceService.bulkEditDecide(payload);
+      message.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
+      setIsBulkEditModalVisible(false);
+      fetchRecords();
+    } catch (err: any) {
+      if (err.errorFields) return;
+      message.error(err || "Failed to bulk edit records");
     }
   };
 
@@ -393,11 +444,18 @@ export const AttendanceDecide: React.FC = () => {
       render: (_: any, r: any) => {
         if (r.decision !== "PENDING") {
           return (
-             <Tooltip title={r.adminRemarks || "No remarks"}>
-               <Button type="text" icon={<EditOutlined />} disabled>
-                 Decided
-               </Button>
-             </Tooltip>
+            <Space size="small" className="action-buttons">
+              <Tooltip title={r.adminRemarks || "No remarks"}>
+                <Button type="text" icon={<EditOutlined />} disabled>
+                  Decided
+                </Button>
+              </Tooltip>
+              <Tooltip title="Revert decision">
+                <Button type="text" icon={<UndoOutlined />} onClick={() => handleRevert(r.decideId)}>
+                  Revert
+                </Button>
+              </Tooltip>
+            </Space>
           );
         }
         const isBroken = r.flagType && r.flagType.includes("MISSED");
@@ -528,6 +586,19 @@ export const AttendanceDecide: React.FC = () => {
             />
           </div>
           <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 160 }}
+              value={selectedDepartment}
+              onChange={(v) => setSelectedDepartment(v ?? null)}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
             <Select
               placeholder="All Shifts"
@@ -536,6 +607,17 @@ export const AttendanceDecide: React.FC = () => {
               value={selectedShift}
               onChange={(v) => setSelectedShift(v ?? null)}
               options={Array.from(new Set(records.map(r => r.shiftName).filter(Boolean))).map(s => ({ label: s, value: s }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
+            <Input
+              placeholder="Search Name or ID"
+              allowClear
+              style={{ width: 180 }}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={fetchRecords}
             />
           </div>
           <Button icon={<FilterOutlined />} type="primary" onClick={fetchRecords} style={{ marginBottom: 2 }}>
@@ -551,6 +633,7 @@ export const AttendanceDecide: React.FC = () => {
         extra={
           activeTab === "PENDING" && selectedRowKeys.length > 0 && (
             <Space>
+              <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
               <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
               <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
             </Space>
@@ -662,6 +745,43 @@ export const AttendanceDecide: React.FC = () => {
           onChange={(e) => setQuickActionRemarks(e.target.value)}
         />
       </Modal>
+
+      {/* Bulk Edit Modal */}
+      <Modal
+        title={`Bulk Edit ${selectedRowKeys.length} Records`}
+        open={isBulkEditModalVisible}
+        onOk={submitBulkEdit}
+        onCancel={() => setIsBulkEditModalVisible(false)}
+        okText="Apply to All"
+        width={500}
+      >
+        <p>Apply identical edits to all selected records. Leave fields empty if you do not want to override them.</p>
+        <Form form={bulkForm} layout="vertical">
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
+                <InputNumber min={0} style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="decidedStatus" label="Status Override">
+                <Select allowClear placeholder="Select to override">
+                  <Select.Option value="PRESENT">Present</Select.Option>
+                  <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                  <Select.Option value="ABSENT">Absent</Select.Option>
+                  <Select.Option value="LEAVE">Leave</Select.Option>
+                  <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                  <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="adminRemarks" label="Admin Remarks">
+            <TextArea rows={3} placeholder="Reason for bulk edits..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
     </div>
   );
 };

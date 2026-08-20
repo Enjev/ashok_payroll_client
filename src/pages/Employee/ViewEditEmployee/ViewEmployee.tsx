@@ -896,6 +896,7 @@ export default function ViewEmployee() {
           nationalityId: fv.nationalityId,
           motherTongueId: fv.motherTongueId,
           religionId: fv.religionId,
+          recommendationId: fv.recommendationId,
           isUser: fv.isUser,
           roleIds: selectedRoleId !== null && !Number.isNaN(selectedRoleId) ? [selectedRoleId] : [],
         });
