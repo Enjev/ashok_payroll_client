@@ -4699,7 +4699,10 @@ const deviceService = {
   },
 
   registerDevice: async (data: {
+    deviceNo?: number;
     deviceName: string;
+    deviceType?: string;
+    esslSerial?: string;
     deviceUsername: string;
     password: string;
     pin: string;
@@ -4715,7 +4718,10 @@ const deviceService = {
   },
 
   updateDevice: async (deviceId: number, data: {
+    deviceNo?: number;
     deviceName?: string;
+    deviceType?: string;
+    esslSerial?: string;
     locationId?: number;
     branchId?: number;
     isActive?: boolean;
