@@ -507,8 +507,8 @@ export const AttendanceDecide: React.FC = () => {
     <div className="decide-container">
       <Row className="decide-header-row" align="middle" justify="space-between">
         <Col>
-          <Title level={3} style={{ margin: 0 }}>Attendance Decide</Title>
-          <Text type="secondary">Review and approve flagged attendance records</Text>
+          <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
+          <Text type="secondary">Review and correct flagged attendance records</Text>
         </Col>
         <Col>
           <Space>
@@ -629,7 +629,7 @@ export const AttendanceDecide: React.FC = () => {
       <Card 
         className="table-card" 
         bodyStyle={{ padding: 0 }}
-        title={activeTab === "PENDING" ? "Records Needing Attention" : "Decision History"}
+        title={activeTab === "PENDING" ? "Records Needing Attention" : "Correction History"}
         extra={
           activeTab === "PENDING" && selectedRowKeys.length > 0 && (
             <Space>
