@@ -9,7 +9,9 @@ import {
   DollarOutlined,
   TeamOutlined,
   BarChartOutlined,
-  SafetyCertificateOutlined
+  SafetyCertificateOutlined,
+  MailOutlined,
+  ArrowLeftOutlined
 } from "@ant-design/icons";
 import { authService, userService } from "../../../services/api.services";
 import { useAuth } from "../../../route/AppContext";
@@ -26,6 +28,11 @@ const LoginScreen: React.FC = () => {
   const [form] = Form.useForm();
   const modalRef = useRef<HTMLElement | null>(null);
   const overlayLogoRef = useRef<HTMLImageElement | null>(null);
+
+  // 2FA state
+  const [isOtpStep, setIsOtpStep] = useState(false);
+  const [tempToken, setTempToken] = useState("");
+  const [otpCode, setOtpCode] = useState("");
 
   // Show a targeted message when the user was force-logged-out due to
   // another device starting a new session (SESSION_INVALIDATED flow).
@@ -73,8 +80,14 @@ const LoginScreen: React.FC = () => {
 
       // Handle new response structure: { status, message, data: { accessToken, ... } }
       const accessToken = response?.data?.accessToken;
+      const requires2Fa = response?.data?.requires2Fa;
+      const tempAuthToken = response?.data?.tempAuthToken;
 
-      if (accessToken) {
+      if (requires2Fa && tempAuthToken) {
+        setTempToken(tempAuthToken);
+        setIsOtpStep(true);
+        toastService.success(response?.message || "OTP sent to your email. Please verify.");
+      } else if (accessToken) {
         triggerSuccessAnimation();
         // Store the access token without Bearer prefix (industry standard)
         localStorage.setItem("token", accessToken);
@@ -171,6 +184,76 @@ const LoginScreen: React.FC = () => {
       }
     }
   };
+
+  const handleVerifyOtp = async () => {
+    if (!otpCode || otpCode.length < 6) {
+      toastService.warning("Please enter a valid 6-digit OTP.");
+      return;
+    }
+    
+    try {
+      const response = await authService.verifyOtp(tempToken, otpCode);
+      const accessToken = response?.data?.accessToken;
+
+      if (accessToken) {
+        setIsOtpStep(false);
+        triggerSuccessAnimation();
+        // Store the access token without Bearer prefix (industry standard)
+        localStorage.setItem("token", accessToken);
+
+        // Use userInfo from login response directly
+        const userInfo = response?.data?.user;
+
+        if (userInfo?.username || userInfo?.empNo) {
+          const userDetails = {
+            user_id: userInfo.userId || userInfo.id,
+            org_id: 0,
+            first_name: userInfo.username ? userInfo.username.split('@')[0] : userInfo.email?.split('@')[0] || "",
+            last_name: '',
+            email: userInfo.username || userInfo.email,
+            empNo: userInfo.empNo,
+            employeePhotoId: userInfo.employeePhotoId,
+          };
+          login(userDetails as any);
+
+          if (userInfo.roles && Array.isArray(userInfo.roles)) {
+            setPermissions(userInfo.roles);
+          } else {
+            setPermissions([]);
+          }
+        }
+
+        toastService.success("Login successful!");
+        const roles = userInfo?.roles || [];
+        const hasDashboardViewAll = roles.includes("DASHBOARD:VIEW_ALL");
+        const hasAttendanceViewAll = roles.includes("ATTENDANCE:VIEW_ALL");
+        const hasAttendanceViewOwn = roles.includes("ATTENDANCE:VIEW_OWN");
+
+        let redirectRoute = "/"; // Default fallback
+        if (hasDashboardViewAll) {
+          redirectRoute = "/";
+        } else if (hasAttendanceViewAll) {
+          redirectRoute = "/attendance/register";
+        } else if (hasAttendanceViewOwn) {
+          redirectRoute = "/attendance";
+        } else {
+          redirectRoute = "/unauthorized";
+        }
+
+        setTimeout(() => setPendingRedirect(redirectRoute), 3000);
+      } else {
+        toastService.error("Invalid OTP. Try again.");
+      }
+    } catch (error: any) {
+      console.error("OTP Verification error:", error);
+      if (error?.response?.data?.message) {
+        toastService.error(error.response.data.message);
+      } else {
+        toastService.error("Invalid OTP. Try again.");
+      }
+    }
+  };
+
   return (
     <main className="login-page">
       <div className="login-page__backdrop" aria-hidden />
@@ -224,69 +307,119 @@ const LoginScreen: React.FC = () => {
 
             <div className="form-header" style={{ textAlign: "center" }}>
               <Typography.Title level={2} style={{ marginBottom: 8, color: "var(--text-primary)", textAlign: "center" }}>
-                Welcome Back
+                {isOtpStep ? "Two-Factor Authentication" : "Welcome Back"}
               </Typography.Title>
               <Typography.Text type="secondary" style={{ fontSize: 16, display: "block", textAlign: "center" }}>
-                Please log in to your account
+                {isOtpStep 
+                  ? "An OTP has been sent to your registered email address."
+                  : "Please log in to your account"}
               </Typography.Text>
             </div>
 
+            {!isOtpStep ? (
               <Form
-              form={form}
-              layout="vertical"
-              onFinish={handleFinish}
-              onFinishFailed={() => toastService.warning("Please check the form for errors and try again.")}
-              initialValues={{ rememberMe: false }}
-              className="login-form"
-            >
-              <Form.Item
-                name="email"
-                rules={[
-                  { required: true, message: "Please enter your username" },
-                ]}
+                form={form}
+                layout="vertical"
+                onFinish={handleFinish}
+                onFinishFailed={() => toastService.warning("Please check the form for errors and try again.")}
+                initialValues={{ rememberMe: false }}
+                className="login-form"
               >
-                <Input
-                  size="large"
-                  placeholder="Username"
-                  autoComplete="username"
-                  prefix={<UserOutlined />}
-                />
-              </Form.Item>
-
-              <Form.Item
-                name="password"
-                rules={[{ required: true, message: "Please enter your password" }]}
-              >
-                <Input.Password
-                  size="large"
-                  placeholder="Password"
-                  autoComplete="current-password"
-                  prefix={<LockOutlined />}
-                  visibilityToggle={false}
-                />
-              </Form.Item>
-
-              <div className="login-form__links">
-                <Button
-                  type="link"
-                  className="login-form__link"
-                  onClick={() => navigate("/forgot-password")}
-                  style={{ color: "var(--button-bg)", padding: 0 }}
+                <Form.Item
+                  name="email"
+                  rules={[
+                    { required: true, message: "Please enter your username" },
+                  ]}
                 >
-                  Forgot Password?
-                </Button>
-              </div>
+                  <Input
+                    size="large"
+                    placeholder="Username"
+                    autoComplete="username"
+                    prefix={<UserOutlined />}
+                  />
+                </Form.Item>
 
-              <Button
-                type="primary"
-                htmlType="submit"
-                className="login-btn"
-                size="large"
-                block
-              >
-                LOG IN
-              </Button>
-            </Form>
+                <Form.Item
+                  name="password"
+                  rules={[{ required: true, message: "Please enter your password" }]}
+                >
+                  <Input.Password
+                    size="large"
+                    placeholder="Password"
+                    autoComplete="current-password"
+                    prefix={<LockOutlined />}
+                    visibilityToggle={false}
+                  />
+                </Form.Item>
+
+                <div className="login-form__links">
+                  <Button
+                    type="link"
+                    className="login-form__link"
+                    onClick={() => navigate("/forgot-password")}
+                    style={{ color: "var(--button-bg)", padding: 0 }}
+                  >
+                    Forgot Password?
+                  </Button>
+                </div>
+
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  className="login-btn"
+                  size="large"
+                  block
+                >
+                  LOG IN
+                </Button>
+              </Form>
+            ) : (
+              <div className="otp-form-wrapper">
+                <div className="otp-info-card">
+                  <div className="otp-info-card__icon">
+                    <MailOutlined />
+                  </div>
+                  <div className="otp-info-card__text">
+                    We sent a 6-digit verification code to your email. Enter it below to proceed.
+                  </div>
+                </div>
+
+                <div className="otp-inputs-wrapper" onKeyDown={(e) => { if (e.key === "Enter") handleVerifyOtp(); }}>
+                  <Input.OTP
+                    length={6}
+                    size="large"
+                    value={otpCode}
+                    onChange={(val) => setOtpCode(val)}
+                    autoFocus
+                  />
+                </div>
+
+                <div className="otp-actions">
+                  <Button
+                    type="primary"
+                    onClick={handleVerifyOtp}
+                    className="login-btn"
+                    size="large"
+                    block
+                  >
+                    VERIFY OTP
+                  </Button>
+                  <Button
+                    type="link"
+                    icon={<ArrowLeftOutlined />}
+                    onClick={() => {
+                      setIsOtpStep(false);
+                      setOtpCode("");
+                      setTempToken("");
+                    }}
+                    block
+                    style={{ color: "var(--text-secondary)", marginTop: 4 }}
+                  >
+                    Back to Login
+                  </Button>
+                </div>
+              </div>
+            )}
 
           </div>
         </div>
