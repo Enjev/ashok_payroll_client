@@ -20,6 +20,19 @@ const authService = {
     }
   },
 
+  verifyOtp: async (tempAuthToken: string, otpCode: string) => {
+    try {
+      // Pass the tempAuthToken in the payload as required by the backend VerifyOtpRequest
+      const response = await api.post("/auth/verify-2fa", {
+        tempAuthToken,
+        otpCode,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
   /**
    * Logout (Remove token)
    */
