@@ -57,13 +57,13 @@ import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
 import PayslipsTab from "./Dialog/Tabs/PayslipsTab";
 import LoansTab from "./Dialog/Tabs/LoansTab";
-import { InfoRow, SectionCard, EditableTitle, AddressEditForm } from "./ViewEmployeeHelpers";
+import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
 import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEditReportingTo";
 import { BasicInfoModal } from "./Dialog/EditModals/BasicInfoModal";
 import { JobInfoModal } from "./Dialog/EditModals/JobInfoModal";
-import { BenefitsModal } from "./Dialog/EditModals/BenefitsModal";
+import { BenefitsModal, BenefitDocs, BenefitDocState } from "./Dialog/EditModals/BenefitsModal";
 import { ContactInfoModal } from "./Dialog/EditModals/ContactInfoModal";
 import { FitnessModal } from "./Dialog/EditModals/FitnessModal";
 import { AddressModal } from "./Dialog/EditModals/AddressModal";
@@ -211,6 +211,8 @@ export default function ViewEmployee() {
   const [photoUploading, setPhotoUploading] = useState(false);
   const [exportLang, setExportLang] = useState<ExportLang>("ta");
   const [exporting, setExporting] = useState(false);
+  // Statutory benefit PDFs picked in the Benefits modal, uploaded on save.
+  const [benefitDocs, setBenefitDocs] = useState<BenefitDocs>({});
 
   // Lifted photo states — filled by modal callbacks so save logic can read them
   const [bankPassbookPhotos, setBankPassbookPhotos] = useState<{
@@ -913,6 +915,27 @@ export default function ViewEmployee() {
           accommodationId: fv.accommodationId,
         });
       } else if (section === "benefits") {
+        // Upload any newly picked statutory PDFs first, so the keys go out with the save.
+        // An empty string tells the API to clear a document the user removed; undefined
+        // leaves whatever is already on file untouched.
+        const resolveDoc = async (
+          doc: BenefitDocState | undefined,
+          type: "epfForm2" | "esicPehchan"
+        ): Promise<string | undefined> => {
+          if (!doc) return undefined;
+          if (doc.file) {
+            const resp = await fileUploadService.uploadPhoto(doc.file, type);
+            return resp?.data?.key || resp?.key;
+          }
+          if (doc.cleared) return "";
+          return undefined;
+        };
+
+        const [epfForm2Doc, esicPehchanDoc] = await Promise.all([
+          resolveDoc(benefitDocs.epfForm2, "epfForm2"),
+          resolveDoc(benefitDocs.esicPehchan, "esicPehchan"),
+        ]);
+
         await superAdmin.updateEmployeeBenefits(empNo, {
           isPf: !!fv.isPf,
           pfNo: fv.pfNo,
@@ -924,7 +947,10 @@ export default function ViewEmployee() {
           isTravel: !!fv.isTravel,
           isFood: !!fv.isFood,
           isResidence: !!fv.isResidence,
+          ...(epfForm2Doc !== undefined && { epfForm2Doc }),
+          ...(esicPehchanDoc !== undefined && { esicPehchanDoc }),
         });
+        setBenefitDocs({});
       } else if (section === "fitness") {
         await superAdmin.updateEmployeeFitness(empNo, {
           bloodGroupId: fv.bloodGroupId,
@@ -2362,6 +2388,28 @@ export default function ViewEmployee() {
                         <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
+
+                    {/* Statutory filings — only shown for the benefits the employee is enrolled in */}
+                    {(benefits.pf === "Yes" || benefits.esi === "Yes") && (
+                      <>
+                        <Divider style={{ margin: "12px 0" }} />
+                        <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 8 }}>
+                          Statutory Documents
+                        </Text>
+                        <Row gutter={[16, 8]}>
+                          {benefits.pf === "Yes" && (
+                            <Col span={12}>
+                              <StatutoryDocRow label="EPF Form 2 (Revised)" url={benefits.epfForm2Doc} />
+                            </Col>
+                          )}
+                          {benefits.esi === "Yes" && (
+                            <Col span={12}>
+                              <StatutoryDocRow label="ESIC e-Pehchan Card" url={benefits.esicPehchanDoc} />
+                            </Col>
+                          )}
+                        </Row>
+                      </>
+                    )}
                   </SectionCard>
 
                   {/* Reporting Manager */}
@@ -2773,6 +2821,7 @@ export default function ViewEmployee() {
         dropdownLoading={dropdownLoading}
         form={benefitsForm}
         initialData={data?.employeeBenefits || data?.benefitDetail || {}}
+        onBenefitDocsChange={setBenefitDocs}
       />
 
       {/* Contact Info Modal */}
