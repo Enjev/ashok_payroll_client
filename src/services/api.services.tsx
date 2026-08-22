@@ -2747,6 +2747,27 @@ const superAdmin = {
     } catch (error: any) {
       return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update salary calculation setting" };
     }
+  },
+
+  // Server-generated bilingual personal-file report (Application Form, Checklist, ...).
+  // Serves the cached PDF if one exists; the backend generates it on first request.
+  getPersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file`, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load personal file report";
+    }
+  },
+
+  // Forces a fresh render, overwriting the cached copy.
+  regeneratePersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.post(`employees/${empNo}/personal-file/regenerate`, null, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to regenerate personal file report";
+    }
   }
 
 };
