@@ -2760,6 +2760,18 @@ const superAdmin = {
     }
   },
 
+  // Whether a report is already cached, and when it was generated — without
+  // generating one. Used on page load: hitting getPersonalFileReport for this
+  // would render a report every time an employee with no report yet is opened.
+  getPersonalFileReportStatus: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file/status`, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check personal file report status";
+    }
+  },
+
   // Forces a fresh render, overwriting the cached copy.
   regeneratePersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
     try {
@@ -2767,6 +2779,27 @@ const superAdmin = {
       return response.data?.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to regenerate personal file report";
+    }
+  },
+
+  // Queues a bulk personal-file run. Returns 202 immediately with a job handle;
+  // the ZIP is built asynchronously, so the caller must poll for progress.
+  startBulkPersonalFileExport: async (empNos: string[], lang: "ta" | "hi", forceRegenerate: boolean) => {
+    try {
+      const response = await api.post("employees/personal-file/bulk", { empNos, lang, forceRegenerate });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to start bulk personal file export";
+    }
+  },
+
+  // Progress of a bulk run; downloadUrl is null until the run finishes.
+  getBulkPersonalFileExportStatus: async (jobId: number) => {
+    try {
+      const response = await api.get(`employees/personal-file/bulk/${jobId}`);
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bulk personal file export status";
     }
   }
 

@@ -1245,11 +1245,33 @@ export default function ViewEmployee() {
     if (result?.downloadUrl) window.open(result.downloadUrl, "_blank");
   };
 
+  // Show whether a report already exists as soon as the page (or the language
+  // selector) settles, so "Export Report" isn't a blind action. Deliberately the
+  // status endpoint and not the report endpoint: the latter renders on a cache
+  // miss, which would kick off a generation on every first view of an employee.
+  useEffect(() => {
+    if (!empNo) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await superAdmin.getPersonalFileReportStatus(empNo as string, exportLang);
+        if (!cancelled) setReportGeneratedAt(status?.generatedAt ?? null);
+      } catch {
+        // Non-critical: the button still works, it just can't say when the
+        // cached copy was made. Staying quiet beats a toast on page load.
+        if (!cancelled) setReportGeneratedAt(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [empNo, exportLang]);
+
   const handleExportReport = async (lang: ExportLang) => {
     try {
       const result = await superAdmin.getPersonalFileReport(empNo as string, lang);
       openReport(result);
-      toastService.success("Report ready");
+      toastService.success(result?.regenerated ? "Report generated" : "Report ready");
     } catch (error: any) {
       toastService.error(typeof error === "string" ? error : "Failed to load report");
     }
