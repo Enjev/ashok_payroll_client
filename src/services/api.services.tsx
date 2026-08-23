@@ -20,6 +20,19 @@ const authService = {
     }
   },
 
+  verifyOtp: async (tempAuthToken: string, otpCode: string) => {
+    try {
+      // Pass the tempAuthToken in the payload as required by the backend VerifyOtpRequest
+      const response = await api.post("/auth/verify-2fa", {
+        tempAuthToken,
+        otpCode,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
   /**
    * Logout (Remove token)
    */
@@ -2734,6 +2747,60 @@ const superAdmin = {
     } catch (error: any) {
       return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update salary calculation setting" };
     }
+  },
+
+  // Server-generated bilingual personal-file report (Application Form, Checklist, ...).
+  // Serves the cached PDF if one exists; the backend generates it on first request.
+  getPersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file`, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load personal file report";
+    }
+  },
+
+  // Whether a report is already cached, and when it was generated — without
+  // generating one. Used on page load: hitting getPersonalFileReport for this
+  // would render a report every time an employee with no report yet is opened.
+  getPersonalFileReportStatus: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file/status`, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check personal file report status";
+    }
+  },
+
+  // Forces a fresh render, overwriting the cached copy.
+  regeneratePersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.post(`employees/${empNo}/personal-file/regenerate`, null, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to regenerate personal file report";
+    }
+  },
+
+  // Queues a bulk personal-file run. Returns 202 immediately with a job handle;
+  // the ZIP is built asynchronously, so the caller must poll for progress.
+  startBulkPersonalFileExport: async (empNos: string[], lang: "ta" | "hi", forceRegenerate: boolean) => {
+    try {
+      const response = await api.post("employees/personal-file/bulk", { empNos, lang, forceRegenerate });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to start bulk personal file export";
+    }
+  },
+
+  // Progress of a bulk run; downloadUrl is null until the run finishes.
+  getBulkPersonalFileExportStatus: async (jobId: number) => {
+    try {
+      const response = await api.get(`employees/personal-file/bulk/${jobId}`);
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bulk personal file export status";
+    }
   }
 
 };
@@ -3131,7 +3198,7 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof" | "bank",
+    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan",
     metadata?: Record<string, string>
   ) => {
     try {

@@ -48,8 +48,6 @@ import {
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import "./ViewEmployee.css";
 import { superAdmin, fileUploadService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
@@ -57,13 +55,13 @@ import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
 import PayslipsTab from "./Dialog/Tabs/PayslipsTab";
 import LoansTab from "./Dialog/Tabs/LoansTab";
-import { InfoRow, SectionCard, EditableTitle, AddressEditForm } from "./ViewEmployeeHelpers";
+import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
 import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEditReportingTo";
 import { BasicInfoModal } from "./Dialog/EditModals/BasicInfoModal";
 import { JobInfoModal } from "./Dialog/EditModals/JobInfoModal";
-import { BenefitsModal } from "./Dialog/EditModals/BenefitsModal";
+import { BenefitsModal, BenefitDocs, BenefitDocState } from "./Dialog/EditModals/BenefitsModal";
 import { ContactInfoModal } from "./Dialog/EditModals/ContactInfoModal";
 import { FitnessModal } from "./Dialog/EditModals/FitnessModal";
 import { AddressModal } from "./Dialog/EditModals/AddressModal";
@@ -73,7 +71,6 @@ import { EducationModal } from "./Dialog/EditModals/EducationModal";
 import { ExperienceModal } from "./Dialog/EditModals/ExperienceModal";
 import { FamilyModal } from "./Dialog/EditModals/FamilyModal";
 import { ExportLang } from "../../../utils/employeeProfileLabels";
-import { renderTranslatedLabel, renderTranslatedLabels, LabelImage } from "../../../utils/pdfLabelImage";
 import RefreshableImg from "../../../components/RefreshableImg";
 import RefreshableAvatar from "../../../components/RefreshableAvatar";
 
@@ -211,6 +208,10 @@ export default function ViewEmployee() {
   const [photoUploading, setPhotoUploading] = useState(false);
   const [exportLang, setExportLang] = useState<ExportLang>("ta");
   const [exporting, setExporting] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [reportGeneratedAt, setReportGeneratedAt] = useState<string | null>(null);
+  // Statutory benefit PDFs picked in the Benefits modal, uploaded on save.
+  const [benefitDocs, setBenefitDocs] = useState<BenefitDocs>({});
 
   // Lifted photo states — filled by modal callbacks so save logic can read them
   const [bankPassbookPhotos, setBankPassbookPhotos] = useState<{
@@ -913,6 +914,27 @@ export default function ViewEmployee() {
           accommodationId: fv.accommodationId,
         });
       } else if (section === "benefits") {
+        // Upload any newly picked statutory PDFs first, so the keys go out with the save.
+        // An empty string tells the API to clear a document the user removed; undefined
+        // leaves whatever is already on file untouched.
+        const resolveDoc = async (
+          doc: BenefitDocState | undefined,
+          type: "epfForm2" | "esicPehchan"
+        ): Promise<string | undefined> => {
+          if (!doc) return undefined;
+          if (doc.file) {
+            const resp = await fileUploadService.uploadPhoto(doc.file, type);
+            return resp?.data?.key || resp?.key;
+          }
+          if (doc.cleared) return "";
+          return undefined;
+        };
+
+        const [epfForm2Doc, esicPehchanDoc] = await Promise.all([
+          resolveDoc(benefitDocs.epfForm2, "epfForm2"),
+          resolveDoc(benefitDocs.esicPehchan, "esicPehchan"),
+        ]);
+
         await superAdmin.updateEmployeeBenefits(empNo, {
           isPf: !!fv.isPf,
           pfNo: fv.pfNo,
@@ -924,7 +946,10 @@ export default function ViewEmployee() {
           isTravel: !!fv.isTravel,
           isFood: !!fv.isFood,
           isResidence: !!fv.isResidence,
+          ...(epfForm2Doc !== undefined && { epfForm2Doc }),
+          ...(esicPehchanDoc !== undefined && { esicPehchanDoc }),
         });
+        setBenefitDocs({});
       } else if (section === "fitness") {
         await superAdmin.updateEmployeeFitness(empNo, {
           bloodGroupId: fv.bloodGroupId,
@@ -1211,701 +1236,59 @@ export default function ViewEmployee() {
     }
   };
 
-  // ── Export Employee Profile as PDF ────────────────────────────────────────
-
-  /** Converts a remote image URL to a base64 data-URL via a canvas (handles CORS). */
-  const loadImageAsBase64 = (url: string): Promise<string | null> => {
-    return new Promise((resolve) => {
-      let retried = false;
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) { resolve(null); return; }
-          ctx.drawImage(img, 0, 0);
-          resolve(canvas.toDataURL("image/jpeg", 0.85));
-        } catch {
-          resolve(null);
-        }
-      };
-      img.onerror = () => {
-        if (retried) {
-          resolve(null);
-          return;
-        }
-        retried = true;
-        // The presigned URL may have expired while the tab was idle — re-sign once and retry.
-        fileUploadService.refreshUrl(url).then((freshUrl) => {
-          if (freshUrl) {
-            img.src = freshUrl;
-          } else {
-            resolve(null);
-          }
-        });
-      };
-      img.src = url;
-    });
+  // ── Export Report (server-generated, bilingual) ──────────────────────────
+  // Replaces the old client-side jsPDF export: the backend renders via
+  // Gotenberg (real Chromium/HarfBuzz text shaping), caches the PDF per
+  // (employee, language), and this just fetches or triggers it.
+  const openReport = (result: { downloadUrl?: string; generatedAt?: string } | undefined) => {
+    if (result?.generatedAt) setReportGeneratedAt(result.generatedAt);
+    if (result?.downloadUrl) window.open(result.downloadUrl, "_blank");
   };
 
-  const handleExportProfile = async (lang: ExportLang) => {
+  // Show whether a report already exists as soon as the page (or the language
+  // selector) settles, so "Export Report" isn't a blind action. Deliberately the
+  // status endpoint and not the report endpoint: the latter renders on a cache
+  // miss, which would kick off a generation on every first view of an employee.
+  useEffect(() => {
+    if (!empNo) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await superAdmin.getPersonalFileReportStatus(empNo as string, exportLang);
+        if (!cancelled) setReportGeneratedAt(status?.generatedAt ?? null);
+      } catch {
+        // Non-critical: the button still works, it just can't say when the
+        // cached copy was made. Staying quiet beats a toast on page load.
+        if (!cancelled) setReportGeneratedAt(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [empNo, exportLang]);
+
+  const handleExportReport = async (lang: ExportLang) => {
     try {
-      const employee = data?.employee || {};
-      const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
-
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      let yPosition = 20;
-      const margin = 20;
-      const contentWidth = pageWidth - margin * 2;
-
-      const fillPageBackground = () => {
-        doc.setFillColor(245, 247, 250);
-        doc.rect(0, 0, pageWidth, pageHeight, "F");
-      };
-
-      // jsPDF can't shape Tamil/Hindi glyphs correctly (no complex-script text engine),
-      // so translated text is rasterized via the browser's real text engine (which does
-      // shape it correctly - same as the on-screen view) and embedded as a small image
-      // beneath the real, selectable English text.
-      const drawBlueHeaderBar = async (titleEn: string, y: number, number?: number): Promise<number> => {
-        const displayTitle = number ? `${number}. ${titleEn}` : titleEn;
-        const img = await renderTranslatedLabel(titleEn, lang, { sizePt: 11, bold: true, color: "#FFFFFF" });
-        const barH = img ? 10 + img.heightMm + 3 : 10;
-        doc.setFillColor(21, 101, 192);
-        doc.roundedRect(margin, y, contentWidth, barH, 3, 3, "F");
-        doc.rect(margin, y + barH - 5, contentWidth, 5, "F");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(255, 255, 255);
-        doc.text(displayTitle, margin + 12, y + 7);
-        if (img) doc.addImage(img.dataUrl, "PNG", margin + 12, y + 9, img.widthMm, img.heightMm);
-        return y + barH;
-      };
-
-      // Draws English text, then the rasterized translation directly beneath it, returning the new y.
-      const drawTextWithTranslation = async (
-        textEn: string,
-        x: number,
-        y: number,
-        opts: { fontSize?: number; bold?: boolean; color?: [number, number, number] } = {}
-      ): Promise<number> => {
-        const fontSize = opts.fontSize ?? 9;
-        const bold = opts.bold ?? false;
-        const [r, g, b] = opts.color ?? [100, 100, 100];
-        doc.setFontSize(fontSize);
-        doc.setFont("helvetica", bold ? "bold" : "normal");
-        doc.setTextColor(r, g, b);
-        doc.text(textEn, x, y);
-        const img = await renderTranslatedLabel(textEn, lang, {
-          sizePt: fontSize,
-          bold,
-          color: `rgb(${r},${g},${b})`,
-        });
-        if (!img) return y + fontSize * 0.3528 * 1.2;
-        const imgY = y + fontSize * 0.3528 * 0.35;
-        doc.addImage(img.dataUrl, "PNG", x, imgY, img.widthMm, img.heightMm);
-        return imgY + img.heightMm;
-      };
-
-      fillPageBackground();
-
-      // Header Section
-      const headerH = 52;
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(217, 217, 217);
-      doc.setLineWidth(0.5);
-      doc.roundedRect(margin, yPosition, contentWidth, headerH, 3, 3, "FD");
-
-      const photoUrl: string | undefined = employee.employeePhotoId;
-      const photoSize = 34;
-      const photoX = margin + 12;
-      const photoY = yPosition + 6;
-
-      const renderFallbackPhoto = () => {
-        const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
-        doc.setFillColor(240, 240, 240);
-        doc.roundedRect(photoX, photoY, photoSize, photoSize, 3, 3, "F");
-        doc.setFontSize(16);
-        doc.setTextColor(150, 150, 150);
-        doc.text(initials, photoX + photoSize / 2, photoY + photoSize / 2 + 2, { align: "center", baseline: "middle" });
-        doc.setDrawColor(217, 217, 217);
-        doc.roundedRect(photoX, photoY, photoSize, photoSize, 3, 3, "S");
-      };
-
-      if (photoUrl) {
-        const base64 = await loadImageAsBase64(photoUrl);
-        if (base64) {
-          doc.addImage(base64, "JPEG", photoX, photoY, photoSize, photoSize);
-          doc.setDrawColor(217, 217, 217);
-          doc.roundedRect(photoX, photoY, photoSize, photoSize, 3, 3, "S");
-        } else {
-          renderFallbackPhoto();
-        }
-      } else {
-        renderFallbackPhoto();
-      }
-
-      const textX = photoX + photoSize + 15;
-
-      await drawTextWithTranslation("EMPLOYEE PROFILE", textX, yPosition + 13, { fontSize: 14, bold: true, color: [21, 101, 192] });
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.setTextColor(30, 30, 30);
-      doc.text(fullName, textX, yPosition + 29);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.setTextColor(100, 100, 100);
-      doc.text(`Employee ID: ${employee.employeeNo || "-"}`, textX, yPosition + 38);
-
-      yPosition += headerH + 12;
-
-      // PADDING must match styles.cellPadding below - used to position each label's translation image.
-      const LABEL_CELL_PADDING = 4;
-      const oneLineHeightMm = (fontSizePt: number) => fontSizePt * 0.3528 * 1.2;
-      // Small breathing room between the English text line and the translation image below it -
-      // Devanagari's shirorekha (top head-line) sits close to the line above without this gap.
-      const TRANSLATION_GAP_MM = 0.6;
-
-      const addTableSection = async (
-        titleEn: string,
-        tableData: string[][],
-        isKeyValue: boolean,
-        currentY: number,
-        skipTitle = false,
-        titleNumber?: number
-      ): Promise<number> => {
-        const requiredSpace = skipTitle ? 25 : 55;
-        if (currentY + requiredSpace > pageHeight - margin) {
-          doc.addPage();
-          fillPageBackground();
-          currentY = margin;
-        }
-
-        if (!skipTitle) {
-          currentY = await drawBlueHeaderBar(titleEn, currentY, titleNumber);
-        }
-
-        if (tableData.length === 0) {
-          doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(217, 217, 217);
-          doc.rect(margin, currentY, contentWidth, 15, "FD");
-          return currentY + 25;
-        }
-
-        // Labels are always the actual (untranslated) English text at this point -
-        // fetch every label's translation once, up front, so didDrawCell below stays synchronous.
-        const labelTexts = isKeyValue ? tableData.map((row) => row[0]) : tableData[0].filter(Boolean);
-
-        const tableStyles = {
-          theme: "grid" as const,
-          startY: currentY,
-          margin: { left: margin, right: margin },
-          styles: {
-            font: "helvetica",
-            fontSize: 9,
-            cellPadding: LABEL_CELL_PADDING,
-            lineColor: [217, 217, 217] as [number, number, number],
-            lineWidth: 0.1,
-            fillColor: [255, 255, 255] as [number, number, number],
-            textColor: [50, 50, 50] as [number, number, number],
-            minCellHeight: 8,
-          },
-          pageBreak: "avoid" as const,
-          didDrawPage: (data: any) => {
-            if (data.pageNumber > 1 && data.cursor.y === data.settings.startY) {
-              fillPageBackground();
-            }
-          }
-        };
-
-        if (isKeyValue) {
-          // Label columns got a bit wider (40mm -> 44mm) since translated Tamil/Hindi text tends to
-          // run longer than the English label; value columns shrink to compensate (170mm total, unchanged).
-          const labelColWidth = 44;
-          const valueColWidth = 41;
-          const labelImgs = await renderTranslatedLabels(labelTexts, lang, {
-            sizePt: 9,
-            bold: true,
-            color: "#505050",
-            maxWidthMm: labelColWidth - LABEL_CELL_PADDING * 2,
-          });
-          const formattedData: string[][] = [];
-          for (let i = 0; i < tableData.length; i += 2) {
-            const row = [];
-            row.push(tableData[i][0] + " :", tableData[i][1]);
-            if (i + 1 < tableData.length) {
-              row.push(tableData[i + 1][0] + " :", tableData[i + 1][1]);
-            } else {
-              row.push("", "");
-            }
-            formattedData.push(row);
-          }
-
-          autoTable(doc, {
-            ...tableStyles,
-            styles: { ...tableStyles.styles, minCellHeight: 22 },
-            body: formattedData,
-            columnStyles: {
-              0: { cellWidth: labelColWidth, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
-              1: { cellWidth: valueColWidth },
-              2: { cellWidth: labelColWidth, fontStyle: "bold", textColor: [80, 80, 80] as [number, number, number] },
-              3: { cellWidth: valueColWidth }
-            },
-            didDrawCell: (data: any) => {
-              if (data.section !== "body" || (data.column.index !== 0 && data.column.index !== 2)) return;
-              const labelEn = String(data.cell.raw || "").replace(/\s*:$/, "");
-              const img: LabelImage | undefined = labelImgs.get(labelEn);
-              if (!img) return;
-              const x = data.cell.x + LABEL_CELL_PADDING;
-              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) + TRANSLATION_GAP_MM;
-              doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
-            },
-          });
-        } else {
-          const estColWidth = contentWidth / tableData[0].length;
-          const labelImgs = await renderTranslatedLabels(labelTexts, lang, {
-            sizePt: 9,
-            bold: true,
-            color: "#FFFFFF",
-            maxWidthMm: estColWidth - LABEL_CELL_PADDING * 2,
-          });
-          autoTable(doc, {
-            ...tableStyles,
-            head: [tableData[0]],
-            body: tableData.slice(1),
-            headStyles: {
-              fillColor: [21, 101, 192] as [number, number, number],
-              textColor: [255, 255, 255] as [number, number, number],
-              fontStyle: "bold",
-              minCellHeight: 22,
-            },
-            didDrawCell: (data: any) => {
-              if (data.section !== "head") return;
-              const labelEn = String(data.cell.raw || "");
-              const img: LabelImage | undefined = labelImgs.get(labelEn);
-              if (!img) return;
-              const x = data.cell.x + LABEL_CELL_PADDING;
-              const y = data.cell.y + LABEL_CELL_PADDING + oneLineHeightMm(9) + TRANSLATION_GAP_MM;
-              doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
-            },
-          });
-        }
-
-        let finalY = (doc as any).lastAutoTable?.finalY || currentY;
-        return finalY + 12;
-      };
-
-      const basicInfo = [
-        ["First Name", employee.firstName || "-"],
-        ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
-        ["Middle Name", employee.middleName || "-"],
-        ["Gender", employee.gender || "-"],
-        ["Last Name", employee.lastName || "-"],
-        ["Nationality", employee.nationality || "-"],
-        ["Mother Tongue", employee.motherTongue || "-"],
-        ["Marital Status", employee.maritalStatus || "-"],
-        ["Email", employee.emailId || "-"],
-        ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
-        ["Residence Email", employee.resEmailId || "-"],
-        ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
-      ];
-      yPosition = await addTableSection("Basic Information", basicInfo, true, yPosition, false, 1);
-
-      const job = data?.employeeJob || data?.jobDetail || {};
-      if (Object.keys(job).length > 0) {
-        const jobInfo = [
-          ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
-          ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
-          ["Department", job.department || "-"],
-          ["Designation", job.designation || "-"],
-          ["Branch", job.branchName || "-"],
-          ["Division", job.division || "-"],
-          ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
-          ["Accommodation", job.accommodationName || "-"],
-          ["Salary Category", job.salaryCategoryName || "-"],
-          ["Week Off", job.weekOffDayLabel || "-"],
-        ];
-        yPosition = await addTableSection("Job Information", jobInfo, true, yPosition, false, 2);
-      }
-
-      const addresses = data?.employeeAddress || [];
-      if (addresses.length > 0) {
-        const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
-        const permAddressRaw = addresses.find((a: any) => a.addressType === "PERMANENT");
-        const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
-
-        const contactInfo = [
-          ["", "Current Address", "Permanent Address"],
-          ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
-          ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
-          ["State", currentAddress.currentState || currentAddress.state || currentAddress.stateName || "-", permanentAddress.currentState || permanentAddress.state || permanentAddress.stateName || "-"],
-          ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
-          ["Country", currentAddress.country || currentAddress.nation || currentAddress.countryName || "-", permanentAddress.country || permanentAddress.nation || permanentAddress.countryName || "-"],
-        ];
-        yPosition = await addTableSection("Contact Information", contactInfo, false, yPosition, false, 3);
-      }
-
-      const fitness = data?.employeeFitness || data?.fitnessDetail || {};
-      if (Object.keys(fitness).length > 0) {
-        const fitnessInfo = [
-          ["Blood Group", fitness.bloodGroup || "-"],
-          ["Height", fitness.height ? `${fitness.height} cm` : "-"],
-          ["Weight", fitness.weight ? `${fitness.weight} kg` : "-"],
-          ["Physical Challenge", fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
-          ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
-          ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
-        ];
-        yPosition = await addTableSection("Fitness & Health", fitnessInfo, true, yPosition, false, 4);
-      }
-
-      const benefits = data?.employeeBenefits || data?.benefitDetail || {};
-      if (Object.keys(benefits).length > 0) {
-        const benefitsInfo = [
-          ["PF No", benefits.pfNo || "-"],
-          ["ESI No", benefits.esiNo || "-"],
-          ["UAN No", benefits.uanNo || "-"],
-          ["UHID", benefits.uhIdNo || "-"],
-        ];
-        yPosition = await addTableSection("Benefits", benefitsInfo, true, yPosition, false, 5);
-      }
-
-      const education = data?.employeeEducation || data?.educationDetails || [];
-      const experience = data?.employeeExperience || data?.experienceDetails || [];
-      if (education.length > 0 || experience.length > 0) {
-        if (yPosition + 75 > pageHeight - margin) {
-          doc.addPage();
-          fillPageBackground();
-          yPosition = margin;
-        }
-
-        yPosition = await drawBlueHeaderBar("Education & Experience", yPosition, 6);
-
-        if (education.length > 0) {
-          yPosition = (await drawTextWithTranslation("Education", margin, yPosition + 6, { fontSize: 10, bold: true, color: [80, 80, 80] })) + 2;
-
-          const educationInfo = [
-            ["Qualification", "Institution", "University/Board", "Year"],
-            ...education.map((edu: any) => [
-              edu.qualificationName || edu.qualification || "-",
-              edu.institution || "-",
-              edu.universityBoard || edu.universityBoardName || "-",
-              edu.yearOfPass ? String(edu.yearOfPass) : "-",
-            ]),
-          ];
-          yPosition = await addTableSection("", educationInfo, false, yPosition, true);
-        }
-
-        if (experience.length > 0) {
-          if (education.length > 0) yPosition -= 7;
-          if (yPosition + 35 > pageHeight - margin) {
-            doc.addPage();
-            fillPageBackground();
-            yPosition = margin;
-          }
-          yPosition = (await drawTextWithTranslation("Experience", margin, yPosition + 6, { fontSize: 10, bold: true, color: [80, 80, 80] })) + 2;
-
-          const experienceInfo = [
-            ["Designation", "Previous Employer/Company", "Period", "Salary"],
-            ...experience.map((exp: any) => [
-              exp.designation || "-",
-              exp.company || "-",
-              exp.period || "-",
-              exp.salary ? `Rs. ${exp.salary}` : "-",
-            ]),
-          ];
-          yPosition = await addTableSection("", experienceInfo, false, yPosition, true);
-        }
-      }
-
-      const bank = data?.employeeBankAcc || [];
-      if (bank.length > 0) {
-        doc.addPage();
-        fillPageBackground();
-        yPosition = margin;
-
-        const bankInfo = [
-          ["Bank Name", "Branch", "IFSC Code", "Account Number", "Status"],
-          ...bank.map((b: any) => [
-            b.bankName || "-",
-            b.branchName || "-",
-            b.ifscCode || "-",
-            b.accountNo || b.acNo || "-",
-            b.status || "-",
-          ]),
-        ];
-
-        if (bank.length === 1 && !bank.some((b: any) => b.passbookImage)) {
-          yPosition = (pageHeight - 40) / 2 - 20;
-        }
-
-        yPosition = await addTableSection("Bank Accounts", bankInfo, false, yPosition, false, 7);
-
-        const banksWithPhotos = bank.filter((b: any) => b.passbookImage);
-        if (banksWithPhotos.length > 0) {
-          yPosition = (await drawTextWithTranslation("BANK PASSBOOKS", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
-
-          for (const b of banksWithPhotos) {
-            if (yPosition + 75 > pageHeight - margin) {
-              doc.addPage();
-              fillPageBackground();
-              yPosition = margin;
-            }
-
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(80, 80, 80);
-            doc.text(b.bankName || "Bank Account", margin, yPosition);
-            yPosition += 6;
-
-            const photoW = 85;
-            const photoH = 55;
-
-            const base64Passbook = await loadImageAsBase64(b.passbookImage);
-            doc.setFillColor(255, 255, 255);
-            doc.setDrawColor(217, 217, 217);
-            doc.roundedRect(margin, yPosition, photoW, photoH, 3, 3, "FD");
-            if (base64Passbook) {
-              doc.addImage(base64Passbook, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
-            } else {
-              doc.setFontSize(9);
-              doc.setFont("helvetica", "normal");
-              doc.setTextColor(100, 100, 100);
-              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
-            }
-
-            await drawTextWithTranslation("Passbook / Cheque", margin, yPosition + photoH + 5, { fontSize: 9, color: [100, 100, 100] });
-
-            yPosition += photoH + 15;
-          }
-        }
-      }
-
-      const kyc = data?.employeeIdProof || [];
-      if (kyc.length > 0) {
-        doc.addPage();
-        fillPageBackground();
-        yPosition = margin;
-
-        const kycInfo = [
-          ["KYC Type", "Name on KYC", "KYC Number", "Expiry Date"],
-          ...kyc.map((k: any) => [
-            k.kycTypeName || k.kycType || "-",
-            k.nameOnKyc || k.nameOnKYC || "-",
-            k.kycNo || "-",
-            k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-",
-          ]),
-        ];
-        yPosition = await addTableSection("ID Proof / KYC", kycInfo, false, yPosition, false, 8);
-
-        const photosWithData = kyc.filter((k: any) => k.documentPhoto || k.documentPhotoBack);
-        if (photosWithData.length > 0) {
-          yPosition = (await drawTextWithTranslation("KYC DOCUMENTS", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
-
-          for (const k of photosWithData) {
-            if (yPosition + 75 > pageHeight - margin) {
-              doc.addPage();
-              fillPageBackground();
-              yPosition = margin;
-            }
-
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(80, 80, 80);
-            doc.text(k.kycTypeName || k.kycType || "Document", margin, yPosition);
-            yPosition += 6;
-
-            const photoW = 85;
-            const photoH = 55;
-            let currentX = margin;
-
-            if (k.documentPhoto) {
-              const base64Front = await loadImageAsBase64(k.documentPhoto);
-              doc.setFillColor(255, 255, 255);
-              doc.setDrawColor(217, 217, 217);
-              doc.roundedRect(currentX, yPosition, photoW, photoH, 3, 3, "FD");
-              if (base64Front) {
-                doc.addImage(base64Front, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
-              } else {
-                doc.setFontSize(9);
-                doc.setFont("helvetica", "normal");
-                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
-              }
-              await drawTextWithTranslation("Front Side", currentX, yPosition + photoH + 5, { fontSize: 9, color: [100, 100, 100] });
-              currentX += photoW + 15;
-            }
-
-            if (k.documentPhotoBack) {
-              const base64Back = await loadImageAsBase64(k.documentPhotoBack);
-              doc.setFillColor(255, 255, 255);
-              doc.setDrawColor(217, 217, 217);
-              doc.roundedRect(currentX, yPosition, photoW, photoH, 3, 3, "FD");
-              if (base64Back) {
-                doc.addImage(base64Back, "JPEG", currentX + 1, yPosition + 1, photoW - 2, photoH - 2);
-              } else {
-                doc.setFontSize(9);
-                doc.setFont("helvetica", "normal");
-                doc.text("No Image Available", currentX + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
-              }
-              await drawTextWithTranslation("Back Side", currentX, yPosition + photoH + 5, { fontSize: 9, color: [100, 100, 100] });
-            }
-            yPosition += photoH + 15;
-          }
-        }
-      }
-
-      const family = data?.employeeFamilyData || [];
-      if (family.length > 0) {
-        doc.addPage();
-        fillPageBackground();
-        yPosition = margin;
-
-        yPosition = await drawBlueHeaderBar("Family Information", yPosition, 9);
-
-        const familyInfo = [
-          ["Member Name", "Relationship", "DOB", "Mobile", "Occupation", "UHID"],
-          ...family.map((f: any) => [
-            f.relationName || "-",
-            f.relationTypeName || f.relationType || "-",
-            f.dateOfBirth ? dayjs(f.dateOfBirth).format("DD/MM/YYYY") : "-",
-            f.mobile || f.mobileNo || "-",
-            f.occupation || "-",
-            f.uhIdNo || "-",
-          ]),
-        ];
-
-        if (familyInfo.length === 1) {
-          doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(217, 217, 217);
-          doc.rect(margin, yPosition, contentWidth, 15, "FD");
-          yPosition += 25;
-        } else {
-          const familyHeaderImgs = await renderTranslatedLabels(familyInfo[0].filter(Boolean), lang, {
-            sizePt: 7.5,
-            bold: true,
-            color: "#FFFFFF",
-            maxWidthMm: contentWidth / familyInfo[0].length - 4,
-          });
-          autoTable(doc, {
-            theme: "grid",
-            startY: yPosition,
-            margin: { left: margin, right: margin },
-            head: [familyInfo[0]],
-            body: familyInfo.slice(1),
-            headStyles: { fillColor: [21, 101, 192], textColor: [255, 255, 255], fontStyle: "bold", minCellHeight: 16 },
-            styles: {
-              font: "helvetica",
-              fontSize: 7.5,
-              cellPadding: 2,
-              lineColor: [217, 217, 217],
-              lineWidth: 0.1,
-              fillColor: [255, 255, 255],
-              textColor: [50, 50, 50],
-              minCellHeight: 6,
-            },
-            pageBreak: "avoid",
-            didDrawPage: (data: any) => {
-              if (data.pageNumber > 1 && data.cursor.y === data.settings.startY) {
-                fillPageBackground();
-              }
-            },
-            didDrawCell: (data: any) => {
-              if (data.section !== "head") return;
-              const labelEn = String(data.cell.raw || "");
-              const img = familyHeaderImgs.get(labelEn);
-              if (!img) return;
-              const x = data.cell.x + 2;
-              const y = data.cell.y + 2 + oneLineHeightMm(7.5) + TRANSLATION_GAP_MM;
-              doc.addImage(img.dataUrl, "PNG", x, y, img.widthMm, img.heightMm);
-            },
-          });
-
-          yPosition = (doc as any).lastAutoTable?.finalY || yPosition;
-          yPosition += 12;
-        }
-
-        let hasFamilyImages = false;
-        const familyImagesList: any[] = [];
-        for (const f of family) {
-          if (f.memberPhoto || f.photo || f.image) {
-            familyImagesList.push(f);
-            hasFamilyImages = true;
-          }
-        }
-
-        if (hasFamilyImages) {
-          yPosition = (await drawTextWithTranslation("FAMILY PHOTOS", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
-
-          for (const f of familyImagesList) {
-            if (yPosition + 75 > pageHeight - margin) {
-              doc.addPage();
-              fillPageBackground();
-              yPosition = margin;
-            }
-
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(80, 80, 80);
-            doc.text(`${f.relationName || "Member"} (${f.relationTypeName || f.relationType || "Relation"})`, margin, yPosition);
-            yPosition += 6;
-
-            const photoW = 85;
-            const photoH = 55;
-            const photoUrl = f.memberPhoto || f.photo || f.image;
-            const base64Fam = await loadImageAsBase64(photoUrl);
-            doc.setFillColor(255, 255, 255);
-            doc.setDrawColor(217, 217, 217);
-            doc.roundedRect(margin, yPosition, photoW, photoH, 3, 3, "FD");
-            if (base64Fam) {
-              doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
-            } else {
-              doc.setFontSize(9);
-              doc.setFont("helvetica", "normal");
-              doc.setTextColor(100, 100, 100);
-              doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
-            }
-            yPosition += photoH + 15;
-          }
-        } else if (data?.employee?.familyPhoto) {
-          if (yPosition + 75 > pageHeight - margin) {
-            doc.addPage();
-            fillPageBackground();
-            yPosition = margin;
-          }
-          yPosition = (await drawTextWithTranslation("FAMILY PHOTO", margin, yPosition, { fontSize: 11, bold: true, color: [21, 101, 192] })) + 4;
-
-          const photoW = 85;
-          const photoH = 55;
-          const base64Fam = await loadImageAsBase64(data.employee.familyPhoto);
-          doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(217, 217, 217);
-          doc.roundedRect(margin, yPosition, photoW, photoH, 3, 3, "FD");
-          if (base64Fam) {
-            doc.addImage(base64Fam, "JPEG", margin + 1, yPosition + 1, photoW - 2, photoH - 2);
-          } else {
-            doc.setFontSize(9);
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(100, 100, 100);
-            doc.text("No Image Available", margin + photoW / 2, yPosition + photoH / 2, { align: "center", baseline: "middle" });
-          }
-          yPosition += photoH + 15;
-        }
-      }
-
-      const fileName = `${employee.employeeNo || "employee"}_profile_${dayjs().format("DD-MM-YYYY")}.pdf`;
-      doc.save(fileName);
-      toastService.success("Profile exported successfully");
+      const result = await superAdmin.getPersonalFileReport(empNo as string, lang);
+      openReport(result);
+      toastService.success(result?.regenerated ? "Report generated" : "Report ready");
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to export profile");
+      toastService.error(typeof error === "string" ? error : "Failed to load report");
     }
   };
 
+  const handleRegenerateReport = async (lang: ExportLang) => {
+    setRegenerating(true);
+    try {
+      const result = await superAdmin.regeneratePersonalFileReport(empNo as string, lang);
+      openReport(result);
+      toastService.success("Report regenerated");
+    } catch (error: any) {
+      toastService.error(typeof error === "string" ? error : "Failed to regenerate report");
+    } finally {
+      setRegenerating(false);
+    }
+  };
 
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -2110,6 +1493,11 @@ export default function ViewEmployee() {
           <Title level={3} className="page-title">Employee Details</Title>
         </Flex>
         <Flex align="center" gap="small">
+          {reportGeneratedAt && (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Last generated: {dayjs(reportGeneratedAt).format("DD/MM/YYYY HH:mm")}
+            </Text>
+          )}
           <Select
             value={exportLang}
             onChange={(v) => setExportLang(v)}
@@ -2126,17 +1514,26 @@ export default function ViewEmployee() {
             onClick={async () => {
               setExporting(true);
               try {
-                await handleExportProfile(exportLang);
+                await handleExportReport(exportLang);
               } finally {
                 setExporting(false);
               }
             }}
           >
-            Export Profile
+            Export Report
           </Button>
           <Dropdown
             menu={{
               items: [
+                {
+                  key: "regenerate",
+                  label: regenerating ? "Regenerating..." : "Regenerate Report",
+                  disabled: regenerating,
+                  onClick: () => handleRegenerateReport(exportLang),
+                },
+                {
+                  type: "divider",
+                },
                 {
                   key: "1",
                   label: "Release IT Declaration",
@@ -2362,6 +1759,28 @@ export default function ViewEmployee() {
                         <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
+
+                    {/* Statutory filings — only shown for the benefits the employee is enrolled in */}
+                    {(benefits.pf === "Yes" || benefits.esi === "Yes") && (
+                      <>
+                        <Divider style={{ margin: "12px 0" }} />
+                        <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 8 }}>
+                          Statutory Documents
+                        </Text>
+                        <Row gutter={[16, 8]}>
+                          {benefits.pf === "Yes" && (
+                            <Col span={12}>
+                              <StatutoryDocRow label="EPF Form 2 (Revised)" url={benefits.epfForm2Doc} />
+                            </Col>
+                          )}
+                          {benefits.esi === "Yes" && (
+                            <Col span={12}>
+                              <StatutoryDocRow label="ESIC e-Pehchan Card" url={benefits.esicPehchanDoc} />
+                            </Col>
+                          )}
+                        </Row>
+                      </>
+                    )}
                   </SectionCard>
 
                   {/* Reporting Manager */}
@@ -2773,6 +2192,7 @@ export default function ViewEmployee() {
         dropdownLoading={dropdownLoading}
         form={benefitsForm}
         initialData={data?.employeeBenefits || data?.benefitDetail || {}}
+        onBenefitDocsChange={setBenefitDocs}
       />
 
       {/* Contact Info Modal */}
