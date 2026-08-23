@@ -33,6 +33,9 @@ const LoginScreen: React.FC = () => {
   const [isOtpStep, setIsOtpStep] = useState(false);
   const [tempToken, setTempToken] = useState("");
   const [otpCode, setOtpCode] = useState("");
+  // The submit button had no busy state at all, so a slow or failing login looked
+  // like the click had simply not registered.
+  const [submitting, setSubmitting] = useState(false);
 
   // Show a targeted message when the user was force-logged-out due to
   // another device starting a new session (SESSION_INVALIDATED flow).
@@ -74,6 +77,7 @@ const LoginScreen: React.FC = () => {
   };
 
   const handleFinish = async (values: any) => {
+    setSubmitting(true);
     try {
       // Original API call for other users
       const response = await authService.login(values.email, values.password);
@@ -169,12 +173,19 @@ const LoginScreen: React.FC = () => {
       
       // If the error came from the backend API (Axios error), show the requested invalid credentials message
       if (error?.response) {
-          if (error.response.data?.message) {
-              toastService.error(error.response.data.message);
-          } else if (error.response.status === 409 || error.response.status === 403) {
+          const status = error.response.status;
+          const serverMessage = error.response.data?.message;
+          if (serverMessage) {
+              // The server explains itself — say what it said. Overwriting a real
+              // reason with "Invalid Credentials" is how a misconfigured account
+              // spent an afternoon looking like a forgotten password.
+              toastService.error(serverMessage);
+          } else if (status === 401) {
               toastService.error("Invalid Credentials Try again");
           } else {
-              toastService.error("Invalid Credentials Try again");
+              toastService.error(
+                `Login failed (HTTP ${status}). This is not a password problem — please report it.`
+              );
           }
       } else if (error?.request) {
           toastService.error("Unable to reach the server. Please check your connection and try again.");
@@ -182,6 +193,8 @@ const LoginScreen: React.FC = () => {
           // If a frontend runtime error occurred (e.g., TypeError in the success block), show the real error
           toastService.error(error?.message || "An unexpected error occurred in the browser.");
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -369,8 +382,9 @@ const LoginScreen: React.FC = () => {
                   className="login-btn"
                   size="large"
                   block
+                  loading={submitting}
                 >
-                  LOG IN
+                  {submitting ? "SIGNING IN..." : "LOG IN"}
                 </Button>
               </Form>
             ) : (
