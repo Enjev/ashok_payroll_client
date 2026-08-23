@@ -60,6 +60,7 @@ const BulkExportModal: React.FC<BulkExportModalProps> = ({
   const [collecting, setCollecting] = useState(false);
   const [starting, setStarting] = useState(false);
   const [job, setJob] = useState<BulkExportJob | null>(null);
+  const [downloading, setDownloading] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopPolling = () => {
@@ -82,6 +83,7 @@ const BulkExportModal: React.FC<BulkExportModalProps> = ({
     setJob(null);
     setCollecting(false);
     setStarting(false);
+    setDownloading(false);
     setForceRegenerate(false);
   }, [open]);
 
@@ -135,6 +137,36 @@ const BulkExportModal: React.FC<BulkExportModalProps> = ({
       toastService.error(typeof error === "string" ? error : "Failed to start bulk export");
     } finally {
       setStarting(false);
+    }
+  };
+
+  // The ZIP is streamed through the API rather than opened from the job's
+  // presigned URL: that URL is plain http:// (Chrome blocks an insecure download
+  // started from an https:// page) and goes stale 15 minutes after the run ends.
+  // The streaming endpoint needs the Bearer token, so the bytes arrive as a blob
+  // and are handed to the browser through a throwaway <a download>.
+  const handleDownload = async () => {
+    if (!job) return;
+
+    setDownloading(true);
+    try {
+      const response = await superAdmin.downloadBulkPersonalFileExport(job.jobId);
+      const disposition = response?.headers?.["content-disposition"] as string | undefined;
+      const matched = disposition ? /filename\s*=\s*"?([^";]+)"?/i.exec(disposition) : null;
+      const filename = matched?.[1]?.trim() || "PersonalFiles.zip";
+
+      const objectUrl = window.URL.createObjectURL(response.data as Blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(objectUrl);
+    } catch (error: any) {
+      toastService.error(typeof error === "string" ? error : "Failed to download the export archive");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -262,14 +294,15 @@ const BulkExportModal: React.FC<BulkExportModalProps> = ({
 
     return (
       <Flex gap={8} justify="flex-end">
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose} disabled={downloading}>Close</Button>
         {job.status === "COMPLETED" && job.downloadUrl && (
           <Button
             type="primary"
             icon={<DownloadOutlined />}
-            onClick={() => window.open(job.downloadUrl as string, "_blank")}
+            loading={downloading}
+            onClick={handleDownload}
           >
-            Download ZIP
+            {downloading ? "Preparing download..." : "Download ZIP"}
           </Button>
         )}
       </Flex>
@@ -283,8 +316,8 @@ const BulkExportModal: React.FC<BulkExportModalProps> = ({
       onCancel={onClose}
       footer={renderFooter()}
       width={640}
-      maskClosable={!busy}
-      closable={!busy}
+      maskClosable={!busy && !downloading}
+      closable={!busy && !downloading}
     >
       {job ? renderProgress() : renderForm()}
       {done && job?.status === "COMPLETED" && job.failed === 0 && (

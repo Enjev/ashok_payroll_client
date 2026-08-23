@@ -2801,6 +2801,38 @@ const superAdmin = {
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch bulk personal file export status";
     }
+  },
+
+  // Streams the finished ZIP over the same origin. The job's presigned MinIO
+  // downloadUrl is plain http:// (blocked by Chrome as an insecure download from
+  // an https:// page) and expires after 15 minutes, so the archive is pulled
+  // through the API instead — the interceptor attaches the Bearer token, which a
+  // bare <a href> could not do. Returns the whole response: the caller needs the
+  // content-disposition header for the filename.
+  downloadBulkPersonalFileExport: async (jobId: number) => {
+    try {
+      const response = await api.get(`employees/personal-file/bulk/${jobId}/download`, {
+        responseType: "blob",
+      });
+      return response;
+    } catch (error: any) {
+      // With responseType "blob" a JSON error body arrives as a Blob, so
+      // error.response.data.message is undefined — read the blob back as text
+      // and recover the real message from it.
+      const body = error.response?.data;
+      let message = "Failed to download the export archive";
+      if (body instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await body.text());
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
+        }
+      } else if (body?.message) {
+        message = body.message;
+      }
+      throw message;
+    }
   }
 
 };

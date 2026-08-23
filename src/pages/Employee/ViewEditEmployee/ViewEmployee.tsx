@@ -1240,9 +1240,33 @@ export default function ViewEmployee() {
   // Replaces the old client-side jsPDF export: the backend renders via
   // Gotenberg (real Chromium/HarfBuzz text shaping), caches the PDF per
   // (employee, language), and this just fetches or triggers it.
-  const openReport = (result: { downloadUrl?: string; generatedAt?: string } | undefined) => {
+  const openReport = (
+    result:
+      | { downloadUrl?: string; generatedAt?: string; warnings?: string[] | null }
+      | undefined
+  ) => {
     if (result?.generatedAt) setReportGeneratedAt(result.generatedAt);
     if (result?.downloadUrl) window.open(result.downloadUrl, "_blank");
+
+    // The backend reports whatever it could not fill in (no heir flagged, no bank
+    // row, ...) as plain sentences. Surface them alongside the report — never
+    // instead of it. Empty or absent is the normal case, and then nothing shows.
+    const warnings = result?.warnings;
+    const messages = Array.isArray(warnings) ? warnings.filter(Boolean) : [];
+    if (messages.length === 0) return;
+
+    modal.info({
+      title: "Report generated — some data is missing",
+      zIndex: 2000,
+      width: 560,
+      content: (
+        <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          {messages.map((message, index) => (
+            <li key={index} style={{ marginBottom: 6 }}>{message}</li>
+          ))}
+        </ul>
+      ),
+    });
   };
 
   // Show whether a report already exists as soon as the page (or the language
