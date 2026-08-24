@@ -20,8 +20,8 @@ import {
   Tooltip,
 } from "antd";
 import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
+  CheckOutlined,
+  CloseOutlined,
   EditOutlined,
   UndoOutlined,
   FilterOutlined,
@@ -31,6 +31,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
+import { useAuth } from "../../route/AppContext";
 import "./AttendanceDecide.css";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 
@@ -40,42 +41,45 @@ const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
 const { TextArea } = Input;
 
+type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+const getDateRange = (
+  mode: ViewMode,
+  selectedDate: dayjs.Dayjs,
+  dateRange: [dayjs.Dayjs | null, dayjs.Dayjs | null]
+): { startDate: string; endDate: string } => {
+  const fmt = "YYYY-MM-DD";
+  switch (mode) {
+    case "daily":
+      return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+    case "weekly":
+      return {
+        startDate: selectedDate.startOf("week").format(fmt),
+        endDate: selectedDate.endOf("week").format(fmt),
+      };
+    case "monthly":
+      return {
+        startDate: selectedDate.startOf("month").format(fmt),
+        endDate: selectedDate.endOf("month").format(fmt),
+      };
+    case "quarterly":
+      return {
+        startDate: selectedDate.subtract(2, "month").startOf("month").format(fmt),
+        endDate: selectedDate.endOf("month").format(fmt),
+      };
+    case "custom":
+      if (dateRange[0] && dateRange[1]) {
+        return { startDate: dateRange[0].format(fmt), endDate: dateRange[1].format(fmt) };
+      }
+      return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+    default:
+      return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+  }
+};
+
 export const AttendanceDecide: React.FC = () => {
-  type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
-  
-  const getDateRange = (
-    mode: ViewMode,
-    selectedDate: dayjs.Dayjs,
-    dateRange: [dayjs.Dayjs | null, dayjs.Dayjs | null]
-  ): { startDate: string; endDate: string } => {
-    const fmt = "YYYY-MM-DD";
-    switch (mode) {
-      case "daily":
-        return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
-      case "weekly":
-        return {
-          startDate: selectedDate.startOf("week").format(fmt),
-          endDate: selectedDate.endOf("week").format(fmt),
-        };
-      case "monthly":
-        return {
-          startDate: selectedDate.startOf("month").format(fmt),
-          endDate: selectedDate.endOf("month").format(fmt),
-        };
-      case "quarterly":
-        return {
-          startDate: selectedDate.subtract(2, "month").startOf("month").format(fmt),
-          endDate: selectedDate.endOf("month").format(fmt),
-        };
-      case "custom":
-        if (dateRange[0] && dateRange[1]) {
-          return { startDate: dateRange[0].format(fmt), endDate: dateRange[1].format(fmt) };
-        }
-        return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
-      default:
-        return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
-    }
-  };
+  const { permissions } = useAuth();
+  const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
 
   // State
   const [loading, setLoading] = useState(false);
@@ -84,10 +88,10 @@ export const AttendanceDecide: React.FC = () => {
   
   // Filters
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
-  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
+  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'day'));
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>([
     dayjs().startOf("month"),
-    dayjs().endOf("month"),
+    dayjs().subtract(1, 'day'),
   ]);
   const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
@@ -99,6 +103,7 @@ export const AttendanceDecide: React.FC = () => {
 
   // Modal State
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [modalMode, setModalMode] = useState<"EDIT" | "APPROVE">("EDIT");
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
   const [form] = Form.useForm();
@@ -106,6 +111,7 @@ export const AttendanceDecide: React.FC = () => {
   
   // Quick Actions (Approve/Reject Modal)
   const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
+  const [quickActionLoading, setQuickActionLoading] = useState(false);
   const [quickActionType, setQuickActionType] = useState<"APPROVE" | "REJECT">("APPROVE");
   const [quickActionRecordId, setQuickActionRecordId] = useState<number | null>(null);
   const [quickActionRemarks, setQuickActionRemarks] = useState("");
@@ -281,14 +287,23 @@ export const AttendanceDecide: React.FC = () => {
   };
 
   // Edit Modal Handlers
-  const openEditModal = (record: any) => {
+  const openEditModal = (record: any, mode: "EDIT" | "APPROVE" = "EDIT") => {
     setEditingRecord(record);
+    setModalMode(mode);
+    // Pre-fill with previously decided values if record was already EDITED,
+    // otherwise fall back to the original values
+    const inTime = record.decision === "PENDING" ? record.originalInTime : (record.decidedInTime || record.originalInTime);
+    const outTime = record.decidedOutTime || record.originalOutTime;
+    const otMins = record.decidedOtMins !== null && record.decidedOtMins !== undefined
+      ? record.decidedOtMins
+      : (record.originalOtMins || 0);
+    const status = record.decidedStatus || record.originalStatus || "PRESENT";
     form.setFieldsValue({
-      decidedInTime: record.originalInTime ? dayjs(record.originalInTime, "HH:mm:ss") : null,
-      decidedOutTime: record.originalOutTime ? dayjs(record.originalOutTime, "HH:mm:ss") : null,
-      decidedOtMins: record.originalOtMins || 0,
-      decidedStatus: record.originalStatus || "PRESENT",
-      adminRemarks: "",
+      decidedInTime: inTime ? dayjs(inTime, "HH:mm:ss") : null,
+      decidedOutTime: outTime ? dayjs(outTime, "HH:mm:ss") : null,
+      decidedOtMins: otMins,
+      decidedStatus: status,
+      adminRemarks: record.adminRemarks || "",
     });
     setIsModalVisible(true);
   };
@@ -305,7 +320,14 @@ export const AttendanceDecide: React.FC = () => {
       };
       
       await attendanceService.editDecideRecord(editingRecord.decideId, payload);
-      message.success("Record edited and approved successfully");
+      
+      if (modalMode === "APPROVE") {
+        await attendanceService.approveDecideRecord(editingRecord.decideId, values.adminRemarks);
+        message.success("Record reviewed and approved successfully!");
+      } else {
+        message.success("Edit saved. An admin can now review and approve the record.");
+      }
+      
       setIsModalVisible(false);
       fetchRecords();
     } catch (err: any) {
@@ -349,16 +371,27 @@ export const AttendanceDecide: React.FC = () => {
 
   const submitQuickAction = async () => {
     if (!quickActionRecordId) return;
-    if (quickActionType === "APPROVE") {
-      await handleApprove(quickActionRecordId, quickActionRemarks);
-    } else {
-      await handleReject(quickActionRecordId, quickActionRemarks);
+    setQuickActionLoading(true);
+    try {
+      if (quickActionType === "APPROVE") {
+        await attendanceService.approveDecideRecord(quickActionRecordId, quickActionRemarks);
+        message.success("Record approved successfully");
+      } else {
+        await attendanceService.rejectDecideRecord(quickActionRecordId, quickActionRemarks);
+        message.success("Record rejected successfully");
+      }
+      setIsQuickActionModalVisible(false);
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || `Failed to ${quickActionType.toLowerCase()} record`);
+    } finally {
+      setQuickActionLoading(false);
     }
-    setIsQuickActionModalVisible(false);
   };
 
   // Helpers
-  const getFlagColor = (flag: string) => {
+  const getFlagColor = (flag: string | undefined | null) => {
+    if (!flag) return "default";
     if (flag.includes("OT")) return "purple";
     if (flag.includes("MISSED")) return "volcano";
     if (flag.includes("LATE") || flag.includes("EARLY")) return "orange";
@@ -366,11 +399,12 @@ export const AttendanceDecide: React.FC = () => {
     return "default";
   };
 
-  const getDecisionColor = (decision: string) => {
+  const getDecisionColor = (decision: string | undefined | null) => {
+    if (!decision) return "default";
     switch (decision) {
+      case "EDITED": return "blue";
       case "PENDING": return "gold";
       case "APPROVED": return "green";
-      case "EDITED": return "blue";
       case "REJECTED": return "red";
       default: return "default";
     }
@@ -431,6 +465,12 @@ export const AttendanceDecide: React.FC = () => {
       }
     },
     {
+      title: "Shift",
+      dataIndex: "shiftName",
+      key: "shiftName",
+      render: (text: string) => text || "—",
+    },
+    {
       title: "Decision",
       dataIndex: "decision",
       key: "decision",
@@ -442,66 +482,85 @@ export const AttendanceDecide: React.FC = () => {
       title: "Actions",
       key: "actions",
       render: (_: any, r: any) => {
-        if (r.decision !== "PENDING") {
+        // Fully decided (APPROVED/REJECTED) — show Decided label + Revert
+        if (r.decision !== "PENDING" && r.decision !== "EDITED") {
           return (
             <Space size="small" className="action-buttons">
               <Tooltip title={r.adminRemarks || "No remarks"}>
-                <Button type="text" icon={<EditOutlined />} disabled>
-                  Decided
-                </Button>
+                <Tag color={getDecisionColor(r.decision)}>{r.decision}</Tag>
               </Tooltip>
-              <Tooltip title="Revert decision">
-                <Button type="text" icon={<UndoOutlined />} onClick={() => handleRevert(r.decideId)}>
-                  Revert
-                </Button>
-              </Tooltip>
+              {hasAdminPermission && (
+                <Tooltip title="Revert decision back to pending">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<UndoOutlined />}
+                    onClick={() => {
+                      Modal.confirm({
+                        title: "Revert this decision?",
+                        content: "This will move the record back to PENDING. If the record was approved with edited values, the original punch times will be restored on the register.",
+                        okText: "Revert",
+                        okType: "danger",
+                        onOk: () => handleRevert(r.decideId),
+                      });
+                    }}
+                  >
+                    Revert
+                  </Button>
+                </Tooltip>
+              )}
             </Space>
           );
         }
+        // PENDING or EDITED — show Edit / Approve / Reject
         const isBroken = r.flagType && r.flagType.includes("MISSED");
+        const isEdited = r.decision === "EDITED";
         return (
           <Space size="small" className="action-buttons">
-            {isBroken ? (
-              <Tooltip title="Cannot quick-approve a missing punch. Please use Edit.">
-                <Button type="primary" size="small" icon={<CheckCircleOutlined />} disabled>
-                  Approve
-                </Button>
-              </Tooltip>
-            ) : (
-              <Button
-                type="primary"
-                size="small"
-                icon={<CheckCircleOutlined />}
-                onClick={() => openQuickAction("APPROVE", r.decideId)}
-              >
-                Approve
-              </Button>
-            )}
             <Button
               size="small"
               icon={<EditOutlined />}
-              onClick={() => openEditModal(r)}
+              onClick={() => openEditModal(r, "EDIT")}
             >
-              Edit
+              {isEdited ? "Re-Edit" : "Edit"}
             </Button>
-            <Button
-              danger
-              size="small"
-              icon={<CloseCircleOutlined />}
-              onClick={() => openQuickAction("REJECT", r.decideId)}
-            >
-              Reject
-            </Button>
+            {hasAdminPermission && (
+              <>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<CheckOutlined />}
+                  onClick={() => openEditModal(r, "APPROVE")}
+                >
+                  Approve
+                </Button>
+                <Button
+                  type="primary"
+                  danger
+                  size="small"
+                  icon={<CloseOutlined />}
+                  onClick={() => openQuickAction("REJECT", r.decideId)}
+                >
+                  Reject
+                </Button>
+              </>
+            )}
           </Space>
         );
       },
     },
   ];
 
-  // Stats
-  const pendingCount = activeTab === "PENDING" ? records.length : 0;
-  const otCount = records.filter(r => (r.originalOtMins || 0) >= 60).length;
-  const anomalyCount = records.filter(r => r.flagType.includes("MISSED")).length;
+  // Apply the shift filter once and share it between the table and the stats cards
+  // so they are always in sync (#10 shift filter consistency, #15 stats sync)
+  const displayedRecords = selectedShift
+    ? records.filter(r => r.shiftName === selectedShift)
+    : records;
+
+  // Stats derived from displayed (filtered) records, not raw records
+  const pendingCount = activeTab === "PENDING" ? displayedRecords.length : 0;
+  const otCount = displayedRecords.filter(r => (r.originalOtMins || 0) >= 60).length;
+  const anomalyCount = displayedRecords.filter(r => r.flagType && r.flagType.includes("MISSED")).length;
 
   return (
     <div className="decide-container">
@@ -515,13 +574,13 @@ export const AttendanceDecide: React.FC = () => {
             <Button.Group>
               <Button 
                 type={activeTab === "PENDING" ? "primary" : "default"}
-                onClick={() => setActiveTab("PENDING")}
+                onClick={() => { setSelectedRowKeys([]); setActiveTab("PENDING"); }}
               >
                 Pending
               </Button>
               <Button 
                 type={activeTab === "HISTORY" ? "primary" : "default"}
-                onClick={() => setActiveTab("HISTORY")}
+                onClick={() => { setSelectedRowKeys([]); setActiveTab("HISTORY"); }}
               >
                 History
               </Button>
@@ -634,7 +693,9 @@ export const AttendanceDecide: React.FC = () => {
           activeTab === "PENDING" && selectedRowKeys.length > 0 && (
             <Space>
               <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
-              <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
+              {hasAdminPermission && (
+                <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
+              )}
               <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
             </Space>
           )
@@ -650,20 +711,20 @@ export const AttendanceDecide: React.FC = () => {
             }),
           } : undefined}
           columns={columns}
-          dataSource={records.filter(r => !selectedShift || r.shiftName === selectedShift)}
+          dataSource={displayedRecords}
           loading={loading}
           pagination={{ pageSize: 20 }}
           scroll={{ x: 1000 }}
         />
       </Card>
 
-      {/* Edit Modal */}
+      {/* Edit / Approve Modal */}
       <Modal
-        title="Edit & Approve Record"
+        title={modalMode === "APPROVE" ? "Review & Approve Record" : (editingRecord?.decision === "EDITED" ? "Re-Edit Attendance" : "Edit Attendance")}
         open={isModalVisible}
         onOk={submitEdit}
         onCancel={() => setIsModalVisible(false)}
-        okText="Save & Approve"
+        okText={modalMode === "APPROVE" ? "Approve" : "Save Edit"}
         width={600}
       >
         {editingRecord && (
@@ -732,11 +793,16 @@ export const AttendanceDecide: React.FC = () => {
         onOk={submitQuickAction}
         onCancel={() => setIsQuickActionModalVisible(false)}
         okText={quickActionType === "APPROVE" ? "Approve" : "Reject"}
-        okButtonProps={{ danger: quickActionType === "REJECT" }}
+        okButtonProps={{ danger: quickActionType === "REJECT", loading: quickActionLoading }}
+        cancelButtonProps={{ disabled: quickActionLoading }}
       >
         <p>
           Are you sure you want to {quickActionType.toLowerCase()} this record?
-          {quickActionType === "APPROVE" ? " Original values will be kept." : " It will be hidden from the register."}
+          {quickActionType === "APPROVE"
+            ? (quickActionRecordId && records.find(r => r.decideId === quickActionRecordId)?.decision === "EDITED"
+              ? " The edited values will be applied to the register."
+              : " Original values will be kept.")
+            : " It will be hidden from the register."}
         </p>
         <Input.TextArea
           rows={3}

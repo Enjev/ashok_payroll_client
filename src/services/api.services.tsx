@@ -33,6 +33,17 @@ const authService = {
     }
   },
 
+  resendOtp: async (tempAuthToken: string) => {
+    try {
+      const response = await api.post("/auth/resend-2fa", {
+        tempAuthToken,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
   /**
    * Logout (Remove token)
    */
@@ -4607,7 +4618,7 @@ const employeeTabsService = {
   getSalaryAssignment: async (empNo: string) => {
     try {
       const response = await api.get(`salary/assignment/${empNo}/current`);
-      return response.data;
+      return response.data?.data !== undefined ? response.data.data : response.data;
     } catch (error: any) {
       if (error.response?.status === 404 || error.response?.status === 400) {
         return null; // Return null instead of throwing error when no assignment exists

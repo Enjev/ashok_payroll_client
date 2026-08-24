@@ -502,4 +502,16 @@ html {
   flex-direction: column;
   gap: 10px;
   width: 100%;
+}
+
+.otp-resend-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 28px;
+}
+
+.otp-resend-btn:hover {
+  opacity: 0.85;
+  text-decoration: underline !important;
 }
