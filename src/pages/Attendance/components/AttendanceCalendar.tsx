@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
-import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox, Select } from "antd";
+import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox, Select, Row, Col, Card, Typography } from "antd";
 import type { MenuProps } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { attendanceService } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
+
+const { Text } = Typography;
 
 interface DaySummary {
     attendDate: string;
@@ -49,6 +51,8 @@ const AttendanceCalendar: React.FC = () => {
         }
     }, []);
 
+    const [stats, setStats] = useState({ present: 0, absent: 0, late: 0, overtimeMins: 0, permissionMins: 0, onDutyMins: 0 });
+
     const fetchMonth = useCallback(async (date: Dayjs) => {
         if (!empNo) return;
         setLoading(true);
@@ -60,12 +64,35 @@ const AttendanceCalendar: React.FC = () => {
             );
             const rawList: DaySummary[] = Array.isArray(res?.data) ? res.data : [];
             const map: Record<string, DaySummary> = {};
+            
+            let present = 0;
+            let absent = 0;
+            let late = 0;
+            let overtimeMins = 0;
+            let permissionMins = 0;
+            let onDutyMins = 0;
+
             rawList.forEach((item) => {
                 map[item.attendDate] = item;
+                const status = item.status || '';
+                
+                if (['PRESENT', 'ON_DUTY'].includes(status)) present += 1.0;
+                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY', 'HALF_DAY_PERMISSION'].includes(status)) present += 0.5;
+
+                if (['ABSENT', 'ANOMALY'].includes(status)) absent += 1.0;
+                else if (['HALF_DAY', 'HALF_DAY_PERMISSION'].includes(status)) absent += 0.5;
+
+                if (item.isLateEntry) late += 1;
+                
+                overtimeMins += (item.overtimeMins || 0);
+                permissionMins += (item.permissionMins || 0);
+                onDutyMins += (item.onDutyMins || 0);
             });
             setMonthData(map);
+            setStats({ present, absent, late, overtimeMins, permissionMins, onDutyMins });
         } catch {
             setMonthData({});
+            setStats({ present: 0, absent: 0, late: 0, overtimeMins: 0, permissionMins: 0, onDutyMins: 0 });
         } finally {
             setLoading(false);
         }
@@ -180,7 +207,7 @@ const AttendanceCalendar: React.FC = () => {
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasAnyPermission(['ATTENDANCE:EDIT', 'ATTENDANCE:ADMIN'])) {
+        if (hasAnyPermission(['ATTENDANCE:UPDATE', 'ATTENDANCE:ADMIN'])) {
             menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
         }
         
@@ -265,6 +292,30 @@ const AttendanceCalendar: React.FC = () => {
             )}
             {!loading && (
                 <>
+                    <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+                        {[
+                            { label: 'Present', value: stats.present, color: '#52c41a' },
+                            { label: 'Absent', value: stats.absent, color: '#f5222d' },
+                            { label: 'Late', value: stats.late, color: '#faad14' },
+                            {
+                                label: 'Overtime',
+                                value: stats.overtimeMins > 0 ? `${Math.floor(stats.overtimeMins / 60)}h ${stats.overtimeMins % 60}m` : '0h',
+                                color: '#722ed1',
+                            },
+                            {
+                                label: 'On Duty',
+                                value: stats.onDutyMins > 0 ? `${Math.floor(stats.onDutyMins / 60)}h ${stats.onDutyMins % 60}m` : '0h',
+                                color: '#1890ff',
+                            },
+                        ].map(({ label, value, color }) => (
+                            <Col xs={12} sm={8} md={4} key={label}>
+                                <Card variant="borderless" style={{ background: '#fafafa', textAlign: 'center', height: '100%' }}>
+                                    <Text type="secondary" style={{ fontSize: 12 }}>{label}</Text>
+                                    <div style={{ fontSize: 20, fontWeight: 700, color }}>{value}</div>
+                                </Card>
+                            </Col>
+                        ))}
+                    </Row>
                     <Calendar
                         mode="month"
                         dateCellRender={dateCellRender}

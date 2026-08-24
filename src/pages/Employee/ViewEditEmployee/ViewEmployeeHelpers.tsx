@@ -14,7 +14,7 @@ import {
   Divider,
   Form,
 } from "antd";
-import { EditOutlined } from "@ant-design/icons";
+import { EditOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../services/api.services";
 
 const { Title, Text } = Typography;
@@ -27,7 +27,34 @@ export const InfoRow = ({ label, value }: { label: string; value: any }) => (
       <Text strong className="info-row-label">{label}</Text>
     </Col>
     <Col flex="auto" style={{ minWidth: 0, wordBreak: 'break-word' }}>
-      <Text className="info-row-value">{value || "-"}</Text>
+      <Text className="info-row-value">{value !== null && value !== undefined && value !== "" ? value : "-"}</Text>
+    </Col>
+  </Row>
+);
+
+// ─── StatutoryDocRow ────────────────────────────────────────────────────────
+// One uploaded statutory PDF (EPF Form 2 / ESIC e-Pehchan): opens in a new tab
+// when present, otherwise says plainly that nothing is on file yet.
+
+export const StatutoryDocRow = ({ label, url }: { label: string; url?: string }) => (
+  <Row className="info-row" wrap={false} style={{ gap: '2px', alignItems: 'baseline' }}>
+    <Col flex="0 0 150px">
+      <Text strong className="info-row-label">{label}</Text>
+    </Col>
+    <Col flex="auto" style={{ minWidth: 0 }}>
+      {url ? (
+        <Button
+          type="link"
+          size="small"
+          icon={<FilePdfOutlined />}
+          style={{ padding: 0, height: 'auto' }}
+          onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+        >
+          View PDF
+        </Button>
+      ) : (
+        <Text type="secondary" style={{ fontSize: 13 }}>Not uploaded</Text>
+      )}
     </Col>
   </Row>
 );

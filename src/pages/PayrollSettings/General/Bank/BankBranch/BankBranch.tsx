@@ -42,6 +42,12 @@ const BankBranchPage: React.FC = () => {
     const [branches, setBranches] = useState<BranchData[]>([]);
     const [loading, setLoading] = useState(false);
 
+    const [pagination, setPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
+
     const [addModalOpen, setAddModalOpen] = useState(false);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [selectedBranch, setSelectedBranch] = useState<BranchData | null>(null);
@@ -66,22 +72,30 @@ const BankBranchPage: React.FC = () => {
         }
     }, [bankId]);
 
-    const fetchBranches = async (id: number) => {
+    const fetchBranches = async (id: number, page: number = 1, size: number = 10) => {
         setLoading(true);
         try {
-            const response = await superAdmin.getBranchesByBankId(id);
+            const response = await superAdmin.getBranchesByBankId(id, page - 1, size);
             let branchList: any[] = [];
 
             if (Array.isArray(response)) {
                 branchList = response;
+                setPagination({ ...pagination, total: branchList.length });
             } else if (response?.data && Array.isArray(response.data)) {
                 branchList = response.data;
+                setPagination({ ...pagination, total: branchList.length });
             } else if (response?.data?.content && Array.isArray(response.data.content)) {
                 branchList = response.data.content;
+                setPagination({
+                    current: (response.data.currentPage || 0) + 1,
+                    pageSize: response.data.pageSize || size,
+                    total: response.data.totalElements || 0,
+                });
             } else if (response?.status && response?.data && !Array.isArray(response.data)) {
                 // If it's a single object instead of an array
                 if (Object.keys(response.data).length > 0) {
                     branchList = [response.data];
+                    setPagination({ ...pagination, total: 1 });
                 }
             }
 
@@ -183,8 +197,11 @@ const BankBranchPage: React.FC = () => {
                                 columns={columns}
                                 dataSource={branches}
                                 pagination={{
-                                    pageSize: 10,
+                                    current: pagination.current,
+                                    pageSize: pagination.pageSize,
+                                    total: pagination.total,
                                     showSizeChanger: true,
+                                    onChange: (page, pageSize) => fetchBranches(Number(bankId), page, pageSize),
                                 }}
                                 scroll={{ x: "max-content" }}
                             />

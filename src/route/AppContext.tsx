@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useState, useCallback, useEffect } from "react";
 import { permissionService } from "../services/permission.services";
-import { userService } from "../services/api.services";
+import { userService, authService } from "../services/api.services";
 import config from "../config.json";
 
 // Define types for authentication state
@@ -22,7 +22,7 @@ interface AuthContextType {
     isLoadingPermissions: boolean;
     permissionsError: string | null;
     login: (userData: User) => void;
-    logout: () => void;
+    logout: () => Promise<void>;
     setPermissions: (permissions: string[]) => void;
     hasPermission: (permission: string) => boolean;
     hasAnyPermission: (permissions: string[]) => boolean;
@@ -52,7 +52,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return storedPermissions ? JSON.parse(storedPermissions) : [];
     });
 
-    const [isLoadingPermissions, setIsLoadingPermissions] = useState<boolean>(false);
+    const [isLoadingPermissions, setIsLoadingPermissions] = useState<boolean>(() => {
+        const storedUser = localStorage.getItem("user");
+        return storedUser ? true : false;
+    });
     const [permissionsError, setPermissionsError] = useState<string | null>(null);
 
     const login = (userData: User) => {
@@ -60,7 +63,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         localStorage.setItem("user", JSON.stringify(userData));
     };
 
-    const logout = () => {
+    const logout = async () => {
+        try {
+            await authService.logout();
+        } catch (error) {
+            console.error("Error during logout", error);
+        }
         setUser(null);
         setPermissionsState([]);
         setPermissionsError(null);
@@ -127,10 +135,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
     }, [user, refreshPermissions]);
 
-    // Global profile check - ensure empNo and employeePhotoId are stored in state and localStorage
+    // Global profile check - ensure empNo is stored in state and localStorage
     useEffect(() => {
         const ensureUserProfileInLocalStorage = async () => {
-            if (user && (!user.empNo || !user.employeePhotoId)) {
+            if (user && !user.empNo) {
                 try {
                     let updatedUser = { ...user };
                     let changed = false;
@@ -141,19 +149,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                         if (userProfile?.empNo) {
                             updatedUser.empNo = userProfile.empNo;
                             changed = true;
-                        }
-                    }
-
-                    // Fetch detailed profile for photo if it's missing
-                    if (!user.employeePhotoId) {
-                        try {
-                            const ownProfile = await userService.getOwnProfile();
-                            if (ownProfile?.data?.employee?.employeePhotoId) {
-                                updatedUser.employeePhotoId = ownProfile.data.employee.employeePhotoId;
-                                changed = true;
-                            }
-                        } catch (e) {
-                            // Ignore errors for detailed profile fetch
                         }
                     }
 

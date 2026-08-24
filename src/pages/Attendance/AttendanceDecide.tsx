@@ -1,0 +1,787 @@
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  Row,
+  Col,
+  Card,
+  Table,
+  Button,
+  DatePicker,
+  Select,
+  Tag,
+  Modal,
+  Form,
+  TimePicker,
+  InputNumber,
+  Input,
+  Typography,
+  Space,
+  Statistic,
+  message,
+  Tooltip,
+} from "antd";
+import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  EditOutlined,
+  UndoOutlined,
+  FilterOutlined,
+  SyncOutlined,
+  ClockCircleOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
+import dayjs from "dayjs";
+import { attendanceService, superAdmin } from "../../services/api.services";
+import "./AttendanceDecide.css";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+
+dayjs.extend(customParseFormat);
+
+const { RangePicker } = DatePicker;
+const { Title, Text } = Typography;
+const { TextArea } = Input;
+
+export const AttendanceDecide: React.FC = () => {
+  type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+  
+  const getDateRange = (
+    mode: ViewMode,
+    selectedDate: dayjs.Dayjs,
+    dateRange: [dayjs.Dayjs | null, dayjs.Dayjs | null]
+  ): { startDate: string; endDate: string } => {
+    const fmt = "YYYY-MM-DD";
+    switch (mode) {
+      case "daily":
+        return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+      case "weekly":
+        return {
+          startDate: selectedDate.startOf("week").format(fmt),
+          endDate: selectedDate.endOf("week").format(fmt),
+        };
+      case "monthly":
+        return {
+          startDate: selectedDate.startOf("month").format(fmt),
+          endDate: selectedDate.endOf("month").format(fmt),
+        };
+      case "quarterly":
+        return {
+          startDate: selectedDate.subtract(2, "month").startOf("month").format(fmt),
+          endDate: selectedDate.endOf("month").format(fmt),
+        };
+      case "custom":
+        if (dateRange[0] && dateRange[1]) {
+          return { startDate: dateRange[0].format(fmt), endDate: dateRange[1].format(fmt) };
+        }
+        return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+      default:
+        return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+    }
+  };
+
+  // State
+  const [loading, setLoading] = useState(false);
+  const [records, setRecords] = useState<any[]>([]);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  
+  // Filters
+  const [viewMode, setViewMode] = useState<ViewMode>("daily");
+  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>([
+    dayjs().startOf("month"),
+    dayjs().endOf("month"),
+  ]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
+  const [selectedShift, setSelectedShift] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
+
+  // Modal State
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<any>(null);
+  const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
+  const [form] = Form.useForm();
+  const [bulkForm] = Form.useForm();
+  
+  // Quick Actions (Approve/Reject Modal)
+  const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
+  const [quickActionType, setQuickActionType] = useState<"APPROVE" | "REJECT">("APPROVE");
+  const [quickActionRecordId, setQuickActionRecordId] = useState<number | null>(null);
+  const [quickActionRemarks, setQuickActionRemarks] = useState("");
+
+  useEffect(() => {
+    const fetchLookups = async () => {
+      try {
+        const [branchesRes, deptsRes] = await Promise.all([
+          superAdmin.getActiveBranches(),
+          superAdmin.getDepartments()
+        ]);
+        if (branchesRes?.status) {
+          const rawBranches = Array.isArray(branchesRes.data) ? branchesRes.data : (branchesRes.data?.data || []);
+          setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+        }
+        if (deptsRes?.status) {
+          const rawDepts = Array.isArray(deptsRes.data) ? deptsRes.data : (deptsRes.data?.data || []);
+          setDepartments(rawDepts.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupName || d.name })));
+        }
+      } catch (error) {
+        console.error("Failed to fetch lookups", error);
+      }
+    };
+    fetchLookups();
+  }, []);
+
+  const fetchRecords = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+      const params: any = { startDate, endDate };
+      if (selectedBranch) params.branchId = selectedBranch;
+      if (selectedDepartment) params.departmentId = selectedDepartment;
+      if (searchTerm) params.search = searchTerm;
+      
+      let data = [];
+      if (activeTab === "PENDING") {
+        const res = await attendanceService.getPendingDecideRecords(params);
+        data = res.data || [];
+      } else {
+        const res = await attendanceService.getDecideHistory(params);
+        data = res.data || [];
+      }
+      
+      setRecords(data.map((r: any) => ({ ...r, key: r.decideId })));
+      setSelectedRowKeys([]);
+    } catch (err: any) {
+      message.error(err || "Failed to fetch decide records.");
+    } finally {
+      setLoading(false);
+    }
+  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDepartment, searchTerm]);
+
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords]);
+
+  const getDatePicker = () => {
+    switch (viewMode) {
+      case "daily":
+        return (
+          <DatePicker
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: 220 }}
+          />
+        );
+      case "weekly":
+        return (
+          <DatePicker
+            picker="week"
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: 220 }}
+          />
+        );
+      case "monthly":
+        return (
+          <DatePicker
+            picker="month"
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: 220 }}
+          />
+        );
+      case "quarterly":
+        return (
+          <DatePicker
+            picker="quarter"
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: 220 }}
+          />
+        );
+      case "custom":
+        return (
+          <RangePicker
+            value={dateRange as any}
+            onChange={(dates) => {
+              if (dates && dates[0] && dates[1]) {
+                setDateRange([dates[0], dates[1]]);
+              }
+            }}
+            style={{ width: 220 }}
+          />
+        );
+    }
+  };
+
+  // Actions
+  const handleApprove = async (id: number, remarks?: string) => {
+    try {
+      await attendanceService.approveDecideRecord(id, remarks);
+      message.success("Record approved successfully");
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || "Failed to approve record");
+    }
+  };
+
+  const handleReject = async (id: number, remarks?: string) => {
+    try {
+      await attendanceService.rejectDecideRecord(id, remarks);
+      message.success("Record rejected successfully");
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || "Failed to reject record");
+    }
+  };
+
+  const handleBulkApprove = async () => {
+    if (!selectedRowKeys.length) return;
+
+    // Prevent bulk approving missing punch records
+    const brokenSelected = records.filter(r => selectedRowKeys.includes(r.decideId) && r.flagType && r.flagType.includes("MISSED"));
+    if (brokenSelected.length > 0) {
+      message.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
+      return;
+    }
+
+    try {
+      await attendanceService.bulkApproveDecide({ decideIds: selectedRowKeys as number[] });
+      message.success(`Bulk approved ${selectedRowKeys.length} records`);
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || "Failed to bulk approve");
+    }
+  };
+
+  const handleBulkReject = async () => {
+    if (!selectedRowKeys.length) return;
+    try {
+      await attendanceService.bulkRejectDecide({ decideIds: selectedRowKeys as number[] });
+      message.success(`Bulk rejected ${selectedRowKeys.length} records`);
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || "Failed to bulk reject");
+    }
+  };
+
+  const handleRevert = async (id: number) => {
+    try {
+      await attendanceService.revertDecideRecord(id);
+      message.success("Record reverted to pending successfully");
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || "Failed to revert record");
+    }
+  };
+
+  // Edit Modal Handlers
+  const openEditModal = (record: any) => {
+    setEditingRecord(record);
+    form.setFieldsValue({
+      decidedInTime: record.originalInTime ? dayjs(record.originalInTime, "HH:mm:ss") : null,
+      decidedOutTime: record.originalOutTime ? dayjs(record.originalOutTime, "HH:mm:ss") : null,
+      decidedOtMins: record.originalOtMins || 0,
+      decidedStatus: record.originalStatus || "PRESENT",
+      adminRemarks: "",
+    });
+    setIsModalVisible(true);
+  };
+
+  const submitEdit = async () => {
+    try {
+      const values = await form.validateFields();
+      const payload = {
+        decidedInTime: values.decidedInTime ? values.decidedInTime.format("HH:mm:ss") : null,
+        decidedOutTime: values.decidedOutTime ? values.decidedOutTime.format("HH:mm:ss") : null,
+        decidedOtMins: values.decidedOtMins,
+        decidedStatus: values.decidedStatus,
+        adminRemarks: values.adminRemarks,
+      };
+      
+      await attendanceService.editDecideRecord(editingRecord.decideId, payload);
+      message.success("Record edited and approved successfully");
+      setIsModalVisible(false);
+      fetchRecords();
+    } catch (err: any) {
+      if (err.errorFields) return; // validation error
+      message.error(err || "Failed to edit record");
+    }
+  };
+
+  const openBulkEditModal = () => {
+    if (!selectedRowKeys.length) return;
+    bulkForm.resetFields();
+    setIsBulkEditModalVisible(true);
+  };
+
+  const submitBulkEdit = async () => {
+    try {
+      const values = await bulkForm.validateFields();
+      const payload = {
+        decideIds: selectedRowKeys,
+        decidedOtMins: values.decidedOtMins,
+        decidedStatus: values.decidedStatus,
+        adminRemarks: values.adminRemarks,
+      };
+      
+      await attendanceService.bulkEditDecide(payload);
+      message.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
+      setIsBulkEditModalVisible(false);
+      fetchRecords();
+    } catch (err: any) {
+      if (err.errorFields) return;
+      message.error(err || "Failed to bulk edit records");
+    }
+  };
+
+  const openQuickAction = (type: "APPROVE" | "REJECT", id: number) => {
+    setQuickActionType(type);
+    setQuickActionRecordId(id);
+    setQuickActionRemarks("");
+    setIsQuickActionModalVisible(true);
+  };
+
+  const submitQuickAction = async () => {
+    if (!quickActionRecordId) return;
+    if (quickActionType === "APPROVE") {
+      await handleApprove(quickActionRecordId, quickActionRemarks);
+    } else {
+      await handleReject(quickActionRecordId, quickActionRemarks);
+    }
+    setIsQuickActionModalVisible(false);
+  };
+
+  // Helpers
+  const getFlagColor = (flag: string) => {
+    if (flag.includes("OT")) return "purple";
+    if (flag.includes("MISSED")) return "volcano";
+    if (flag.includes("LATE") || flag.includes("EARLY")) return "orange";
+    if (flag.includes("HOLIDAY") || flag.includes("WEEKOFF")) return "geekblue";
+    return "default";
+  };
+
+  const getDecisionColor = (decision: string) => {
+    switch (decision) {
+      case "PENDING": return "gold";
+      case "APPROVED": return "green";
+      case "EDITED": return "blue";
+      case "REJECTED": return "red";
+      default: return "default";
+    }
+  };
+
+  const columns = [
+    {
+      title: "Employee",
+      key: "employee",
+      render: (_: any, r: any) => (
+        <>
+          <div style={{ fontWeight: 500 }}>{r.empName}</div>
+          <div style={{ fontSize: "12px", color: "#888" }}>{r.empNo}</div>
+        </>
+      ),
+    },
+    {
+      title: "Date",
+      dataIndex: "attendDate",
+      key: "attendDate",
+      render: (text: string) => dayjs(text).format("DD MMM YYYY"),
+    },
+    {
+      title: "Flag",
+      dataIndex: "flagType",
+      key: "flagType",
+      render: (text: string) => (
+        <Tag color={getFlagColor(text)} className="flag-tag">
+          {text.replace(/_/g, " ")}
+        </Tag>
+      ),
+    },
+    {
+      title: "Times (In / Out)",
+      key: "times",
+      render: (_: any, r: any) => {
+        const inTime = r.decision === "PENDING" ? r.originalInTime : r.decidedInTime || r.originalInTime;
+        const outTime = r.decision === "PENDING" ? r.originalOutTime : r.decidedOutTime || r.originalOutTime;
+        
+        return (
+          <>
+            <div>IN: {inTime ? dayjs(`2000-01-01T${inTime}`).format("hh:mm A") : "—"}</div>
+            <div>OUT: {outTime ? dayjs(`2000-01-01T${outTime}`).format("hh:mm A") : "—"}</div>
+          </>
+        );
+      },
+    },
+    {
+      title: "OT Mins",
+      key: "otMins",
+      render: (_: any, r: any) => {
+        const ot = r.decision === "PENDING" ? r.originalOtMins : (r.decidedOtMins !== null ? r.decidedOtMins : r.originalOtMins);
+        return (
+          <span style={{ color: ot >= 60 ? "#d4380d" : "inherit", fontWeight: ot >= 60 ? "bold" : "normal" }}>
+            {ot || 0}
+          </span>
+        );
+      }
+    },
+    {
+      title: "Decision",
+      dataIndex: "decision",
+      key: "decision",
+      render: (text: string) => (
+        <Tag color={getDecisionColor(text)} className="decision-tag">{text}</Tag>
+      ),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      render: (_: any, r: any) => {
+        if (r.decision !== "PENDING") {
+          return (
+            <Space size="small" className="action-buttons">
+              <Tooltip title={r.adminRemarks || "No remarks"}>
+                <Button type="text" icon={<EditOutlined />} disabled>
+                  Decided
+                </Button>
+              </Tooltip>
+              <Tooltip title="Revert decision">
+                <Button type="text" icon={<UndoOutlined />} onClick={() => handleRevert(r.decideId)}>
+                  Revert
+                </Button>
+              </Tooltip>
+            </Space>
+          );
+        }
+        const isBroken = r.flagType && r.flagType.includes("MISSED");
+        return (
+          <Space size="small" className="action-buttons">
+            {isBroken ? (
+              <Tooltip title="Cannot quick-approve a missing punch. Please use Edit.">
+                <Button type="primary" size="small" icon={<CheckCircleOutlined />} disabled>
+                  Approve
+                </Button>
+              </Tooltip>
+            ) : (
+              <Button
+                type="primary"
+                size="small"
+                icon={<CheckCircleOutlined />}
+                onClick={() => openQuickAction("APPROVE", r.decideId)}
+              >
+                Approve
+              </Button>
+            )}
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => openEditModal(r)}
+            >
+              Edit
+            </Button>
+            <Button
+              danger
+              size="small"
+              icon={<CloseCircleOutlined />}
+              onClick={() => openQuickAction("REJECT", r.decideId)}
+            >
+              Reject
+            </Button>
+          </Space>
+        );
+      },
+    },
+  ];
+
+  // Stats
+  const pendingCount = activeTab === "PENDING" ? records.length : 0;
+  const otCount = records.filter(r => (r.originalOtMins || 0) >= 60).length;
+  const anomalyCount = records.filter(r => r.flagType.includes("MISSED")).length;
+
+  return (
+    <div className="decide-container">
+      <Row className="decide-header-row" align="middle" justify="space-between">
+        <Col>
+          <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
+          <Text type="secondary">Review and correct flagged attendance records</Text>
+        </Col>
+        <Col>
+          <Space>
+            <Button.Group>
+              <Button 
+                type={activeTab === "PENDING" ? "primary" : "default"}
+                onClick={() => setActiveTab("PENDING")}
+              >
+                Pending
+              </Button>
+              <Button 
+                type={activeTab === "HISTORY" ? "primary" : "default"}
+                onClick={() => setActiveTab("HISTORY")}
+              >
+                History
+              </Button>
+            </Button.Group>
+            <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
+              Refresh
+            </Button>
+          </Space>
+        </Col>
+      </Row>
+
+      <Row gutter={16} style={{ marginBottom: 24 }}>
+        <Col span={8}>
+          <Card className="stats-card">
+            <Statistic title="Pending Reviews" value={pendingCount} prefix={<ClockCircleOutlined />} />
+          </Card>
+        </Col>
+        <Col span={8}>
+          <Card className="stats-card">
+            <Statistic title="OT Flags (≥60m)" value={otCount} valueStyle={{ color: '#cf1322' }} prefix={<WarningOutlined />} />
+          </Card>
+        </Col>
+        <Col span={8}>
+          <Card className="stats-card">
+            <Statistic title="Missed Punches" value={anomalyCount} valueStyle={{ color: '#d48806' }} />
+          </Card>
+        </Col>
+      </Row>
+
+      <Card className="filter-card">
+        <Space size="large" align="end" wrap>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>View Mode</div>
+            <Select
+              value={viewMode}
+              onChange={(value) => setViewMode(value)}
+              style={{ width: 120 }}
+              options={[
+                { value: "daily", label: "Daily" },
+                { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+                { value: "quarterly", label: "3 Months" },
+                { value: "custom", label: "Custom" },
+              ]}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Select Period</div>
+            {getDatePicker()}
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 160 }}
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? null)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 160 }}
+              value={selectedDepartment}
+              onChange={(v) => setSelectedDepartment(v ?? null)}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
+            <Select
+              placeholder="All Shifts"
+              allowClear
+              style={{ width: 140 }}
+              value={selectedShift}
+              onChange={(v) => setSelectedShift(v ?? null)}
+              options={Array.from(new Set(records.map(r => r.shiftName).filter(Boolean))).map(s => ({ label: s, value: s }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
+            <Input
+              placeholder="Search Name or ID"
+              allowClear
+              style={{ width: 180 }}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={fetchRecords}
+            />
+          </div>
+          <Button icon={<FilterOutlined />} type="primary" onClick={fetchRecords} style={{ marginBottom: 2 }}>
+            Filter
+          </Button>
+        </Space>
+      </Card>
+
+      <Card 
+        className="table-card" 
+        bodyStyle={{ padding: 0 }}
+        title={activeTab === "PENDING" ? "Records Needing Attention" : "Correction History"}
+        extra={
+          activeTab === "PENDING" && selectedRowKeys.length > 0 && (
+            <Space>
+              <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
+              <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
+              <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
+            </Space>
+          )
+        }
+      >
+        <Table
+          rowSelection={activeTab === "PENDING" ? {
+            selectedRowKeys,
+            onChange: setSelectedRowKeys,
+            getCheckboxProps: (record: any) => ({
+              disabled: record.flagType && record.flagType.includes("MISSED"),
+              name: record.empName,
+            }),
+          } : undefined}
+          columns={columns}
+          dataSource={records.filter(r => !selectedShift || r.shiftName === selectedShift)}
+          loading={loading}
+          pagination={{ pageSize: 20 }}
+          scroll={{ x: 1000 }}
+        />
+      </Card>
+
+      {/* Edit Modal */}
+      <Modal
+        title="Edit & Approve Record"
+        open={isModalVisible}
+        onOk={submitEdit}
+        onCancel={() => setIsModalVisible(false)}
+        okText="Save & Approve"
+        width={600}
+      >
+        {editingRecord && (
+          <>
+            <div className="original-time-box">
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Text strong>Original In:</Text> {editingRecord.originalInTime ? dayjs(`2000-01-01T${editingRecord.originalInTime}`).format("hh:mm A") : "Missing"}
+                </Col>
+                <Col span={12}>
+                  <Text strong>Original Out:</Text> {editingRecord.originalOutTime ? dayjs(`2000-01-01T${editingRecord.originalOutTime}`).format("hh:mm A") : "Missing"}
+                </Col>
+              </Row>
+              <div style={{ marginTop: 8 }}>
+                <Text strong>Original OT:</Text> {editingRecord.originalOtMins || 0} mins
+                <Tag color={getFlagColor(editingRecord.flagType)} style={{ marginLeft: 16 }}>
+                  {editingRecord.flagType.replace(/_/g, " ")}
+                </Tag>
+              </div>
+            </div>
+
+            <Form form={form} layout="vertical">
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item name="decidedInTime" label="New Punch In">
+                    <TimePicker format="HH:mm:ss" style={{ width: "100%" }} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="decidedOutTime" label="New Punch Out">
+                    <TimePicker format="HH:mm:ss" style={{ width: "100%" }} />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
+                    <InputNumber min={0} style={{ width: "100%" }} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="decidedStatus" label="Status Override">
+                    <Select>
+                      <Select.Option value="PRESENT">Present</Select.Option>
+                      <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                      <Select.Option value="ABSENT">Absent</Select.Option>
+                      <Select.Option value="LEAVE">Leave</Select.Option>
+                      <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                      <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                    </Select>
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Form.Item name="adminRemarks" label="Admin Remarks">
+                <TextArea rows={3} placeholder="Reason for edits..." />
+              </Form.Item>
+            </Form>
+          </>
+        )}
+      </Modal>
+
+      {/* Quick Action Modal (Approve/Reject) */}
+      <Modal
+        title={quickActionType === "APPROVE" ? "Confirm Approval" : "Confirm Rejection"}
+        open={isQuickActionModalVisible}
+        onOk={submitQuickAction}
+        onCancel={() => setIsQuickActionModalVisible(false)}
+        okText={quickActionType === "APPROVE" ? "Approve" : "Reject"}
+        okButtonProps={{ danger: quickActionType === "REJECT" }}
+      >
+        <p>
+          Are you sure you want to {quickActionType.toLowerCase()} this record?
+          {quickActionType === "APPROVE" ? " Original values will be kept." : " It will be hidden from the register."}
+        </p>
+        <Input.TextArea
+          rows={3}
+          placeholder="Optional remarks..."
+          value={quickActionRemarks}
+          onChange={(e) => setQuickActionRemarks(e.target.value)}
+        />
+      </Modal>
+
+      {/* Bulk Edit Modal */}
+      <Modal
+        title={`Bulk Edit ${selectedRowKeys.length} Records`}
+        open={isBulkEditModalVisible}
+        onOk={submitBulkEdit}
+        onCancel={() => setIsBulkEditModalVisible(false)}
+        okText="Apply to All"
+        width={500}
+      >
+        <p>Apply identical edits to all selected records. Leave fields empty if you do not want to override them.</p>
+        <Form form={bulkForm} layout="vertical">
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
+                <InputNumber min={0} style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="decidedStatus" label="Status Override">
+                <Select allowClear placeholder="Select to override">
+                  <Select.Option value="PRESENT">Present</Select.Option>
+                  <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                  <Select.Option value="ABSENT">Absent</Select.Option>
+                  <Select.Option value="LEAVE">Leave</Select.Option>
+                  <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                  <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="adminRemarks" label="Admin Remarks">
+            <TextArea rows={3} placeholder="Reason for bulk edits..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+    </div>
+  );
+};

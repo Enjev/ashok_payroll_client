@@ -74,7 +74,7 @@ export function ContactInfoModal({
                 label="Email"
                 validateTrigger={["onBlur"]}
                 rules={[
-                  { required: true, type: "email", message: "Please enter a valid email" },
+                  { type: "email", message: "Please enter a valid email" },
                   {
                     validator: async (_, value) => {
                       if (!value) return Promise.resolve();

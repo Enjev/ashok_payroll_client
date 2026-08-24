@@ -17,9 +17,10 @@ import {
   CarryOutOutlined,
   BarChartOutlined,
   LayoutOutlined,
+  CustomerServiceOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
-import logo from "../../assets/images/site-logo.png";
+import logo from "../../assets/logo/ashok-logo.png";
 const { Sider } = Layout;
 
 interface SideNavProps {
@@ -108,6 +109,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'ATTENDANCE:ADMIN'])) {
       attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
+      attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
@@ -180,10 +182,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasPermission('HOLIDAY:VIEW_ALL')) {
       leaveChildren.push({ key: "/leave/holidays", label: "Holiday Calendar", path: "/leave/holidays" });
     }
-    // Leave Settings usually requires managing leave types
-    if (hasAnyPermission(['LEAVE_TYPE:CREATE', 'LEAVE_TYPE:UPDATE', 'LEAVE_TYPE:DELETE'])) {
-      leaveChildren.push({ key: "/leave/settings", label: "Leave Settings", path: "/leave/settings" });
-    }
+    // Leave Settings moved to PayrollSettings (Configuration Settings)
 
     if (leaveChildren.length > 0) {
       baseItems.push({
@@ -216,6 +215,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/permission/approvals"
       });
     }
+    // Permission Settings moved to PayrollSettings (Master Setting)
 
     if (permissionChildren.length > 0) {
       if (permissionChildren.length === 1) {
@@ -276,6 +276,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
     }
+    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+      salaryChildren.push({ key: "/salary/calculation-settings", label: "Calculation Settings", path: "/salary/calculation-settings" });
+    }
 
     if (hasSalaryModuleAccess && salaryChildren.length > 0) {
       baseItems.push({
@@ -307,12 +310,14 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Web Settings
-    baseItems.push({
-      key: "/superadmin/website-settings",
-      icon: <LayoutOutlined />,
-      label: "Web Settings",
-      path: "/superadmin/website-settings",
-    });
+    if (hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
+      baseItems.push({
+        key: "/superadmin/website-settings",
+        icon: <LayoutOutlined />,
+        label: "Web Settings",
+        path: "/superadmin/website-settings",
+      });
+    }
 
     return baseItems;
   };
@@ -469,10 +474,22 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
               borderRight: 0,
               background: "#ffffff",
               overflowY: "auto",
-              height: "calc(100vh - 65px)",
+              height: "calc(100vh - 145px)", // Adjusted to make room for support widget
               paddingBottom: "20px",
             }}
           />
+
+          {!collapsed && (
+            <div className="support-widget">
+              <div className="support-icon-wrapper">
+                <CustomerServiceOutlined className="support-icon" />
+              </div>
+              <div className="support-text">
+                <span className="support-title">Call for Support</span>
+                <span className="support-phone">+91 9500310465</span>
+              </div>
+            </div>
+          )}
         </Sider>
       )}
     </>

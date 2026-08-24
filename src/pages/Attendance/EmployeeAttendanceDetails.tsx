@@ -146,13 +146,34 @@ const EmployeeAttendanceDetails: React.FC = () => {
             rawList.forEach((item) => { map[item.attendDate] = item; });
             setMonthData(map);
 
-            // Compute stats
-            const present = rawList.filter((r) => r.status === 'PRESENT').length;
-            const absent = rawList.filter((r) => r.status === 'ABSENT').length;
-            const late = rawList.filter((r) => r.isLateEntry).length;
-            const overtimeMins = rawList.reduce((s, r) => s + (r.overtimeMins || 0), 0);
-            const permissionMins = rawList.reduce((s, r) => s + (r.permissionMins || 0), 0);
-            const onDutyMins = rawList.reduce((s, r) => s + (r.onDutyMins || 0), 0);
+            // Compute stats using backend-aligned weighting
+            let present = 0;
+            let absent = 0;
+            let late = 0;
+            let overtimeMins = 0;
+            let permissionMins = 0;
+            let onDutyMins = 0;
+
+            rawList.forEach((r) => {
+                const status = r.status || '';
+                
+                // Present Days
+                if (['PRESENT', 'ON_DUTY'].includes(status)) present += 1.0;
+                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY', 'HALF_DAY_PERMISSION'].includes(status)) present += 0.5;
+
+                // Absent Days
+                if (['ABSENT', 'ANOMALY'].includes(status)) absent += 1.0;
+                else if (['HALF_DAY', 'HALF_DAY_PERMISSION'].includes(status)) absent += 0.5;
+
+                // Late entries
+                if (r.isLateEntry) late += 1;
+                
+                // Minutes
+                overtimeMins += (r.overtimeMins || 0);
+                permissionMins += (r.permissionMins || 0);
+                onDutyMins += (r.onDutyMins || 0);
+            });
+            
             setStats({ present, absent, late, overtimeMins, permissionMins, onDutyMins });
         } catch {
             setAttendanceList([]);
@@ -281,7 +302,7 @@ const EmployeeAttendanceDetails: React.FC = () => {
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasAnyPermission(['ATTENDANCE:EDIT', 'ATTENDANCE:ADMIN'])) {
+        if (hasAnyPermission(['ATTENDANCE:UPDATE', 'ATTENDANCE:ADMIN'])) {
             menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
         }
         
@@ -500,12 +521,12 @@ const EmployeeAttendanceDetails: React.FC = () => {
                                 { label: 'Late', value: stats.late, color: '#faad14' },
                                 {
                                     label: 'Overtime',
-                                    value: `${Math.floor(stats.overtimeMins / 60)}h`,
+                                    value: stats.overtimeMins > 0 ? `${Math.floor(stats.overtimeMins / 60)}h ${stats.overtimeMins % 60}m` : '0h',
                                     color: '#722ed1',
                                 },
                                 {
                                     label: 'On Duty',
-                                    value: `${Math.floor(stats.onDutyMins / 60)}h`,
+                                    value: stats.onDutyMins > 0 ? `${Math.floor(stats.onDutyMins / 60)}h ${stats.onDutyMins % 60}m` : '0h',
                                     color: '#1890ff',
                                 },
                             ].map(({ label, value, color }) => (

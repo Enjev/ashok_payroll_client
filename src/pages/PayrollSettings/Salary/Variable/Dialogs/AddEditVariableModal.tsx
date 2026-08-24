@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import { Modal, Button, Space, Form, Input, Switch, Select } from "antd";
 import { SaveOutlined, CloseOutlined } from "@ant-design/icons";
 import { Variable } from "../Variable";
@@ -162,7 +163,8 @@ const AddEditVariableModal: React.FC<Props> = ({
             name="variableName"
             label="Variable Name"
             rules={[{ required: true, message: "Enter variable name" }]}
-          >
+          
+                    normalize={toProperCase}>
             <Input disabled={mode === "edit"} />
           </Form.Item>
 

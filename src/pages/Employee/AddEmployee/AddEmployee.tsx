@@ -86,6 +86,7 @@ export interface EmployeeFormData {
 
   motherTongueId?: number;
   religionId?: number;
+  recommendationId?: number;
 
   // Step 2: Fitness & Health
   bloodGroup: string;
@@ -263,6 +264,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [maritalOptions, setMaritalOptions] = useState<any[]>([]);
   const [genderOptions, setGenderOptions] = useState<any[]>([]);
   const [religionOptions, setReligionOptions] = useState<any[]>([]);
+  const [recommendationOptions, setRecommendationOptions] = useState<any[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<any[]>([]);
   const [handicapOptions, setHandicapOptions] = useState<any[]>([]);
   const [relationOptions, setRelationOptions] = useState<any[]>([]);
@@ -320,6 +322,10 @@ export const AddEmployeeModal: React.FC = () => {
 
   // Generic Add Lookup Modal State
   const [isAddLookupModalOpen, setIsAddLookupModalOpen] = useState(false);
+  const [recommendationSearch, setRecommendationSearch] = useState("");
+  const [isAddRecommendationModalOpen, setIsAddRecommendationModalOpen] = useState(false);
+  const [addRecommendationLoading, setAddRecommendationLoading] = useState(false);
+  const [recommendationForm] = Form.useForm();
   const [newLookupValue, setNewLookupValue] = useState("");
   const [activeLookupCategory, setActiveLookupCategory] = useState<string | null>(null);
   const [addLookupLoading, setAddLookupLoading] = useState(false);
@@ -441,11 +447,9 @@ export const AddEmployeeModal: React.FC = () => {
         if (!formValues.department) missing.push("Department");
         if (!formValues.designation) missing.push("Designation");
         if (!formValues.salaryCategoryId) missing.push("Salary Category");
-        if (!formValues.reportsNos || formValues.reportsNos.length === 0) missing.push("Reporting Manager");
         break;
       case 3: // Contact
         if (!formValues.mobileNo) missing.push("Mobile Number");
-        if (!formValues.emailId) missing.push("Email");
         if (!formValues.address) missing.push("Address");
         if (!formValues.nation) missing.push("Country");
         if (!formValues.contactState) missing.push("State");
@@ -482,9 +486,6 @@ export const AddEmployeeModal: React.FC = () => {
         if (education.length > 0) {
           education.forEach((edu: any, idx: number) => {
             if (!edu.qualification) missing.push(`Education ${idx + 1}: Qualification required`);
-            if (!edu.institution) missing.push(`Education ${idx + 1}: Institution required`);
-            if (!edu.universityBoard) missing.push(`Education ${idx + 1}: University/Board required`);
-            if (!edu.yearOfPass) missing.push(`Education ${idx + 1}: Year of passing required`);
           });
         }
         break;
@@ -576,9 +577,6 @@ export const AddEmployeeModal: React.FC = () => {
           for (let idx = 0; idx < education.length; idx++) {
             await form.validateFields([
               ['education', idx, 'qualification'],
-              ['education', idx, 'institution'],
-              ['education', idx, 'universityBoard'],
-              ['education', idx, 'yearOfPass'],
             ] as any);
           }
         } catch (error: any) {
@@ -777,7 +775,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.searchDivisionsForForms(),
         superAdmin.getCommonLookups('BLOOD'),
         superAdmin.getCommonLookups('KYC_TYPE'),
-        superAdmin.getCommonLookups('MARITAL'),
+        superAdmin.getCommonLookups('MARITAL_STATUS'),
         superAdmin.getCommonLookups('GENDER'),
         superAdmin.getCommonLookups('CATEGORY'),
         superAdmin.getCommonLookups('HANDICAP'),
@@ -861,6 +859,8 @@ export const AddEmployeeModal: React.FC = () => {
       setNationOptions(processLookup(nationRes));
       setLangOptions(processLookup(langRes));
       setReligionOptions(processLookup(religionRes));
+
+
       setApiSpecialitySkills(processLookup(skillRes));
       setExperienceCompanies(processLookup(companyRes));
 
@@ -924,7 +924,7 @@ export const AddEmployeeModal: React.FC = () => {
       if (stepIndex === 0) {
         const [genderRes, maritalRes, nationRes, langRes, religionRes2, rolesRes] = await Promise.allSettled([
           superAdmin.getCommonLookups('GENDER'),
-          superAdmin.getCommonLookups('MARITAL'),
+          superAdmin.getCommonLookups('MARITAL_STATUS'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
           superAdmin.getCommonLookups('RELIGION'),
@@ -945,6 +945,20 @@ export const AddEmployeeModal: React.FC = () => {
         if (employeeRole) {
           setSelectedRoleIds([employeeRole.roleId]);
           form.setFieldValue('roleIds', [employeeRole.roleId]);
+        }
+
+        // Fetch active recommendations independently so it never gets silently dropped
+        try {
+          const recRes = await superAdmin.getActiveRecommendations();
+          const recData = recRes?.data ?? recRes ?? [];
+          const recArray = Array.isArray(recData) ? recData : [];
+          const recList = recArray.map((rec: any) => ({
+            id: rec.recommendationId ?? rec.id ?? rec.value,
+            name: rec.name ?? rec.label
+          })).filter((item: any) => item.id != null && item.name != null);
+          setRecommendationOptions(recList);
+        } catch {
+          setRecommendationOptions([]);
         }
       }
       else if (stepIndex === 1) {
@@ -1094,6 +1108,10 @@ export const AddEmployeeModal: React.FC = () => {
     setSearchLoading(true);
     setDesignationSearch(searchTerm);
     setTimeout(() => setSearchLoading(false), 300);
+  };
+
+  const handleRecommendationSearch = (searchTerm: string) => {
+    setRecommendationSearch(searchTerm);
   };
 
   const handleDivisionSearch = (searchTerm: string) => {
@@ -1458,7 +1476,7 @@ export const AddEmployeeModal: React.FC = () => {
             name: bankName,
             branchName: branch.branchName,
             ifscCode: branch.ifscCode,
-            bankId: branch.bankId || bankRecord.bankId
+            bankId: branch.bankId || bankRecord?.bankId
           }));
 
           // Update branchesByBank with fetched branches
@@ -1783,6 +1801,43 @@ export const AddEmployeeModal: React.FC = () => {
     }
   };
 
+  const handleAddRecommendation = async () => {
+    try {
+      const values = await recommendationForm.validateFields();
+      setAddRecommendationLoading(true);
+
+      const response = await superAdmin.createRecommendation({
+        name: values.name.trim(),
+        phoneNumber: values.phoneNumber.trim(),
+        isActive: true
+      });
+
+      if (response && response.status === "success") {
+        toastService.success("Recommendation added successfully");
+
+        const newRec = {
+          id: response.data.recommendationId ?? response.data.id,
+          name: response.data.name
+        };
+
+        setRecommendationOptions(prev => [...prev, newRec]);
+        form.setFieldsValue({ recommendationId: newRec.id });
+        setRecommendationSearch("");
+        setIsAddRecommendationModalOpen(false);
+        recommendationForm.resetFields();
+      } else {
+        toastService.error("Failed to add recommendation");
+      }
+    } catch (error: any) {
+      if (error?.errorFields) {
+        return; // Form validation failed, handled by Ant Design
+      }
+      toastService.error(error.message || "Failed to add recommendation");
+    } finally {
+      setAddRecommendationLoading(false);
+    }
+  };
+
   // Handle adding a new bank
   const handleAddBank = async () => {
     if (!bankSearchForModal.trim()) {
@@ -1965,12 +2020,13 @@ export const AddEmployeeModal: React.FC = () => {
         // Optimistically update the branchesByBank mapping
         setBranchesByBank((prev) => {
           const updated = { ...prev };
-          if (!updated[selectedBankName]) {
-            updated[selectedBankName] = [];
+          const validBankName = selectedBankName as string;
+          if (!updated[validBankName]) {
+            updated[validBankName] = [];
           }
           // Avoid duplicates
-          if (!updated[selectedBankName].some((b) => b.id === newBranch.id)) {
-            updated[selectedBankName] = [...updated[selectedBankName], newBranch];
+          if (!updated[validBankName].some((b: BankOption) => b.id === newBranch.id)) {
+            updated[validBankName] = [...updated[validBankName], newBranch];
           }
           return updated;
         });
@@ -2180,7 +2236,11 @@ export const AddEmployeeModal: React.FC = () => {
         });
 
         // Auto-populate the district field with newly created district
-        form.setFieldValue('district', newDistrictData.id);
+        if (addressTypeForCountry === 'permanent') {
+          form.setFieldValue('permanentDistrict', newDistrictData.id);
+        } else {
+          form.setFieldValue('district', newDistrictData.id);
+        }
 
         // Close modal and reset
         setIsAddDistrictModalOpen(false);
@@ -2414,6 +2474,11 @@ export const AddEmployeeModal: React.FC = () => {
     return safeDesignations.filter((desig: any) => desig.name.toLowerCase().includes(designationSearch.toLowerCase()));
   }, [safeDesignations, designationSearch]);
 
+  const filteredRecommendations = useMemo(() => {
+    if (!recommendationSearch.trim()) return recommendationOptions;
+    return recommendationOptions.filter((rec: any) => rec.name.toLowerCase().includes(recommendationSearch.toLowerCase()));
+  }, [recommendationOptions, recommendationSearch]);
+
   const filteredDivisions = useMemo(() => {
     if (!divisionSearch.trim()) return safeDivisions;
     return safeDivisions.filter((div: any) => div.name.toLowerCase().includes(divisionSearch.toLowerCase()));
@@ -2460,14 +2525,13 @@ export const AddEmployeeModal: React.FC = () => {
             formValues.genderId && formValues.dob && dayjs(formValues.dob).isValid());
         case 1: // Job
           return !!(formValues.dateOfJoining && dayjs(formValues.dateOfJoining).isValid() &&
-            formValues.division && formValues.department && formValues.designation &&
-            formValues.salaryCategoryId && formValues.reportsNos && formValues.reportsNos.length > 0);
+            formValues.salaryCategoryId);
         case 2: // Benefits (Optional, but check if touched/filled)
           const bd = formValues.benefitDetail;
-          return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct && bd.volPfPct > 0)));
+          return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct !== undefined && bd.volPfPct !== null)));
         case 3: // Contact
           const samePermanent = formValues.permanentSameAsCurrent !== false;
-          const hasCurrentContact = !!(formValues.mobileNo && formValues.emailId && formValues.address &&
+          const hasCurrentContact = !!(formValues.mobileNo && formValues.address &&
             formValues.nation && formValues.contactState);
           if (samePermanent) return hasCurrentContact;
           return hasCurrentContact && !!(formValues.permanentAddress && formValues.permanentNation && formValues.permanentState);
@@ -2486,11 +2550,12 @@ export const AddEmployeeModal: React.FC = () => {
         case 6: // Fitness (Optional)
           return !!(formValues.bloodGroup || formValues.height || formValues.weight || formValues.identificationMark1 || formValues.identificationMark2 || formValues.physicalChallenge === true);
         case 7: // Education
-          const education = formValues.education || [];
-          if (education.length === 0) return false;
-          return education.every((edu: any) =>
-            edu.qualification && edu.institution && edu.universityBoard && edu.yearOfPass
+          const eduList = formValues.education || [];
+          if (eduList.length === 0) return false;
+          const hasEducation = eduList.every((edu: any) =>
+            edu.qualification
           );
+          return hasEducation;
         case 8: // Experience
           const experience = formValues.experience || [];
           if (experience.length === 0) return false;
@@ -2524,14 +2589,14 @@ export const AddEmployeeModal: React.FC = () => {
       case 0: // Basic Info
         return ['empNo', 'firstName', 'lastName', 'genderId', 'dob', 'isUser'];
       case 1: // Job
-        return ['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos'];
+        return ['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId'];
       case 2: // Benefits - optional
         return [];
       case 3: // Contact
         const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
         return sameAsCurrent !== false
-          ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
-          : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+          ? ['mobileNo', 'address', 'nation', 'contactState']
+          : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
       case 4: // Bank Account - optional, modal handles own validation
         return [];
       case 5: // ID Proof - optional list
@@ -2593,7 +2658,7 @@ export const AddEmployeeModal: React.FC = () => {
         // ── Mandatory: Job ────────────────────────────────────────────────────
         case 1: {
           if (isCurrentStep) {
-            await form.validateFields(['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos'] as any);
+            await form.validateFields(['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId'] as any);
             return { valid: true };
           }
           const missing1: string[] = [];
@@ -2602,7 +2667,6 @@ export const AddEmployeeModal: React.FC = () => {
           if (!v.department) missing1.push('Department');
           if (!v.designation) missing1.push('Designation');
           if (!v.salaryCategoryId) missing1.push('Salary Category');
-          if (!v.reportsNos || v.reportsNos.length === 0) missing1.push('Reporting Manager');
           if (missing1.length > 0) return { valid: false, errorMessage: missing1.slice(0, 3).join(', ') };
           return { valid: true };
         }
@@ -2612,14 +2676,13 @@ export const AddEmployeeModal: React.FC = () => {
           if (isCurrentStep) {
             const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
             const contactFields = sameAsCurrent !== false
-              ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
-              : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+              ? ['mobileNo', 'address', 'nation', 'contactState']
+              : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
             await form.validateFields(contactFields as any);
             return { valid: true };
           }
           const missing3: string[] = [];
           if (!v.mobileNo) missing3.push('Mobile Number');
-          if (!v.emailId) missing3.push('Email');
           if (!v.address) missing3.push('Address');
           if (!v.nation) missing3.push('Country');
           if (!v.contactState) missing3.push('State');
@@ -2696,10 +2759,7 @@ export const AddEmployeeModal: React.FC = () => {
             const eduFields: (string | number)[][] = [];
             eduList.forEach((_: any, idx: number) => {
               eduFields.push(
-                ['education', idx, 'qualification'],
-                ['education', idx, 'institution'],
-                ['education', idx, 'universityBoard'],
-                ['education', idx, 'yearOfPass'],
+                ['education', idx, 'qualification']
               );
             });
             await form.validateFields(eduFields as any);
@@ -2708,9 +2768,6 @@ export const AddEmployeeModal: React.FC = () => {
           const missing7: string[] = [];
           eduList.forEach((edu: any, idx: number) => {
             if (!edu.qualification) missing7.push(`Education ${idx + 1}: Qualification`);
-            if (!edu.institution) missing7.push(`Education ${idx + 1}: Institution`);
-            if (!edu.universityBoard) missing7.push(`Education ${idx + 1}: University/Board`);
-            if (!edu.yearOfPass) missing7.push(`Education ${idx + 1}: Year of passing`);
           });
           if (missing7.length > 0) return { valid: false, errorMessage: missing7.slice(0, 3).join(', ') };
           return { valid: true };
@@ -2892,7 +2949,6 @@ export const AddEmployeeModal: React.FC = () => {
           eduData.forEach((_: any, idx: number) => {
             eduFields.push(
               ['education', idx, 'qualification'],
-              ['education', idx, 'universityBoard'],
             );
           });
           await form.validateFields(eduFields as any);
@@ -2915,14 +2971,14 @@ export const AddEmployeeModal: React.FC = () => {
       let employeePhotoUrl = null;
       if (employeePhoto) {
         const uploadResponse = await fileUploadService.uploadPhoto(employeePhoto, 'employee');
-        employeePhotoUrl = uploadResponse?.data?.url || null;
+        employeePhotoUrl = uploadResponse?.data?.key || null;
       }
 
       // Upload family photo if provided
       let familyPhotoUrl = null;
       if (familyPhoto) {
         const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto, 'employee');
-        familyPhotoUrl = uploadResponse?.data?.url || null;
+        familyPhotoUrl = uploadResponse?.data?.key || null;
       }
 
       // Upload ID proof photos and keep returned URLs (front & back)
@@ -2938,11 +2994,11 @@ export const AddEmployeeModal: React.FC = () => {
 
         if (frontPhoto) {
           const frontResp = await fileUploadService.uploadPhoto(frontPhoto, 'idProof', { kycType: idProof.kycType, side: 'front' });
-          documentPhotoUrl = frontResp?.data?.url || null;
+          documentPhotoUrl = frontResp?.data?.key || null;
         }
         if (backPhoto) {
           const backResp = await fileUploadService.uploadPhoto(backPhoto, 'idProof', { kycType: idProof.kycType, side: 'back' });
-          documentPhotoBackUrl = backResp?.data?.url || null;
+          documentPhotoBackUrl = backResp?.data?.key || null;
         }
 
         idProofData.push({ ...idProof, documentPhotoUrl, documentPhotoBackUrl });
@@ -2955,7 +3011,7 @@ export const AddEmployeeModal: React.FC = () => {
         const pPhoto = passbookPhotos[i]?.file;
         if (pPhoto) {
           const resp = await fileUploadService.uploadPhoto(pPhoto, 'bank');
-          uploadedPassbookUrls[i] = resp?.data?.url || null;
+          uploadedPassbookUrls[i] = resp?.data?.key || null;
         }
       }
 
@@ -2964,7 +3020,7 @@ export const AddEmployeeModal: React.FC = () => {
         ? ['empNo', 'firstName']
         : [
           'empNo', 'firstName', 'lastName', 'genderId', 'dob',
-          'dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos', 'mobileNo', 'emailId', 'address'
+          'dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos', 'mobileNo', 'address'
         ];
       await form.validateFields(requiredFields as any);
 
@@ -3078,8 +3134,6 @@ export const AddEmployeeModal: React.FC = () => {
         for (const edu of educationList) {
           validateLookup("qualification", edu?.qualification, qualificationOptions);
           validateLookup("education department", edu?.department, eduDeptOptions);
-          validateLookup("institution", edu?.institution, eduInstitutions);
-          validateLookup("university/board", edu?.universityBoard, eduUniversities);
         }
 
         // Validate experience selections
@@ -3114,6 +3168,7 @@ export const AddEmployeeModal: React.FC = () => {
         motherTongueId: allFormValues.motherTongueId ? Number(allFormValues.motherTongueId) : null,
         nationalityId: allFormValues.nationalityId ? Number(allFormValues.nationalityId) : null,
         religionId: allFormValues.religionId ? Number(allFormValues.religionId) : null,
+        recommendationId: allFormValues.recommendationId ? Number(allFormValues.recommendationId) : null,
         isUser: !!allFormValues.isUser,
         roleIds: selectedRoleIds.length > 0 ? selectedRoleIds : undefined,
         isDraft: isDraft,
@@ -3207,7 +3262,7 @@ export const AddEmployeeModal: React.FC = () => {
         benefitDetail: {
           isPf: !!allFormValues.benefitDetail?.isPf,
           isEsi: !!allFormValues.benefitDetail?.isEsi,
-          volPfPct: allFormValues.benefitDetail?.volPfPct || 0,
+          volPfPct: allFormValues.benefitDetail?.volPfPct !== undefined && allFormValues.benefitDetail?.volPfPct !== null ? allFormValues.benefitDetail.volPfPct : null,
           isTravel: !!allFormValues.benefitDetail?.isTravel,
           isFood: !!allFormValues.benefitDetail?.isFood,
           isResidence: !!allFormValues.benefitDetail?.isResidence,
@@ -3233,7 +3288,7 @@ export const AddEmployeeModal: React.FC = () => {
           expDesignationId: exp.designation ?? null,
           companyId: exp.company ?? null,
           responsibility: exp.responsibility || null,
-          period: exp.period || null,
+          period: exp.period ?? null,
           salary: exp.salary ? exp.salary.toString() : null,
           specialitySkill: Array.isArray(exp.specialitySkill) ? exp.specialitySkill.join(', ') : (exp.specialitySkill || null)
         })),
@@ -3337,11 +3392,11 @@ export const AddEmployeeModal: React.FC = () => {
         const parsedDate = dayjs(`${newVal.slice(4, 8)}-${newVal.slice(2, 4)}-${newVal.slice(0, 2)}`);
         if (parsedDate.isValid()) {
           const age = dayjs().diff(parsedDate, "year");
-          if (age < 18 || parsedDate.isAfter(dayjs())) {
+          if (age < 15 || parsedDate.isAfter(dayjs())) {
             form.setFieldsValue({ dob: undefined });
             target.value = '';
             setTimeout(() => {
-              form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 18 years of age'] }]);
+              form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 15 years of age'] }]);
             }, 50);
           }
         }
@@ -3352,10 +3407,10 @@ export const AddEmployeeModal: React.FC = () => {
   const handleDobChange = (date: dayjs.Dayjs | null) => {
     if (date && date.isValid()) {
       const age = dayjs().diff(date, "year");
-      if (age < 18 || date.isAfter(dayjs())) {
+      if (age < 15 || date.isAfter(dayjs())) {
         form.setFieldsValue({ dob: undefined });
         setTimeout(() => {
-          form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 18 years of age'] }]);
+          form.setFields([{ name: 'dob', value: undefined, errors: ['Employee must be above 15 years of age'] }]);
         }, 50);
       }
     }
@@ -3489,10 +3544,10 @@ export const AddEmployeeModal: React.FC = () => {
                 validateTrigger="onBlur"
                 rules={[
                   { required: true, message: "Employee number is required" },
-                  { pattern: /^[0-9]{6,10}$/, message: "Must be numeric and 6-10 digits" },
+                  { pattern: /^[0-9]{4,10}$/, message: "Must be numeric and 4-10 digits" },
                   {
                     validator: async (_, value) => {
-                      if (!value || value.length < 6 || value.length > 10) return Promise.resolve();
+                      if (!value || value.length < 4 || value.length > 10) return Promise.resolve();
                       try {
                         const res = await superAdmin.checkUniqueness({ empNo: value });
                         if (res && res.data && res.data.empNoExists) {
@@ -3532,11 +3587,11 @@ export const AddEmployeeModal: React.FC = () => {
                     validator: (_: any, value: any) => {
                       if (!value) return Promise.resolve();
                       if (value.isAfter(dayjs())) {
-                        return Promise.reject(new Error("Employee must be above 18 years of age"));
+                        return Promise.reject(new Error("Employee must be above 15 years of age"));
                       }
                       const age = dayjs().diff(value, "year");
-                      if (age < 18) {
-                        return Promise.reject(new Error("Employee must be above 18 years of age"));
+                      if (age < 15) {
+                        return Promise.reject(new Error("Employee must be above 15 years of age"));
                       }
                       const firstName = form.getFieldValue('firstName');
                       const lastName = form.getFieldValue('lastName');
@@ -3568,7 +3623,7 @@ export const AddEmployeeModal: React.FC = () => {
                   placeholder="DD/MM/YYYY"
                   placement="topLeft"
                   disabledDate={(current) =>
-                    current && current > dayjs().subtract(18, "year").endOf("day")
+                    current && current > dayjs().subtract(15, "year").endOf("day")
                   }
                   onKeyDown={handleDobKeyDown}
                   onChange={handleDobChange}
@@ -3676,6 +3731,43 @@ export const AddEmployeeModal: React.FC = () => {
                   {religionOptions.map((r: any) => (
                     <Option key={r.id ?? r.lookupId ?? r.value} value={r.id ?? r.lookupId ?? r.value}>
                       {r.name ?? r.lookupValue ?? r.value ?? r.code}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} md={8}>
+              <Form.Item name="recommendationId" label="Recommendation">
+                <Select
+                  placeholder="Select recommendation"
+                  loading={apiLoading}
+                  allowClear
+                  showSearch
+                  optionFilterProp="children"
+                  onSearch={handleRecommendationSearch}
+                  notFoundContent={
+                    apiLoading ? <Spin size="small" /> : (
+                      <div className="not-found-container">
+                        <div className="not-found-text">No recommendation found</div>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<PlusOutlined />}
+                          onClick={() => {
+                            recommendationForm.setFieldsValue({ name: recommendationSearch });
+                            setIsAddRecommendationModalOpen(true);
+                          }}
+                        >
+                          Add "{recommendationSearch}"
+                        </Button>
+                      </div>
+                    )
+                  }
+                >
+                  {filteredRecommendations.map((r: any) => (
+                    <Option key={r.id} value={r.id}>
+                      {r.name}
                     </Option>
                   ))}
                 </Select>
@@ -3922,13 +4014,11 @@ export const AddEmployeeModal: React.FC = () => {
             <Col xs={24} md={12}>
               <Form.Item
                 label="Reporting To (Max 5)"
-                required
               >
                 <Form.Item
                   name="reportsNos"
                   noStyle
                   rules={[
-                    { required: true, message: 'Please select at least one reporting manager' },
                     {
                       validator: (_, value) => {
                         if (value && value.length > 5) {
@@ -3987,10 +4077,10 @@ export const AddEmployeeModal: React.FC = () => {
               >
                 <Select showSearch optionFilterProp="children"
                   className="week-off-select"
-                  placeholder="Select week-off pattern"
+                  placeholder="Select week-off day"
                   allowClear
                 >
-                  <Option key="placeholder" value="">Select week-off pattern</Option>
+                  <Option key="placeholder" value="">Select week-off day</Option>
                   {weekOffPatternOptions.map((opt: any) => (
                     <Option key={opt.value} value={opt.value}>{opt.label}</Option>
                   ))}
@@ -4140,7 +4230,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'universityBoard']} label="University/Board" rules={[{ required: true, message: 'University is required' }]}>
+                        <Form.Item {...restField} name={[name, 'universityBoard']} label="University/Board">
                           <Select optionFilterProp="children"
                             placeholder="Select university/board"
                             showSearch
@@ -4206,7 +4296,6 @@ export const AddEmployeeModal: React.FC = () => {
                                 {...restField}
                                 name={[name, 'institution']}
                                 label="Institution"
-                                rules={[{ required: true, message: 'Institution is required' }]}
                               >
                                 <Select optionFilterProp="children"
                                   placeholder={universityId ? "Select institution" : "Select University first"}
@@ -4294,7 +4383,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'yearOfPass']} label="Year of Passing" rules={[{ required: true }]}>
+                        <Form.Item {...restField} name={[name, 'yearOfPass']} label="Year of Passing">
                           <InputNumber className="input-number-full" placeholder="e.g., 2020" min={1950} max={2030} />
                         </Form.Item>
                       </Col>
@@ -4528,7 +4617,6 @@ export const AddEmployeeModal: React.FC = () => {
                 label="Email"
                 validateTrigger={["onBlur"]} // Validate on blur to reduce API calls
                 rules={[
-                  { required: true, message: 'Please enter a valid email' },
                   { type: 'email', transform: (value) => value ? value.trim() : value, message: 'Please enter a valid email' },
                   {
                     validator: async (_, value) => {
@@ -4632,16 +4720,61 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item name="district" label="District">
                 <Select optionFilterProp="children"
                   showSearch
+                  onSearch={(val) => setGeoDistrictSearch(val)}
                   placeholder={currentStateId ? "Select or search district" : "Select State first"}
                   loading={currentLoadingDistricts}
                   disabled={!currentStateId}
                   filterOption={(input, option) =>
                     (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
                   }
+                  dropdownRender={(menu) => (
+                    <>
+                      {menu}
+                      {!currentLoadingDistricts &&
+                        geoDistrictSearch.trim() &&
+                        filteredCurrentDistricts.filter(d => d.name.toLowerCase() === geoDistrictSearch.trim().toLowerCase()).length === 0 ? (
+                        <>
+                          <Divider style={{ margin: '8px 0' }} />
+                          <div style={{ padding: '0 8px 4px' }}>
+                            <Button
+                              type="text"
+                              icon={<PlusOutlined />}
+                              onClick={() => {
+                                setAddressTypeForCountry('current');
+                                setSelectedStateIdForDistrict(Number(currentStateId));
+                                setDistrictSearchForModal(geoDistrictSearch);
+                                setIsAddDistrictModalOpen(true);
+                              }}
+                              style={{ width: '100%', textAlign: 'left', color: '#1890ff' }}
+                            >
+                              Add "{geoDistrictSearch}"
+                            </Button>
+                          </div>
+                        </>
+                      ) : null}
+                    </>
+                  )}
                   notFoundContent={
                     currentLoadingDistricts ? (
                       <div className="not-found-container">
                         <Spin size="small" /> Loading districts...
+                      </div>
+                    ) : geoDistrictSearch.trim() ? (
+                      <div className="not-found-container">
+                        <div className="not-found-text">No district found</div>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<PlusOutlined />}
+                          onClick={() => {
+                            setAddressTypeForCountry('current');
+                            setSelectedStateIdForDistrict(Number(currentStateId));
+                            setDistrictSearchForModal(geoDistrictSearch);
+                            setIsAddDistrictModalOpen(true);
+                          }}
+                        >
+                          Add "{geoDistrictSearch}"
+                        </Button>
                       </div>
                     ) : (
                       <div className="not-found-container">No districts available</div>
@@ -4781,16 +4914,61 @@ export const AddEmployeeModal: React.FC = () => {
                       <Form.Item name="permanentDistrict" label="District">
                         <Select optionFilterProp="children"
                           showSearch
+                          onSearch={(val) => setGeoDistrictSearch(val)}
                           placeholder={permanentStateId ? "Select or search district" : "Select State first"}
                           loading={permanentLoadingDistricts}
                           disabled={!permanentStateId}
                           filterOption={(input, option) =>
                             (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
                           }
+                          dropdownRender={(menu) => (
+                            <>
+                              {menu}
+                              {!permanentLoadingDistricts &&
+                                geoDistrictSearch.trim() &&
+                                filteredPermanentDistricts.filter(d => d.name.toLowerCase() === geoDistrictSearch.trim().toLowerCase()).length === 0 ? (
+                                <>
+                                  <Divider style={{ margin: '8px 0' }} />
+                                  <div style={{ padding: '0 8px 4px' }}>
+                                    <Button
+                                      type="text"
+                                      icon={<PlusOutlined />}
+                                      onClick={() => {
+                                        setAddressTypeForCountry('permanent');
+                                        setSelectedStateIdForDistrict(Number(permanentStateId));
+                                        setDistrictSearchForModal(geoDistrictSearch);
+                                        setIsAddDistrictModalOpen(true);
+                                      }}
+                                      style={{ width: '100%', textAlign: 'left', color: '#1890ff' }}
+                                    >
+                                      Add "{geoDistrictSearch}"
+                                    </Button>
+                                  </div>
+                                </>
+                              ) : null}
+                            </>
+                          )}
                           notFoundContent={
                             permanentLoadingDistricts ? (
                               <div className="not-found-container">
                                 <Spin size="small" /> Loading districts...
+                              </div>
+                            ) : geoDistrictSearch.trim() ? (
+                              <div className="not-found-container">
+                                <div className="not-found-text">No district found</div>
+                                <Button
+                                  type="primary"
+                                  size="small"
+                                  icon={<PlusOutlined />}
+                                  onClick={() => {
+                                    setAddressTypeForCountry('permanent');
+                                    setSelectedStateIdForDistrict(Number(permanentStateId));
+                                    setDistrictSearchForModal(geoDistrictSearch);
+                                    setIsAddDistrictModalOpen(true);
+                                  }}
+                                >
+                                  Add "{geoDistrictSearch}"
+                                </Button>
                               </div>
                             ) : (
                               <div className="not-found-container">No districts available</div>
@@ -6006,6 +6184,39 @@ export const AddEmployeeModal: React.FC = () => {
               onPressEnter={handleAddDistrict}
               autoFocus
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Add New Recommendation"
+        open={isAddRecommendationModalOpen}
+        onOk={handleAddRecommendation}
+        onCancel={() => {
+          setIsAddRecommendationModalOpen(false);
+          recommendationForm.resetFields();
+        }}
+        confirmLoading={addRecommendationLoading}
+        okText="Add Recommendation"
+      >
+        <Form form={recommendationForm} layout="vertical">
+          <Form.Item
+            name="name"
+            label="Name"
+            rules={[{ required: true, message: "Please enter a name" }, { max: 200, message: "Name must not exceed 200 characters" }]}
+          >
+            <Input placeholder="Enter recommendation name" />
+          </Form.Item>
+          <Form.Item
+            name="phoneNumber"
+            label="Phone Number"
+            rules={[
+              { required: true, message: "Please enter a phone number" },
+              { max: 50, message: "Phone number must not exceed 50 characters" },
+              { pattern: /^[0-9]+$/, message: "Phone number must contain only digits" }
+            ]}
+          >
+            <Input placeholder="Enter phone number" />
           </Form.Item>
         </Form>
       </Modal>

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Layout,
-  Avatar,
   Dropdown,
   Badge,
   Button,
@@ -22,10 +21,11 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../route/AppContext";
 import "./Header.css";
 import WarningDialog from "../../components/WarningDialog";
-import logo from "../../assets/logo/jeevan-tech-logo.svg";
+import logo from "../../assets/logo/Rubesh logo.png";
 import toastService from "../../utils/toastService";
 import NotificationDrawer from "../../components/Notification/NotificationDrawer";
 import { useNotifications } from "../../contexts/NotificationContext";
+import RefreshableAvatar from "../../components/RefreshableAvatar";
 
 const { Header: AntHeader } = Layout;
 const { Text } = Typography;
@@ -51,12 +51,13 @@ const Header: React.FC<HeaderProps> = ({
   const { unreadCount, fetchNotifications } = useNotifications();
 
   // Fetch notifications on mount whenever the logged-in empNo is available
-  useEffect(() => {
-    if (user?.empNo) {
-      const hasApprovePermission = hasPermission("APPROVE_PERMISSION");
-      fetchNotifications(user.empNo, hasApprovePermission);
-    }
-  }, [user?.empNo, fetchNotifications, hasPermission]);
+  // TEMPORARILY DISABLED — re-enable when needed
+  // useEffect(() => {
+  //   if (user?.empNo) {
+  //     const hasApprovePermission = hasPermission("PERMISSION:APPROVE");
+  //     fetchNotifications(user.empNo, hasApprovePermission);
+  //   }
+  // }, [user?.empNo, fetchNotifications, hasPermission]);
 
   // Function to get page title based on current route
   const getPageTitle = () => {
@@ -195,7 +196,7 @@ const Header: React.FC<HeaderProps> = ({
             overlayClassName="header-user-dropdown"
           >
             <Button type="text" className="header-user-profile">
-              <Avatar
+              <RefreshableAvatar
                 size="small"
                 icon={<UserOutlined />}
                 src={user?.employeePhotoId || undefined}

@@ -87,7 +87,7 @@ const debounceEmployeeSearch = (
 // Create an Axios instance
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: 90000, // Increased to 60 seconds to prevent premature timeouts on slow endpoints
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
@@ -142,7 +142,22 @@ api.interceptors.response.use(
         return Promise.reject(error);
       }
 
-      // Handle 401 without React hooks
+      // ── Single Active Session: force-logout on SESSION_INVALIDATED ─────────
+      // The backend JwtAuthenticationFilter emits this code when the user's
+      // sessionVersion in the DB no longer matches the token's embedded version
+      // (i.e. someone logged in on another device after this session was created).
+      const errorCode = error.response?.data?.error;
+      if (errorCode === "SESSION_INVALIDATED") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        localStorage.removeItem("permissions");
+        // Redirect with reason so Login.tsx can show a targeted message
+        window.location.href = "/login?reason=session_expired";
+        return Promise.reject(error);
+      }
+      // ─────────────────────────────────────────────────────────────────────────
+
+      // Handle 401 without React hooks (generic token expiry / missing token)
       localStorage.removeItem("token"); // Clear token
       localStorage.removeItem("user"); // Clear user data
 
@@ -150,6 +165,7 @@ api.interceptors.response.use(
       window.location.href = "/login"; // Redirect using plain JS
     }
     return Promise.reject(error);
+
   }
 );
 

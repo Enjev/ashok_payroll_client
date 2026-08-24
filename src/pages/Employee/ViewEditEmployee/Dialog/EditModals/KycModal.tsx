@@ -15,6 +15,7 @@ import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined, MinusCircleOut
 import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
+import RefreshableImg from "../../../../../components/RefreshableImg";
 
 interface KycModalProps {
   open: boolean;
@@ -67,7 +68,7 @@ export function KycModal({
   }, [kycOptions, kycSearch]);
 
   useEffect(() => {
-    if (open) {
+    if (open && !dropdownLoading) {
       // Small delay to ensure form is populated
       setTimeout(() => {
         const idProofs = form.getFieldValue("idProof") || [];
@@ -85,11 +86,11 @@ export function KycModal({
         // Lift initial state to parent
         if (onIdProofPhotosChange) onIdProofPhotosChange(initialPhotos);
       }, 50);
-    } else {
+    } else if (!open) {
       setIdProofPhotos({});
       if (onIdProofPhotosChange) onIdProofPhotosChange({});
     }
-  }, [open, form]);
+  }, [open, dropdownLoading, form]);
 
   const handleKycSearch = (searchTerm: string) => {
     setSearchLoading(true);
@@ -313,7 +314,7 @@ export function KycModal({
                                 label="Document Number"
                                 rules={[{ required: true }]}
                               >
-                                <Input placeholder="Enter ID number" disabled={isRestricted} />
+                                <Input placeholder="Enter ID number" />
                               </Form.Item>
                             );
                           }}
@@ -334,7 +335,7 @@ export function KycModal({
                                          : typeName.includes("driving") || typeName.includes("passport"); // fallback
                             return (
                               <Form.Item {...restField} name={[name, "expiryDate"]} label="Expiry Date">
-                                <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Select date" disabled={isRestricted} />
+                                <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Select date" />
                               </Form.Item>
                             );
                           }}
@@ -360,7 +361,7 @@ export function KycModal({
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
-                                <img
+                                <RefreshableImg
                                   src={idProofPhotos[name]?.front?.preview}
                                   alt="Front Side"
                                   className="id-proof-photo-preview"
@@ -396,7 +397,7 @@ export function KycModal({
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
-                                <img
+                                <RefreshableImg
                                   src={idProofPhotos[name]?.back?.preview}
                                   alt="Back Side"
                                   className="id-proof-photo-preview"

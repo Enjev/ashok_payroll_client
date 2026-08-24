@@ -31,6 +31,7 @@ import {
   HomeOutlined,
   RiseOutlined,
   FileExcelOutlined,
+  ExportOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import "./Employee.css";
@@ -40,6 +41,8 @@ import { usePermissions } from "../../hooks/usePermission";
 
 import { usePageTitle } from "../../hooks/usePageTitle";
 import ExcelImportTab from "./AddEmployee/ExcelImportTab";
+import RefreshableImg from "../../components/RefreshableImg";
+import BulkExportModal, { BULK_EXPORT_MAX } from "./BulkExportModal";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -94,6 +97,8 @@ const Employee: React.FC = () => {
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [isBulkExportOpen, setIsBulkExportOpen] = useState(false);
 
   const openEditModal = (record: EmployeeRecord) => {
     if (!hasPermission("EMPLOYEE:UPDATE")) {
@@ -250,6 +255,54 @@ const Employee: React.FC = () => {
     }
   };
 
+  // Bulk export "all matching" needs every empNo the active filters yield, not
+  // just the page the table happens to be showing, so walk the pages.
+  const fetchFilteredEmpNos = async (): Promise<string[]> => {
+    const trimmedSearch = searchText.trim();
+    const empNos: string[] = [];
+    let page = 1;
+    let totalElements = 0;
+
+    do {
+      const request = {
+        gridProperties: { pageNumber: page, pageSize: 500 },
+        search: { searchTerm: trimmedSearch || undefined },
+        departmentId: selectedDept || undefined,
+        designationId: selectedDesig || undefined,
+        branchId: selectedBranch || undefined,
+        status: selectedStatus || undefined,
+      };
+
+      const response = await superAdmin.getAllEmployees(request);
+      if (!response?.status || !response.data) {
+        throw response?.errmessage || "Failed to fetch employees for bulk export";
+      }
+
+      const rows: EmployeeRecord[] = response.data.content || [];
+      if (rows.length === 0) break;
+
+      rows.forEach((row) => {
+        const identifier = row.empNo || row.employeeNo;
+        if (identifier) empNos.push(identifier);
+      });
+
+      totalElements = response.data.totalElements || 0;
+      page += 1;
+      // One past the cap is enough for the server to reject the run with its
+      // own message instead of us pulling thousands of rows for nothing.
+    } while (empNos.length < totalElements && empNos.length <= BULK_EXPORT_MAX);
+
+    return empNos;
+  };
+
+  const handleBulkExportClick = () => {
+    if (!hasPermission("EMPLOYEE:UPDATE")) {
+      toastService.error("You do not have permission to export employee reports");
+      return;
+    }
+    setIsBulkExportOpen(true);
+  };
+
   // Removed redundant fetchQuickSearch to unify with paginated fetchEmployees
 
   const handleSearchClick = () => {
@@ -264,6 +317,7 @@ const Employee: React.FC = () => {
 
   const handleResetClick = () => {
     setSearchText("");
+    setSelectedRowKeys([]);
     setSelectedDept(null);
     setSelectedDesig(null);
     setSelectedBranch(null);
@@ -417,7 +471,7 @@ const Employee: React.FC = () => {
       employeeBenefits: {
         pf: benefit.isPf ? "Yes" : "No",
         esi: benefit.isEsi ? "Yes" : "No",
-        voluntaryPfPercent: benefit.volPfPct || "",
+        voluntaryPfPercent: benefit.volPfPct !== null && benefit.volPfPct !== undefined ? benefit.volPfPct : "",
         travel: benefit.isTravel ? "Yes" : "No",
         food: benefit.isFood ? "Yes" : "No",
         residence: benefit.isResidence ? "Yes" : "No",
@@ -595,6 +649,18 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
+                {hasPermission("EMPLOYEE:UPDATE") && (
+                  <Space>
+                    <Button
+                      type="default"
+                      icon={<ExportOutlined />}
+                      size="small"
+                      onClick={handleBulkExportClick}
+                    >
+                      Bulk Export
+                    </Button>
+                  </Space>
+                )}
               </Flex>
               <div style={{ textAlign: "center" }}>
                 <Title level={3} style={{ margin: 0 }}>
@@ -666,6 +732,17 @@ const Employee: React.FC = () => {
                       onClick={() => setIsImportModalOpen(true)}
                     >
                       Import Employees
+                    </Button>
+                  </Space>
+                )}
+                {hasPermission("EMPLOYEE:UPDATE") && (
+                  <Space>
+                    <Button
+                      type="default"
+                      icon={<ExportOutlined />}
+                      onClick={handleBulkExportClick}
+                    >
+                      Bulk Export
                     </Button>
                   </Space>
                 )}
@@ -793,6 +870,13 @@ const Employee: React.FC = () => {
       ) : currentViewMode === "table" ? (
         <Table<EmployeeRecord>
           rowKey={(r) => r.empNo || r.employeeNo || `row-${Math.random()}`}
+          rowSelection={{
+            selectedRowKeys,
+            onChange: (newSelectedRowKeys) => setSelectedRowKeys(newSelectedRowKeys),
+            // Pagination is server-side, so rows leave the dataSource on every
+            // page change; keep their keys anyway.
+            preserveSelectedRowKeys: true,
+          }}
           columns={columns}
           dataSource={employees}
           pagination={{
@@ -858,7 +942,7 @@ const Employee: React.FC = () => {
                       marginBottom: 8,
                     }}
                   >
-                    <img
+                    <RefreshableImg
                       src={emp.employeePhotoId || emp.photo || "/images/user-profile.png"}
                       alt="Profile"
                       style={{
@@ -916,6 +1000,14 @@ const Employee: React.FC = () => {
       >
         <ExcelImportTab />
       </Modal>
+
+      <BulkExportModal
+        open={isBulkExportOpen}
+        onClose={() => setIsBulkExportOpen(false)}
+        selectedEmpNos={selectedRowKeys.map((key) => String(key))}
+        filteredTotal={pagination.total}
+        fetchFilteredEmpNos={fetchFilteredEmpNos}
+      />
 
     </div>
   );

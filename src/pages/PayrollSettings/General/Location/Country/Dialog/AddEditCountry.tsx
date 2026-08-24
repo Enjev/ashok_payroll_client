@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -38,7 +39,7 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
         if (open) {
             if (mode === "edit" && countryData) {
                 form.setFieldsValue({
-                    nodeName: countryData.nodeName,
+                    name: countryData.nodeName,
                 });
             } else {
                 form.resetFields();
@@ -46,15 +47,13 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
         }
     }, [open, mode, countryData, form]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (values: any) => {
         try {
-            const values = await form.validateFields();
             setLoading(true);
 
             const payload = {
-                nodeName: values.nodeName,
+                nodeName: values.name,
                 nodeType: "COUNTRY" as const,
-                parentGeoId: undefined,
             };
 
             let response;
@@ -113,7 +112,7 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
                 onFinish={handleSubmit}
             >
                 <Form.Item
-                    name="nodeName"
+                    name="name"
                     label="Country Name"
                     validateTrigger={["onChange", "onBlur"]}
                     rules={[
@@ -121,7 +120,8 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
                         { min: 2, message: "Country name must be at least 2 characters" },
                         { max: 200, message: "Country name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter country name" />
                 </Form.Item>
 

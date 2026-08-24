@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toProperCase } from "../../../../../../utils/stringUtils";
 import {
     Modal,
     Form,
@@ -40,7 +41,7 @@ const AddEditState: React.FC<AddEditStateProps> = ({
         if (open) {
             if (mode === "edit" && stateData) {
                 form.setFieldsValue({
-                    nodeName: stateData.nodeName,
+                    name: stateData.nodeName,
                 });
             } else {
                 form.resetFields();
@@ -48,13 +49,12 @@ const AddEditState: React.FC<AddEditStateProps> = ({
         }
     }, [open, mode, stateData, form]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (values: any) => {
         try {
-            const values = await form.validateFields();
             setLoading(true);
 
             const payload = {
-                nodeName: values.nodeName,
+                nodeName: values.name,
                 nodeType: "STATE" as const,
                 parentGeoId: countryId,
             };
@@ -115,7 +115,7 @@ const AddEditState: React.FC<AddEditStateProps> = ({
                 onFinish={handleSubmit}
             >
                 <Form.Item
-                    name="nodeName"
+                    name="name"
                     label="State Name"
                     validateTrigger={["onChange", "onBlur"]}
                     rules={[
@@ -123,7 +123,8 @@ const AddEditState: React.FC<AddEditStateProps> = ({
                         { min: 2, message: "State name must be at least 2 characters" },
                         { max: 200, message: "State name must not exceed 200 characters" },
                     ]}
-                >
+                
+                    normalize={toProperCase}>
                     <Input placeholder="Enter state name" />
                 </Form.Item>
 

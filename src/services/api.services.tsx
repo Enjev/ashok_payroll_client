@@ -1,6 +1,6 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
-import { api, debounceEmployeeSearch } from "./api.client";
+import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
 
 /**
  * Auth Service (Login, Logout, Register)
@@ -20,11 +20,30 @@ const authService = {
     }
   },
 
+  verifyOtp: async (tempAuthToken: string, otpCode: string) => {
+    try {
+      // Pass the tempAuthToken in the payload as required by the backend VerifyOtpRequest
+      const response = await api.post("/auth/verify-2fa", {
+        tempAuthToken,
+        otpCode,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
   /**
    * Logout (Remove token)
    */
-  logout: () => {
-    localStorage.removeItem("token");
+  logout: async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch (error) {
+      console.error("Backend logout failed", error);
+    } finally {
+      localStorage.removeItem("token");
+    }
   },
 
   /**
@@ -138,10 +157,44 @@ const userService = {
 const superAdmin = {
   getShifts: async () => {
     try {
-      const response = await api.get("master/shift/active");
+      const response = await api.get("master/shift/active-list");
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch shifts";
+    }
+  },
+
+  // Recommendation Master
+  searchRecommendation: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/recommendation/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch recommendations";
+    }
+  },
+  getActiveRecommendations: async () => {
+    try {
+      const response = await api.get("master/recommendation/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active recommendations";
+    }
+  },
+  createRecommendation: async (data: any) => {
+    try {
+      const response = await api.post("master/recommendation", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create recommendation";
+    }
+  },
+  updateRecommendation: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/recommendation/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update recommendation";
     }
   },
 
@@ -275,6 +328,15 @@ const superAdmin = {
     }
   },
 
+  getAvailableMachinesForShift: async (date: string, shiftId: number) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/available-machines?date=${date}&shiftId=${shiftId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch available machines";
+    }
+  },
+
   getPendingPerformanceForMachine: async (date: string) => {
     try {
       const response = await api.get(`employee/machine-assignment/pending-performance?date=${date}`);
@@ -290,6 +352,27 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch completed assignments";
+    }
+  },
+  getCompletedAssignmentsForMachineByRange: async (startDate: string, endDate: string, branchId?: number, departmentId?: number, designationId?: number, shiftId?: number) => {
+    try {
+      const response = await api.get('employee/machine-assignment/completed/range', {
+        params: { startDate, endDate, branchId, departmentId, designationId, shiftId }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch completed assignments for date range";
+    }
+  },
+  
+  getPerformanceDashboardData: async (startDate: string, endDate: string, branchId?: number, departmentId?: number, designationId?: number, shiftId?: number) => {
+    try {
+      const response = await api.get('dashboard/performance/data', {
+        params: { startDate, endDate, branchId, departmentId, designationId, shiftId }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch performance dashboard data";
     }
   },
   assignMachine: async (data: any) => {
@@ -323,7 +406,7 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly
+        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly
       } = request;
       const params = new URLSearchParams({
         page: String((gridProperties?.pageNumber || 1) - 1), // Backend uses 0-based pagination
@@ -345,6 +428,7 @@ const superAdmin = {
         ...(shiftId && { shiftId: String(shiftId) }),
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
+        ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
       });
       const response = await api.get(`employees?${params.toString()}`);
       return response.data;
@@ -706,10 +790,12 @@ const superAdmin = {
     }
   },
 
-  // Get branches by bank ID - returns all branches without filtering/sorting
-  getBranchesByBankId: async (bankId: number) => {
+  // Get branches by bank ID with pagination
+  getBranchesByBankId: async (bankId: number, page: number = 0, size: number = 10, searchTerm: string = "") => {
     try {
-      const response = await api.get(`master/bank/${bankId}/branches`);
+      const response = await api.get(`master/bank/${bankId}/branches`, {
+        params: { page, size, searchTerm }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to fetch branches by bank ID";
@@ -1495,6 +1581,23 @@ const superAdmin = {
     }
   },
 
+  searchRateMultipliers: async (searchTerm: string = "", categoryId?: number, entity?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/rate-multiplier/search", {
+        params: {
+          searchTerm,
+          categoryId,
+          entity,
+          page,
+          size,
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search Rate Multipliers";
+    }
+  },
+
   searchCategories: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
     try {
       const response = await api.get("master/salary-category/search", {
@@ -1569,6 +1672,28 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to search departments";
+    }
+  },
+
+  searchLanguages: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode: "LANG", searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search languages";
+    }
+  },
+
+  searchSkills: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/common-lookup/search", {
+        params: { categoryCode: "SKILL", searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search skills";
     }
   },
 
@@ -1800,6 +1925,102 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to deactivate benefits norms";
+    }
+  },
+
+  // Rate Multiplier
+  createRateMultiplier: async (data: any) => {
+    try {
+      const response = await api.post("master/rate-multiplier", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to save Rate Multiplier" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Rate Multiplier" };
+    }
+  },
+  updateRateMultiplier: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/rate-multiplier/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update Rate Multiplier" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Rate Multiplier" };
+    }
+  },
+
+  // Attendance Reward
+  searchAttendanceRewards: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
+    try {
+      const params: any = { searchTerm, page, size };
+      if (categoryId) params.categoryId = categoryId;
+      const response = await api.get("master/attendance-reward/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch attendance rewards";
+    }
+  },
+  createAttendanceReward: async (data: any) => {
+    try {
+      const response = await api.post("master/attendance-reward", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage' to match app-wide convention
+      return { status: false, errmessage: response.data?.message || "Failed to save Attendance Reward" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Attendance Reward" };
+    }
+  },
+  updateAttendanceReward: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/attendance-reward/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage'
+      return { status: false, errmessage: response.data?.message || "Failed to update Attendance Reward" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Attendance Reward" };
+    }
+  },
+
+  // Food Deduction
+  searchFoodDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
+    try {
+      const params: any = { searchTerm, page, size };
+      if (categoryId) params.categoryId = categoryId;
+      const response = await api.get("master/food-deduction/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch food deductions";
+    }
+  },
+  createFoodDeduction: async (data: any) => {
+    try {
+      const response = await api.post("master/food-deduction", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage' to match app-wide convention
+      return { status: false, errmessage: response.data?.message || "Failed to save Food Deduction" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Food Deduction" };
+    }
+  },
+  updateFoodDeduction: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/food-deduction/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      // H5 fix: remap backend 'message' → 'errmessage'
+      return { status: false, errmessage: response.data?.message || "Failed to update Food Deduction" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Food Deduction" };
     }
   },
 
@@ -2464,6 +2685,187 @@ const superAdmin = {
     }
   },
 
+  // ================= Permission Settings =================
+  getPermissionSettings: async (search?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/permission-settings", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch permission settings";
+    }
+  },
+  createPermissionSetting: async (data: any) => {
+    try {
+      const response = await api.post("master/permission-settings", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to create permission setting" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to create permission setting" };
+    }
+  },
+  updatePermissionSetting: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/permission-settings/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update permission setting" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update permission setting" };
+    }
+  },
+
+  // ================= Salary Calculation Settings =================
+  getSalaryCalculationSettings: async (search?: string, page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/salary-calculation-settings", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch salary calculation settings";
+    }
+  },
+  createSalaryCalculationSetting: async (data: any) => {
+    try {
+      const response = await api.post("master/salary-calculation-settings", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to create salary calculation setting" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to create salary calculation setting" };
+    }
+  },
+  updateSalaryCalculationSetting: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/salary-calculation-settings/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message, data: response.data.data };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update salary calculation setting" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update salary calculation setting" };
+    }
+  },
+
+  // Server-generated bilingual personal-file report (Application Form, Checklist, ...).
+  // Serves the cached PDF if one exists; the backend generates it on first request.
+  getPersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file`, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load personal file report";
+    }
+  },
+
+  // Whether a report is already cached, and when it was generated — without
+  // generating one. Used on page load: hitting getPersonalFileReport for this
+  // would render a report every time an employee with no report yet is opened.
+  getPersonalFileReportStatus: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file/status`, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check personal file report status";
+    }
+  },
+
+  // Forces a fresh render, overwriting the cached copy.
+  regeneratePersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.post(`employees/${empNo}/personal-file/regenerate`, null, { params: { lang } });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to regenerate personal file report";
+    }
+  },
+
+  // Streams the pack itself, over the same origin. The report endpoints return a
+  // presigned storage URL, but the UI cannot use it: storage is plain http while the
+  // app is https, so handing it to window.open opened a tab that died on a certificate
+  // error instead of saving a file. Returns the whole response — the caller needs the
+  // content-disposition header for the filename.
+  downloadPersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file/download`, {
+        params: { lang },
+        responseType: "blob",
+      });
+      return response;
+    } catch (error: any) {
+      // With responseType "blob" a JSON error body arrives as a Blob, so
+      // error.response.data.message is undefined — read it back as text.
+      const body = error.response?.data;
+      let message = "Failed to download the report";
+      if (body instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await body.text());
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
+        }
+      } else if (typeof body?.message === "string") {
+        message = body.message;
+      }
+      throw message;
+    }
+  },
+
+  // Queues a bulk personal-file run. Returns 202 immediately with a job handle;
+  // the ZIP is built asynchronously, so the caller must poll for progress.
+  startBulkPersonalFileExport: async (empNos: string[], lang: "ta" | "hi", forceRegenerate: boolean) => {
+    try {
+      const response = await api.post("employees/personal-file/bulk", { empNos, lang, forceRegenerate });
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to start bulk personal file export";
+    }
+  },
+
+  // Progress of a bulk run; downloadUrl is null until the run finishes.
+  getBulkPersonalFileExportStatus: async (jobId: number) => {
+    try {
+      const response = await api.get(`employees/personal-file/bulk/${jobId}`);
+      return response.data?.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bulk personal file export status";
+    }
+  },
+
+  // Streams the finished ZIP over the same origin. The job's presigned MinIO
+  // downloadUrl is plain http:// (blocked by Chrome as an insecure download from
+  // an https:// page) and expires after 15 minutes, so the archive is pulled
+  // through the API instead — the interceptor attaches the Bearer token, which a
+  // bare <a href> could not do. Returns the whole response: the caller needs the
+  // content-disposition header for the filename.
+  downloadBulkPersonalFileExport: async (jobId: number) => {
+    try {
+      const response = await api.get(`employees/personal-file/bulk/${jobId}/download`, {
+        responseType: "blob",
+      });
+      return response;
+    } catch (error: any) {
+      // With responseType "blob" a JSON error body arrives as a Blob, so
+      // error.response.data.message is undefined — read the blob back as text
+      // and recover the real message from it.
+      const body = error.response?.data;
+      let message = "Failed to download the export archive";
+      if (body instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await body.text());
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
+        }
+      } else if (body?.message) {
+        message = body.message;
+      }
+      throw message;
+    }
+  }
+
 };
 
 const Salary = {
@@ -2859,7 +3261,7 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof" | "bank",
+    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan",
     metadata?: Record<string, string>
   ) => {
     try {
@@ -2924,6 +3326,49 @@ const fileUploadService = {
         throw new Error("Network error: Failed to upload file. Please check your connection.");
       }
       throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to upload file";
+    }
+  },
+
+  /**
+   * Re-sign a stale/expired asset URL (or a bare object key) into a fresh
+   * presigned URL. Used by the UI to self-heal an image/document link that
+   * expired after sitting idle past the backend's presigned-URL TTL.
+   * @param value - the currently held URL or object key
+   * @returns a fresh presigned URL, or null if it couldn't be refreshed
+   */
+  refreshUrl: async (value: string): Promise<string | null> => {
+    try {
+      const response = await api.post("files/refresh-url", { value });
+      return response.data?.data?.url || null;
+    } catch {
+      return null; // fail open — caller keeps the stale src rather than erroring
+    }
+  },
+
+  /**
+   * Fetch a stored image/document through the API and return a blob: URL for it.
+   *
+   * Presigned storage URLs cannot be loaded by the browser on this deployment: storage
+   * answers on plain http, the app runs on https, and Chrome upgrades the request before
+   * sending it — straight into ERR_CERT_AUTHORITY_INVALID on the storage host. That is
+   * why employee photos rendered as blank avatars. Pulling the bytes through the API
+   * keeps it same-origin and lets the interceptor attach the Bearer token, which a bare
+   * <img src> could not do.
+   *
+   * @param value the object key or any URL previously issued for it — the backend
+   *              normalises both, so callers pass whatever they are holding
+   * @returns a blob: URL the caller must revoke when done, or null on failure
+   */
+  fetchAssetObjectUrl: async (value: string): Promise<string | null> => {
+    try {
+      const response = await api.get("assets/content", {
+        params: { key: value },
+        responseType: "blob",
+      });
+      if (!response.data) return null;
+      return URL.createObjectURL(response.data as Blob);
+    } catch {
+      return null; // fail open — the caller falls back to its placeholder
     }
   },
 };
@@ -3928,6 +4373,110 @@ const attendanceService = {
       throw error.response?.data?.message || "Failed to fetch assignment history";
     }
   },
+  
+  // ── Section F: Attendance Decide (Staging & Review) ─────────────────────
+
+  getPendingDecideRecords: async (params: {
+    startDate: string;
+    endDate: string;
+    search?: string;
+    branchId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+  }) => {
+    try {
+      const response = await api.get("attendance/decide/pending", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending decide records";
+    }
+  },
+
+  getDecideHistory: async (params: {
+    startDate: string;
+    endDate: string;
+    search?: string;
+    branchId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+  }) => {
+    try {
+      const response = await api.get("attendance/decide/history", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch decide history";
+    }
+  },
+
+  approveDecideRecord: async (decideId: number, adminRemarks?: string) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/approve`, null, {
+        params: { adminRemarks }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve record";
+    }
+  },
+
+  editDecideRecord: async (decideId: number, data: any) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/edit`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to edit and approve record";
+    }
+  },
+
+  rejectDecideRecord: async (decideId: number, adminRemarks?: string) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/reject`, null, {
+        params: { adminRemarks }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reject record";
+    }
+  },
+
+  bulkApproveDecide: async (data: { decideIds: number[]; adminRemarks?: string }) => {
+    try {
+      const response = await api.put("attendance/decide/bulk-approve", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk approve records";
+    }
+  },
+
+  bulkRejectDecide: async (data: { decideIds: number[]; adminRemarks?: string }) => {
+    try {
+      const response = await api.put("attendance/decide/bulk-reject", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk reject records";
+    }
+  },
+
+  revertDecideRecord: async (decideId: number) => {
+    try {
+      const response = await api.put(`attendance/decide/${decideId}/revert`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to revert record";
+    }
+  },
+
+  bulkEditDecide: async (data: any) => {
+    try {
+      const response = await api.put("attendance/decide/bulk-edit", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk edit records";
+    }
+  },
+
 };
 
 // ── Section F: Salary Calculation Management ───────────────────────────────
@@ -4232,11 +4781,22 @@ const employeeImportService = {
   validateImport: async (file: File): Promise<any> => {
     const formData = new FormData();
     formData.append("file", file);
+    const token = localStorage.getItem("token");
     try {
-      const response = await api.post("employees/import/validate", formData);
-      return response.data;
+      const response = await fetch(`${API_BASE_URL}employees/import/validate`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        body: formData
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || `Validation failed with status ${response.status}`);
+      }
+      return await response.json();
     } catch (error: any) {
-      throw error.response?.data?.message || "Validation failed";
+      throw error.message || "Validation failed";
     }
   },
 
@@ -4246,10 +4806,18 @@ const employeeImportService = {
   downloadResultExcel: async (file: File): Promise<Blob> => {
     const formData = new FormData();
     formData.append("file", file);
-    const response = await api.post("employees/import/validate/result-excel", formData, {
-      responseType: "blob",
+    const token = localStorage.getItem("token");
+    const response = await fetch(`${API_BASE_URL}employees/import/validate/result-excel`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      body: formData
     });
-    return response.data;
+    if (!response.ok) {
+      throw new Error(`Download failed with status ${response.status}`);
+    }
+    return await response.blob();
   },
 
   /**
@@ -4288,7 +4856,10 @@ const deviceService = {
   },
 
   registerDevice: async (data: {
+    deviceNo?: number;
     deviceName: string;
+    deviceType?: string;
+    esslSerial?: string;
     deviceUsername: string;
     password: string;
     pin: string;
@@ -4304,7 +4875,10 @@ const deviceService = {
   },
 
   updateDevice: async (deviceId: number, data: {
+    deviceNo?: number;
     deviceName?: string;
+    deviceType?: string;
+    esslSerial?: string;
     locationId?: number;
     branchId?: number;
     isActive?: boolean;

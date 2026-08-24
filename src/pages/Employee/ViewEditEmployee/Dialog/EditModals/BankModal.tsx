@@ -18,6 +18,7 @@ import {
 } from "@ant-design/icons";
 import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
+import RefreshableImg from "../../../../../components/RefreshableImg";
 import { superAdmin } from "../../../../../services/api.services";
 
 interface BankModalProps {
@@ -88,7 +89,7 @@ export function BankModal({
   const [passbookPhotos, setPassbookPhotos] = useState<{ [key: number]: { file?: File, preview?: string } }>({});
 
   useEffect(() => {
-    if (open) {
+    if (open && !dropdownLoading) {
       setTimeout(() => {
         const bankAccounts = form.getFieldValue("bankAccount") || [];
         const initialPhotos: any = {};
@@ -100,11 +101,11 @@ export function BankModal({
         setPassbookPhotos(initialPhotos);
         if (onPassbookPhotosChange) onPassbookPhotosChange(initialPhotos);
       }, 50);
-    } else {
+    } else if (!open) {
       setPassbookPhotos({});
       if (onPassbookPhotosChange) onPassbookPhotosChange({});
     }
-  }, [open, form]);
+  }, [open, dropdownLoading, form]);
 
   const handlePassbookPhotoUpload = (file: any, fieldIndex: number) => {
     const isJpgOrPngOrPdf =
@@ -461,7 +462,7 @@ export function BankModal({
                                       {passbookPhotos[name]?.file?.name || 'Uploaded Passbook'}
                                     </div>
                                     {passbookPhotos[name]?.preview && (
-                                      <img
+                                      <RefreshableImg
                                         src={passbookPhotos[name]?.preview}
                                         alt="Passbook"
                                         style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}

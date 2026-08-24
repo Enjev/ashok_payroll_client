@@ -80,10 +80,14 @@ const DeviceManagement: React.FC = () => {
         const content = response.data.content || [];
         const mappedDevices: DeviceData[] = content.map((d: any) => ({
           deviceId: d.deviceId,
+          deviceNo: d.deviceNo,
           deviceName: d.deviceName,
+          deviceType: d.deviceType || "IN_AND_OUT",
+          esslSerial: d.esslSerial,
           deviceUsername: d.deviceUsername,
           locationId: d.locationId,
           branchId: d.branchId,
+          branchName: d.branchName,
           isActive: d.isActive,
           lastLoginAt: d.lastLoginAt,
         }));
@@ -169,15 +173,40 @@ const DeviceManagement: React.FC = () => {
 
   const columns: ColumnsType<DeviceData> = [
     {
+      title: "No",
+      dataIndex: "deviceNo",
+      key: "deviceNo",
+      width: 70,
+      render: (val?: number) => (val != null ? <Text strong>{val}</Text> : "-"),
+    },
+    {
       title: "Device Name",
       dataIndex: "deviceName",
       key: "deviceName",
     },
     {
-      title: "Username",
-      dataIndex: "deviceUsername",
-      key: "deviceUsername",
+      title: "Direction / Type",
+      dataIndex: "deviceType",
+      key: "deviceType",
+      render: (type?: string) => {
+        if (type === "IN") return <Tag color="success">IN ONLY</Tag>;
+        if (type === "OUT") return <Tag color="orange">OUT ONLY</Tag>;
+        return <Tag color="blue">IN & OUT</Tag>;
+      },
     },
+    {
+      title: "eSSL Serial",
+      dataIndex: "esslSerial",
+      key: "esslSerial",
+      render: (val?: string) => (val ? <Text code>{val}</Text> : "-"),
+    },
+    {
+      title: "Branch",
+      dataIndex: "branchName",
+      key: "branchName",
+      render: (val?: string) => val || "-",
+    },
+
     {
       title: "Status",
       dataIndex: "isActive",
@@ -276,7 +305,7 @@ const DeviceManagement: React.FC = () => {
 
       <Flex gap="small" style={{ marginBottom: 16 }}>
         <Input
-          placeholder="Search by name or username"
+          placeholder="Search by device name or serial"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
@@ -328,10 +357,29 @@ const DeviceManagement: React.FC = () => {
                 }
               >
                 <Flex vertical gap="small">
+                  {device.deviceNo != null && (
+                    <Flex justify="space-between">
+                      <Text type="secondary">Device No</Text>
+                      <Text strong>{device.deviceNo}</Text>
+                    </Flex>
+                  )}
                   <Flex justify="space-between">
-                    <Text type="secondary">Username</Text>
-                    <Text>{device.deviceUsername}</Text>
+                    <Text type="secondary">Direction</Text>
+                    {device.deviceType === "IN" ? (
+                      <Tag color="success">IN ONLY</Tag>
+                    ) : device.deviceType === "OUT" ? (
+                      <Tag color="orange">OUT ONLY</Tag>
+                    ) : (
+                      <Tag color="blue">IN & OUT</Tag>
+                    )}
                   </Flex>
+                  {device.esslSerial && (
+                    <Flex justify="space-between">
+                      <Text type="secondary">Serial</Text>
+                      <Text code>{device.esslSerial}</Text>
+                    </Flex>
+                  )}
+
                   <Flex justify="space-between">
                     <Text type="secondary">Status</Text>
                     <Tag color={device.isActive ? "success" : "error"}>

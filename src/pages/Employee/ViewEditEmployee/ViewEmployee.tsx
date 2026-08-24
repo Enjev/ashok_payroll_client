@@ -4,7 +4,6 @@ import {
   Card,
   Row,
   Col,
-  Avatar,
   Typography,
   Divider,
   Tag,
@@ -49,8 +48,6 @@ import {
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import "./ViewEmployee.css";
 import { superAdmin, fileUploadService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
@@ -58,13 +55,14 @@ import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
 import PayslipsTab from "./Dialog/Tabs/PayslipsTab";
 import LoansTab from "./Dialog/Tabs/LoansTab";
-import { InfoRow, SectionCard, EditableTitle, AddressEditForm } from "./ViewEmployeeHelpers";
+import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
+import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEditReportingTo";
 import { BasicInfoModal } from "./Dialog/EditModals/BasicInfoModal";
 import { JobInfoModal } from "./Dialog/EditModals/JobInfoModal";
-import { BenefitsModal } from "./Dialog/EditModals/BenefitsModal";
+import { BenefitsModal, BenefitDocs, BenefitDocState } from "./Dialog/EditModals/BenefitsModal";
 import { ContactInfoModal } from "./Dialog/EditModals/ContactInfoModal";
 import { FitnessModal } from "./Dialog/EditModals/FitnessModal";
 import { AddressModal } from "./Dialog/EditModals/AddressModal";
@@ -73,6 +71,9 @@ import { KycModal } from "./Dialog/EditModals/KycModal";
 import { EducationModal } from "./Dialog/EditModals/EducationModal";
 import { ExperienceModal } from "./Dialog/EditModals/ExperienceModal";
 import { FamilyModal } from "./Dialog/EditModals/FamilyModal";
+import { ExportLang } from "../../../utils/employeeProfileLabels";
+import RefreshableImg from "../../../components/RefreshableImg";
+import RefreshableAvatar from "../../../components/RefreshableAvatar";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -206,6 +207,12 @@ export default function ViewEmployee() {
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
   const [familyPhoto, setFamilyPhoto] = useState<any>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [exportLang, setExportLang] = useState<ExportLang>("ta");
+  const [exporting, setExporting] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [reportGeneratedAt, setReportGeneratedAt] = useState<string | null>(null);
+  // Statutory benefit PDFs picked in the Benefits modal, uploaded on save.
+  const [benefitDocs, setBenefitDocs] = useState<BenefitDocs>({});
 
   // Lifted photo states — filled by modal callbacks so save logic can read them
   const [bankPassbookPhotos, setBankPassbookPhotos] = useState<{
@@ -239,6 +246,8 @@ export default function ViewEmployee() {
   const [maritalOptions, setMaritalOptions] = useState<any[]>([]);
   const [nationOptions, setNationOptions] = useState<any[]>([]);
   const [langOptions, setLangOptions] = useState<any[]>([]);
+  const [religionOptions, setReligionOptions] = useState<any[]>([]);
+  const [recommendationOptions, setRecommendationOptions] = useState<any[]>([]);
   const [deptOptions, setDeptOptions] = useState<any[]>([]);
   const [desgOptions, setDesgOptions] = useState<any[]>([]);
   const [divOptions, setDivOptions] = useState<any[]>([]);
@@ -372,17 +381,27 @@ export default function ViewEmployee() {
       if (section === 'basic') {
         const results = await Promise.allSettled([
           superAdmin.getCommonLookups('GENDER'),
-          superAdmin.getCommonLookups('MARITAL'),
+          superAdmin.getCommonLookups('MARITAL_STATUS'),
           superAdmin.getCommonLookups('NATION'),
           superAdmin.getCommonLookups('LANG'),
+          superAdmin.getCommonLookups('RELIGION'),
           (superAdmin as any).getActiveRoles(),
+          (superAdmin as any).getActiveRecommendations()
         ]);
-        const [gR, mR, nR, lR, rolesR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+        const [gR, mR, nR, lR, rR, rolesR, recR] = results.map(r => r.status === 'fulfilled' ? r.value : null);
         if (gR) setGenderOptions(processLookup(gR));
         if (mR) setMaritalOptions(processLookup(mR));
         if (nR) setNationOptions(processLookup(nR));
         if (lR) setLangOptions(processLookup(lR));
+        if (rR) setReligionOptions(processLookup(rR));
         if (rolesR) setAvailableRoles(extractApiData(rolesR));
+        if (recR) {
+          const recList = extractApiData(recR).map((rec: any) => ({
+            id: rec.recommendationId ?? rec.id ?? rec.value,
+            name: rec.name ?? rec.label
+          })).filter((item: any) => item.id != null && item.name != null);
+          setRecommendationOptions(recList);
+        }
 
       } else if (section === 'job') {
         const results = await Promise.allSettled([
@@ -528,16 +547,16 @@ export default function ViewEmployee() {
 
     const employee = data.employee || {};
     const job = data.employeeJob || data.jobDetail || {};
-    const benefits = data.employeeBenefits || {};
-    const addresses = data.employeeAddress || [];
+    const benefits = data.employeeBenefits || data.benefitDetail || {};
+    const addresses = data.employeeAddress || data.contactDetails || [];
     const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
     const permanentAddress = addresses.find((a: any) => a.addressType === "PERMANENT") || {};
-    const fitness = data.employeeFitness || {};
-    const kyc = data.employeeIdProof || [];
-    const education = data.employeeEducation || [];
-    const experience = data.employeeExperience || [];
-    const family = data.employeeFamilyData || [];
-    const bank = data.employeeBankAcc || [];
+    const fitness = data.employeeFitness || data.fitnessDetail || {};
+    const kyc = data.employeeIdProof || data.kycDetails || [];
+    const education = data.employeeEducation || data.educationDetails || [];
+    const experience = data.employeeExperience || data.experienceDetails || [];
+    const family = data.employeeFamilyData || data.familyDetails || [];
+    const bank = data.employeeBankAcc || data.bankDetails || [];
 
     // Delay by one tick so React commits dropdown option states before AntD resolves labels
     setTimeout(() => {
@@ -551,6 +570,8 @@ export default function ViewEmployee() {
           maritalStatusId: employee.maritalStatusId || null,
           nationalityId: employee.nationalityId || null,
           motherTongueId: employee.motherTongueId || null,
+          religionId: employee.religionId || null,
+          recommendationId: employee.recommendationId || null,
           isUser: !!employee.isUser || !!employee.userId,
           roleIds: employee.roleIds && employee.roleIds.length > 0 ? employee.roleIds[0]
             : (employee.roles && employee.roles.length > 0 ? (employee.roles[0].roleId || employee.roles[0].id) : undefined),
@@ -580,6 +601,7 @@ export default function ViewEmployee() {
           uanNo: benefits.uanNo,
           isEsi: benefits.esi === "Yes" || benefits.esi === true,
           esiNo: benefits.esiNo,
+          uhIdNo: benefits.uhIdNo,
           volPfPct: benefits.voluntaryPfPercent,
           isTravel: benefits.travel === "Yes" || benefits.travel === true,
           isFood: benefits.food === "Yes" || benefits.food === true,
@@ -602,8 +624,8 @@ export default function ViewEmployee() {
           bloodGroupId: fitness.bloodGroupId,
           height: fitness.height,
           weight: fitness.weight,
-          idMark1: fitness.idMark1,
-          idMark2: fitness.idMark2,
+          idMark1: fitness.identificationMark1 || fitness.idMark1,
+          idMark2: fitness.identificationMark2 || fitness.idMark2,
           physicalChallenge: fitness.physicalChallenge === true || fitness.physicalChallenge === "Yes",
           handicapCategory: fitness.handicapCatId,
         });
@@ -686,7 +708,7 @@ export default function ViewEmployee() {
         });
       } else if (section === "family") {
         setFamilyPhoto(
-          data?.employee?.familyPhoto 
+          data?.employee?.familyPhoto
             ? { kind: 'existing', preview: data.employee.familyPhoto }
             : null
         );
@@ -722,7 +744,7 @@ export default function ViewEmployee() {
     familyForm.resetFields();
     // Reset lifted photo states when any edit modal is closed
     setBankPassbookPhotos({});
-    setBankPassbookPhotos({});
+    setFamilyPhoto(null);
     setKycIdProofPhotos({});
   };
 
@@ -742,7 +764,7 @@ export default function ViewEmployee() {
     try {
       setPhotoUploading(true);
       const uploadResponse = await fileUploadService.uploadPhoto(file, 'employee');
-      const photoUrl = uploadResponse?.data?.url || null;
+      const photoUrl = uploadResponse?.data?.key || null;
       if (photoUrl) {
         await superAdmin.updateEmployeePhoto(empNo, photoUrl);
         toastService.success("Profile picture updated successfully!");
@@ -875,6 +897,8 @@ export default function ViewEmployee() {
           maritalStatusId: fv.maritalStatusId,
           nationalityId: fv.nationalityId,
           motherTongueId: fv.motherTongueId,
+          religionId: fv.religionId,
+          recommendationId: fv.recommendationId,
           isUser: fv.isUser,
           roleIds: selectedRoleId !== null && !Number.isNaN(selectedRoleId) ? [selectedRoleId] : [],
         });
@@ -891,17 +915,42 @@ export default function ViewEmployee() {
           accommodationId: fv.accommodationId,
         });
       } else if (section === "benefits") {
+        // Upload any newly picked statutory PDFs first, so the keys go out with the save.
+        // An empty string tells the API to clear a document the user removed; undefined
+        // leaves whatever is already on file untouched.
+        const resolveDoc = async (
+          doc: BenefitDocState | undefined,
+          type: "epfForm2" | "esicPehchan"
+        ): Promise<string | undefined> => {
+          if (!doc) return undefined;
+          if (doc.file) {
+            const resp = await fileUploadService.uploadPhoto(doc.file, type);
+            return resp?.data?.key || resp?.key;
+          }
+          if (doc.cleared) return "";
+          return undefined;
+        };
+
+        const [epfForm2Doc, esicPehchanDoc] = await Promise.all([
+          resolveDoc(benefitDocs.epfForm2, "epfForm2"),
+          resolveDoc(benefitDocs.esicPehchan, "esicPehchan"),
+        ]);
+
         await superAdmin.updateEmployeeBenefits(empNo, {
           isPf: !!fv.isPf,
           pfNo: fv.pfNo,
           uanNo: fv.uanNo,
           isEsi: !!fv.isEsi,
           esiNo: fv.esiNo,
+          uhIdNo: fv.uhIdNo,
           volPfPct: fv.volPfPct,
           isTravel: !!fv.isTravel,
           isFood: !!fv.isFood,
           isResidence: !!fv.isResidence,
+          ...(epfForm2Doc !== undefined && { epfForm2Doc }),
+          ...(esicPehchanDoc !== undefined && { esicPehchanDoc }),
         });
+        setBenefitDocs({});
       } else if (section === "fitness") {
         await superAdmin.updateEmployeeFitness(empNo, {
           bloodGroupId: fv.bloodGroupId,
@@ -1001,7 +1050,7 @@ export default function ViewEmployee() {
           if (liftedPhoto?.file) {
             try {
               const uploadResp = await fileUploadService.uploadPhoto(liftedPhoto.file, 'employee', { docType: 'passbook' });
-              attachmentUrl = uploadResp?.data?.url || attachmentUrl;
+              attachmentUrl = uploadResp?.data?.key || attachmentUrl;
             } catch (err) {
               console.error("Failed to upload passbook photo", err);
             }
@@ -1036,7 +1085,7 @@ export default function ViewEmployee() {
           if (liftedPhotos?.front?.file) {
             try {
               const frontResp = await fileUploadService.uploadPhoto(liftedPhotos.front.file, 'idProof', { kycType: k.kycType, side: 'front' });
-              attachmentUrl = frontResp?.data?.url || attachmentUrl;
+              attachmentUrl = frontResp?.data?.key || attachmentUrl;
             } catch (err) {
               console.error("Failed to upload KYC front photo", err);
             }
@@ -1046,7 +1095,7 @@ export default function ViewEmployee() {
           if (liftedPhotos?.back?.file) {
             try {
               const backResp = await fileUploadService.uploadPhoto(liftedPhotos.back.file, 'idProof', { kycType: k.kycType, side: 'back' });
-              attachmentBackUrl = backResp?.data?.url || attachmentBackUrl;
+              attachmentBackUrl = backResp?.data?.key || attachmentBackUrl;
             } catch (err) {
               console.error("Failed to upload KYC back photo", err);
             }
@@ -1092,7 +1141,7 @@ export default function ViewEmployee() {
         if (familyPhoto?.kind === 'new' && familyPhoto.file) {
           // It's a newly selected file
           const uploadResponse = await fileUploadService.uploadPhoto(familyPhoto.file, 'employee');
-          familyPhotoUrl = uploadResponse?.data?.url || null;
+          familyPhotoUrl = uploadResponse?.data?.key || null;
         } else if (familyPhoto?.preview) {
           // Keep existing
           familyPhotoUrl = familyPhoto.preview;
@@ -1113,9 +1162,9 @@ export default function ViewEmployee() {
           heirshipStatus: !!f.heirshipStatus,
           heirshipPct: f.heirshipPercent,
         }));
-        
+
         await superAdmin.updateEmployeeFamily(empNo, familyDetails);
-        
+
         // Patch basic info with the family photo
         if (familyPhotoUrl !== data?.employee?.familyPhoto) {
           await superAdmin.updateEmployeeFamilyPhoto(empNo, familyPhotoUrl);
@@ -1188,450 +1237,102 @@ export default function ViewEmployee() {
     }
   };
 
-  // ── Export Employee Profile as PDF ────────────────────────────────────────
+  // ── Export Report (server-generated, bilingual) ──────────────────────────
+  // Replaces the old client-side jsPDF export: the backend renders via
+  // Gotenberg (real Chromium/HarfBuzz text shaping), caches the PDF per
+  // (employee, language), and this just fetches or triggers it.
+  // Deliberately does not touch result.downloadUrl. That is a presigned storage URL,
+  // and handing it to window.open both opened the PDF in a tab instead of saving it and
+  // failed outright over https — storage answers on plain http from a host with no valid
+  // certificate. The bytes are downloaded separately through the API; this only records
+  // the timestamp and surfaces what the backend could not fill in.
+  const noteReportResult = (
+    result:
+      | { downloadUrl?: string; generatedAt?: string; warnings?: string[] | null }
+      | undefined
+  ) => {
+    if (result?.generatedAt) setReportGeneratedAt(result.generatedAt);
 
-  /** Converts a remote image URL to a base64 data-URL via a canvas (handles CORS). */
-  const loadImageAsBase64 = (url: string): Promise<string | null> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) { resolve(null); return; }
-          ctx.drawImage(img, 0, 0);
-          resolve(canvas.toDataURL("image/jpeg", 0.85));
-        } catch {
-          resolve(null);
-        }
-      };
-      img.onerror = () => resolve(null);
-      img.src = url;
+    // The backend reports whatever it could not fill in (no heir flagged, no bank
+    // row, ...) as plain sentences. Surface them alongside the report — never
+    // instead of it. Empty or absent is the normal case, and then nothing shows.
+    const warnings = result?.warnings;
+    const messages = Array.isArray(warnings) ? warnings.filter(Boolean) : [];
+    if (messages.length === 0) return;
+
+    modal.info({
+      title: "Report generated — some data is missing",
+      zIndex: 2000,
+      width: 560,
+      content: (
+        <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          {messages.map((message, index) => (
+            <li key={index} style={{ marginBottom: 6 }}>{message}</li>
+          ))}
+        </ul>
+      ),
     });
   };
 
-  const handleExportProfile = async () => {
+  // Show whether a report already exists as soon as the page (or the language
+  // selector) settles, so "Export Report" isn't a blind action. Deliberately the
+  // status endpoint and not the report endpoint: the latter renders on a cache
+  // miss, which would kick off a generation on every first view of an employee.
+  useEffect(() => {
+    if (!empNo) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await superAdmin.getPersonalFileReportStatus(empNo as string, exportLang);
+        if (!cancelled) setReportGeneratedAt(status?.generatedAt ?? null);
+      } catch {
+        // Non-critical: the button still works, it just can't say when the
+        // cached copy was made. Staying quiet beats a toast on page load.
+        if (!cancelled) setReportGeneratedAt(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [empNo, exportLang]);
+
+  // Two calls on purpose. The first returns the generation metadata — whether it had to
+  // render, and which fields came out blank — which is what HR needs to see; the second
+  // pulls the bytes. Folding them into one would mean either losing the warnings or
+  // encoding them into headers on a binary response.
+  const saveReport = async (lang: ExportLang) => {
+    const response = await superAdmin.downloadPersonalFileReport(empNo as string, lang);
+    downloadBlobResponse(response, `PersonalFile_${empNo}.pdf`);
+  };
+
+  const handleExportReport = async (lang: ExportLang) => {
+    setExporting(true);
     try {
-      const employee = data?.employee || {};
-      const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
-
-      // Create PDF document
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      let yPosition = 15;
-
-      // ── Header Section ──────────────────────────────────────────────────
-      // Outer border for header
-      doc.setDrawColor(200, 200, 200);
-      doc.setLineWidth(0.5);
-      doc.rect(14, yPosition, pageWidth - 28, 42, "S");
-
-      // Photo
-      const photoUrl: string | undefined = employee.employeePhotoId;
-      const photoW = 28;
-      const photoH = 34;
-      const photoX = 18;
-      const photoY = yPosition + 4;
-      
-      // Draw photo border
-      doc.setDrawColor(200, 200, 200);
-      doc.rect(photoX, photoY, photoW, photoH, "S");
-
-      if (photoUrl) {
-        const base64 = await loadImageAsBase64(photoUrl);
-        if (base64) {
-          doc.addImage(base64, "JPEG", photoX + 1, photoY + 1, photoW - 2, photoH - 2);
-        } else {
-          // Fallback
-          const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
-          doc.setFillColor(240, 240, 240);
-          doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2, "F");
-          doc.setFontSize(18);
-          doc.setTextColor(150, 150, 150);
-          doc.text(initials, photoX + photoW / 2, photoY + photoH / 2 + 3, { align: "center" });
-        }
-      } else {
-        const initials = `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
-        doc.setFillColor(240, 240, 240);
-        doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2, "F");
-        doc.setFontSize(18);
-        doc.setTextColor(150, 150, 150);
-        doc.text(initials, photoX + photoW / 2, photoY + photoH / 2 + 3, { align: "center" });
-      }
-
-      // Text Info
-      const textX = photoX + photoW + 10;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(16);
-      doc.setTextColor(50, 50, 50);
-      doc.text("EMPLOYEE PROFILE", textX, yPosition + 14);
-      
-      doc.setFontSize(13);
-      doc.setTextColor(0, 0, 0);
-      doc.text(fullName, textX, yPosition + 24);
-      
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.setTextColor(100, 100, 100);
-      doc.text(`Employee ID : ${employee.employeeNo || "-"}`, textX, yPosition + 32);
-
-      yPosition += 52;
-
-      // Helper function to add a table
-      const addTableSection = (title: string, tableData: string[][], isKeyValue: boolean, currentY: number): number => {
-        // Check space
-        if (currentY + 30 > pageHeight) {
-          doc.addPage();
-          currentY = 20;
-        }
-
-        // Section Title
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
-        doc.setTextColor(60, 60, 60);
-        
-        doc.setDrawColor(220, 220, 220);
-        doc.setLineWidth(0.5);
-        doc.line(14, currentY, pageWidth - 14, currentY);
-        currentY += 6;
-        doc.text(title, 14, currentY);
-        currentY += 4;
-        doc.line(14, currentY, pageWidth - 14, currentY);
-        currentY += 4;
-
-        if (tableData.length === 0) return currentY + 5;
-
-        if (isKeyValue) {
-          // It's a key-value layout, we can format it in 4 columns
-          const formattedData: string[][] = [];
-          for (let i = 0; i < tableData.length; i += 2) {
-            const row = [];
-            row.push(tableData[i][0] + " :", tableData[i][1]);
-            if (i + 1 < tableData.length) {
-              row.push(tableData[i + 1][0] + " :", tableData[i + 1][1]);
-            } else {
-              row.push("", "");
-            }
-            formattedData.push(row);
-          }
-
-          autoTable(doc, {
-            startY: currentY,
-            body: formattedData,
-            margin: { left: 14, right: 14 },
-            theme: "plain",
-            styles: { fontSize: 9.5, cellPadding: 2 },
-            columnStyles: {
-              0: { cellWidth: 35, fontStyle: "bold", textColor: [80, 80, 80] },
-              1: { cellWidth: 55, textColor: [40, 40, 40] },
-              2: { cellWidth: 35, fontStyle: "bold", textColor: [80, 80, 80] },
-              3: { cellWidth: 55, textColor: [40, 40, 40] }
-            }
-          });
-        } else {
-          // List layout
-          autoTable(doc, {
-            startY: currentY,
-            head: [tableData[0]],
-            body: tableData.slice(1),
-            margin: { left: 14, right: 14 },
-            theme: "plain", // cleaner look
-            headStyles: { fillColor: [250, 250, 250], textColor: [80, 80, 80], fontStyle: "bold", lineWidth: 0.1, lineColor: [220, 220, 220] },
-            bodyStyles: { textColor: [50, 50, 50] },
-            styles: { fontSize: 9.5, cellPadding: 3, lineWidth: 0.1, lineColor: [230, 230, 230] },
-          });
-        }
-
-        return (doc as any).lastAutoTable?.finalY + 8;
-      };
-
-      // ── Basic Information ──
-      const basicInfo = [
-        ["First Name", employee.firstName || "-"],
-        ["Date of Birth", employee.dateOfBirth ? dayjs(employee.dateOfBirth).format("DD/MM/YYYY") : "-"],
-        ["Middle Name", employee.middleName || "-"],
-        ["Gender", employee.gender || "-"],
-        ["Last Name", employee.lastName || "-"],
-        ["Nationality", employee.nationality || "-"],
-        ["Mother Tongue", employee.motherTongue || "-"],
-        ["Marital Status", employee.maritalStatus || "-"],
-        ["Email", employee.emailId || "-"],
-        ["Mobile", employee.mobile ? `${employee.mobileCountryCode || ""} ${employee.mobile}`.trim() : "-"],
-        ["Residence Email", employee.resEmailId || "-"],
-        ["Residence Mobile", employee.altMobile ? `${employee.altMobileCountryCode || ""} ${employee.altMobile}`.trim() : "-"],
-      ];
-      yPosition = addTableSection("BASIC INFORMATION", basicInfo, true, yPosition);
-
-      // ── Job Information ──
-      const job = data?.employeeJob || data?.jobDetail || {};
-      if (Object.keys(job).length > 0) {
-        const jobInfo = [
-          ["Employee Status", employee.status ? (employee.status.charAt(0).toUpperCase() + employee.status.slice(1).toLowerCase()) : "-"],
-          ["Date of Joining", job.dateOfJoining ? dayjs(job.dateOfJoining).format("DD/MM/YYYY") : "-"],
-          ["Department", job.department || "-"],
-          ["Designation", job.designation || "-"],
-          ["Branch", job.branchName || "-"],
-          ["Division", job.division || "-"],
-          ["Reporting Manager", job.reportingManagers?.length > 0 ? job.reportingManagers.map((m: any) => `${m.empName} (${m.empNo})`).join(", ") : job.reportingToName || "-"],
-          ["Accommodation", job.accommodationName || "-"],
-          ["Salary Category", job.salaryCategoryName || "-"],
-          ["Week Off", job.weekOffDayLabel || "-"],
-        ];
-        yPosition = addTableSection("JOB INFORMATION", jobInfo, true, yPosition);
-      }
-
-      // ── Contact Information ──
-      const addresses = data?.employeeAddress || [];
-      if (addresses.length > 0) {
-        const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
-        const permAddressRaw = addresses.find((a: any) => a.addressType === "PERMANENT");
-        const permanentAddress = permAddressRaw && permAddressRaw.address ? permAddressRaw : currentAddress;
-
-        const contactInfo = [
-          ["", "Current Address", "Permanent Address"],
-          ["Address Line", currentAddress.address || "-", permanentAddress.address || "-"],
-          ["City/Town", currentAddress.townPostal || "-", permanentAddress.townPostal || "-"],
-          ["State", currentAddress.state || currentAddress.stateName || "-", permanentAddress.state || permanentAddress.stateName || "-"],
-          ["District", currentAddress.district || currentAddress.districtName || "-", permanentAddress.district || permanentAddress.districtName || "-"],
-          ["Country", currentAddress.nation || currentAddress.countryName || "-", permanentAddress.nation || permanentAddress.countryName || "-"],
-        ];
-        // Render this as a normal list table with 3 columns, since it compares Current vs Permanent
-        yPosition = addTableSection("CONTACT INFORMATION", contactInfo, false, yPosition);
-      }
-
-      // ── Fitness & Health ──
-      const fitness = data?.employeeFitness || {};
-      if (Object.keys(fitness).length > 0) {
-        const fitnessInfo = [
-          ["Blood Group", fitness.bloodGroup || "-"],
-          ["Height", fitness.height ? `${fitness.height} cm` : "-"],
-          ["Weight", fitness.weight ? `${fitness.weight} kg` : "-"],
-          ["Physical Challenge", fitness.physicalChallenge === "Yes" || fitness.physicalChallenge === true ? "Yes" : "No"],
-          ["ID Mark 1", fitness.identificationMark1 || fitness.idMark1 || "-"],
-          ["ID Mark 2", fitness.identificationMark2 || fitness.idMark2 || "-"],
-        ];
-        yPosition = addTableSection("FITNESS & HEALTH", fitnessInfo, true, yPosition);
-      }
-
-      // ── Benefits ──
-      const benefits = data?.employeeBenefits || {};
-      if (Object.keys(benefits).length > 0) {
-        const benefitsInfo = [
-          ["PF No", benefits.pfNo || "-"],
-          ["ESI No", benefits.esiNo || "-"],
-          ["UAN No", benefits.uanNo || "-"],
-        ];
-        yPosition = addTableSection("BENEFITS", benefitsInfo, true, yPosition);
-      }
-
-      // ── Education ──
-      const education = data?.employeeEducation || [];
-      if (education.length > 0) {
-        const educationInfo = [
-          ["Qualification", "Institution", "University/Board", "Year"],
-          ...education.map((edu: any) => [
-            edu.qualificationName || edu.qualification || "-",
-            edu.institution || "-",
-            edu.universityBoard || edu.universityBoardName || "-",
-            edu.yearOfPass ? String(edu.yearOfPass) : "-",
-          ]),
-        ];
-        yPosition = addTableSection("EDUCATION", educationInfo, false, yPosition);
-      }
-
-      // ── Experience ──
-      const experience = data?.employeeExperience || [];
-      if (experience.length > 0) {
-        const experienceInfo = [
-          ["Designation", "Previous Employer/Company", "Period", "Salary"],
-          ...experience.map((exp: any) => [
-            exp.designation || "-",
-            exp.company || "-",
-            exp.period || "-",
-            exp.salary ? `₹ ${exp.salary}` : "-",
-          ]),
-        ];
-        yPosition = addTableSection("EXPERIENCE", experienceInfo, false, yPosition);
-      }
-
-      // ── Bank Accounts ──
-      const bank = data?.employeeBankAcc || [];
-      if (bank.length > 0) {
-        const bankInfo = [
-          ["Bank Name", "Branch", "IFSC Code", "Account Number", "Status"],
-          ...bank.map((b: any) => [
-            b.bankName || "-",
-            b.branchName || "-",
-            b.ifscCode || "-",
-            b.acNo || "-",
-            b.status || "-",
-          ]),
-        ];
-        yPosition = addTableSection("BANK ACCOUNTS", bankInfo, false, yPosition);
-
-        // Render Bank Passbook Photos below the table
-        const banksWithPhotos = [];
-        for (const b of bank) {
-          if (b.passbookImage) {
-            banksWithPhotos.push(b);
-          }
-        }
-
-        if (banksWithPhotos.length > 0) {
-          if (yPosition + 20 > pageHeight) {
-            doc.addPage();
-            yPosition = 20;
-          }
-          
-          doc.setFontSize(10);
-          doc.setFont("helvetica", "bold");
-          doc.setTextColor(80, 80, 80);
-          doc.text("Bank Passbooks", 14, yPosition);
-          yPosition += 8;
-
-          for (const b of banksWithPhotos) {
-            if (yPosition + 60 > pageHeight) {
-              doc.addPage();
-              yPosition = 20;
-            }
-            
-            doc.setFontSize(9);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(100, 100, 100);
-            doc.text(b.bankName || "Bank Account", 14, yPosition);
-            yPosition += 5;
-
-            const photoW = 75;
-            const photoH = 50;
-
-            const base64Passbook = await loadImageAsBase64(b.passbookImage);
-            if (base64Passbook) {
-              doc.setDrawColor(200, 200, 200);
-              doc.setLineWidth(0.2);
-              doc.rect(14, yPosition, photoW, photoH, "S");
-              doc.addImage(base64Passbook, "JPEG", 14.5, yPosition + 0.5, photoW - 1, photoH - 1);
-              doc.setFontSize(8);
-              doc.setFont("helvetica", "normal");
-              doc.text("Passbook / Cheque", 14, yPosition + photoH + 4);
-            }
-            
-            yPosition += photoH + 10;
-          }
-        }
-      }
-
-      // ── ID Proof / KYC ──
-      const kyc = data?.employeeIdProof || [];
-      if (kyc.length > 0) {
-        const kycInfo = [
-          ["KYC Type", "Name on KYC", "KYC Number", "Expiry Date"],
-          ...kyc.map((k: any) => [
-            k.kycTypeName || k.kycType || "-",
-            k.nameOnKyc || k.nameOnKYC || "-",
-            k.kycNo || "-",
-            k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-",
-          ]),
-        ];
-        yPosition = addTableSection("ID PROOF / KYC", kycInfo, false, yPosition);
-
-        // Render KYC Photos below the table
-        const photosWithData = [];
-        for (const k of kyc) {
-          if (k.documentPhoto || k.documentPhotoBack) {
-             photosWithData.push(k);
-          }
-        }
-        
-        if (photosWithData.length > 0) {
-          // Check space for the title
-          if (yPosition + 20 > pageHeight) {
-            doc.addPage();
-            yPosition = 20;
-          }
-          
-          doc.setFontSize(10);
-          doc.setFont("helvetica", "bold");
-          doc.setTextColor(80, 80, 80);
-          doc.text("KYC Documents", 14, yPosition);
-          yPosition += 8;
-
-          for (const k of photosWithData) {
-            // We need about 60 units of height for the photos
-            if (yPosition + 60 > pageHeight) {
-              doc.addPage();
-              yPosition = 20;
-            }
-            
-            doc.setFontSize(9);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(100, 100, 100);
-            doc.text(k.kycTypeName || k.kycType || "Document", 14, yPosition);
-            yPosition += 5;
-
-            const photoW = 75;
-            const photoH = 50;
-            let currentX = 14;
-
-            if (k.documentPhoto) {
-              const base64Front = await loadImageAsBase64(k.documentPhoto);
-              if (base64Front) {
-                doc.setDrawColor(200, 200, 200);
-                doc.setLineWidth(0.2);
-                doc.rect(currentX, yPosition, photoW, photoH, "S");
-                doc.addImage(base64Front, "JPEG", currentX + 0.5, yPosition + 0.5, photoW - 1, photoH - 1);
-                doc.setFontSize(8);
-                doc.setFont("helvetica", "normal");
-                doc.text("Front Side", currentX, yPosition + photoH + 4);
-                currentX += photoW + 10;
-              }
-            }
-
-            if (k.documentPhotoBack) {
-              const base64Back = await loadImageAsBase64(k.documentPhotoBack);
-              if (base64Back) {
-                doc.setDrawColor(200, 200, 200);
-                doc.setLineWidth(0.2);
-                doc.rect(currentX, yPosition, photoW, photoH, "S");
-                doc.addImage(base64Back, "JPEG", currentX + 0.5, yPosition + 0.5, photoW - 1, photoH - 1);
-                doc.setFontSize(8);
-                doc.setFont("helvetica", "normal");
-                doc.text("Back Side", currentX, yPosition + photoH + 4);
-              }
-            }
-            
-            yPosition += photoH + 10;
-          }
-        }
-      }
-
-      // ── Family Information ──
-      const family = data?.employeeFamilyData || [];
-      if (family.length > 0) {
-        const familyInfo = [
-          ["Member Name", "Relationship", "DOB", "Mobile", "Occupation"],
-          ...family.map((f: any) => [
-            f.relationName || "-",
-            f.relationTypeName || f.relationType || "-",
-            f.dateOfBirth ? dayjs(f.dateOfBirth).format("DD/MM/YYYY") : "-",
-            f.mobileNo || "-",
-            f.occupation || "-",
-          ]),
-        ];
-        yPosition = addTableSection("FAMILY INFORMATION", familyInfo, false, yPosition);
-      }
-
-      // Save the PDF
-      const fileName = `${employee.employeeNo || "employee"}_profile_${dayjs().format("DD-MM-YYYY")}.pdf`;
-      doc.save(fileName);
-      toastService.success("Profile exported successfully");
+      const result = await superAdmin.getPersonalFileReport(empNo as string, lang);
+      noteReportResult(result);
+      await saveReport(lang);
+      toastService.success(result?.regenerated ? "Report generated" : "Report downloaded");
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to export profile");
+      toastService.error(typeof error === "string" ? error : "Failed to load report");
+    } finally {
+      setExporting(false);
     }
   };
+
+  const handleRegenerateReport = async (lang: ExportLang) => {
+    setRegenerating(true);
+    try {
+      const result = await superAdmin.regeneratePersonalFileReport(empNo as string, lang);
+      noteReportResult(result);
+      await saveReport(lang);
+      toastService.success("Report regenerated");
+    } catch (error: any) {
+      toastService.error(typeof error === "string" ? error : "Failed to regenerate report");
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -1646,17 +1347,17 @@ export default function ViewEmployee() {
   if (!data) return null;
 
   const employee = data.employee || {};
-  const fitness = data.employeeFitness || {};
+  const fitness = data.employeeFitness || data.fitnessDetail || {};
   const job = data.employeeJob || data.jobDetail || {};
-  const addresses = data.employeeAddress || [];
+  const addresses = data.employeeAddress || data.contactDetails || [];
   const currentAddress = addresses.find((a: any) => a.addressType === "CURRENT") || addresses[0] || {};
   const permanentAddress = addresses.find((a: any) => a.addressType === "PERMANENT") || {};
-  const benefits = data.employeeBenefits || {};
-  const education = data.employeeEducation || [];
-  const experience = data.employeeExperience || [];
-  const family = data.employeeFamilyData || [];
-  const kyc = data.employeeIdProof || [];
-  const bank = data.employeeBankAcc || [];
+  const benefits = data.employeeBenefits || data.benefitDetail || {};
+  const education = data.employeeEducation || data.educationDetails || [];
+  const experience = data.employeeExperience || data.experienceDetails || [];
+  const family = data.employeeFamilyData || data.familyDetails || [];
+  const kyc = data.employeeIdProof || data.kycDetails || [];
+  const bank = data.employeeBankAcc || data.bankDetails || [];
 
   const fullName = `${employee.firstName || ""} ${employee.middleName || ""} ${employee.lastName || ""}`.trim();
 
@@ -1748,11 +1449,11 @@ export default function ViewEmployee() {
   };
 
   const handleDobKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    handleGenericDobKeyDown(e, basicForm, 'dob', 18);
+    handleGenericDobKeyDown(e, basicForm, 'dob', 15);
   };
 
   const handleDobChange = (date: dayjs.Dayjs | null) => {
-    handleGenericDobChange(date, basicForm, 'dob', 18);
+    handleGenericDobChange(date, basicForm, 'dob', 15);
   };
 
   const handleBankNameSelect = (bankName: string, fieldIndex: number) => {
@@ -1835,16 +1536,41 @@ export default function ViewEmployee() {
           <Title level={3} className="page-title">Employee Details</Title>
         </Flex>
         <Flex align="center" gap="small">
+          {reportGeneratedAt && (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Last generated: {dayjs(reportGeneratedAt).format("DD/MM/YYYY HH:mm")}
+            </Text>
+          )}
+          <Select
+            value={exportLang}
+            onChange={(v) => setExportLang(v)}
+            options={[
+              { value: "ta", label: "English + Tamil" },
+              { value: "hi", label: "English + Hindi" },
+            ]}
+            style={{ width: 160 }}
+          />
           <Button
             type="primary"
             icon={<DownloadOutlined />}
-            onClick={handleExportProfile}
+            loading={exporting}
+            disabled={regenerating}
+            onClick={() => handleExportReport(exportLang)}
           >
-            Export Profile
+            Export Report
           </Button>
           <Dropdown
+            disabled={regenerating}
             menu={{
               items: [
+                {
+                  key: "regenerate",
+                  label: "Regenerate Report",
+                  onClick: () => handleRegenerateReport(exportLang),
+                },
+                {
+                  type: "divider",
+                },
                 {
                   key: "1",
                   label: "Release IT Declaration",
@@ -1867,6 +1593,18 @@ export default function ViewEmployee() {
           >
             <Button icon={<EllipsisOutlined />} className="more-actions-btn" />
           </Dropdown>
+          {/* The dropdown item's own "Regenerating..." label is invisible for the entire
+              regeneration: picking that item closes the menu immediately, and the item
+              (and its label) only exist while the menu is open. Without this, the button
+              row went quiet for several seconds with nothing on screen suggesting work
+              was happening. This sits in the toolbar itself, so it stays visible for the
+              whole run regardless of the dropdown's open/closed state. */}
+          {regenerating && (
+            <Flex align="center" gap={8}>
+              <Spin size="small" />
+              <Text type="secondary" style={{ fontSize: 13 }}>Regenerating report…</Text>
+            </Flex>
+          )}
         </Flex>
       </Flex>
 
@@ -1952,7 +1690,7 @@ export default function ViewEmployee() {
         <Row gutter={24} align="middle">
           <Col>
             <div className="profile-avatar-container">
-              <Avatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" />
+              <RefreshableAvatar size={100} icon={<UserOutlined />} src={employee.employeePhotoId} className="profile-avatar" />
               {canEdit && (
                 <Upload
                   name="avatar"
@@ -2023,8 +1761,8 @@ export default function ViewEmployee() {
             key: "1",
             label: "Overview",
             children: (
-              <Row gutter={[24, 0]} className="profile-stats-row">
-                <Col xs={24} lg={12} className="employee-view-left-col">
+              <Row gutter={[24, 24]} className="profile-stats-row">
+                <Col xs={24} lg={24} className="employee-view-left-col">
                   {/* Basic Info */}
                   <SectionCard
                     title={<EditableTitle label="Basic Information" section="basic" {...titleProps} />}
@@ -2038,6 +1776,8 @@ export default function ViewEmployee() {
                         <InfoRow label="Gender" value={employee.gender} />
                         <InfoRow label="Date of Birth" value={employee.dateOfBirth} />
                         <InfoRow label="Mother Tongue" value={employee.motherTongue} />
+                        <InfoRow label="Religion" value={employee.religion} />
+                        <InfoRow label="Recommendation" value={employee.recommendation} />
                       </Col>
                       <Col span={12}>
                         <InfoRow label="Marital Status" value={employee.maritalStatus} />
@@ -2062,11 +1802,34 @@ export default function ViewEmployee() {
                       </Col>
                       <Col span={12}>
                         <InfoRow label="ESI No" value={benefits.esiNo} />
+                        <InfoRow label="UH ID No" value={benefits.uhIdNo} />
                         <InfoRow label="Voluntary PF %" value={benefits.voluntaryPfPercent} />
                         <InfoRow label="Travel" value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
                         <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
                       </Col>
                     </Row>
+
+                    {/* Statutory filings — only shown for the benefits the employee is enrolled in */}
+                    {(benefits.pf === "Yes" || benefits.esi === "Yes") && (
+                      <>
+                        <Divider style={{ margin: "12px 0" }} />
+                        <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 8 }}>
+                          Statutory Documents
+                        </Text>
+                        <Row gutter={[16, 8]}>
+                          {benefits.pf === "Yes" && (
+                            <Col span={12}>
+                              <StatutoryDocRow label="EPF Form 2 (Revised)" url={benefits.epfForm2Doc} />
+                            </Col>
+                          )}
+                          {benefits.esi === "Yes" && (
+                            <Col span={12}>
+                              <StatutoryDocRow label="ESIC e-Pehchan Card" url={benefits.esicPehchanDoc} />
+                            </Col>
+                          )}
+                        </Row>
+                      </>
+                    )}
                   </SectionCard>
 
                   {/* Reporting Manager */}
@@ -2135,7 +1898,7 @@ export default function ViewEmployee() {
                             <Text type="secondary" style={{ display: 'block', marginBottom: '8px', fontSize: '12px' }}>
                               Passbook / Image:
                             </Text>
-                            <img
+                            <RefreshableImg
                               src={b.passbookImage}
                               alt="Passbook"
                               style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '4px', border: '1px solid #d9d9d9' }}
@@ -2186,7 +1949,7 @@ export default function ViewEmployee() {
                   </SectionCard>
                 </Col>
 
-                <Col xs={24} lg={12} className="employee-view-right-col">
+                <Col xs={24} lg={24} className="employee-view-right-col">
                   {/* Job Info */}
                   <SectionCard
                     title={<EditableTitle label="Job Information" section="job" {...titleProps} />}
@@ -2228,8 +1991,8 @@ export default function ViewEmployee() {
                     <InfoRow label="Street Name / House No" value={currentAddress.address} />
                     <InfoRow label="Town/Postal" value={currentAddress.townPostal} />
                     <InfoRow label="District" value={currentAddress.district || currentAddress.districtName} />
-                    <InfoRow label="State" value={currentAddress.state || currentAddress.stateName} />
-                    <InfoRow label="Country" value={currentAddress.nation || currentAddress.countryName} />
+                    <InfoRow label="State" value={currentAddress.currentState || currentAddress.state || currentAddress.stateName} />
+                    <InfoRow label="Country" value={currentAddress.country || currentAddress.nation || currentAddress.countryName} />
 
                     <Divider className="address-display-divider" />
                     <Flex align="center" gap="small" className="address-permanent-header">
@@ -2271,7 +2034,7 @@ export default function ViewEmployee() {
                         <InfoRow label="Name on KYC" value={k.nameOnKYC} />
                         <InfoRow label="KYC Number" value={k.kycNo} />
                         <InfoRow label="Expiry Date" value={k.expiryDate ? dayjs(k.expiryDate).format("DD/MM/YYYY") : "-"} />
-                        
+
                         {(k.documentPhoto || k.documentPhotoBack) && (
                           <div style={{ marginTop: 16 }}>
                             <Row gutter={16}>
@@ -2280,10 +2043,10 @@ export default function ViewEmployee() {
                                   <div style={{ marginBottom: 4 }}>
                                     <Text type="secondary" style={{ fontSize: 12 }}>Front Side</Text>
                                   </div>
-                                  <img 
-                                    src={k.documentPhoto} 
-                                    alt="KYC Front" 
-                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }} 
+                                  <RefreshableImg
+                                    src={k.documentPhoto}
+                                    alt="KYC Front"
+                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }}
                                   />
                                 </Col>
                               )}
@@ -2292,10 +2055,10 @@ export default function ViewEmployee() {
                                   <div style={{ marginBottom: 4 }}>
                                     <Text type="secondary" style={{ fontSize: 12 }}>Back Side</Text>
                                   </div>
-                                  <img 
-                                    src={k.documentPhotoBack} 
-                                    alt="KYC Back" 
-                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }} 
+                                  <RefreshableImg
+                                    src={k.documentPhotoBack}
+                                    alt="KYC Back"
+                                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: "1px solid #d9d9d9" }}
                                   />
                                 </Col>
                               )}
@@ -2333,7 +2096,7 @@ export default function ViewEmployee() {
                     {data?.employee?.familyPhoto && (
                       <div style={{ marginBottom: "20px" }}>
                         <Text strong style={{ display: "block", marginBottom: "8px", color: "var(--ant-color-text-secondary, #666)" }}>Family Photo</Text>
-                        <img
+                        <RefreshableImg
                           src={data.employee.familyPhoto}
                           alt="Family"
                           style={{ maxWidth: "100%", maxHeight: "200px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d9d9d9" }}
@@ -2419,7 +2182,10 @@ export default function ViewEmployee() {
       >
         <Form form={passwordForm} layout="vertical">
           <Form.Item name="password" label="New Password"
-            rules={[{ required: true, message: "Please enter a password" }, { min: 8, message: "Min 8 characters" }]}>
+            rules={[
+              { required: true, message: "Please enter a password" },
+              { min: 8, message: "Min 8 characters" }
+            ]}>
             <Input.Password placeholder="Enter at least 8 characters" />
           </Form.Item>
         </Form>
@@ -2437,6 +2203,8 @@ export default function ViewEmployee() {
         maritalOptions={maritalOptions}
         nationOptions={nationOptions}
         langOptions={langOptions}
+        religionOptions={religionOptions}
+        recommendationOptions={recommendationOptions}
         availableRoles={availableRoles}
         handleDobKeyDown={handleDobKeyDown}
         handleDobChange={handleDobChange}
@@ -2472,6 +2240,8 @@ export default function ViewEmployee() {
         saveLoading={saveLoading}
         dropdownLoading={dropdownLoading}
         form={benefitsForm}
+        initialData={data?.employeeBenefits || data?.benefitDetail || {}}
+        onBenefitDocsChange={setBenefitDocs}
       />
 
       {/* Contact Info Modal */}
@@ -2643,3 +2413,10 @@ export default function ViewEmployee() {
     </div>
   );
 }
+
+
+
+
+
+
+

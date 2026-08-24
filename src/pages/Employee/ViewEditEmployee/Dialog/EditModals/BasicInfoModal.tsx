@@ -31,6 +31,8 @@ interface BasicInfoModalProps {
   maritalOptions: any[];
   nationOptions: any[];
   langOptions: any[];
+  religionOptions: any[];
+  recommendationOptions: any[];
   availableRoles: any[];
   handleDobKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
   handleDobChange: (date: dayjs.Dayjs | null) => void;
@@ -48,6 +50,8 @@ export function BasicInfoModal({
   maritalOptions,
   nationOptions,
   langOptions,
+  religionOptions,
+  recommendationOptions,
   availableRoles,
   handleDobKeyDown,
   handleDobChange,
@@ -131,17 +135,17 @@ export function BasicInfoModal({
           <Row gutter={[24, 8]}>
             <Col span={24}>
               <Form.Item name="firstName" label="First Name" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <Input placeholder="Enter first name" disabled />
+                <Input placeholder="Enter first name" />
               </Form.Item>
             </Col>
             <Col span={24}>
               <Form.Item name="middleName" label="Middle Name" style={{ marginBottom: 0 }}>
-                <Input placeholder="Enter middle name" disabled />
+                <Input placeholder="Enter middle name" />
               </Form.Item>
             </Col>
             <Col span={24}>
               <Form.Item name="lastName" label="Last Name" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <Input placeholder="Enter last name" disabled />
+                <Input placeholder="Enter last name" />
               </Form.Item>
             </Col>
             <Col span={24}>
@@ -157,8 +161,8 @@ export function BasicInfoModal({
                         return Promise.reject(new Error("Please Enter valid age"));
                       }
                       const age = dayjs().diff(value, "year");
-                      if (age < 18) {
-                        return Promise.reject(new Error("Employee must be above 18 years of age"));
+                      if (age < 15) {
+                        return Promise.reject(new Error("Employee must be above 15 years of age"));
                       }
                       return Promise.resolve();
                     },
@@ -171,9 +175,8 @@ export function BasicInfoModal({
                   format="DD/MM/YYYY"
                   placeholder="DD/MM/YYYY"
                   placement="topLeft"
-                  disabled
                   disabledDate={(current) =>
-                    current && current > dayjs().subtract(18, "year").endOf("day")
+                    current && current > dayjs().subtract(15, "year").endOf("day")
                   }
                   onKeyDown={handleDobKeyDown}
                   onChange={handleDobChange}
@@ -184,7 +187,6 @@ export function BasicInfoModal({
               <Form.Item name="genderId" label="Gender" rules={[{ required: true, message: "Please select a gender" }]} style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Select gender"
-                  disabled
                   options={genderOptions.map((o) => ({ value: o.id, label: o.name }))}
                 />
               </Form.Item>
@@ -202,7 +204,6 @@ export function BasicInfoModal({
                 <Select
                   showSearch
                   placeholder="Search nationality"
-                  disabled
                   filterOption={(i, o) =>
                     (o?.label as string)?.toLowerCase().includes(i.toLowerCase())
                   }
@@ -215,7 +216,6 @@ export function BasicInfoModal({
                 <Select
                   showSearch
                   placeholder="Search language"
-                  disabled
                   allowClear
                   filterOption={false}
                   onSearch={setLangSearch}
@@ -241,6 +241,33 @@ export function BasicInfoModal({
                 />
               </Form.Item>
             </Col>
+
+          {/* Religion */}
+          <Col xs={24} md={12}>
+            <Form.Item name="religionId" label="Religion">
+              <Select placeholder="Select religion" loading={dropdownLoading} allowClear showSearch optionFilterProp="children">
+                {religionOptions.map((r: any) => (
+                  <Select.Option key={r.id ?? r.lookupId ?? r.value} value={r.id ?? r.lookupId ?? r.value}>
+                    {r.name ?? r.lookupValue ?? r.value ?? r.code}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          </Col>
+
+          {/* Recommendation */}
+          <Col xs={24} md={12}>
+            <Form.Item name="recommendationId" label="Recommendation">
+              <Select placeholder="Select recommendation" loading={dropdownLoading} allowClear showSearch optionFilterProp="children">
+                {recommendationOptions?.map((r: any) => (
+                  <Select.Option key={r.id} value={r.id}>
+                    {r.name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          </Col>
+
             <Col span={24} style={{ marginTop: 16 }}>
               <Divider orientation="left" style={{ margin: "0 0 16px" }}>
                 Account &amp; Access

@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Typography, Breadcrumb, Flex } from "antd";
-import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined, MobileOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, DollarOutlined, StarOutlined, BankOutlined, ArrowLeftOutlined, HomeOutlined, MobileOutlined, SafetyOutlined } from "@ant-design/icons";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./PayrollSettings.css";
@@ -26,6 +26,9 @@ const categories = [
       { name: "Location", path: "/payrollsettings/location/countries" },
       { name: "Nationality", path: "/payrollsettings/nationality" },
       { name: "Religion", path: "/payrollsettings/religion" },
+      { name: "Recommendation", path: "/payrollsettings/recommendation" },
+      { name: "Language", path: "/payrollsettings/language" },
+      { name: "Skills", path: "/payrollsettings/skills" },
     ],
   },
   {
@@ -36,6 +39,9 @@ const categories = [
       { name: "Variable", path: "/payrollsettings/variable" },
       { name: "Salary Category", path: "/payrollsettings/salarycategory" },
       { name: "Benefits Norms", path: "/payrollsettings/benefits-norms" },
+      { name: "Rate Multiplier", path: "/payrollsettings/rate-multiplier" },
+      { name: "Attendance Reward", path: "/payrollsettings/attendance-reward" },
+      { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
     ],
   },
   {
@@ -65,6 +71,15 @@ const categories = [
     color: "#eb2f96", // Pink
     links: [
       { name: "Device Management", path: "/payrollsettings/devices" },
+    ],
+  },
+  {
+    title: "Configuration Settings",
+    icon: <SafetyOutlined />,
+    color: "#13c2c2", // Cyan
+    links: [
+      { name: "Permission Settings", path: "/permission/settings" },
+      { name: "Leave Settings", path: "/leave/settings" },
     ],
   },
 ];
