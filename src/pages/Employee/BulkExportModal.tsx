@@ -15,6 +15,7 @@ import {
 import { DownloadOutlined, ExportOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import { downloadBlobResponse } from "../../utils/downloadBlobResponse";
 import { ExportLang } from "../../utils/employeeProfileLabels";
 
 const { Text } = Typography;
@@ -151,18 +152,7 @@ const BulkExportModal: React.FC<BulkExportModalProps> = ({
     setDownloading(true);
     try {
       const response = await superAdmin.downloadBulkPersonalFileExport(job.jobId);
-      const disposition = response?.headers?.["content-disposition"] as string | undefined;
-      const matched = disposition ? /filename\s*=\s*"?([^";]+)"?/i.exec(disposition) : null;
-      const filename = matched?.[1]?.trim() || "PersonalFiles.zip";
-
-      const objectUrl = window.URL.createObjectURL(response.data as Blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(objectUrl);
+      downloadBlobResponse(response, "PersonalFiles.zip");
     } catch (error: any) {
       toastService.error(typeof error === "string" ? error : "Failed to download the export archive");
     } finally {
