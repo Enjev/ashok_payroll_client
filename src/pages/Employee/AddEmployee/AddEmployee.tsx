@@ -63,7 +63,7 @@ import {
   normalizePincode,
 } from "./employeeFormUtils";
 import type { BankOption } from "./employeeFormUtils";
-
+import { toProperCase } from "../../../utils/stringUtils";
 const { TextArea } = Input;
 const { Option } = Select;
 const { useBreakpoint } = Grid;
@@ -3466,6 +3466,7 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item
                 name="firstName"
                 label="First Name"
+                normalize={toProperCase}
                 rules={[
                   { required: true, message: "First name is required" },
                   {
@@ -3497,7 +3498,7 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
 
             <Col xs={24} md={7}>
-              <Form.Item name="middleName" label="Middle Name">
+              <Form.Item name="middleName" label="Middle Name" normalize={toProperCase}>
                 <Input placeholder="Enter middle name" />
               </Form.Item>
             </Col>
@@ -3506,6 +3507,7 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item
                 name="lastName"
                 label="Last Name"
+                normalize={toProperCase}
                 rules={[
                   { required: true, message: "Last name is required" },
                   {
@@ -3632,7 +3634,7 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
 
             <Col xs={24} md={12} className="hidden-col">
-              <Form.Item name="empName" label="Full Name">
+              <Form.Item name="empName" label="Full Name" normalize={toProperCase}>
                 <Input placeholder="Full Name" />
               </Form.Item>
             </Col>
@@ -4646,7 +4648,7 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col span={24}>
               <Title level={5} className="section-title">Current Address</Title>
-              <Form.Item name="address" label="Street Name / House No" rules={[{ required: true }]}>
+              <Form.Item name="address" label="Street Name / House No" rules={[{ required: true }]} normalize={toProperCase}>
                 <TextArea rows={2} placeholder="Enter street name / house no" />
               </Form.Item>
             </Col>
@@ -4823,6 +4825,7 @@ export const AddEmployeeModal: React.FC = () => {
                         return Promise.reject(new Error("Permanent address is required"));
                       }
                     }]}
+                    normalize={toProperCase}
                   >
                     <TextArea rows={2} placeholder="Enter street name / house no" />
                   </Form.Item>
@@ -5062,7 +5065,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'nameOnKYC']} label="Name on KYC" rules={[{ required: true }]}>
+                        <Form.Item {...restField} name={[name, 'nameOnKYC']} label="Name on KYC" rules={[{ required: true }]} normalize={toProperCase}>
                           <Input placeholder="Name as per document" />
                         </Form.Item>
                       </Col>
@@ -5304,7 +5307,7 @@ export const AddEmployeeModal: React.FC = () => {
                         <Input />
                       </Form.Item>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'nameInBank']} label="name of the account holder" rules={[{ required: true }]}>
+                        <Form.Item {...restField} name={[name, 'nameInBank']} label="Name of the Account Holder" rules={[{ required: true }]} normalize={toProperCase}>
                           <Input placeholder="Name as per bank account" />
                         </Form.Item>
                       </Col>
@@ -5511,12 +5514,12 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="identificationMark1" label="Identification Mark 1">
+              <Form.Item name="identificationMark1" label="Identification Mark 1" normalize={toProperCase}>
                 <Input placeholder="e.g., Mole on left cheek" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="identificationMark2" label="Identification Mark 2">
+              <Form.Item name="identificationMark2" label="Identification Mark 2" normalize={toProperCase}>
                 <Input placeholder="e.g., Scar on right arm" />
               </Form.Item>
             </Col>
@@ -5631,7 +5634,7 @@ export const AddEmployeeModal: React.FC = () => {
                       />
                       <Row gutter={16}>
                         <Col span={12}>
-                          <Form.Item {...restField} name={[name, 'relationName']} label="Family Member Name" rules={[{ required: true }]}>
+                          <Form.Item {...restField} name={[name, 'relationName']} label="Family Member Name" rules={[{ required: true }]} normalize={toProperCase}>
                             <Input placeholder="Enter family member name" />
                           </Form.Item>
                         </Col>
