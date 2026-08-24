@@ -63,7 +63,7 @@ import {
   normalizePincode,
 } from "./employeeFormUtils";
 import type { BankOption } from "./employeeFormUtils";
-
+import { toProperCase } from "../../../utils/stringUtils";
 const { TextArea } = Input;
 const { Option } = Select;
 const { useBreakpoint } = Grid;
@@ -2375,15 +2375,26 @@ export const AddEmployeeModal: React.FC = () => {
 
   const handleIdProofPhotoUpload = (file: File, fieldIndex: number, side: 'front' | 'back') => {
     // Validation
-    const isImage = file.type.startsWith('image/');
-    const isPdf = file.type === 'application/pdf';
-    const isLt5M = file.size / 1024 / 1024 < 5;
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/webp'];
+    const isAllowedType = allowedTypes.includes(file.type);
+    
+    const isPdfOrExcel = file.type === 'application/pdf' || 
+                         file.type.includes('excel') || 
+                         file.type.includes('spreadsheet') || 
+                         file.name.toLowerCase().endsWith('.pdf') || 
+                         file.name.toLowerCase().endsWith('.xls') || 
+                         file.name.toLowerCase().endsWith('.xlsx');
 
-    if (!isImage && !isPdf) {
-      toastService.error('You can only upload image or PDF files!');
+    if (!isAllowedType) {
+      if (isPdfOrExcel) {
+        toastService.error('Type PDF/Excel not supported for KYC upload, it is JPEG/WEBP only');
+      } else {
+        toastService.error('You can only upload JPEG, JPG, or WEBP image files!');
+      }
       return false;
     }
 
+    const isLt5M = file.size / 1024 / 1024 < 5;
     if (!isLt5M) {
       toastService.error('Image must be smaller than 5MB!');
       return false;
@@ -3466,6 +3477,7 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item
                 name="firstName"
                 label="First Name"
+                normalize={toProperCase}
                 rules={[
                   { required: true, message: "First name is required" },
                   {
@@ -3497,7 +3509,7 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
 
             <Col xs={24} md={7}>
-              <Form.Item name="middleName" label="Middle Name">
+              <Form.Item name="middleName" label="Middle Name" normalize={toProperCase}>
                 <Input placeholder="Enter middle name" />
               </Form.Item>
             </Col>
@@ -3506,6 +3518,7 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item
                 name="lastName"
                 label="Last Name"
+                normalize={toProperCase}
                 rules={[
                   { required: true, message: "Last name is required" },
                   {
@@ -3632,7 +3645,7 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
 
             <Col xs={24} md={12} className="hidden-col">
-              <Form.Item name="empName" label="Full Name">
+              <Form.Item name="empName" label="Full Name" normalize={toProperCase}>
                 <Input placeholder="Full Name" />
               </Form.Item>
             </Col>
@@ -4646,7 +4659,7 @@ export const AddEmployeeModal: React.FC = () => {
             </Col>
             <Col span={24}>
               <Title level={5} className="section-title">Current Address</Title>
-              <Form.Item name="address" label="Street Name / House No" rules={[{ required: true }]}>
+              <Form.Item name="address" label="Street Name / House No" rules={[{ required: true }]} normalize={toProperCase}>
                 <TextArea rows={2} placeholder="Enter street name / house no" />
               </Form.Item>
             </Col>
@@ -4823,6 +4836,7 @@ export const AddEmployeeModal: React.FC = () => {
                         return Promise.reject(new Error("Permanent address is required"));
                       }
                     }]}
+                    normalize={toProperCase}
                   >
                     <TextArea rows={2} placeholder="Enter street name / house no" />
                   </Form.Item>
@@ -5062,7 +5076,7 @@ export const AddEmployeeModal: React.FC = () => {
                         </Form.Item>
                       </Col>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'nameOnKYC']} label="Name on KYC" rules={[{ required: true }]}>
+                        <Form.Item {...restField} name={[name, 'nameOnKYC']} label="Name on KYC" rules={[{ required: true }]} normalize={toProperCase}>
                           <Input placeholder="Name as per document" />
                         </Form.Item>
                       </Col>
@@ -5100,7 +5114,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="documentPhoto"
                             listType="picture-card"
                             maxCount={1}
-                            accept="image/jpeg,image/png,image/jpg,application/pdf"
+                            accept="image/jpeg,image/jpg,image/webp"
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'front')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'front')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'front')}
@@ -5110,6 +5124,7 @@ export const AddEmployeeModal: React.FC = () => {
                               <div>
                                 <PlusOutlined />
                                 <div className="upload-label-text">Front</div>
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPEG, WEBP Only</div>
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
@@ -5146,7 +5161,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="documentPhotoBack"
                             listType="picture-card"
                             maxCount={1}
-                            accept="image/jpeg,image/png,image/jpg,application/pdf"
+                            accept="image/jpeg,image/jpg,image/webp"
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'back')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'back')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'back')}
@@ -5156,6 +5171,7 @@ export const AddEmployeeModal: React.FC = () => {
                               <div>
                                 <PlusOutlined />
                                 <div className="upload-label-text">Back</div>
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPEG, WEBP Only</div>
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
@@ -5304,7 +5320,7 @@ export const AddEmployeeModal: React.FC = () => {
                         <Input />
                       </Form.Item>
                       <Col span={12}>
-                        <Form.Item {...restField} name={[name, 'nameInBank']} label="name of the account holder" rules={[{ required: true }]}>
+                        <Form.Item {...restField} name={[name, 'nameInBank']} label="Name of the Account Holder" rules={[{ required: true }]} normalize={toProperCase}>
                           <Input placeholder="Name as per bank account" />
                         </Form.Item>
                       </Col>
@@ -5511,12 +5527,12 @@ export const AddEmployeeModal: React.FC = () => {
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="identificationMark1" label="Identification Mark 1">
+              <Form.Item name="identificationMark1" label="Identification Mark 1" normalize={toProperCase}>
                 <Input placeholder="e.g., Mole on left cheek" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="identificationMark2" label="Identification Mark 2">
+              <Form.Item name="identificationMark2" label="Identification Mark 2" normalize={toProperCase}>
                 <Input placeholder="e.g., Scar on right arm" />
               </Form.Item>
             </Col>
@@ -5631,7 +5647,7 @@ export const AddEmployeeModal: React.FC = () => {
                       />
                       <Row gutter={16}>
                         <Col span={12}>
-                          <Form.Item {...restField} name={[name, 'relationName']} label="Family Member Name" rules={[{ required: true }]}>
+                          <Form.Item {...restField} name={[name, 'relationName']} label="Family Member Name" rules={[{ required: true }]} normalize={toProperCase}>
                             <Input placeholder="Enter family member name" />
                           </Form.Item>
                         </Col>
