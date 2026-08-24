@@ -2375,15 +2375,26 @@ export const AddEmployeeModal: React.FC = () => {
 
   const handleIdProofPhotoUpload = (file: File, fieldIndex: number, side: 'front' | 'back') => {
     // Validation
-    const isImage = file.type.startsWith('image/');
-    const isPdf = file.type === 'application/pdf';
-    const isLt5M = file.size / 1024 / 1024 < 5;
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/webp'];
+    const isAllowedType = allowedTypes.includes(file.type);
+    
+    const isPdfOrExcel = file.type === 'application/pdf' || 
+                         file.type.includes('excel') || 
+                         file.type.includes('spreadsheet') || 
+                         file.name.toLowerCase().endsWith('.pdf') || 
+                         file.name.toLowerCase().endsWith('.xls') || 
+                         file.name.toLowerCase().endsWith('.xlsx');
 
-    if (!isImage && !isPdf) {
-      toastService.error('You can only upload image or PDF files!');
+    if (!isAllowedType) {
+      if (isPdfOrExcel) {
+        toastService.error('Type PDF/Excel not supported for KYC upload, it is JPEG/WEBP only');
+      } else {
+        toastService.error('You can only upload JPEG, JPG, or WEBP image files!');
+      }
       return false;
     }
 
+    const isLt5M = file.size / 1024 / 1024 < 5;
     if (!isLt5M) {
       toastService.error('Image must be smaller than 5MB!');
       return false;
@@ -5103,7 +5114,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="documentPhoto"
                             listType="picture-card"
                             maxCount={1}
-                            accept="image/jpeg,image/png,image/jpg,application/pdf"
+                            accept="image/jpeg,image/jpg,image/webp"
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'front')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'front')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'front')}
@@ -5113,6 +5124,7 @@ export const AddEmployeeModal: React.FC = () => {
                               <div>
                                 <PlusOutlined />
                                 <div className="upload-label-text">Front</div>
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPEG, WEBP Only</div>
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
@@ -5149,7 +5161,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="documentPhotoBack"
                             listType="picture-card"
                             maxCount={1}
-                            accept="image/jpeg,image/png,image/jpg,application/pdf"
+                            accept="image/jpeg,image/jpg,image/webp"
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'back')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'back')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'back')}
@@ -5159,6 +5171,7 @@ export const AddEmployeeModal: React.FC = () => {
                               <div>
                                 <PlusOutlined />
                                 <div className="upload-label-text">Back</div>
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPEG, WEBP Only</div>
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
