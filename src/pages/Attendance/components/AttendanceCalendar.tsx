@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
 import { Calendar, Badge, Spin, Empty, Tooltip, Dropdown, Modal, List, Tag, Button, Form, TimePicker, Space, Checkbox, Select, Row, Col, Card, Typography } from "antd";
-const { Text } = Typography;
 import type { MenuProps } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { attendanceService } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
+
+const { Text } = Typography;
 
 interface DaySummary {
     attendDate: string;
