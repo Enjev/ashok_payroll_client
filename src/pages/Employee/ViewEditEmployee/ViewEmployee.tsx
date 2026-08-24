@@ -1554,17 +1554,18 @@ export default function ViewEmployee() {
             type="primary"
             icon={<DownloadOutlined />}
             loading={exporting}
+            disabled={regenerating}
             onClick={() => handleExportReport(exportLang)}
           >
             Export Report
           </Button>
           <Dropdown
+            disabled={regenerating}
             menu={{
               items: [
                 {
                   key: "regenerate",
-                  label: regenerating ? "Regenerating..." : "Regenerate Report",
-                  disabled: regenerating,
+                  label: "Regenerate Report",
                   onClick: () => handleRegenerateReport(exportLang),
                 },
                 {
@@ -1592,6 +1593,18 @@ export default function ViewEmployee() {
           >
             <Button icon={<EllipsisOutlined />} className="more-actions-btn" />
           </Dropdown>
+          {/* The dropdown item's own "Regenerating..." label is invisible for the entire
+              regeneration: picking that item closes the menu immediately, and the item
+              (and its label) only exist while the menu is open. Without this, the button
+              row went quiet for several seconds with nothing on screen suggesting work
+              was happening. This sits in the toolbar itself, so it stays visible for the
+              whole run regardless of the dropdown's open/closed state. */}
+          {regenerating && (
+            <Flex align="center" gap={8}>
+              <Spin size="small" />
+              <Text type="secondary" style={{ fontSize: 13 }}>Regenerating report…</Text>
+            </Flex>
+          )}
         </Flex>
       </Flex>
 
