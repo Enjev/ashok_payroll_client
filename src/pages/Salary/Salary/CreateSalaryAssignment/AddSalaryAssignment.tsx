@@ -189,7 +189,7 @@ const AddSalaryAssignment: React.FC = () => {
       const rawCatId = jobData?.salaryCategory?.id ?? jobData?.salaryCategoryId ?? empData?.salaryCategoryId;
       const resolvedCat = categories.find(
         (c) => String(c.lookupId ?? c.id ?? "") === String(rawCatId) ||
-               String(c.categoryName ?? c.lookupValue ?? "").toLowerCase() === String(jobData?.salaryCategory?.categoryName ?? "").toLowerCase()
+               String((c as any).categoryName ?? c.lookupValue ?? "").toLowerCase() === String(jobData?.salaryCategory?.categoryName ?? "").toLowerCase()
       );
       const catVal = resolvedCat ? (resolvedCat.lookupId ?? resolvedCat.id) : rawCatId;
 
