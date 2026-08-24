@@ -2782,6 +2782,37 @@ const superAdmin = {
     }
   },
 
+  // Streams the pack itself, over the same origin. The report endpoints return a
+  // presigned storage URL, but the UI cannot use it: storage is plain http while the
+  // app is https, so handing it to window.open opened a tab that died on a certificate
+  // error instead of saving a file. Returns the whole response — the caller needs the
+  // content-disposition header for the filename.
+  downloadPersonalFileReport: async (empNo: string, lang: "ta" | "hi") => {
+    try {
+      const response = await api.get(`employees/${empNo}/personal-file/download`, {
+        params: { lang },
+        responseType: "blob",
+      });
+      return response;
+    } catch (error: any) {
+      // With responseType "blob" a JSON error body arrives as a Blob, so
+      // error.response.data.message is undefined — read it back as text.
+      const body = error.response?.data;
+      let message = "Failed to download the report";
+      if (body instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await body.text());
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
+        }
+      } else if (typeof body?.message === "string") {
+        message = body.message;
+      }
+      throw message;
+    }
+  },
+
   // Queues a bulk personal-file run. Returns 202 immediately with a job handle;
   // the ZIP is built asynchronously, so the caller must poll for progress.
   startBulkPersonalFileExport: async (empNos: string[], lang: "ta" | "hi", forceRegenerate: boolean) => {
@@ -2800,6 +2831,38 @@ const superAdmin = {
       return response.data?.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch bulk personal file export status";
+    }
+  },
+
+  // Streams the finished ZIP over the same origin. The job's presigned MinIO
+  // downloadUrl is plain http:// (blocked by Chrome as an insecure download from
+  // an https:// page) and expires after 15 minutes, so the archive is pulled
+  // through the API instead — the interceptor attaches the Bearer token, which a
+  // bare <a href> could not do. Returns the whole response: the caller needs the
+  // content-disposition header for the filename.
+  downloadBulkPersonalFileExport: async (jobId: number) => {
+    try {
+      const response = await api.get(`employees/personal-file/bulk/${jobId}/download`, {
+        responseType: "blob",
+      });
+      return response;
+    } catch (error: any) {
+      // With responseType "blob" a JSON error body arrives as a Blob, so
+      // error.response.data.message is undefined — read the blob back as text
+      // and recover the real message from it.
+      const body = error.response?.data;
+      let message = "Failed to download the export archive";
+      if (body instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await body.text());
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
+        }
+      } else if (body?.message) {
+        message = body.message;
+      }
+      throw message;
     }
   }
 
@@ -3279,6 +3342,33 @@ const fileUploadService = {
       return response.data?.data?.url || null;
     } catch {
       return null; // fail open — caller keeps the stale src rather than erroring
+    }
+  },
+
+  /**
+   * Fetch a stored image/document through the API and return a blob: URL for it.
+   *
+   * Presigned storage URLs cannot be loaded by the browser on this deployment: storage
+   * answers on plain http, the app runs on https, and Chrome upgrades the request before
+   * sending it — straight into ERR_CERT_AUTHORITY_INVALID on the storage host. That is
+   * why employee photos rendered as blank avatars. Pulling the bytes through the API
+   * keeps it same-origin and lets the interceptor attach the Bearer token, which a bare
+   * <img src> could not do.
+   *
+   * @param value the object key or any URL previously issued for it — the backend
+   *              normalises both, so callers pass whatever they are holding
+   * @returns a blob: URL the caller must revoke when done, or null on failure
+   */
+  fetchAssetObjectUrl: async (value: string): Promise<string | null> => {
+    try {
+      const response = await api.get("assets/content", {
+        params: { key: value },
+        responseType: "blob",
+      });
+      if (!response.data) return null;
+      return URL.createObjectURL(response.data as Blob);
+    } catch {
+      return null; // fail open — the caller falls back to its placeholder
     }
   },
 };

@@ -58,6 +58,7 @@ import LoansTab from "./Dialog/Tabs/LoansTab";
 import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
+import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEditReportingTo";
 import { BasicInfoModal } from "./Dialog/EditModals/BasicInfoModal";
 import { JobInfoModal } from "./Dialog/EditModals/JobInfoModal";
@@ -1240,9 +1241,37 @@ export default function ViewEmployee() {
   // Replaces the old client-side jsPDF export: the backend renders via
   // Gotenberg (real Chromium/HarfBuzz text shaping), caches the PDF per
   // (employee, language), and this just fetches or triggers it.
-  const openReport = (result: { downloadUrl?: string; generatedAt?: string } | undefined) => {
+  // Deliberately does not touch result.downloadUrl. That is a presigned storage URL,
+  // and handing it to window.open both opened the PDF in a tab instead of saving it and
+  // failed outright over https — storage answers on plain http from a host with no valid
+  // certificate. The bytes are downloaded separately through the API; this only records
+  // the timestamp and surfaces what the backend could not fill in.
+  const noteReportResult = (
+    result:
+      | { downloadUrl?: string; generatedAt?: string; warnings?: string[] | null }
+      | undefined
+  ) => {
     if (result?.generatedAt) setReportGeneratedAt(result.generatedAt);
-    if (result?.downloadUrl) window.open(result.downloadUrl, "_blank");
+
+    // The backend reports whatever it could not fill in (no heir flagged, no bank
+    // row, ...) as plain sentences. Surface them alongside the report — never
+    // instead of it. Empty or absent is the normal case, and then nothing shows.
+    const warnings = result?.warnings;
+    const messages = Array.isArray(warnings) ? warnings.filter(Boolean) : [];
+    if (messages.length === 0) return;
+
+    modal.info({
+      title: "Report generated — some data is missing",
+      zIndex: 2000,
+      width: 560,
+      content: (
+        <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          {messages.map((message, index) => (
+            <li key={index} style={{ marginBottom: 6 }}>{message}</li>
+          ))}
+        </ul>
+      ),
+    });
   };
 
   // Show whether a report already exists as soon as the page (or the language
@@ -1267,13 +1296,26 @@ export default function ViewEmployee() {
     };
   }, [empNo, exportLang]);
 
+  // Two calls on purpose. The first returns the generation metadata — whether it had to
+  // render, and which fields came out blank — which is what HR needs to see; the second
+  // pulls the bytes. Folding them into one would mean either losing the warnings or
+  // encoding them into headers on a binary response.
+  const saveReport = async (lang: ExportLang) => {
+    const response = await superAdmin.downloadPersonalFileReport(empNo as string, lang);
+    downloadBlobResponse(response, `PersonalFile_${empNo}.pdf`);
+  };
+
   const handleExportReport = async (lang: ExportLang) => {
+    setExporting(true);
     try {
       const result = await superAdmin.getPersonalFileReport(empNo as string, lang);
-      openReport(result);
-      toastService.success(result?.regenerated ? "Report generated" : "Report ready");
+      noteReportResult(result);
+      await saveReport(lang);
+      toastService.success(result?.regenerated ? "Report generated" : "Report downloaded");
     } catch (error: any) {
       toastService.error(typeof error === "string" ? error : "Failed to load report");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -1281,7 +1323,8 @@ export default function ViewEmployee() {
     setRegenerating(true);
     try {
       const result = await superAdmin.regeneratePersonalFileReport(empNo as string, lang);
-      openReport(result);
+      noteReportResult(result);
+      await saveReport(lang);
       toastService.success("Report regenerated");
     } catch (error: any) {
       toastService.error(typeof error === "string" ? error : "Failed to regenerate report");
@@ -1511,14 +1554,7 @@ export default function ViewEmployee() {
             type="primary"
             icon={<DownloadOutlined />}
             loading={exporting}
-            onClick={async () => {
-              setExporting(true);
-              try {
-                await handleExportReport(exportLang);
-              } finally {
-                setExporting(false);
-              }
-            }}
+            onClick={() => handleExportReport(exportLang)}
           >
             Export Report
           </Button>
