@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button } from "antd";
+import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space } from "antd";
 import { useNavigate } from "react-router-dom";
+import { DollarOutlined, PlusOutlined, EditOutlined, CalendarOutlined } from "@ant-design/icons";
 import { employeeTabsService } from "../../../../../services/api.services";
 
 const { Title, Text } = Typography;
@@ -26,10 +27,11 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     try {
       setLoading(true);
       setError(null);
-      const data = await employeeTabsService.getSalaryAssignment(empNo);
+      const res = await employeeTabsService.getSalaryAssignment(empNo);
+      const data = res?.data !== undefined ? res.data : res;
       setAssignment(data);
     } catch (err: any) {
-      setError(err || "Failed to fetch salary details");
+      setError(err?.message || err || "Failed to fetch salary details");
     } finally {
       setLoading(false);
     }
@@ -43,12 +45,24 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     return <Alert message="Error" description={error} type="error" showIcon style={{ marginTop: 16 }} />;
   }
 
-  if (!assignment || !assignment.grossSalary) {
+  const basicSalary = Number(assignment?.basicSalary) || 0;
+  const variables = assignment?.variables || [];
+  const totalVariables = variables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
+  const grossSalary = Number(assignment?.grossSalary) || (basicSalary + totalVariables);
+  const netSalary = Number(assignment?.netSalary) || grossSalary;
+  const annualCtc = Number(assignment?.ctc) || (grossSalary * 12);
+  const hasSalary = !!assignment && (basicSalary > 0 || variables.length > 0 || grossSalary > 0);
+
+  if (!hasSalary) {
     return (
       <Card style={{ marginTop: 16 }}>
         <Empty description="There is no salary assignment for this employee">
           {!isProfileView && (
-            <Button type="primary" onClick={() => navigate('/salary/assignment')}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => navigate(`/salary/assignment/add?empNo=${encodeURIComponent(empNo)}`)}
+            >
               Assign Salary
             </Button>
           )}
@@ -57,75 +71,144 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     );
   }
 
-  const earnings = assignment.components?.filter((c: any) => c.type === "EARNING") || [];
-  const deductions = assignment.components?.filter((c: any) => c.type === "DEDUCTION") || [];
-
   return (
     <Card style={{ marginTop: 16, borderRadius: "8px", border: "1px solid #e5e7eb" }}>
-      <Title level={4}>Current Salary Structure</Title>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+        <Space size="middle" align="center">
+          <Title level={4} style={{ margin: 0 }}>Current Salary Structure</Title>
+          {assignment.salaryCategoryName && (
+            <Tag color="blue" style={{ fontSize: 13, padding: "2px 8px" }}>
+              {assignment.salaryCategoryName}
+            </Tag>
+          )}
+          {assignment.status && (
+            <Tag
+              color={assignment.status === "ACTIVE" ? "green" : assignment.status === "PENDING_APPROVAL" ? "orange" : "default"}
+              style={{ fontSize: 13, padding: "2px 8px" }}
+            >
+              {assignment.status}
+            </Tag>
+          )}
+        </Space>
 
-      <Row gutter={[24, 24]} style={{ marginTop: 24, marginBottom: 24 }}>
-        <Col xs={24} md={8}>
-          <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center" }}>
-            <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>Gross Salary</Text>
-            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{assignment.grossSalary?.toLocaleString() || 0}</Title>
+        {!isProfileView && (
+          <Space>
+            <Button
+              icon={<EditOutlined />}
+              onClick={() => navigate(`/salary/assignment/increment?empNo=${encodeURIComponent(empNo)}`)}
+            >
+              Salary Increment
+            </Button>
+          </Space>
+        )}
+      </div>
+
+      {assignment.effectiveDate && (
+        <Text type="secondary" style={{ display: "block", marginBottom: 16, fontSize: 13 }}>
+          <CalendarOutlined style={{ marginRight: 6 }} />
+          Effective From: <strong>{assignment.effectiveDate}</strong>
+          {assignment.effectiveTo ? ` to ${assignment.effectiveTo}` : " (Current)"}
+        </Text>
+      )}
+
+      {/* Salary Overview Metric Cards */}
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={12} md={6}>
+          <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center", border: "1px solid #f1f5f9" }}>
+            <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13 }}>Basic Salary</Text>
+            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{basicSalary.toLocaleString()}</Title>
+            <Text type="secondary" style={{ fontSize: 12 }}>/ month</Text>
           </div>
         </Col>
-        <Col xs={24} md={8}>
-          <div style={{ padding: "16px", backgroundColor: "#f0fdf4", borderRadius: "8px", textAlign: "center" }}>
-            <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>Net Salary</Text>
-            <Title level={3} style={{ margin: 0, color: "#16a34a" }}>₹{assignment.netSalary?.toLocaleString() || 0}</Title>
+        <Col xs={24} sm={12} md={6}>
+          <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center", border: "1px solid #f1f5f9" }}>
+            <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13 }}>Allowances / Variables</Text>
+            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{totalVariables.toLocaleString()}</Title>
+            <Text type="secondary" style={{ fontSize: 12 }}>/ month</Text>
           </div>
         </Col>
-        <Col xs={24} md={8}>
-          <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center" }}>
-            <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>CTC</Text>
-            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{assignment.ctc?.toLocaleString() || 0}</Title>
+        <Col xs={24} sm={12} md={6}>
+          <div style={{ padding: "16px", backgroundColor: "#f0fdf4", borderRadius: "8px", textAlign: "center", border: "1px solid #dcfce7" }}>
+            <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13, color: "#166534" }}>Gross Salary</Text>
+            <Title level={3} style={{ margin: 0, color: "#16a34a" }}>₹{grossSalary.toLocaleString()}</Title>
+            <Text type="secondary" style={{ fontSize: 12, color: "#166534" }}>/ month</Text>
+          </div>
+        </Col>
+        <Col xs={24} sm={12} md={6}>
+          <div style={{ padding: "16px", backgroundColor: "#eff6ff", borderRadius: "8px", textAlign: "center", border: "1px solid #dbeafe" }}>
+            <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13, color: "#1e40af" }}>Annual CTC</Text>
+            <Title level={3} style={{ margin: 0, color: "#2563eb" }}>₹{annualCtc.toLocaleString()}</Title>
+            <Text type="secondary" style={{ fontSize: 12, color: "#1e40af" }}>/ year</Text>
           </div>
         </Col>
       </Row>
 
+      {/* Breakdown Details */}
       <Row gutter={48}>
-        <Col xs={24} md={12}>
-          <Title level={5} style={{ borderBottom: "2px solid #e2e8f0", paddingBottom: 8, color: "#334155" }}>Earnings</Title>
-          {earnings.length > 0 ? (
-            <div style={{ marginTop: 16 }}>
-              {earnings.map((e: any, idx: number) => (
-                <div key={idx} style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                  <Text>{e.componentName}</Text>
-                  <Text strong>₹{e.amount?.toLocaleString()}</Text>
-                </div>
-              ))}
-              <Divider style={{ margin: "16px 0" }} />
-              <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <Text strong>Total Earnings</Text>
-                <Text strong style={{ color: "#16a34a" }}>₹{assignment.grossSalary?.toLocaleString()}</Text>
-              </div>
+        <Col xs={24} md={14}>
+          <Title level={5} style={{ borderBottom: "2px solid #e2e8f0", paddingBottom: 8, color: "#334155" }}>
+            Salary Components & Allowances
+          </Title>
+
+          <div style={{ marginTop: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px dashed #e2e8f0" }}>
+              <Text strong>Basic Salary</Text>
+              <Text strong>₹{basicSalary.toLocaleString()}</Text>
             </div>
-          ) : (
-            <Text type="secondary">No earning components configured.</Text>
-          )}
+
+            {variables.map((v: any, idx: number) => (
+              <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px dashed #f1f5f9" }}>
+                <Text>{v.variableName || `Component #${v.variableId}`}</Text>
+                <Text>₹{(Number(v.amount) || 0).toLocaleString()}</Text>
+              </div>
+            ))}
+
+            <Divider style={{ margin: "16px 0" }} />
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+              <Text strong style={{ fontSize: 15 }}>Total Monthly Gross Earnings</Text>
+              <Text strong style={{ color: "#16a34a", fontSize: 16 }}>₹{grossSalary.toLocaleString()}</Text>
+            </div>
+          </div>
         </Col>
 
-        <Col xs={24} md={12}>
-          <Title level={5} style={{ borderBottom: "2px solid #e2e8f0", paddingBottom: 8, color: "#334155" }}>Deductions</Title>
-          {deductions.length > 0 ? (
-            <div style={{ marginTop: 16 }}>
-              {deductions.map((d: any, idx: number) => (
-                <div key={idx} style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                  <Text>{d.componentName}</Text>
-                  <Text strong>₹{d.amount?.toLocaleString()}</Text>
-                </div>
-              ))}
-              <Divider style={{ margin: "16px 0" }} />
-              <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <Text strong>Total Deductions</Text>
-                <Text strong style={{ color: "#dc2626" }}>₹{(assignment.grossSalary - assignment.netSalary)?.toLocaleString()}</Text>
-              </div>
+        <Col xs={24} md={10}>
+          <Title level={5} style={{ borderBottom: "2px solid #e2e8f0", paddingBottom: 8, color: "#334155" }}>
+            Assignment Information
+          </Title>
+          <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <Text type="secondary">Employee No:</Text>
+              <Text strong>{assignment.empNo}</Text>
             </div>
-          ) : (
-            <Text type="secondary">No deduction components configured.</Text>
-          )}
+            {assignment.empName && (
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <Text type="secondary">Employee Name:</Text>
+                <Text strong>{assignment.empName}</Text>
+              </div>
+            )}
+            {assignment.departmentName && (
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <Text type="secondary">Department:</Text>
+                <Text>{assignment.departmentName}</Text>
+              </div>
+            )}
+            {assignment.designationName && (
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <Text type="secondary">Designation:</Text>
+                <Text>{assignment.designationName}</Text>
+              </div>
+            )}
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <Text type="secondary">Calculation Mode:</Text>
+              <Text>{assignment.isPercentageMode ? "Percentage Based" : "Manual / Direct"}</Text>
+            </div>
+            {assignment.approvedByEmpNo && (
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <Text type="secondary">Approved By:</Text>
+                <Text>{assignment.approvedByEmpNo}</Text>
+              </div>
+            )}
+          </div>
         </Col>
       </Row>
     </Card>

@@ -18,7 +18,7 @@ import {
   Switch,
 } from "antd";
 import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import dayjs from "dayjs";
 
 import { usePermissions } from "../../../../hooks/usePermission";
@@ -55,6 +55,8 @@ interface LookupItem {
 
 const AddSalaryAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const targetEmpNo = searchParams.get("empNo");
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
@@ -102,6 +104,172 @@ const AddSalaryAssignment: React.FC = () => {
     fetchLookups();
     fetchVariables();
   }, []);
+
+  // Auto-fill form when targetEmpNo is provided via URL query params
+  useEffect(() => {
+    if (targetEmpNo && branches.length > 0 && categories.length > 0) {
+      loadTargetEmployee(targetEmpNo);
+    }
+  }, [targetEmpNo, branches.length, categories.length]);
+
+  const loadTargetEmployee = async (empNo: string) => {
+    setLoading(true);
+    try {
+      const empRes = await superAdmin.getEmployeeById(empNo);
+      const payload = empRes?.data || empRes?.result || empRes;
+      if (!payload) {
+        toastService.error(`Could not find employee ${empNo}`);
+        return;
+      }
+
+      const empData = payload?.employee || payload?.empMaster || payload?.employeeBasic || payload?.basic || payload || {};
+      const jobData = payload?.employeeJob || payload?.jobDetail || payload?.job || {};
+
+      // Extract full name accurately from firstName/middleName/lastName or empName
+      let nameParts = [
+        empData?.firstName || payload?.firstName,
+        empData?.middleName || payload?.middleName,
+        empData?.lastName || payload?.lastName
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+
+      let resolvedEmpName =
+        nameParts ||
+        empData?.empName ||
+        payload?.empName ||
+        empData?.name ||
+        payload?.name;
+
+      // Fallback: If name, gradeSalary or gradeAssigned couldn't be extracted, search employee list
+      let resolvedGradeSalary = Number(payload.gradeSalary || jobData?.gradeSalary || empData?.gradeSalary || 0);
+      let resolvedGradeAssigned = payload.gradeAssigned || jobData?.gradeAssigned || empData?.gradeAssigned || "";
+
+      try {
+        if (!resolvedEmpName || !resolvedGradeSalary || !resolvedGradeAssigned) {
+          const listRes = await superAdmin.getAllEmployees({ search: { searchTerm: empNo } });
+          const found = (listRes?.data?.content || []).find((e: any) => String(e.empNo) === String(empNo));
+          if (found) {
+            if (!resolvedEmpName && found.empName) {
+              resolvedEmpName = found.empName;
+            }
+            if (!resolvedGradeSalary && found.gradeSalary) {
+              resolvedGradeSalary = Number(found.gradeSalary);
+            }
+            if (!resolvedGradeAssigned && found.gradeAssigned) {
+              resolvedGradeAssigned = found.gradeAssigned;
+            }
+          }
+        }
+      } catch (_err) {
+        // ignore fallback error
+      }
+
+      resolvedEmpName = resolvedEmpName || `Employee ${empNo}`;
+
+      // Extract reporting manager
+      const resolvedReportingTo =
+        jobData?.reportingTo ||
+        (jobData?.reportingManagers && jobData.reportingManagers.length > 0
+          ? (jobData.reportingManagers[0].empNo || jobData.reportingManagers[0].empName)
+          : null) ||
+        payload.reportingTo ||
+        empData?.reportingTo ||
+        "";
+
+      // Resolve branchId
+      const rawBranchId = jobData?.branch?.id ?? jobData?.branchId ?? empData?.branchId;
+      const resolvedBranch = branches.find(
+        (b) => String(b.branchId ?? b.id ?? "") === String(rawBranchId)
+      );
+      const branchVal = resolvedBranch ? (resolvedBranch.branchId ?? resolvedBranch.id) : rawBranchId;
+
+      // Resolve salaryCategoryId
+      const rawCatId = jobData?.salaryCategory?.id ?? jobData?.salaryCategoryId ?? empData?.salaryCategoryId;
+      const resolvedCat = categories.find(
+        (c) => String(c.lookupId ?? c.id ?? "") === String(rawCatId) ||
+               String(c.categoryName ?? c.lookupValue ?? "").toLowerCase() === String(jobData?.salaryCategory?.categoryName ?? "").toLowerCase()
+      );
+      const catVal = resolvedCat ? (resolvedCat.lookupId ?? resolvedCat.id) : rawCatId;
+
+      const deptVal = jobData?.department?.id ?? jobData?.departmentId ?? empData?.departmentId;
+      const desigVal = jobData?.designation?.id ?? jobData?.designationId ?? empData?.designationId;
+      const divVal = jobData?.division?.id ?? jobData?.divisionId ?? empData?.divisionId;
+      const effDate = dayjs();
+
+      filterForm.setFieldsValue({
+        branchId: branchVal,
+        salaryCategoryId: catVal,
+        departmentId: deptVal,
+        designationId: desigVal,
+        divisionId: divVal,
+        gender: empData?.gender,
+        effectiveDate: effDate,
+        searchTerm: empNo,
+      });
+
+      let catVars: any[] = [];
+      let isWorker = false;
+      if (catVal) {
+        try {
+          const catRes = await superAdmin.getCategoryWithVariables(Number(catVal));
+          const catData = catRes?.data || catRes;
+          if (catData) {
+            setSelectedCategoryDetails(catData);
+            catVars = catData.variables || [];
+            setCategoryVariables(catVars);
+            isWorker = String(catData.categoryName || "").toLowerCase() === "worker";
+          }
+        } catch (_e) {
+          // fallback
+        }
+      }
+
+      const baseSal = isWorker
+        ? (resolvedGradeSalary || 0)
+        : (jobData?.basicSalary || 0);
+
+      const singleEmployee: Employee = {
+        empNo: empData?.employeeNo || empData?.empNo || empNo,
+        empName: resolvedEmpName,
+        department: jobData?.department?.lookupValue || jobData?.department || jobData?.departmentName || "",
+        designation: jobData?.designation?.lookupValue || jobData?.designation || jobData?.designationName || "",
+        branch: jobData?.branch?.branchName || jobData?.branchName || "",
+        reportingTo: resolvedReportingTo,
+        gradeAssigned: resolvedGradeAssigned,
+        gradeSalary: resolvedGradeSalary,
+        baseSalary: baseSal,
+      };
+
+      catVars.forEach((variable: any) => {
+        const variableId = variable.variableId || variable.id;
+        const value = parseFloat(variable.value || 0);
+        const amount = baseSal > 0 ? (baseSal * value) / 100 : 0;
+        singleEmployee[`calc_${variableId}`] = Math.round(amount * 100) / 100;
+      });
+
+      setEmployees([singleEmployee]);
+      setSelectedEmployees([empNo]);
+      setAppliedFilters({
+        branchId: branchVal,
+        salaryCategoryId: catVal,
+        departmentId: deptVal,
+        designationId: desigVal,
+        divisionId: divVal,
+        gender: empData?.gender,
+        effectiveDate: effDate,
+        searchTerm: empNo,
+      });
+      setPagination({ current: 1, pageSize: 10, total: 1 });
+
+      toastService.success(`Loaded details for employee ${resolvedEmpName}`);
+    } catch (err: any) {
+      toastService.error(err?.message || `Failed to load employee ${empNo}`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Fetch category details when category is selected
   useEffect(() => {
@@ -410,7 +578,11 @@ const AddSalaryAssignment: React.FC = () => {
 
       toastService.success("Salary assignments submitted for approval");
       handleReset();
-      navigate("/salary/assignment");
+      if (targetEmpNo) {
+        navigate(`/employee/view/${encodeURIComponent(targetEmpNo)}`);
+      } else {
+        navigate("/salary/assignment");
+      }
     } catch (error: any) {
       const msg = error?.response?.data?.message || error?.message || "Failed to create assignments";
       toastService.error(msg);
@@ -453,16 +625,19 @@ const AddSalaryAssignment: React.FC = () => {
         key: "empName",
         width: 200,
         fixed: "left" as const,
-        render: (text: string, record: Employee) => (
-          <Flex align="center" gap="small">
-            <span>{text}</span>
-            {!record.reportingTo && (
-              <Tooltip title="Cannot assign salary: Employee has no reporting manager assigned">
-                <WarningOutlined style={{ color: "#faad14" }} />
-              </Tooltip>
-            )}
-          </Flex>
-        )
+        render: (text: string, record: Employee) => {
+          const nameToDisplay = text || record.empName || `Employee ${record.empNo}`;
+          return (
+            <Flex align="center" gap="small">
+              <span style={{ fontWeight: 500 }}>{nameToDisplay}</span>
+              {!record.reportingTo && (
+                <Tooltip title="Employee has no reporting manager assigned.">
+                  <WarningOutlined style={{ color: "#faad14" }} />
+                </Tooltip>
+              )}
+            </Flex>
+          );
+        },
       },
       {
         title: "Department",
@@ -516,7 +691,6 @@ const AddSalaryAssignment: React.FC = () => {
               min={0}
               step={0.01}
               style={{ width: "100%" }}
-              disabled={!record.reportingTo}
             />
           );
         },
@@ -530,11 +704,17 @@ const AddSalaryAssignment: React.FC = () => {
         title: variable.variableName || variable.name,
         dataIndex: `calc_${variableId}`,
         key: `calc_${variableId}`,
-        width: 140,
+        width: 150,
         render: (amount: number, record: Employee) => {
           if (isPercentageMode) {
-            return amount > 0 ? `₹ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "-";
+            // Read-only display in percentage mode
+            return (
+              <span style={{ fontWeight: 500 }}>
+                {amount ? `₹ ${Number(amount).toFixed(2)}` : "₹ 0.00"}
+              </span>
+            );
           } else {
+            // Editable input in manual mode
             return (
               <Input
                 type="number"
@@ -544,7 +724,6 @@ const AddSalaryAssignment: React.FC = () => {
                 min={0}
                 step={0.01}
                 style={{ width: "100%" }}
-                disabled={!record.reportingTo}
               />
             );
           }
