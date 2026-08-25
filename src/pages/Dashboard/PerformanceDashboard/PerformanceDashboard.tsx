@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Space, Input, message } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, message, Tooltip, Divider, Grid } from 'antd';
 import { Pie, Column } from '@ant-design/plots';
 import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -19,6 +19,7 @@ dayjs.extend(advancedFormat);
 const { Title } = Typography;
 const { RangePicker } = DatePicker;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
@@ -79,6 +80,8 @@ interface PerformanceData {
 
 const PerformanceDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<PerformanceData[]>([]);
   
@@ -210,7 +213,7 @@ const PerformanceDashboard: React.FC = () => {
                         value={selectedDate}
                         onChange={(d) => setSelectedDate(d || dayjs())}
                         allowClear={false}
-                        style={{ width: 220 }}
+                        style={{ width: "100%", height: 32 }}
                     />
                 );
             case "weekly":
@@ -220,7 +223,7 @@ const PerformanceDashboard: React.FC = () => {
                         value={selectedDate}
                         onChange={(d) => setSelectedDate(d || dayjs())}
                         allowClear={false}
-                        style={{ width: 220 }}
+                        style={{ width: "100%", height: 32 }}
                     />
                 );
             case "monthly":
@@ -230,7 +233,7 @@ const PerformanceDashboard: React.FC = () => {
                         value={selectedDate}
                         onChange={(d) => setSelectedDate(d || dayjs())}
                         allowClear={false}
-                        style={{ width: 220 }}
+                        style={{ width: "100%", height: 32 }}
                     />
                 );
             case "quarterly":
@@ -240,7 +243,7 @@ const PerformanceDashboard: React.FC = () => {
                         value={selectedDate}
                         onChange={(d) => setSelectedDate(d || dayjs())}
                         allowClear={false}
-                        style={{ width: 220 }}
+                        style={{ width: "100%", height: 32 }}
                     />
                 );
             case "custom":
@@ -248,7 +251,7 @@ const PerformanceDashboard: React.FC = () => {
                     <RangePicker
                         value={dateRange}
                         onChange={(dates) => setDateRange(dates as any)}
-                        style={{ width: 260 }}
+                        style={{ width: "100%", height: 32 }}
                     />
                 );
             default:
@@ -631,176 +634,194 @@ const PerformanceDashboard: React.FC = () => {
         </Col>
       </Row>
 
-      <Card variant="borderless" className="filter-card" style={{ marginBottom: 24 }}>
-                <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>View Mode</div>
-                        <Select
-                            value={viewMode}
-                            onChange={(value) => setViewMode(value)}
-                            style={{ width: 120 }}
-                            options={[
-                                { value: "daily", label: "Daily" },
-                                { value: "weekly", label: "Weekly" },
-                                { value: "monthly", label: "Monthly" },
-                                { value: "quarterly", label: "3 Months" },
-                                { value: "custom", label: "Custom" },
-                            ]}
-                        />
-                    </div>
+      <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px", marginBottom: 0 }}>
+        <div className="filter-bar">
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Select Period</div>
-                        {getDatePicker()}
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
+            <Select
+              value={viewMode}
+              onChange={(value) => setViewMode(value)}
+              style={{ width: "100%", height: 32 }}
+              options={[
+                { value: "daily", label: "Daily" },
+                { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+                { value: "quarterly", label: "3 Months" },
+                { value: "custom", label: "Custom" },
+              ]}
+            />
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Branch</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={3}
-                            placeholder="All Branches"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedBranch}
-                            onChange={(v) => setSelectedBranch(v || [])}
-                            options={branches.map((b) => ({ label: b.name, value: b.id }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Select Period</div>
+            <div style={{ width: "100%" }}>{getDatePicker()}</div>
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Division</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={3}
-                            placeholder="All Divisions"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedDivision}
-                            onChange={(v) => setSelectedDivision(v || [])}
-                            options={divisions.map((d) => ({ label: d.name, value: d.name }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v || [])}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={3}
-                            placeholder="All Departments"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedDept}
-                            onChange={(v) => setSelectedDept(v || [])}
-                            options={departments.map((d) => ({ label: d.name, value: d.name }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedDivision}
+              onChange={(v) => setSelectedDivision(v || [])}
+              options={divisions.map((d) => ({ label: d.name, value: d.name }))}
+            />
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Designation</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={3}
-                            placeholder="All Designations"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedDesig}
-                            onChange={(v) => setSelectedDesig(v || [])}
-                            options={designations.map((d) => ({ label: d.name, value: d.name }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedDept}
+              onChange={(v) => setSelectedDept(v || [])}
+              options={departments.map((d) => ({ label: d.name, value: d.name }))}
+            />
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Salary Category</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={3}
-                            placeholder="All Categories"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedCategory}
-                            onChange={(v) => setSelectedCategory(v || [])}
-                            options={categories.map((c) => ({ label: c.name, value: c.id }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedDesig}
+              onChange={(v) => setSelectedDesig(v || [])}
+              options={designations.map((d) => ({ label: d.name, value: d.name }))}
+            />
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Machine</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={5}
-                            placeholder="All Machines"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedMachine}
-                            onChange={(v) => setSelectedMachine(v || [])}
-                            options={machines.map((m) => ({ label: m.machineNo || m.name, value: m.machineNo || m.name }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v || [])}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
 
-                    <div>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Work Grade</div>
-                        <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            maxCount={3}
-                            placeholder="All Grades"
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 160 }}
-                            value={selectedGrade}
-                            onChange={(v) => setSelectedGrade(v || [])}
-                            options={grades.map((g) => ({ label: g.name, value: g.id }))}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Machine</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Machines"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedMachine}
+              onChange={(v) => setSelectedMachine(v || [])}
+              options={machines.map((m) => ({ label: m.machineNo || m.name, value: m.machineNo || m.name }))}
+            />
+          </div>
 
-                    <div style={{ flex: 1, minWidth: 200 }}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
-                        <Input
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            onPressEnter={fetchData}
-                            prefix={<SearchOutlined />}
-                            placeholder="Search employee or machine..."
-                            allowClear
-                            style={{ width: "100%", height: "32px" }}
-                        />
-                    </div>
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Work Grade</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Grades"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedGrade}
+              onChange={(v) => setSelectedGrade(v || [])}
+              options={grades.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
 
-                    <div>
-                        <Space>
-                            <Button type="primary" icon={<SearchOutlined />} onClick={fetchData} loading={loading}>
-                                Apply
-                            </Button>
-                            <Button icon={<ReloadOutlined />} onClick={handleReset}>
-                                Reset
-                            </Button>
-                            <Button icon={<FilePdfOutlined />} onClick={handleDownloadPDF} loading={exportingPdf}>
-                                PDF
-                            </Button>
-                        </Space>
-                    </div>
-                </div>
-      </Card>
+          <div className="field search" style={{ gridColumn: "span 2" }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={fetchData}
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              placeholder="Search employee or machine..."
+              allowClear
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
+
+          <div className="actions">
+            <Tooltip title="Apply Filters">
+              <Button
+                type="primary"
+                className="apply-btn"
+                icon={<SearchOutlined />}
+                onClick={fetchData}
+                loading={loading}
+                style={{ minWidth: 'auto', whiteSpace: 'nowrap' }}
+              >
+                {!isMobile && <span className="btn-text">Apply</span>}
+              </Button>
+            </Tooltip>
+            <Tooltip title="Reset all filters">
+              <Button
+                className="reset-btn"
+                icon={<ReloadOutlined />}
+                onClick={handleReset}
+                style={{ minWidth: 'auto', whiteSpace: 'nowrap' }}
+              >
+                {!isMobile && <span className="btn-text">Reset</span>}
+              </Button>
+            </Tooltip>
+            <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
+            <Tooltip title="Export to PDF">
+              <Button
+                className="export-btn"
+                icon={<FilePdfOutlined style={{ color: '#f40f02' }} />}
+                onClick={handleDownloadPDF}
+                loading={exportingPdf}
+                style={{ minWidth: 'auto' }}
+              />
+            </Tooltip>
+          </div>
+
+        </div>
+      </div>
+
+      <Divider style={{ margin: "24px 0" }} />
 
       <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
         <Col xs={24} sm={12} md={6}>
