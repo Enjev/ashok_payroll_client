@@ -1536,11 +1536,6 @@ export default function ViewEmployee() {
           <Title level={3} className="page-title">Employee Details</Title>
         </Flex>
         <Flex align="center" gap="small">
-          {reportGeneratedAt && (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Last generated: {dayjs(reportGeneratedAt).format("DD/MM/YYYY HH:mm")}
-            </Text>
-          )}
           <Select
             value={exportLang}
             onChange={(v) => setExportLang(v)}

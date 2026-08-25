@@ -290,7 +290,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Reports Module
-    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'OVERTIME:VIEW_ALL', 'LEAVE:VIEW_ALL', 'ON_DUTY:VIEW_ALL'])) {
+    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'OVERTIME:VIEW_ALL', 'LEAVE:VIEW_ALL', 'ON_DUTY:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL'])) {
       baseItems.push({
         key: "/reports",
         icon: <BarChartOutlined />,

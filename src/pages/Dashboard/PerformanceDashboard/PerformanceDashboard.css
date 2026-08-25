@@ -59,11 +59,85 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
+/* ── Filter Card ── */
 .filter-card {
-  margin: 24px 0;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  background: white !important;
+  border: 1px solid rgba(144, 144, 144, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02) !important;
+  margin-bottom: 24px;
 }
+
+/* ── Action Buttons (matching OvertimeReport) ── */
+.apply-btn {
+  border-radius: 8px !important;
+  height: 32px;
+  font-weight: 600;
+  padding: 0 20px;
+  background: #1890ff;
+  border: none;
+  color: white;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2);
+  transition: all 0.3s;
+}
+
+.apply-btn:hover {
+  background: #40a9ff !important;
+  box-shadow: 0 6px 18px rgba(24, 144, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.reset-btn {
+  border-radius: 8px !important;
+  background: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 16px;
+  transition: all 0.3s;
+}
+
+.reset-btn:hover {
+  background: #f0f0f0 !important;
+  border-color: #bfbfbf !important;
+}
+
+.export-btn {
+  border-radius: 8px !important;
+  font-weight: 500;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #f0f0f0;
+  background: white;
+  transition: all 0.3s;
+}
+
+.export-btn:hover {
+  border-color: #f40f02 !important;
+  background: #fff2f0 !important;
+}
+
+/* ── Responsive Button Text ── */
+.btn-text {
+  display: inline;
+  margin-left: 4px;
+}
+
+@media (max-width: 767px) {
+  .btn-text {
+    display: none;
+  }
+
+  .reset-btn,
+  .apply-btn {
+    padding: 0 10px !important;
+    min-width: 32px !important;
+  }
+}
+
 
 .employee-table-card {
   border-radius: 8px;

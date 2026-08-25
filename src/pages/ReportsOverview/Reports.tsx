@@ -7,7 +7,8 @@ import {
     FileDoneOutlined,
     BarChartOutlined,
     HomeOutlined,
-    LineChartOutlined
+    LineChartOutlined,
+    DashboardOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -56,6 +57,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#f9f0ff',
             path: '/permission/report',
             permission: 'ON_DUTY:VIEW_ALL'
+        },
+        {
+            title: 'Work Performance',
+            description: 'Monitor employee machine efficiency, grade distributions, and performance metrics.',
+            icon: <DashboardOutlined />,
+            color: '#13c2c2',
+            bgColor: '#e6fffb',
+            path: '/performance-dashboard',
+            permission: 'DASHBOARD:VIEW_ALL'
         },
         {
             title: 'Custom Reports',
