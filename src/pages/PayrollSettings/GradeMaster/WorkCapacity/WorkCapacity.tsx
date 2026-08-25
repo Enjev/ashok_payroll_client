@@ -135,6 +135,12 @@ const WorkCapacity: React.FC = () => {
       sorter: (a, b) => a.capacityName.localeCompare(b.capacityName),
     },
     {
+      title: "MACHINE COUNT",
+      dataIndex: "machineCount",
+      key: "machineCount",
+      width: "20%",
+    },
+    {
       title: "STATUS",
       dataIndex: "status",
       key: "status",
