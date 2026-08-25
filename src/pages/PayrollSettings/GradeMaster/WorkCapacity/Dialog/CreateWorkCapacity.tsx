@@ -6,6 +6,7 @@ import toastService from "../../../../../utils/toastService";
 export interface WorkCapacityData {
   capacityId?: number;
   capacityName: string;
+  machineCount?: number;
   status?: number;
 }
 
@@ -30,6 +31,7 @@ const CreateWorkCapacity: React.FC<CreateWorkCapacityProps> = ({
       if (editData) {
         form.setFieldsValue({
           capacityName: editData.capacityName,
+          machineCount: editData.machineCount,
         });
       } else {
         form.resetFields();
@@ -42,6 +44,7 @@ const CreateWorkCapacity: React.FC<CreateWorkCapacityProps> = ({
     try {
       const payload = {
         capacityName: values.capacityName,
+        machineCount: values.machineCount,
         isActive: editData && values.status !== undefined ? values.status : 1,
       };
 
@@ -81,6 +84,14 @@ const CreateWorkCapacity: React.FC<CreateWorkCapacityProps> = ({
           rules={[{ required: true, message: "Please enter Work Capacity name" }]}
         >
           <Input placeholder="Enter Work Capacity name" />
+        </Form.Item>
+
+        <Form.Item
+          label="Machine Count"
+          name="machineCount"
+          rules={[{ required: true, message: "Please enter machine count numeric value" }]}
+        >
+          <Input type="number" placeholder="Enter number of machines" />
         </Form.Item>
 
         {editData && (
