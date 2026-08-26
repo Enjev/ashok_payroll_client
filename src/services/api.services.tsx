@@ -729,12 +729,22 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to delete grade assignment";
     }
   },
-  searchGradeAssignments: async (search: string = "", page: number = 0, size: number = 10) => {
+  searchGradeAssignments: async (search: string = "", status: string = "", page: number = 0, size: number = 10) => {
     try {
-      const response = await api.get("employee/grade-assignment/search", { params: { search, page, size } });
+      const params: any = { search, page, size };
+      if (status) params.status = status;
+      const response = await api.get("employee/grade-assignment/search", { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to search grade assignments";
+    }
+  },
+  bulkUpdateGradeAssignmentsStatus: async (ids: number[], status: string) => {
+    try {
+      const response = await api.put(`employee/grade-assignment/bulk-status?status=${status}`, ids);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk update grade assignments";
     }
   },
   // ==================== Leave Master API's ====================
