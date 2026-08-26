@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
 import './GradeAssignment.css';
+import { usePermissions } from '../../../hooks/usePermission';
 
 const { Title } = Typography;
 
@@ -26,6 +27,7 @@ interface GradeAssignmentData {
 
 const GradeAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
   const [assignments, setAssignments] = useState<GradeAssignmentData[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -728,7 +730,7 @@ const GradeAssignment: React.FC = () => {
                 />
               )
             },
-            {
+            ...(hasPermission('EMPLOYEE:APPROVE') ? [{
               key: 'pending',
               label: `Pending Approvals (${pendingCount})`,
               children: (
@@ -771,7 +773,7 @@ const GradeAssignment: React.FC = () => {
                   />
                 </div>
               )
-            }
+            }] : [])
           ]}
         />
 
