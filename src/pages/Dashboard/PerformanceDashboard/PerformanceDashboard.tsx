@@ -997,17 +997,30 @@ const PerformanceDashboard: React.FC = () => {
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate(-1)}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
               <div>
-                <Title level={2} className="header-title">
-                  <ArrowLeftOutlined className="back-icon" onClick={() => navigate(-1)} />
+                <Title level={2} style={{ margin: 0 }}>
                   Performance Dashboard
                 </Title>
                 <Breadcrumb
-                  className="breadcrumb-nav"
+                  style={{ marginTop: "4px" }}
                   items={[
-                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                    { title: <HomeOutlined style={{ cursor: "pointer" }} />, onClick: () => navigate("/") },
                     { title: <a onClick={() => navigate("/reports")}>Reports</a> },
-                    { title: "Performance" },
+                    { title: "Performance Dashboard" },
                   ]}
                 />
               </div>

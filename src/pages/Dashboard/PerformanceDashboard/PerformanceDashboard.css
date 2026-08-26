@@ -6,29 +6,6 @@
   margin-bottom: 24px;
 }
 
-.header-title {
-  margin: 0 !important;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.back-icon {
-  font-size: 20px;
-  cursor: pointer;
-  color: #595959;
-  transition: color 0.3s;
-}
-
-.back-icon:hover {
-  color: #1890ff;
-}
-
-.breadcrumb-nav {
-  margin-top: 8px;
-  margin-left: 32px;
-}
-
 .metric-card-total {
   background: linear-gradient(135deg, #f0f2f5 0%, #e6f7ff 100%);
   border-radius: 8px;

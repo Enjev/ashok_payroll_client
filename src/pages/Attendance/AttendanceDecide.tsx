@@ -28,6 +28,7 @@ import {
   SyncOutlined,
   ClockCircleOutlined,
   WarningOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
@@ -235,7 +236,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "weekly":
@@ -245,7 +246,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "monthly":
@@ -255,7 +256,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "quarterly":
@@ -265,7 +266,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "custom":
@@ -277,7 +278,7 @@ export const AttendanceDecide: React.FC = () => {
                 setDateRange([dates[0], dates[1]]);
               }
             }}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
     }
@@ -673,13 +674,13 @@ export const AttendanceDecide: React.FC = () => {
       </Row>
 
       <Card className="filter-card">
-        <Space size="large" align="end" wrap>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>View Mode</div>
+        <div className="filter-container">
+          <div className="filter-item-120">
+            <div className="filter-label">View Mode</div>
             <Select
               value={viewMode}
               onChange={(value) => setViewMode(value)}
-              style={{ width: 120 }}
+              className="w-100 h-32"
               options={[
                 { value: "daily", label: "Daily" },
                 { value: "weekly", label: "Weekly" },
@@ -689,31 +690,31 @@ export const AttendanceDecide: React.FC = () => {
               ]}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Select Period</div>
+          <div className="filter-item-220">
+            <div className="filter-label">Select Period</div>
             {getDatePicker()}
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Branch</div>
+          <div className="filter-item-160">
+            <div className="filter-label">Branch</div>
             <Select
               placeholder="All Branches"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 160 }}
+              className="w-100"
               value={selectedBranch}
               onChange={(v) => setSelectedBranch(v ?? null)}
               options={branches.map((b) => ({ label: b.name, value: b.id }))}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Division</div>
+          <div className="filter-item-160">
+            <div className="filter-label">Division</div>
             <Select
               placeholder="All Divisions"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 160 }}
+              className="w-100"
               value={selectedDivision}
               onChange={(v) => {
                 setSelectedDivision(v ?? null);
@@ -722,60 +723,69 @@ export const AttendanceDecide: React.FC = () => {
               options={divisions.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
+          <div className="filter-item-160">
+            <div className="filter-label">Department</div>
             <Select
               placeholder="All Departments"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 160 }}
+              className="w-100"
               value={selectedDepartment}
               onChange={(v) => setSelectedDepartment(v ?? null)}
               options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
+          <div className="filter-item-140">
+            <div className="filter-label">Shift</div>
             <Select
               placeholder="All Shifts"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 140 }}
+              className="w-100"
               value={selectedShift}
               onChange={(v) => setSelectedShift(v ?? null)}
               options={shiftOptions}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Salary Category</div>
+          <div className="filter-item-160">
+            <div className="filter-label">Salary Category</div>
             <Select
               placeholder="All Categories"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 160 }}
+              className="w-100"
               value={selectedCategory}
               onChange={(v) => setSelectedCategory(v ?? null)}
               options={categories.map((c) => ({ label: c.name, value: c.id }))}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
+          <div className="filter-item-220">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 600, color: "#737791", letterSpacing: "0.5px" }}>SEARCH</div>
             <Input
-              placeholder="Search Name or ID"
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf", fontSize: 14 }} />}
               allowClear
-              style={{ width: 180 }}
+              style={{ borderRadius: 8 }}
+              className="w-100 h-32"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onPressEnter={fetchRecords}
             />
           </div>
-          <Button icon={<FilterOutlined />} type="primary" onClick={fetchRecords} style={{ marginBottom: 2 }}>
-            Filter
-          </Button>
-        </Space>
+          <div className="filter-actions">
+            <Button 
+              icon={<FilterOutlined />} 
+              type="primary" 
+              className="h-32"
+              onClick={fetchRecords}
+            >
+              Filter
+            </Button>
+          </div>
+        </div>
       </Card>
 
       <Card 
