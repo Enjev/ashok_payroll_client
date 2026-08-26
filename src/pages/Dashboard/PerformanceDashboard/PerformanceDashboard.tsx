@@ -164,7 +164,7 @@ const PerformanceDashboard: React.FC = () => {
             }
             if (gradeRes.status === "fulfilled" && gradeRes.value) {
                 const rawGrades = extractApiData(gradeRes.value);
-                setGrades(rawGrades.map((g: any) => ({ id: g.id || g.workGradeId, name: g.workGradeName || g.name })));
+                setGrades(rawGrades.map((g: any) => ({ id: g.workGradeId ?? g.id, name: g.grade ?? g.workGradeName ?? g.name ?? String(g.workGradeId ?? g.id) })));
             }
             if (divRes.status === "fulfilled" && divRes.value) {
                 setDivisions(processLookup(divRes.value));
