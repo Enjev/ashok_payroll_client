@@ -203,23 +203,21 @@ const LoginScreen: React.FC = () => {
       if (error?.response) {
           const status = error.response.status;
           const serverMessage = error.response.data?.message;
-          if (serverMessage) {
-              // The server explains itself — say what it said. Overwriting a real
-              // reason with "Invalid Credentials" is how a misconfigured account
-              // spent an afternoon looking like a forgotten password.
+          
+          if (status === 401) {
+              // Always show Invalid Credentials for 401 to avoid confusing server messages
+              toastService.error("Invalid Credentials. Please try again.");
+          } else if (serverMessage) {
               toastService.error(serverMessage);
-          } else if (status === 401) {
-              toastService.error("Invalid Credentials Try again");
           } else {
               toastService.error(
-                `Login failed (HTTP ${status}). This is not a password problem — please report it.`
+                `Login failed (HTTP ${status}). Please report this issue.`
               );
           }
       } else if (error?.request) {
-          toastService.error("Unable to reach the server. Please check your connection and try again.");
+          toastService.error("Unable to reach the server. Please check your connection or credentials and try again.");
       } else {
-          // If a frontend runtime error occurred (e.g., TypeError in the success block), show the real error
-          toastService.error(error?.message || "An unexpected error occurred in the browser.");
+          toastService.error(error?.message || "An unexpected error occurred. Please try again.");
       }
     } finally {
       setSubmitting(false);
