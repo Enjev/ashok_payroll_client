@@ -574,10 +574,10 @@ const PerformanceDashboard: React.FC = () => {
       key: 'department',
       render: (value: any, row: any) => getRowSpan('department', value, row)
     },
-    { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
-    { title: 'Punch In', dataIndex: 'punchInTime', key: 'punchInTime' },
     { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Name', dataIndex: 'empName', key: 'empName' },
+    { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
+    { title: 'Punch In', dataIndex: 'punchInTime', key: 'punchInTime' },
     { title: 'Grade', dataIndex: 'grade', key: 'grade' },
     { title: 'Expected M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
     { title: 'Assigned M/C', dataIndex: 'actualMachineCount', key: 'actualMachineCount' },
@@ -588,15 +588,16 @@ const PerformanceDashboard: React.FC = () => {
       dataIndex: 'performance', 
       key: 'performance',
       render: (val: string) => {
-        let color = val === 'Better' ? 'success' : (val === 'Good' ? 'processing' : 'error');
+        let color = val === 'Better' ? 'success' : (val === 'Bad' ? 'danger' : undefined);
         return <Typography.Text type={color as any} strong>{val}</Typography.Text>;
       }
     }
   ];
 
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division' | 'grade' | 'machine'>('overall');
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = (reportType: 'overall' | 'division' | 'grade' | 'machine' = 'overall') => {
     if (filteredData.length === 0) {
       message.warning("No data available to export.");
       return;
@@ -640,6 +641,15 @@ const PerformanceDashboard: React.FC = () => {
         doc.text(`Filters Applied: ${activeFilterList.join(" | ")}`, 14, 30);
       }
 
+      let nextY = activeFilterList.length > 0 ? 35 : 30;
+      const checkPageBreak = (neededHeight: number) => {
+        if (nextY + neededHeight > pageHeight - 15) {
+          doc.addPage();
+          nextY = 20;
+        }
+      };
+
+      if (reportType === 'overall') {
       // Summary Metric Boxes
       const boxY = activeFilterList.length > 0 ? 35 : 30;
       const boxHeight = 16;
@@ -730,17 +740,11 @@ const PerformanceDashboard: React.FC = () => {
         }
       });
 
-      let nextY = (doc as any).lastAutoTable.finalY + 15;
+      nextY = (doc as any).lastAutoTable.finalY + 15;
 
-      const checkPageBreak = (neededHeight: number) => {
-        if (nextY + neededHeight > pageHeight - 15) {
-          doc.addPage();
-          nextY = 20;
-        }
-      };
-
+      } else if (reportType === 'division') {
+        nextY = activeFilterList.length > 0 ? 35 : 30;
       // 1. Detailed Breakdown by Division & Department
-      checkPageBreak(30);
       doc.setFontSize(14);
       doc.setTextColor(24, 43, 73);
       doc.setFont("helvetica", "bold");
@@ -827,9 +831,9 @@ const PerformanceDashboard: React.FC = () => {
         nextY += 5;
       });
 
+      } else if (reportType === 'machine') {
+        nextY = activeFilterList.length > 0 ? 35 : 30;
       // 2. Detailed Breakdown by Machine
-      doc.addPage();
-      nextY = 20;
       doc.setFontSize(14);
       doc.setTextColor(24, 43, 73);
       doc.setFont("helvetica", "bold");
@@ -903,9 +907,9 @@ const PerformanceDashboard: React.FC = () => {
         nextY = (doc as any).lastAutoTable.finalY + 10;
       });
 
+      } else if (reportType === 'grade') {
+        nextY = activeFilterList.length > 0 ? 35 : 30;
       // 3. Detailed Breakdown by Grade
-      doc.addPage();
-      nextY = 20;
       doc.setFontSize(14);
       doc.setTextColor(24, 43, 73);
       doc.setFont("helvetica", "bold");
@@ -978,6 +982,8 @@ const PerformanceDashboard: React.FC = () => {
         });
         nextY = (doc as any).lastAutoTable.finalY + 10;
       });
+      }
+
       doc.setFont("helvetica", "normal");
 
       const fileName = `Work_Performance_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`;
@@ -1025,14 +1031,25 @@ const PerformanceDashboard: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Flex align="center" gap="middle">
+            <Flex align="center" gap="small">
+              <Select
+                value={selectedReportType}
+                onChange={(val) => setSelectedReportType(val)}
+                style={{ width: 220 }}
+                options={[
+                  { value: 'overall', label: 'Overall Report' },
+                  { value: 'division', label: 'Report by Division & Dept' },
+                  { value: 'grade', label: 'Report by Grade' },
+                  { value: 'machine', label: 'Report by Machine' },
+                ]}
+              />
               <Button
                 type="primary"
                 icon={<FilePdfOutlined />}
-                onClick={handleDownloadPDF}
                 loading={exportingPdf}
+                onClick={() => handleDownloadPDF(selectedReportType)}
               >
-                Download PDF
+                Export Report
               </Button>
             </Flex>
           </Flex>
@@ -1211,16 +1228,6 @@ const PerformanceDashboard: React.FC = () => {
                 {!isMobile && <span className="btn-text">Reset</span>}
               </Button>
             </Tooltip>
-            <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
-            <Tooltip title="Export to PDF">
-              <Button
-                className="export-btn"
-                icon={<FilePdfOutlined style={{ color: '#f40f02' }} />}
-                onClick={handleDownloadPDF}
-                loading={exportingPdf}
-                style={{ minWidth: 'auto' }}
-              />
-            </Tooltip>
           </div>
 
         </div>
@@ -1280,7 +1287,7 @@ const PerformanceDashboard: React.FC = () => {
             type="primary"
             ghost
             icon={<FilePdfOutlined />}
-            onClick={handleDownloadPDF}
+            onClick={() => handleDownloadPDF('overall')}
             loading={exportingPdf}
             size="small"
           >
