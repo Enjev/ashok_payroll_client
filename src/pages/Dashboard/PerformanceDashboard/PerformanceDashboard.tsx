@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, message, Tooltip, Divider, Grid } from 'antd';
-import { Pie, Column } from '@ant-design/plots';
+import { Pie, Column, Line } from '@ant-design/plots';
 import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
@@ -203,7 +203,11 @@ const PerformanceDashboard: React.FC = () => {
         setSelectedBranch([]);
         setSelectedMachine([]);
         setSelectedGrade([]);
+        setSelectedGrade([]);
   };
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const getDatePicker = () => {
         switch (viewMode) {
@@ -286,6 +290,21 @@ const PerformanceDashboard: React.FC = () => {
     return match;
   });
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredData]);
+
+  const sortedData = useMemo(() => {
+    return [...filteredData].sort((a, b) => {
+      const divA = a.division || 'Unassigned';
+      const divB = b.division || 'Unassigned';
+      if (divA !== divB) return divA.localeCompare(divB);
+      const deptA = a.department || 'Unassigned';
+      const deptB = b.department || 'Unassigned';
+      return deptA.localeCompare(deptB);
+    });
+  }, [filteredData]);
+
   const totalEmployees = filteredData.length;
   const betterCount = filteredData.filter(d => d.performance === 'Better').length;
   const goodCount = filteredData.filter(d => d.performance === 'Good').length;
@@ -361,6 +380,73 @@ const PerformanceDashboard: React.FC = () => {
     },
   };
 
+  // Pivoted line data: every department has an entry for 'Better' and 'Good' performance types
+  const lineData = useMemo(() => {
+    const departments = Array.from(new Set(filteredData.map(d => d.department || 'Unknown'))).sort();
+    const performanceTypes = ['Better', 'Good'];
+    const counts: Record<string, Record<string, number>> = {};
+    filteredData.forEach(d => {
+      const dept = d.department || 'Unknown';
+      const perf = d.performance || 'Other';
+      if (!counts[dept]) counts[dept] = {};
+      counts[dept][perf] = (counts[dept][perf] || 0) + 1;
+    });
+    const result: any[] = [];
+    departments.forEach(dept => {
+      performanceTypes.forEach(perf => {
+        result.push({
+          department: dept,
+          performance: perf,
+          count: (counts[dept] && counts[dept][perf]) || 0,
+        });
+      });
+    });
+    return result;
+  }, [filteredData]);
+
+  const lineConfig = {
+    data: lineData,
+    xField: 'department',
+    yField: 'count',
+    colorField: 'performance',
+    style: {
+      lineWidth: 2,
+    },
+    scale: {
+      color: {
+        domain: ['Better', 'Good'],
+        range: ['#52c41a', '#fa8c16'],
+      },
+      y: {
+        min: 0,
+        tickCount: 5,
+      }
+    },
+    legend: {
+      color: {
+        position: 'bottom',
+        layout: 'horizontal',
+      }
+    },
+    tooltip: {
+      title: 'department',
+    },
+    axis: {
+      y: {
+        title: false,
+        grid: true,
+        gridStroke: '#f0f0f0',
+        gridLineWidth: 1,
+        labelFormatter: (v: number) => Math.round(v),
+      },
+      x: {
+        title: false,
+        labelAutoRotate: false,
+        labelAutoHide: true,
+      },
+    },
+  };
+
   // Group data for column chart by machine and performance
   const machineColumnData = useMemo(() => {
     return filteredData.reduce((acc: any[], curr) => {
@@ -433,13 +519,65 @@ const PerformanceDashboard: React.FC = () => {
     },
   };
 
+  const getRowSpan = (dataIndex: 'division' | 'department', value: any, row: any) => {
+    const pageData = sortedData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const pageIndex = pageData.findIndex(d => d.id === row.id);
+    
+    if (pageIndex === -1) return { children: value, props: { rowSpan: 1 } };
+    
+    let isFirstInGroup = false;
+    if (pageIndex === 0) {
+      isFirstInGroup = true;
+    } else {
+      const prevRow = pageData[pageIndex - 1];
+      if (dataIndex === 'division') {
+        isFirstInGroup = prevRow.division !== value;
+      } else {
+        isFirstInGroup = prevRow.division !== row.division || prevRow.department !== value;
+      }
+    }
+
+    if (isFirstInGroup) {
+      let span = 1;
+      for (let i = pageIndex + 1; i < pageData.length; i++) {
+        const nextRow = pageData[i];
+        if (dataIndex === 'division') {
+          if (nextRow.division === value) span++;
+          else break;
+        } else {
+          if (nextRow.division === row.division && nextRow.department === value) span++;
+          else break;
+        }
+      }
+      return { children: value, props: { rowSpan: span } };
+    } else {
+      return { children: value, props: { rowSpan: 0 } };
+    }
+  };
+
   const columns = [
+    {
+      title: 'S.No',
+      key: 'sno',
+      width: 60,
+      render: (_: any, __: any, index: number) => (currentPage - 1) * pageSize + index + 1,
+    },
+    { 
+      title: 'Division', 
+      dataIndex: 'division', 
+      key: 'division',
+      render: (value: any, row: any) => getRowSpan('division', value, row)
+    },
+    { 
+      title: 'Department', 
+      dataIndex: 'department', 
+      key: 'department',
+      render: (value: any, row: any) => getRowSpan('department', value, row)
+    },
     { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
     { title: 'Punch In', dataIndex: 'punchInTime', key: 'punchInTime' },
     { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Name', dataIndex: 'empName', key: 'empName' },
-    { title: 'Division', dataIndex: 'division', key: 'division' },
-    { title: 'Department', dataIndex: 'department', key: 'department' },
     { title: 'Grade', dataIndex: 'grade', key: 'grade' },
     { title: 'Expected M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
     { title: 'Assigned M/C', dataIndex: 'actualMachineCount', key: 'actualMachineCount' },
@@ -531,13 +669,14 @@ const PerformanceDashboard: React.FC = () => {
 
       // Table Data
       const tableStartY = boxY + boxHeight + 8;
-      const tableRows = filteredData.map(d => [
+      const tableRows = filteredData.map((d, index) => [
+        String(index + 1),
+        d.division || "-",
+        d.department || "-",
         d.attendDate || "-",
         d.punchInTime || "-",
         d.empNo || "-",
         d.empName || "-",
-        d.division || "-",
-        d.department || "-",
         d.grade || "-",
         String(d.expectedMachineCount || 0),
         String(d.actualMachineCount || 0),
@@ -547,7 +686,7 @@ const PerformanceDashboard: React.FC = () => {
 
       autoTable(doc, {
         startY: tableStartY,
-        head: [["Date", "Punch In", "Emp ID", "Name", "Division", "Department", "Grade", "Exp M/C", "Act M/C", "Machines", "Performance"]],
+        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Exp M/C", "Act M/C", "Machines", "Performance"]],
         body: tableRows,
         styles: {
           fontSize: 8,
@@ -562,11 +701,14 @@ const PerformanceDashboard: React.FC = () => {
           fontStyle: "bold",
           fontSize: 8.5,
         },
+        bodyStyles: {
+          textColor: [71, 85, 105],
+        },
         alternateRowStyles: {
           fillColor: [248, 250, 252],
         },
         didParseCell: (data) => {
-          if (data.section === 'body' && data.column.index === 10) {
+          if (data.section === 'body' && data.column.index === 11) {
             const val = String(data.cell.raw || "");
             if (val === 'Better') {
               data.cell.styles.textColor = [56, 158, 13];
@@ -587,6 +729,256 @@ const PerformanceDashboard: React.FC = () => {
           doc.text("Work Performance Report - Confidential", 14, pageHeight - 8);
         }
       });
+
+      let nextY = (doc as any).lastAutoTable.finalY + 15;
+
+      const checkPageBreak = (neededHeight: number) => {
+        if (nextY + neededHeight > pageHeight - 15) {
+          doc.addPage();
+          nextY = 20;
+        }
+      };
+
+      // 1. Detailed Breakdown by Division & Department
+      checkPageBreak(30);
+      doc.setFontSize(14);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Detailed Breakdown by Division & Department", 14, nextY);
+      nextY += 10;
+
+      const groupedData: Record<string, Record<string, any[]>> = {};
+      filteredData.forEach(d => {
+        const div = d.division || "Unassigned Division";
+        const dept = d.department || "Unassigned Department";
+        if (!groupedData[div]) groupedData[div] = {};
+        if (!groupedData[div][dept]) groupedData[div][dept] = [];
+        groupedData[div][dept].push(d);
+      });
+
+      Object.keys(groupedData).sort().forEach(div => {
+        checkPageBreak(30);
+        doc.setFontSize(12);
+        doc.setTextColor(24, 43, 73);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Division: ${div}`, 14, nextY);
+        nextY += 8;
+
+        const depts = groupedData[div];
+        Object.keys(depts).sort().forEach(dept => {
+          checkPageBreak(30);
+          
+          doc.setFontSize(11);
+          doc.setTextColor(71, 85, 105);
+          doc.setFont("helvetica", "bold");
+          doc.text(`Department: ${dept}`, 14, nextY);
+          
+          const employees = depts[dept];
+          const rows = employees.map((e, index) => [
+            String(index + 1),
+            e.empNo || "-", 
+            e.empName || "-", 
+            e.grade || "-",
+            e.machineNo || "-",
+            e.performance || "-"
+          ]);
+
+          autoTable(doc, {
+            startY: nextY + 4,
+            head: [["S.No", "Emp ID", "Name", "Grade", "Machines", "Performance"]],
+            body: rows,
+            styles: {
+              fontSize: 8,
+              cellPadding: 2.5,
+              textColor: [30, 41, 59],
+              lineColor: [226, 232, 240],
+              lineWidth: 0.2,
+            },
+            headStyles: {
+              fillColor: [24, 43, 73],
+              textColor: [255, 255, 255],
+              fontStyle: "bold",
+              fontSize: 8.5,
+            },
+            bodyStyles: {
+              textColor: [71, 85, 105],
+            },
+            alternateRowStyles: {
+              fillColor: [248, 250, 252],
+            },
+            didParseCell: (data) => {
+              if (data.section === 'body' && data.column.index === 5) {
+                const val = String(data.cell.raw || "");
+                if (val === 'Better') {
+                  data.cell.styles.textColor = [56, 158, 13];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (val === 'Good') {
+                  data.cell.styles.textColor = [9, 88, 217];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (val === 'Bad') {
+                  data.cell.styles.textColor = [207, 19, 34];
+                  data.cell.styles.fontStyle = 'bold';
+                }
+              }
+            }
+          });
+          nextY = (doc as any).lastAutoTable.finalY + 10;
+        });
+        nextY += 5;
+      });
+
+      // 2. Detailed Breakdown by Machine
+      doc.addPage();
+      nextY = 20;
+      doc.setFontSize(14);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Detailed Breakdown by Machine", 14, nextY);
+      nextY += 10;
+
+      const groupedByMachine: Record<string, any[]> = {};
+      filteredData.forEach(d => {
+        const mac = d.machineNo || "Unassigned Machine";
+        if (!groupedByMachine[mac]) groupedByMachine[mac] = [];
+        groupedByMachine[mac].push(d);
+      });
+
+      Object.keys(groupedByMachine).sort().forEach(mac => {
+        checkPageBreak(30);
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Machine: ${mac}`, 14, nextY);
+
+        const employees = groupedByMachine[mac];
+        const rows = employees.map((e, index) => [
+            String(index + 1),
+            e.empNo || "-", 
+            e.empName || "-", 
+            e.division || "-",
+            e.department || "-",
+            e.grade || "-",
+            e.performance || "-"
+        ]);
+
+        autoTable(doc, {
+            startY: nextY + 4,
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "Performance"]],
+            body: rows,
+            styles: {
+              fontSize: 8,
+              cellPadding: 2.5,
+              textColor: [30, 41, 59],
+              lineColor: [226, 232, 240],
+              lineWidth: 0.2,
+            },
+            headStyles: {
+              fillColor: [24, 43, 73],
+              textColor: [255, 255, 255],
+              fontStyle: "bold",
+              fontSize: 8.5,
+            },
+            bodyStyles: {
+              textColor: [71, 85, 105],
+            },
+            alternateRowStyles: {
+              fillColor: [248, 250, 252],
+            },
+            didParseCell: (data) => {
+              if (data.section === 'body' && data.column.index === 6) {
+                const val = String(data.cell.raw || "");
+                if (val === 'Better') {
+                  data.cell.styles.textColor = [56, 158, 13];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (val === 'Good') {
+                  data.cell.styles.textColor = [9, 88, 217];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (val === 'Bad') {
+                  data.cell.styles.textColor = [207, 19, 34];
+                  data.cell.styles.fontStyle = 'bold';
+                }
+              }
+            }
+        });
+        nextY = (doc as any).lastAutoTable.finalY + 10;
+      });
+
+      // 3. Detailed Breakdown by Grade
+      doc.addPage();
+      nextY = 20;
+      doc.setFontSize(14);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Detailed Breakdown by Grade", 14, nextY);
+      nextY += 10;
+
+      const groupedByGrade: Record<string, any[]> = {};
+      filteredData.forEach(d => {
+        const grd = d.grade || "Unassigned Grade";
+        if (!groupedByGrade[grd]) groupedByGrade[grd] = [];
+        groupedByGrade[grd].push(d);
+      });
+
+      Object.keys(groupedByGrade).sort().forEach(grd => {
+        checkPageBreak(30);
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Grade: ${grd}`, 14, nextY);
+
+        const employees = groupedByGrade[grd];
+        const rows = employees.map((e, index) => [
+            String(index + 1),
+            e.empNo || "-", 
+            e.empName || "-", 
+            e.division || "-",
+            e.department || "-",
+            e.machineNo || "-",
+            e.performance || "-"
+        ]);
+
+        autoTable(doc, {
+            startY: nextY + 4,
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Machines", "Performance"]],
+            body: rows,
+            styles: {
+              fontSize: 8,
+              cellPadding: 2.5,
+              textColor: [30, 41, 59],
+              lineColor: [226, 232, 240],
+              lineWidth: 0.2,
+            },
+            headStyles: {
+              fillColor: [24, 43, 73],
+              textColor: [255, 255, 255],
+              fontStyle: "bold",
+              fontSize: 8.5,
+            },
+            bodyStyles: {
+              textColor: [71, 85, 105],
+            },
+            alternateRowStyles: {
+              fillColor: [248, 250, 252],
+            },
+            didParseCell: (data) => {
+              if (data.section === 'body' && data.column.index === 6) {
+                const val = String(data.cell.raw || "");
+                if (val === 'Better') {
+                  data.cell.styles.textColor = [56, 158, 13];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (val === 'Good') {
+                  data.cell.styles.textColor = [9, 88, 217];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (val === 'Bad') {
+                  data.cell.styles.textColor = [207, 19, 34];
+                  data.cell.styles.fontStyle = 'bold';
+                }
+              }
+            }
+        });
+        nextY = (doc as any).lastAutoTable.finalY + 10;
+      });
+      doc.setFont("helvetica", "normal");
 
       const fileName = `Work_Performance_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`;
       doc.save(fileName);
@@ -865,31 +1257,7 @@ const PerformanceDashboard: React.FC = () => {
         </Col>
       </Row>
 
-      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
-        <Col xs={24} md={10}>
-          <Card title="Performance Breakdown" className="chart-card">
-            {pieData.length > 0 ? <Pie {...pieConfig} /> : <div style={{ textAlign: 'center', padding: '50px' }}>No Data Available</div>}
-          </Card>
-        </Col>
-        <Col xs={24} md={14}>
-          <Card title="Performance by Department" className="chart-card">
-            {columnData.length > 0 ? <Column {...columnConfig} /> : <div style={{ textAlign: 'center', padding: '50px' }}>No Data Available</div>}
-          </Card>
-        </Col>
-      </Row>
 
-      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
-        <Col xs={24} md={12}>
-          <Card title="Performance by Machine" className="chart-card">
-            {machineColumnData.length > 0 ? <Column {...machineColumnConfig} /> : <div style={{ textAlign: 'center', padding: '50px' }}>No Data Available</div>}
-          </Card>
-        </Col>
-        <Col xs={24} md={12}>
-          <Card title="Performance by Grade" className="chart-card">
-            {gradeColumnData.length > 0 ? <Column {...gradeColumnConfig} /> : <div style={{ textAlign: 'center', padding: '50px' }}>No Data Available</div>}
-          </Card>
-        </Col>
-      </Row>
 
       <Card 
         title="Individual Employee Performance" 
@@ -909,11 +1277,21 @@ const PerformanceDashboard: React.FC = () => {
       >
         <Table
           columns={columns}
-          dataSource={filteredData}
+          dataSource={sortedData}
           rowKey="id"
           loading={loading}
-          pagination={{ pageSize: 10 }}
+          pagination={{ 
+            current: currentPage,
+            pageSize: pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50', '100'],
+            onChange: (page, size) => {
+              setCurrentPage(page);
+              if (size) setPageSize(size);
+            }
+          }}
           scroll={{ x: 'max-content' }}
+          bordered
         />
       </Card>
     </div>

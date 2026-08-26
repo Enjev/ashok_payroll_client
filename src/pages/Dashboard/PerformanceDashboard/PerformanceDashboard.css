@@ -149,3 +149,18 @@
     padding: 16px;
   }
 }
+
+/* ── Darker Table Grid Lines ── */
+.employee-table-card .ant-table-bordered .ant-table-cell {
+  border-inline-end: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.employee-table-card .ant-table-bordered .ant-table-container {
+  border-top: 1px solid #e2e8f0 !important;
+  border-left: 1px solid #e2e8f0 !important;
+}
+
+.employee-table-card .ant-table-thead > tr > th {
+  border-bottom: 1px solid #cbd5e1 !important;
+}
