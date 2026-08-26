@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Row,
   Col,
@@ -94,9 +94,14 @@ export const AttendanceDecide: React.FC = () => {
     dayjs().subtract(1, 'day'),
   ]);
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [shifts, setShifts] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
@@ -119,17 +124,52 @@ export const AttendanceDecide: React.FC = () => {
   useEffect(() => {
     const fetchLookups = async () => {
       try {
-        const [branchesRes, deptsRes] = await Promise.all([
+        const [branchesRes, deptsRes, divsRes, catsRes, shiftsRes] = await Promise.allSettled([
           superAdmin.getActiveBranches(),
-          superAdmin.getDepartments()
+          superAdmin.getCommonLookups("DEPT"),
+          superAdmin.getCommonLookups("DIV"),
+          superAdmin.getAllCategories(),
+          superAdmin.getShifts(),
         ]);
-        if (branchesRes?.status) {
-          const rawBranches = Array.isArray(branchesRes.data) ? branchesRes.data : (branchesRes.data?.data || []);
+
+        const extractApiData = (response: any) => {
+          if (!response) return [];
+          if (Array.isArray(response)) return response;
+          if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+          if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+          return response;
+        };
+
+        const processLookup = (res: any) => {
+          const raw = extractApiData(res);
+          return raw.map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+            parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+          })).filter((item: any) => item.id != null && item.name != null);
+        };
+
+        if (branchesRes.status === "fulfilled" && branchesRes.value?.status) {
+          const rawBranches = extractApiData(branchesRes.value);
           setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
         }
-        if (deptsRes?.status) {
-          const rawDepts = Array.isArray(deptsRes.data) ? deptsRes.data : (deptsRes.data?.data || []);
-          setDepartments(rawDepts.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupName || d.name })));
+        if (deptsRes.status === "fulfilled" && deptsRes.value?.status) {
+          setDepartments(processLookup(deptsRes.value));
+        }
+        if (divsRes.status === "fulfilled" && divsRes.value?.status) {
+          setDivisions(processLookup(divsRes.value));
+        }
+        if (catsRes.status === "fulfilled" && catsRes.value?.status) {
+          const rawCats = extractApiData(catsRes.value);
+          setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
+        }
+        if (shiftsRes.status === "fulfilled") {
+          const rawShifts = extractApiData(shiftsRes.value);
+          const parsedShifts = rawShifts.map((s: any) => ({
+            id: s.shiftId || s.id,
+            name: s.shiftName || s.name || s.shiftCode,
+          })).filter((s: any) => Boolean(s.name));
+          setShifts(parsedShifts);
         }
       } catch (error) {
         console.error("Failed to fetch lookups", error);
@@ -138,13 +178,31 @@ export const AttendanceDecide: React.FC = () => {
     fetchLookups();
   }, []);
 
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
+
+  const shiftOptions = useMemo(() => {
+    const shiftSet = new Set<string>();
+    shifts.forEach((s) => {
+      if (s.name) shiftSet.add(s.name);
+    });
+    records.forEach((r) => {
+      if (r.shiftName) shiftSet.add(r.shiftName);
+    });
+    return Array.from(shiftSet).map((s) => ({ label: s, value: s }));
+  }, [shifts, records]);
+
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
       const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
       const params: any = { startDate, endDate };
       if (selectedBranch) params.branchId = selectedBranch;
+      if (selectedDivision) params.divisionId = selectedDivision;
       if (selectedDepartment) params.departmentId = selectedDepartment;
+      if (selectedCategory) params.categoryId = selectedCategory;
       if (searchTerm) params.search = searchTerm;
       
       let data = [];
@@ -163,7 +221,7 @@ export const AttendanceDecide: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDepartment, searchTerm]);
+  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDivision, selectedDepartment, selectedCategory, searchTerm]);
 
   useEffect(() => {
     fetchRecords();
@@ -553,9 +611,13 @@ export const AttendanceDecide: React.FC = () => {
 
   // Apply the shift filter once and share it between the table and the stats cards
   // so they are always in sync (#10 shift filter consistency, #15 stats sync)
-  const displayedRecords = selectedShift
-    ? records.filter(r => r.shiftName === selectedShift)
-    : records;
+  const displayedRecords = useMemo(() => {
+    if (!selectedShift) return records;
+    const targetShift = selectedShift.trim().toLowerCase();
+    return records.filter(r => 
+      r.shiftName && r.shiftName.trim().toLowerCase() === targetShift
+    );
+  }, [records, selectedShift]);
 
   // Stats derived from displayed (filtered) records, not raw records
   const pendingCount = activeTab === "PENDING" ? displayedRecords.length : 0;
@@ -645,6 +707,22 @@ export const AttendanceDecide: React.FC = () => {
             />
           </div>
           <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 160 }}
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDepartment(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
             <Select
               placeholder="All Departments"
@@ -654,7 +732,7 @@ export const AttendanceDecide: React.FC = () => {
               style={{ width: 160 }}
               value={selectedDepartment}
               onChange={(v) => setSelectedDepartment(v ?? null)}
-              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
           <div>
@@ -662,10 +740,25 @@ export const AttendanceDecide: React.FC = () => {
             <Select
               placeholder="All Shifts"
               allowClear
+              showSearch
+              optionFilterProp="label"
               style={{ width: 140 }}
               value={selectedShift}
               onChange={(v) => setSelectedShift(v ?? null)}
-              options={Array.from(new Set(records.map(r => r.shiftName).filter(Boolean))).map(s => ({ label: s, value: s }))}
+              options={shiftOptions}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 160 }}
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v ?? null)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
             />
           </div>
           <div>

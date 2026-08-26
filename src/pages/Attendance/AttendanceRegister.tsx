@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Row,
@@ -120,10 +120,12 @@ const AttendanceRegister: React.FC = () => {
     const [designations, setDesignations] = useState<any[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
     const [branches, setBranches] = useState<any[]>([]);
+    const [divisions, setDivisions] = useState<any[]>([]);
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
     const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+    const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
 
     const [rawData, setRawData] = useState<any[]>([]);
     const [managerMode, setManagerMode] = useState(false);
@@ -153,9 +155,10 @@ const AttendanceRegister: React.FC = () => {
                 superAdmin.getCommonLookups("DESG"),
                 superAdmin.getAllCategories(),
                 superAdmin.getActiveBranches(),
+                superAdmin.getCommonLookups("DIV"),
             ]);
 
-            const [deptRes, desigRes, catRes, branchRes] = results;
+            const [deptRes, desigRes, catRes, branchRes, divRes] = results;
 
             const extractApiData = (response: any) => {
                 if (!response) return [];
@@ -169,7 +172,8 @@ const AttendanceRegister: React.FC = () => {
                 const raw = extractApiData(res);
                 return raw.map((item: any) => ({
                     id: item.lookupId ?? item.id ?? item.value,
-                    name: item.lookupValue ?? item.name ?? item.label ?? item.value
+                    name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+                    parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
                 })).filter((item: any) => item.id != null && item.name != null);
             };
 
@@ -187,10 +191,18 @@ const AttendanceRegister: React.FC = () => {
                 const rawBranches = extractApiData(branchRes.value);
                 setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name, companyName: b.companyName })));
             }
+            if (divRes.status === "fulfilled" && divRes.value?.status) {
+                setDivisions(processLookup(divRes.value));
+            }
         } catch (error) {
             console.error("Error fetching lookups:", error);
         }
     };
+
+    const filteredDepartments = useMemo(() => {
+        if (!selectedDivision) return departments;
+        return departments.filter((d) => d.parentId === selectedDivision);
+    }, [departments, selectedDivision]);
 
     const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
@@ -217,11 +229,11 @@ const AttendanceRegister: React.FC = () => {
             // Permission logic
             if (hasPermission("ATTENDANCE:ADMIN")) {
                 // Admin view: fetch ALL attendances in the date range
-                const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch);
+                const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision);
                 records = Array.isArray(res?.data) ? res.data : [];
             } else if (hasPermission("ATTENDANCE:VIEW_ALL")) {
                 // Hierarchy/Manager view: fetch attendance for child employees + self
-                const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch);
+                const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision);
                 records = Array.isArray(res?.data) ? res.data : [];
             } else {
                 // Self view: if they somehow end up here without the above permissions, show empty or their own
@@ -234,7 +246,7 @@ const AttendanceRegister: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [empNo, viewMode, selectedDate, dateRange, hasPermission]);
+    }, [empNo, viewMode, selectedDate, dateRange, hasPermission, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision]);
 
     useEffect(() => {
         if (empNo) fetchData();
@@ -266,10 +278,11 @@ const AttendanceRegister: React.FC = () => {
         setSelectedDate(dayjs());
         setDateRange([dayjs().subtract(7, "d"), dayjs()]);
         setSearchTerm("");
+        setSelectedBranch(null);
+        setSelectedDivision(null);
         setSelectedDept(null);
         setSelectedDesig(null);
         setSelectedCategory(null);
-        setSelectedBranch(null);
     };
 
 
@@ -735,6 +748,23 @@ const AttendanceRegister: React.FC = () => {
                     </div>
 
                     <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Division</div>
+                        <Select
+                            placeholder="All Divisions"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: 160 }}
+                            value={selectedDivision}
+                            onChange={(v) => {
+                                setSelectedDivision(v ?? null);
+                                setSelectedDept(null);
+                            }}
+                            options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    <div>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
                         <Select
                             placeholder="All Departments"
@@ -744,7 +774,7 @@ const AttendanceRegister: React.FC = () => {
                             style={{ width: 160 }}
                             value={selectedDept}
                             onChange={(v) => setSelectedDept(v ?? null)}
-                            options={departments.map((d) => ({ label: d.name, value: d.id }))}
+                            options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
                         />
                     </div>
 
