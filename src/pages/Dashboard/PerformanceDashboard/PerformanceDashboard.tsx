@@ -1013,14 +1013,14 @@ const PerformanceDashboard: React.FC = () => {
               </span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
-                  Performance Dashboard
+                  Performance Reports
                 </Title>
                 <Breadcrumb
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined style={{ cursor: "pointer" }} />, onClick: () => navigate("/") },
                     { title: <a onClick={() => navigate("/reports")}>Reports</a> },
-                    { title: "Performance Dashboard" },
+                    { title: "Performance Reports" },
                   ]}
                 />
               </div>
