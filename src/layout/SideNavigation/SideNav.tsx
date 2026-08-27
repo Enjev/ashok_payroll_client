@@ -111,6 +111,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
       attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
+      // Named "Monthly Report", NOT "Attendance Register" — /attendance/register above already owns
+      // that label and is the day-to-day working screen. This one is the exportable muster roll:
+      // a month (or any range) of days per employee with first-IN / last-OUT times.
+      attendanceChildren.push({ key: "/attendance/register-report", label: "Attendance Monthly Report", path: "/attendance/register-report" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
       attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Punch", path: "/attendance/manual-punch" });
@@ -284,6 +288,11 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PAYSLIP:VIEW_OWN'])) {
       salaryChildren.push({ key: "/salary/payslips", label: "Payslips", path: "/salary/payslips" });
+    }
+    // Aggregate pay data, so it is gated on VIEW_ALL / payroll authorities rather than VIEW_OWN:
+    // an employee who may see their own payslip must not see the company's whole wage bill.
+    if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PROCESS_PAYROLL', 'APPROVE_PAYROLL'])) {
+      salaryChildren.push({ key: "/salary/abstract", label: "Salary Abstract", path: "/salary/abstract" });
     }
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });

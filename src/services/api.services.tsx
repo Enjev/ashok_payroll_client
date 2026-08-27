@@ -4651,6 +4651,81 @@ const payrollCalculationService = {
    * has not been published for that employee — surfaced as a clear message rather than a broken
    * download.
    */
+  // ═══════════════════════════════════════════════════════════════════════════════════════════
+  //  Reports — salary abstract and attendance register
+  // ═══════════════════════════════════════════════════════════════════════════════════════════
+  //
+  // Every download here sets an explicit Accept header. The shared axios instance pins
+  // `Accept: application/json` (api.client.ts) while these endpoints are mapped
+  // `produces = application/pdf` / `text/csv`, so without it Spring resolves no acceptable
+  // representation and the call fails before the controller body runs. curl does not reproduce
+  // this, because curl sends no Accept header at all.
+
+  /**
+   * The month's wage bill, grouped. `groupBy` is one of DEPARTMENT | DIVISION | BRANCH | CATEGORY.
+   */
+  getSalaryAbstract: async (payMonth: string, groupBy: string) => {
+    try {
+      const response = await api.get("reports/salary-abstract", { params: { payMonth, groupBy } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load the salary abstract";
+    }
+  },
+
+  /** Salary abstract as a file. `format` is "pdf" or "csv". */
+  downloadSalaryAbstract: async (payMonth: string, groupBy: string, format: "pdf" | "csv") => {
+    try {
+      return await api.get(`reports/salary-abstract/${format}`, {
+        params: { payMonth, groupBy },
+        responseType: "blob",
+        headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
+      });
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to download the salary abstract (${format})`;
+    }
+  },
+
+  /**
+   * Attendance register for a date range.
+   *
+   * `empNos` omitted or empty means every ACTIVE employee. The range is capped server-side at 366
+   * days, which is what stops a mistyped year from requesting a decade-wide scan.
+   */
+  getAttendanceRegister: async (fromDate: string, toDate: string, empNos?: string[]) => {
+    try {
+      const response = await api.get("reports/attendance-register", {
+        params: { fromDate, toDate, ...(empNos && empNos.length ? { empNos } : {}) },
+        // Repeat the key (empNos=a&empNos=b) — the Spring @RequestParam List<String> binding
+        // expects that, not a bracketed or comma-joined form.
+        paramsSerializer: { indexes: null },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load the attendance register";
+    }
+  },
+
+  /** Attendance register as a file. `format` is "pdf" or "csv". */
+  downloadAttendanceRegister: async (
+    fromDate: string,
+    toDate: string,
+    empNos: string[] | undefined,
+    format: "pdf" | "csv",
+  ) => {
+    try {
+      return await api.get(`reports/attendance-register/${format}`, {
+        params: { fromDate, toDate, ...(empNos && empNos.length ? { empNos } : {}) },
+        paramsSerializer: { indexes: null },
+        responseType: "blob",
+        headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
+      });
+    } catch (error: any) {
+      throw error.response?.data?.message
+        || `Failed to download the attendance register (${format})`;
+    }
+  },
+
   downloadPayslipPdf: async (empNo: string, payMonth: string) => {
     try {
       // The FULL response is returned so downloadBlobResponse() can read the server's
