@@ -21,7 +21,10 @@ import {
   Checkbox,
   Modal,
   Alert,
+  Tooltip,
   Spin,
+  Steps,
+  Progress,
 } from "antd";
 import {
   HomeOutlined,
@@ -44,6 +47,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import "./SalaryCalculation.css";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
+import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import { message } from "antd";
 
 const { Title, Text } = Typography;
@@ -63,7 +67,60 @@ interface PayrollEmployee {
   lopDetails?: { date: string; reason: string }[];
   breakdown?: any;
   isProcessed?: boolean;
+  /**
+   * TRUE when this preview was computed from DRAFT (non-finalized) attendance.
+   * A production run is hard-blocked until attendance is finalized, so this can only be true for a
+   * preview — the figures are indicative and not payable.
+   */
+  draftAttendance?: boolean;
+  /** TRUE when this employee could not be calculated. Carries {@link skipReason}. */
+  skipped?: boolean;
+  /** Why this employee was skipped, in words the user can act on. */
+  skipReason?: string;
 }
+
+/**
+ * Backend BigDecimals arrive as numbers or strings; a genuinely absent value must stay absent rather
+ * than becoming 0, so the drawer can render "—" instead of a misleading zero.
+ */
+const numOrNull = (v: any): number | null =>
+  v === null || v === undefined || v === "" ? null : Number(v);
+
+/**
+ * Where the in-flight payroll run is remembered so progress survives navigation.
+ *
+ * A payroll run computes in the background on the server and can take minutes. Previously the
+ * progress lived only in component state, so closing the page or navigating away lost all trace of
+ * it — the run kept going server-side but the user had no way back to it except hunting through
+ * Payroll Runs. Persisting the run id means we can pick the progress back up on return.
+ *
+ * Scoped per pay month so two months in progress cannot overwrite each other.
+ */
+const ACTIVE_RUN_STORAGE_KEY = "payroll.activeRun";
+
+type ActiveRunMarker = { id: number; payMonth: string; startedAt: number };
+
+/** Browser storage can throw (private mode, blocked site data), so every access is guarded. */
+const readActiveRun = (): ActiveRunMarker | null => {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_RUN_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ActiveRunMarker) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeActiveRun = (marker: ActiveRunMarker | null) => {
+  try {
+    if (marker) window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify(marker));
+    else window.localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
+  } catch {
+    /* progress simply will not survive navigation — not worth failing the run over */
+  }
+};
+
+/** Statuses from which nothing more will happen on its own. */
+const TERMINAL_STATUSES = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "DISCARDED", "FAILED"];
 
 const SalaryCalculation: React.FC = () => {
   const navigate = useNavigate();
@@ -81,19 +138,76 @@ const SalaryCalculation: React.FC = () => {
   const [payrollMonth, setPayrollMonth] = useState<any>(dayjs());
   const [lopModalVisible, setLopModalVisible] = useState(false);
   const [processedEmpIds, setProcessedEmpIds] = useState<string[]>([]);
+  /**
+   * Whether payroll may be run for the selected month, and if not, exactly what needs fixing.
+   *
+   * The hard prerequisite is attendance finalization. Fetching this up front means the UI never
+   * offers an action that the API will reject.
+   */
+  const [eligibility, setEligibility] = useState<any>(null);
+  /**
+   * How many employees to load per page, chosen by the user.
+   *
+   * Fixed at 1000 before, which made the request slow enough to look hung and produced a page so
+   * long it was unusable. 50 is a deliberate default: enough to work with, quick to return, and the
+   * table paginates so a larger fetch is rarely what you actually want.
+   */
+  const [employeePageSize, setEmployeePageSize] = useState<number>(50);
+  /** Employee number whose payslip PDF is currently downloading. */
+  const [downloadingSlip, setDownloadingSlip] = useState<string | null>(null);
+
+  /**
+   * Download an employee's statutory wage slip (Form 25-B) as a PDF.
+   *
+   * A payslip only exists once the payroll run is PUBLISHED — it is rendered from the snapshot taken
+   * at that moment. Before then the API returns 404, surfaced here as a plain explanation rather
+   * than a failed download, because "nothing happened" on a click is the worst outcome.
+   */
+  const handleDownloadPayslip = async (empNo: string) => {
+    const payMonth = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
+    setDownloadingSlip(empNo);
+    try {
+      const response = await payrollCalculationService.downloadPayslipPdf(empNo, payMonth);
+      downloadBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
+      message.success(`Wage slip downloaded for ${empNo}`);
+    } catch (err: any) {
+      message.error(typeof err === "string" ? err : "Failed to download the payslip");
+    } finally {
+      setDownloadingSlip(null);
+    }
+  };
   // Payroll Run state
   const [runResult, setRunResult] = useState<{ id: number; status: string; payMonth: string } | null>(null);
   const [pollingRunId, setPollingRunId] = useState<number | null>(null);
+  /** Seconds elapsed since this run started computing — shown so a long run does not look stuck. */
+  const [elapsedSecs, setElapsedSecs] = useState(0);
+  /** True while we are re-attaching to a run that was already in flight when the page opened. */
+  const [resuming, setResuming] = useState(false);
   // Interval ref so polling can be cleared on unmount and on terminal status
   const pollIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const elapsedIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const runStartedAtRef = React.useRef<number | null>(null);
 
-  // Clear polling interval when the component unmounts
+  const stopPolling = React.useCallback(() => {
+    if (pollIntervalRef.current !== null) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (elapsedIntervalRef.current !== null) {
+      clearInterval(elapsedIntervalRef.current);
+      elapsedIntervalRef.current = null;
+    }
+    setPollingRunId(null);
+  }, []);
+
+  // Clear intervals when the component unmounts. Note the RUN itself keeps going server-side —
+  // that is the point of persisting the marker below.
   React.useEffect(() => {
     return () => {
-      if (pollIntervalRef.current !== null) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
+      if (pollIntervalRef.current !== null) clearInterval(pollIntervalRef.current);
+      if (elapsedIntervalRef.current !== null) clearInterval(elapsedIntervalRef.current);
+      pollIntervalRef.current = null;
+      elapsedIntervalRef.current = null;
     };
   }, []);
 
@@ -108,6 +222,144 @@ const SalaryCalculation: React.FC = () => {
   React.useEffect(() => {
     fetchLookups();
   }, []);
+
+  /**
+   * Attach to a payroll run and follow it to completion.
+   *
+   * Shared by "just started a run" and "resumed an existing one", so both paths behave identically —
+   * same progress, same terminal handling, same cleanup.
+   *
+   * @param startedAt when the run began, so elapsed time is correct after a resume rather than
+   *                  restarting from zero
+   */
+  const attachToRun = React.useCallback(
+    (runId: number, payMonth: string, startedAt: number) => {
+      stopPolling();
+      runStartedAtRef.current = startedAt;
+      setPollingRunId(runId);
+      setElapsedSecs(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+      writeActiveRun({ id: runId, payMonth, startedAt });
+
+      // A ticking counter, so a slow run reads as "working" rather than "hung".
+      elapsedIntervalRef.current = setInterval(() => {
+        if (runStartedAtRef.current)
+          setElapsedSecs(Math.max(0, Math.floor((Date.now() - runStartedAtRef.current) / 1000)));
+      }, 1000);
+
+      let attempts = 0;
+      const MAX_ATTEMPTS = 200; // ~10 minutes at 3s. A 5,000-employee run should take seconds.
+
+      pollIntervalRef.current = setInterval(async () => {
+        attempts++;
+        if (attempts > MAX_ATTEMPTS) {
+          stopPolling();
+          message.warning(
+            `Payroll run #${runId} is still processing after 10 minutes. It is safe to leave this ` +
+              `page — check Salary > Payroll Runs for the outcome.`
+          );
+          return;
+        }
+        try {
+          const pollRes = await payrollCalculationService.getRunById(runId);
+          const run = pollRes?.data as { id: number; status: string; payMonth: string } | undefined;
+          if (!run) return;
+
+          setRunResult({ id: run.id, status: run.status, payMonth: run.payMonth });
+
+          if (TERMINAL_STATUSES.includes(run.status)) {
+            stopPolling();
+            writeActiveRun(null); // nothing left to resume
+            if (run.status === "COMPUTED") {
+              message.success(`Payroll run #${runId} computed successfully — ready for approval.`);
+              fetchProcessedStatus();
+            } else if (run.status === "FAILED") {
+              message.error(
+                `Payroll run #${runId} failed. Open Salary > Payroll Runs to see the reason.`
+              );
+            }
+          }
+        } catch {
+          // A transient poll failure should not abandon the run — the next tick retries. Only the
+          // attempt cap ends it.
+        }
+      }, 3000);
+    },
+    [stopPolling]
+  );
+
+  /**
+   * On mount, re-attach to a run that was still in flight when the page was last closed.
+   *
+   * The run continues on the server regardless, so the only thing lost by navigating away was
+   * visibility. This restores it: if the run has since finished, its outcome is shown immediately;
+   * if it is still going, polling resumes with the original elapsed time.
+   */
+  React.useEffect(() => {
+    const marker = readActiveRun();
+    if (!marker) return;
+    let cancelled = false;
+
+    (async () => {
+      setResuming(true);
+      try {
+        const res = await payrollCalculationService.getRunById(marker.id);
+        const run = res?.data as { id: number; status: string; payMonth: string } | undefined;
+        if (cancelled) return;
+
+        if (!run) {
+          writeActiveRun(null);
+          return;
+        }
+        setRunResult({ id: run.id, status: run.status, payMonth: run.payMonth });
+
+        if (TERMINAL_STATUSES.includes(run.status)) {
+          // It finished while we were away — show the outcome and stop tracking it.
+          writeActiveRun(null);
+          if (run.status === "COMPUTED") {
+            message.success(`Payroll run #${run.id} finished while you were away — ready for approval.`);
+            fetchProcessedStatus();
+          }
+        } else {
+          attachToRun(marker.id, marker.payMonth, marker.startedAt);
+          message.info(`Reconnected to payroll run #${marker.id}, still processing…`);
+        }
+      } catch {
+        writeActiveRun(null); // the run is gone or unreachable; do not keep retrying forever
+      } finally {
+        if (!cancelled) setResuming(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally mount-only: this re-attaches once, on arrival. attachToRun and
+    // fetchProcessedStatus are deliberately omitted from the dependency list — including them would
+    // re-run the resume on every render and could re-attach to a run that has already finished.
+  }, []);
+
+  /**
+   * Re-check the finalization gate whenever the pay month changes.
+   *
+   * Deliberately non-blocking: if the check itself fails we leave the action enabled and let the
+   * API's 409 be authoritative, rather than locking the user out because of a transient error.
+   */
+  React.useEffect(() => {
+    const payMonth = payrollMonth?.format("YYYY-MM");
+    if (!payMonth) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await payrollCalculationService.checkEligibility(payMonth);
+        if (!cancelled) setEligibility(res?.data ?? null);
+      } catch {
+        if (!cancelled) setEligibility(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [payrollMonth]);
 
   const fetchLookups = async () => {
     try {
@@ -192,11 +444,22 @@ const SalaryCalculation: React.FC = () => {
     fetchProcessedStatus();
   }, [payrollMonth]);
 
+  /**
+   * Employees are loaded a page at a time, not all at once.
+   *
+   * This used to request pageSize 1000. The employee search returns full summary entities, and
+   * against the remote staging database that request took over a minute and frequently appeared to
+   * the browser as a hung or cancelled call — which then blocked the rest of the page.
+   *
+   * 200 is deliberate: enough to work with a department or branch in one go, small enough to return
+   * promptly. Narrowing by branch / department / category / employee number is the intended
+   * workflow, and a filtered query is fast.
+   */
   const fetchEmployees = async () => {
     setLoadingEmployees(true);
     try {
       const request = {
-        gridProperties: { pageNumber: 1, pageSize: 1000 },
+        gridProperties: { pageNumber: 1, pageSize: employeePageSize },
         search: { searchTerm: searchText.trim() || undefined },
         branchId: selectedBranch || undefined,
         departmentId: selectedDept || undefined,
@@ -241,6 +504,69 @@ const SalaryCalculation: React.FC = () => {
   };
 
 
+  /**
+   * Confirm before starting the calculation.
+   *
+   * Starting a salary calculation is the beginning of a money-moving workflow, so it gets an
+   * explicit "here is what you chose, shall I start?" step rather than firing on click. The dialog
+   * echoes back every input that affects the result — month, filters, employee count — because a
+   * wrong month or a stale filter is the easiest mistake to make and the hardest to notice
+   * afterwards.
+   */
+  const handleCalculateWithConfirm = () => {
+    const monthLabel = payrollMonth ? payrollMonth.format("MMMM YYYY") : "—";
+    const branchLabel = branches.find((b) => b.id === selectedBranch)?.name ?? "All branches";
+    const deptLabel = departments.find((d) => d.id === selectedDept)?.name ?? "All departments";
+    const catLabel = categories.find((c) => c.id === selectedCategory)?.name ?? "All categories";
+
+    const row = (label: string, value: React.ReactNode) => (
+      <tr>
+        <td style={{ padding: "5px 0", color: "#555" }}>{label}</td>
+        <td style={{ padding: "5px 0", fontWeight: 600, textAlign: "right" }}>{value}</td>
+      </tr>
+    );
+
+    Modal.confirm({
+      title: "Start salary calculation?",
+      icon: null,
+      width: 460,
+      okText: "Start Calculation",
+      cancelText: "Go Back",
+      // Modal.confirm renders outside the app's ConfigProvider, so it does not inherit the theme's
+      // font and fell back to a serif stack — visibly different from the rest of the UI. Setting the
+      // family explicitly on the content root fixes it without restructuring the theme provider.
+      className: "app-font-modal",
+      content: (
+        <div style={{ paddingTop: 8, fontFamily: 'inherit' }}>
+          <p style={{ marginBottom: 12 }}>
+            Salary will be calculated for the employees you selected, using the values below.
+            Nothing is saved at this stage — this is a preview you can review before submitting a
+            payroll run.
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <tbody>
+              {row("Payroll month", monthLabel)}
+              {row("Employees selected", selectedRowKeys.length)}
+              {row("Branch", branchLabel)}
+              {row("Department", deptLabel)}
+              {row("Salary category", catLabel)}
+            </tbody>
+          </table>
+          {eligibility && !eligibility.canRun && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginTop: 12 }}
+              message="Attendance is not finalized for this month"
+              description="You can still preview, but the figures will be indicative and cannot be submitted as a payroll run until attendance is finalized."
+            />
+          )}
+        </div>
+      ),
+      onOk: handleCalculate,
+    });
+  };
+
   const handleCalculate = async () => {
     setCalculating(true);
     try {
@@ -249,6 +575,19 @@ const SalaryCalculation: React.FC = () => {
       if (res && res.data) {
         const updatedEmployees = employees.map(emp => {
           const calculatedData = res.data.find((c: any) => c.empNo === emp.empNo);
+
+          // The API now returns a row for employees it could NOT calculate, carrying the reason,
+          // so one bad record never fails the whole preview and nothing silently disappears.
+          if (calculatedData?.skipped) {
+            return {
+              ...emp,
+              skipped: true,
+              skipReason: calculatedData.skipReason || "Could not be calculated",
+              paidDays: 0, lopDays: 0, grossSalary: 0, deductions: 0, netSalary: 0,
+              breakdown: undefined,
+            };
+          }
+
           if (calculatedData) {
             return {
               ...emp,
@@ -263,6 +602,7 @@ const SalaryCalculation: React.FC = () => {
               netSalary: Number(calculatedData.netSalary) || 0,
               breakdown: calculatedData.breakdown
                 ? {
+                    // ── legacy named fields, kept for anything still reading them ──
                     basic: Number(calculatedData.breakdown.basic) || 0,
                     hra: Number(calculatedData.breakdown.hra) || 0,
                     specialAllowance: Number(calculatedData.breakdown.specialAllowance) || 0,
@@ -270,12 +610,49 @@ const SalaryCalculation: React.FC = () => {
                     esiEmployee: Number(calculatedData.breakdown.esiEmployee) || 0,
                     pfEmployer: Number(calculatedData.breakdown.pfEmployer) || 0,
                     esiEmployer: Number(calculatedData.breakdown.esiEmployer) || 0,
-                    overtimePay: Number(calculatedData.breakdown.overtimePay) || 0,
+                    overtimePay: 0, // overtime is out of payroll scope — a separate cash flow
                     lopDeduction: Number(calculatedData.breakdown.lopDeduction) || 0,
                     customAllowances: Number(calculatedData.breakdown.customAllowances) || 0,
                     customDeductions: Number(calculatedData.breakdown.customDeductions) || 0,
+
+                    // ── data-driven earnings: whatever components the structure actually has.
+                    //    The drawer iterates this instead of assuming Basic/HRA/Special, so DA, WA
+                    //    and SI are visible rather than silently paid but never shown.
+                    dynamicEarnings: calculatedData.breakdown.dynamicEarnings || {},
+
+                    // ── the day split the business formula is built on ──
+                    workedDays: numOrNull(calculatedData.breakdown.workedDays),
+                    weekOffDays: numOrNull(calculatedData.breakdown.weekOffDays),
+                    holidayDays: numOrNull(calculatedData.breakdown.holidayDays),
+                    holidayWorkedDays: numOrNull(calculatedData.breakdown.holidayWorkedDays),
+                    paidLeaveDays: numOrNull(calculatedData.breakdown.paidLeaveDays),
+                    absentDays: numOrNull(calculatedData.breakdown.absentDays),
+
+                    // ── proration. denominatorDays is 0 for DAILY, which has no denominator, and
+                    //    prorationFactor may legitimately exceed 1.0 when a holiday was worked.
+                    denominatorDays: numOrNull(calculatedData.breakdown.denominatorDays),
+                    paidWeight: numOrNull(calculatedData.breakdown.paidWeight),
+                    prorationFactor: numOrNull(calculatedData.breakdown.prorationFactor),
+
+                    // ── statutory bases: NOT the gross. Washing allowance is in the gross but in
+                    //    neither base, so the deductions cannot be reconciled without these.
+                    pfBase: numOrNull(calculatedData.breakdown.pfBase),
+                    esiBase: numOrNull(calculatedData.breakdown.esiBase),
+
+                    // ── employer cost, split for challan reconciliation ──
+                    pfEps: numOrNull(calculatedData.breakdown.pfEps),
+                    pfEpf: numOrNull(calculatedData.breakdown.pfEpf),
+                    pfEdli: numOrNull(calculatedData.breakdown.pfEdli),
+                    pfAdmin: numOrNull(calculatedData.breakdown.pfAdmin),
+
+                    salaryType: calculatedData.breakdown.salaryType,
+                    calculationType: calculatedData.breakdown.calculationType,
+                    computationNotes: calculatedData.breakdown.computationNotes,
                   }
                 : undefined,
+              draftAttendance: calculatedData.draftAttendance === true,
+              skipped: false,
+              skipReason: undefined,
             };
           }
           return emp;
@@ -299,62 +676,19 @@ const SalaryCalculation: React.FC = () => {
       const res = await payrollCalculationService.createRun(monthStr, "FULL_RUN", selectedRowKeys as string[]);
       if (res?.data) {
         const run = res.data as { id: number; status: string; payMonth: string };
-        setRunResult({ id: run.id, status: "COMPUTING", payMonth: run.payMonth ?? monthStr });
-        setPollingRunId(run.id);
+        const payMonth = run.payMonth ?? monthStr;
 
-        // Clear any pre-existing poll before starting a new one
-        if (pollIntervalRef.current !== null) {
-          clearInterval(pollIntervalRef.current);
-          pollIntervalRef.current = null;
-        }
+        setRunResult({ id: run.id, status: "COMPUTING", payMonth });
 
-        let attempts = 0;
-        const MAX_ATTEMPTS = 100; // cap at ~5 minutes (100 × 3s)
-
-        // Poll stored in ref; cleared on terminal status, max-attempts, or unmount
-        pollIntervalRef.current = setInterval(async () => {
-          attempts++;
-          if (attempts > MAX_ATTEMPTS) {
-            clearInterval(pollIntervalRef.current!);
-            pollIntervalRef.current = null;
-            setPollingRunId(null);
-            message.warning(
-              `Payroll run #${run.id} is still processing after 5 minutes. ` +
-              `Check 'View Payroll Runs' for the latest status.`
-            );
-            return;
-          }
-          try {
-            const pollRes = await payrollCalculationService.getRunById(run.id);
-            if (pollRes?.data) {
-              const updatedRun = pollRes.data as { id: number; status: string; payMonth: string };
-              setRunResult({ id: updatedRun.id, status: updatedRun.status, payMonth: updatedRun.payMonth });
-              const TERMINAL = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "FAILED"];
-              if (TERMINAL.includes(updatedRun.status)) {
-                clearInterval(pollIntervalRef.current!);
-                pollIntervalRef.current = null;
-                setPollingRunId(null);
-                if (updatedRun.status === "COMPUTED") {
-                  message.success(`Payroll run #${run.id} computed successfully! Ready for approval.`);
-                  fetchProcessedStatus();
-                } else if (updatedRun.status === "FAILED") {
-                  message.error(
-                    `Payroll run #${run.id} failed during computation. ` +
-                    `Check remarks in 'View Payroll Runs' for details.`
-                  );
-                }
-              }
-            }
-          } catch {
-            clearInterval(pollIntervalRef.current!);
-            pollIntervalRef.current = null;
-            setPollingRunId(null);
-          }
-        }, 3000);
+        // Follow the run to completion. attachToRun also PERSISTS the run id, so closing this page
+        // or navigating away no longer loses the progress — coming back re-attaches automatically.
+        attachToRun(run.id, payMonth, Date.now());
 
         setSelectedRowKeys([]);
         setCalculated(false);
-        message.info(`Payroll run #${run.id} created. Computing salaries in background...`);
+        message.info(
+          `Payroll run #${run.id} started. You can leave this page — progress will be here when you return.`
+        );
       } else {
         message.error(res?.message || "Failed to create payroll run");
       }
@@ -420,7 +754,38 @@ const SalaryCalculation: React.FC = () => {
     { title: "Gross", render: (record: PayrollEmployee) => calculated && record.grossSalary ? `₹${record.grossSalary.toLocaleString()}` : "-" },
     { title: "Deductions", render: (record: PayrollEmployee) => calculated && record.deductions ? `₹${record.deductions.toLocaleString()}` : "-" },
     { title: "Net Salary", render: (record: PayrollEmployee) => calculated && record.netSalary ? <Text strong style={{ color: '#52c41a' }}>₹{record.netSalary.toLocaleString()}</Text> : "-" },
-    { title: "Action", render: (record: PayrollEmployee) => calculated && record.grossSalary ? (<Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>) : null },
+    {
+      title: "Action",
+      render: (record: PayrollEmployee) => {
+        // Two INDEPENDENT affordances, because they become available at different times.
+        //
+        // "Details" needs a fresh preview to show (there are no computed figures otherwise).
+        // "Payslip" needs the opposite: a run that is already published. An employee whose month is
+        // published has their checkbox DISABLED, so they can never appear in a new preview — gating
+        // the payslip download on `calculated` made it unreachable for precisely the employees who
+        // have a payslip to download. It is keyed off processedEmpIds instead.
+        const isProcessed = processedEmpIds.includes(record.empNo);
+        return (
+          <Space size={0}>
+            {calculated && record.grossSalary ? (
+              <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => showDetails(record)}>Details</Button>
+            ) : null}
+            {isProcessed ? (
+              <Tooltip title="Statutory wage slip (Form 25-B), rendered from the published payslip snapshot.">
+                <Button
+                  type="text"
+                  icon={<DownloadOutlined style={{ color: '#1890ff' }} />}
+                  loading={downloadingSlip === record.empNo}
+                  onClick={() => handleDownloadPayslip(record.empNo)}
+                >
+                  Payslip
+                </Button>
+              </Tooltip>
+            ) : null}
+          </Space>
+        );
+      },
+    },
   ];
 
   const renderCardView = (data: PayrollEmployee[]) => {
@@ -437,9 +802,20 @@ const SalaryCalculation: React.FC = () => {
                  else setSelectedRowKeys(selectedRowKeys.filter(k => k !== record.key));
               }} />}
               style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
-              actions={calculated ? [
-                <Button key="details" type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>
-              ] : undefined}
+              actions={(() => {
+                // Same split as the table's Action column: Details needs a preview, Payslip needs a
+                // published run. See the comment there for why they cannot share one condition.
+                const acts = [];
+                if (calculated) acts.push(
+                  <Button key="details" type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>
+                );
+                if (processedEmpIds.includes(record.empNo)) acts.push(
+                  <Button key="payslip" type="text" size="small" icon={<DownloadOutlined style={{ color: '#1890ff' }}/>}
+                          loading={downloadingSlip === record.empNo}
+                          onClick={() => handleDownloadPayslip(record.empNo)}>Payslip</Button>
+                );
+                return acts.length ? acts : undefined;
+              })()}
             >
               <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
                 <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
@@ -497,41 +873,122 @@ const SalaryCalculation: React.FC = () => {
       </Flex>
 
       {/* Payroll Run status banner */}
-      {runResult && (
+      {/* PAYROLL RUN PROGRESS.
+          The run computes in the background on the server, so this panel is a VIEW of that work
+          rather than the work itself: it can be left and returned to, and the run id is persisted
+          so re-opening the page re-attaches automatically. Elapsed time ticks while computing so a
+          slow run reads as "working" instead of "hung". */}
+      {resuming && !runResult && (
         <Alert
           style={{ marginBottom: 16 }}
-              type={runResult.status === "COMPUTED" ? "success" : runResult.status === "REVERTED" ? "warning" : runResult.status === "FAILED" ? "error" : "info"}
+          type="info"
           showIcon
-          icon={pollingRunId ? <Spin indicator={<LoadingOutlined spin />} size="small" /> : undefined}
-          message={
-            <span>
-              <strong>Payroll Run #{runResult.id}</strong> — {runResult.payMonth} &nbsp;
-              <Tag color={
-                runResult.status === "COMPUTED" ? "success" :
-                runResult.status === "APPROVED" ? "blue" :
-                runResult.status === "PUBLISHED" ? "green" :
-                runResult.status === "REVERTED" ? "warning" :
-                runResult.status === "FAILED" ? "error" : "processing"
-              }>{runResult.status === "COMPUTING" ? "COMPUTING…" : runResult.status}</Tag>
-            </span>
-          }
-          description={
-            runResult.status === "COMPUTING"
-              ? "Salary computation is running in the background. This usually takes a few seconds."
-              : runResult.status === "COMPUTED"
-              ? "Run is ready for approval. Go to 'View Payroll Runs' to approve and publish."
-              : runResult.status === "FAILED"
-              ? "Computation failed. Check the remarks on this run in 'View Payroll Runs' for the error details and create a new run after fixing the configuration."
-              : `Status: ${runResult.status}. Use 'View Payroll Runs' to manage this run.`
-          }
-          action={
-            <Button size="small" icon={<UnorderedListOutlined />} onClick={() => navigate("/salary/payroll-runs")}>
-              View Runs
-            </Button>
-          }
-          closable
-          onClose={() => setRunResult(null)}
+          icon={<Spin indicator={<LoadingOutlined spin />} size="small" />}
+          message="Checking for a payroll run already in progress…"
         />
+      )}
+
+      {runResult && (
+        <Card
+          style={{ marginBottom: 16 }}
+          styles={{ body: { padding: 20 } }}
+          title={
+            <Space>
+              {pollingRunId ? <Spin indicator={<LoadingOutlined spin />} size="small" /> : null}
+              <Text strong>Payroll Run #{runResult.id}</Text>
+              <Text type="secondary">{runResult.payMonth}</Text>
+              <Tag
+                color={
+                  runResult.status === "COMPUTED" ? "success" :
+                  runResult.status === "APPROVED" ? "blue" :
+                  runResult.status === "PUBLISHED" ? "green" :
+                  runResult.status === "REVERTED" || runResult.status === "DISCARDED" ? "warning" :
+                  runResult.status === "FAILED" ? "error" : "processing"
+                }
+              >
+                {runResult.status === "COMPUTING" ? "PROCESSING" : runResult.status}
+              </Tag>
+            </Space>
+          }
+          extra={
+            <Space>
+              {pollingRunId ? (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  {Math.floor(elapsedSecs / 60)}m {elapsedSecs % 60}s elapsed
+                </Text>
+              ) : null}
+              <Button size="small" icon={<UnorderedListOutlined />} onClick={() => navigate("/salary/payroll-runs")}>
+                View Runs
+              </Button>
+              {!pollingRunId && (
+                <Button size="small" type="text" onClick={() => { setRunResult(null); writeActiveRun(null); }}>
+                  Dismiss
+                </Button>
+              )}
+            </Space>
+          }
+        >
+          {/* The lifecycle, so it is obvious what has happened and what comes next. Computation is
+              the only automatic step; approve and publish are deliberate human actions. */}
+          <Steps
+            size="small"
+            status={runResult.status === "FAILED" ? "error" : "process"}
+            current={
+              runResult.status === "COMPUTING" ? 0
+                : runResult.status === "FAILED" ? 0
+                : runResult.status === "COMPUTED" ? 1
+                : runResult.status === "APPROVED" ? 2
+                : 3
+            }
+            items={[
+              {
+                title: "Calculating",
+                description:
+                  runResult.status === "COMPUTING"
+                    ? "Computing salaries…"
+                    : runResult.status === "FAILED"
+                    ? "Failed"
+                    : "Done",
+              },
+              { title: "Ready for approval", description: runResult.status === "COMPUTED" ? "Awaiting approver" : "" },
+              { title: "Approved", description: runResult.status === "APPROVED" ? "Ready to publish" : "" },
+              { title: "Published", description: runResult.status === "PUBLISHED" ? "Payslips generated" : "" },
+            ]}
+          />
+
+          <div style={{ marginTop: 16 }}>
+            {runResult.status === "COMPUTING" && (
+              <>
+                <Progress percent={100} status="active" showInfo={false} strokeColor="#1890ff" />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Running in the background. <strong>You can close this page or navigate away</strong> —
+                  progress will be waiting for you when you come back, and the run finishes either way.
+                </Text>
+              </>
+            )}
+            {runResult.status === "COMPUTED" && (
+              <Alert
+                type="success"
+                showIcon
+                message="Computation complete"
+                description="Review the figures, then approve and publish from Salary > Payroll Runs. Note the approver must be someone other than whoever started the run."
+              />
+            )}
+            {runResult.status === "FAILED" && (
+              <Alert
+                type="error"
+                showIcon
+                message="Computation failed"
+                description="Open this run in Salary > Payroll Runs — its remarks carry the reason. The most common causes are attendance not being finalized and missing PF/ESI benefit norms. Fix the cause, then start a new attempt for this month."
+              />
+            )}
+            {["APPROVED", "PUBLISHED", "REVERTED", "DISCARDED"].includes(runResult.status) && (
+              <Text type="secondary">
+                Manage this run from Salary &gt; Payroll Runs.
+              </Text>
+            )}
+          </div>
+        </Card>
       )}
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
@@ -598,6 +1055,23 @@ const SalaryCalculation: React.FC = () => {
               allowClear={false}
             />
           </div>
+          {/* How many employees to load. Previously hardcoded to 1000, which was slow enough to
+              look hung and produced an unusably long page. Now the user's call. */}
+          <div style={{ width: 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Records to load</div>
+            <Select
+              value={employeePageSize}
+              onChange={(v) => setEmployeePageSize(v)}
+              style={{ width: '100%' }}
+              options={[
+                { value: 25, label: '25' },
+                { value: 50, label: '50' },
+                { value: 100, label: '100' },
+                { value: 200, label: '200' },
+                { value: 500, label: '500 (slow)' },
+              ]}
+            />
+          </div>
           <div>
             <Button type="primary" icon={<SearchOutlined />} onClick={fetchEmployees} loading={loadingEmployees} style={{ height: '32px' }}>Apply</Button>
           </div>
@@ -607,6 +1081,174 @@ const SalaryCalculation: React.FC = () => {
         </div>
       </Card>
 
+
+      {/* STATUS AND ACTIONS SIT ABOVE THE TABLE.
+          They used to sit below it. With 25-100 rows on screen the primary actions were pushed
+          off the bottom of the page, so running payroll meant scrolling past every employee to
+          find the button — and after clicking Calculate the resulting skip/error alerts were
+          off-screen too, which read as "nothing happened".
+
+          The alerts move with the buttons deliberately: an action and the explanation of what that
+          action just did belong in the same place. The employee table is reference data and is
+          therefore the thing that goes below. */}
+      <Card style={{ marginBottom: 24 }}>
+        {/* THE FINALIZATION GATE.
+            A production payroll run refuses to compute unless every employee's monthly attendance
+            is FINALIZED — payroll must never run on attendance nobody has signed off. The API
+            enforces it with a 409, and this banner makes the block visible BEFORE the click, with
+            the count and a link to what needs fixing. Previously the action was always enabled and
+            the run would silently compute the whole month on unapproved DRAFT records. */}
+        {eligibility && !eligibility.canRun && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Payroll cannot be run for this month yet"
+            description={
+              <>
+                <div>{eligibility.blockingReason}</div>
+                {eligibility.attendanceNotFinalizedCount > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {/* COUNT, not the sample array's length — the API caps the sample at 25. */}
+                      {eligibility.attendanceNotFinalizedCount} employee(s) awaiting attendance
+                      finalization.
+                    </Text>
+                    <br />
+                    {/* Links to routes that actually EXIST. There is currently no monthly-summary
+                        screen in the UI: the API exposes consolidate/finalize under
+                        /api/v1/attendance/monthly-summary, but no page consumes it, so finalizing a
+                        month cannot be done from the app yet. Attendance Correction is the right
+                        first stop, since unresolved flags are what usually block finalization. */}
+                    <Space size="small" wrap>
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0 }}
+                        onClick={() => navigate("/attendance/decide")}
+                      >
+                        Attendance → Correction
+                      </Button>
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0 }}
+                        onClick={() => navigate("/attendance/register")}
+                      >
+                        Attendance → Register
+                      </Button>
+                    </Space>
+                  </div>
+                )}
+                {eligibility.missingSalaryAssignmentCount > 0 && (
+                  <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
+                    {eligibility.missingSalaryAssignmentCount} employee(s) have no active salary
+                    assignment and would be skipped.
+                  </Text>
+                )}
+                {eligibility.missingBenefitDetailCount > 0 && (
+                  <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
+                    {eligibility.missingBenefitDetailCount} employee(s) have no benefit detail
+                    record, so PF/ESI eligibility is unknown and they would be skipped.
+                  </Text>
+                )}
+              </>
+            }
+          />
+        )}
+
+        {/* NOT blocking, but the user should know the outcome before committing to a run: how many
+            will be paid, how many skipped and why. Unfinalized or unassigned employees are skipped
+            individually — a few stragglers awaiting attendance approval must not stop everyone else
+            being paid. */}
+        {eligibility?.canRun && eligibility?.warning && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Some employees will be skipped"
+            description={
+              <>
+                <div>{eligibility.warning}</div>
+                <Space size="small" wrap style={{ marginTop: 6 }}>
+                  <Button type="link" size="small" style={{ padding: 0 }}
+                          onClick={() => navigate("/attendance/decide")}>
+                    Attendance → Correction
+                  </Button>
+                  <Button type="link" size="small" style={{ padding: 0 }}
+                          onClick={() => navigate("/salary/assignment")}>
+                    Salary Assignment
+                  </Button>
+                </Space>
+              </>
+            }
+          />
+        )}
+
+        {/* A preview computed on draft attendance is indicative only. Labelling it is the whole
+            reason the API returns the flag — an unlabelled draft preview reads as payable. */}
+        {calculated && employees.some((e) => e.skipped) && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`${employees.filter((e) => e.skipped).length} employee(s) could not be calculated`}
+            description={
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {employees.filter((e) => e.skipped).slice(0, 10).map((e) => (
+                  <li key={e.empNo}>
+                    <Text style={{ fontSize: 12 }}>
+                      <strong>{e.empNo}</strong> {e.empName} — {e.skipReason}
+                    </Text>
+                  </li>
+                ))}
+                {employees.filter((e) => e.skipped).length > 10 && (
+                  <li><Text type="secondary" style={{ fontSize: 12 }}>…and more</Text></li>
+                )}
+              </ul>
+            }
+          />
+        )}
+
+        {calculated && employees.some((e) => e.draftAttendance) && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Preview based on DRAFT attendance — not payable"
+            description="Attendance for this month has not been finalized, so these figures are indicative. Finalize attendance before running payroll."
+          />
+        )}
+
+        <Flex justify="end" gap="small">
+          <Button type="primary" size="large" icon={<CalculatorOutlined />} onClick={handleCalculateWithConfirm} loading={calculating} disabled={selectedRowKeys.length === 0}>
+            Calculate Selected ({selectedRowKeys.length})
+          </Button>
+          {calculated && (
+            <Tooltip
+              title={
+                eligibility && !eligibility.canRun
+                  ? eligibility.blockingReason
+                  : undefined
+              }
+            >
+              <Button
+                type="primary"
+                size="large"
+                style={{ background: eligibility && !eligibility.canRun ? undefined : '#52c41a' }}
+                icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
+                loading={saving}
+                onClick={handleSubmitWithConfirm}
+                // Disabled while a run is polling, and while payroll is blocked. The tooltip always
+                // says why — a disabled action with no explanation is a dead end.
+                disabled={!!pollingRunId || (!!eligibility && !eligibility.canRun)}
+              >
+                {saving ? "Creating Run…" : "Submit Payroll Run"}
+              </Button>
+            </Tooltip>
+          )}
+        </Flex>
+      </Card>
 
       <Card>
         {viewMode === "table" ? (
@@ -620,51 +1262,75 @@ const SalaryCalculation: React.FC = () => {
             }}
             columns={columns}
             dataSource={employees}
-            pagination={false}
+            // Paginate rather than rendering every row. With 200+ employees the page grew long
+            // enough to be unusable; the actions have also moved above this table so they no
+            // longer depend on the page being short.
+            pagination={{
+              pageSize: 25,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '25', '50', '100'],
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`,
+              size: 'small',
+            }}
             loading={loadingEmployees}
+            rowClassName={(record: PayrollEmployee) => (record.skipped ? 'row-skipped' : '')}
           />
         ) : (
           renderCardView(employees)
         )}
       </Card>
 
-      <Card style={{ marginTop: 24 }}>
-        <Flex justify="end" gap="small">
-          <Button type="primary" size="large" icon={<CalculatorOutlined />} onClick={handleCalculate} loading={calculating} disabled={selectedRowKeys.length === 0}>
-            Calculate Selected ({selectedRowKeys.length})
-          </Button>
-          {calculated && (
-            <Button
-              type="primary"
-              size="large"
-              style={{ background: '#52c41a' }}
-              icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
-              loading={saving}
-            onClick={handleSubmitWithConfirm}
-              disabled={!!pollingRunId}
-            >
-              {saving ? "Creating Run…" : "Submit Payroll Run"}
-            </Button>
-          )}
-        </Flex>
-      </Card>
-
-      <Drawer title="Salary Breakdown" width={800} open={drawerVisible} onClose={() => setDrawerVisible(false)}>
+      <Drawer title="Salary Breakdown" width={1040} open={drawerVisible} onClose={() => setDrawerVisible(false)}>
         {selectedEmp && (
           <div>
             <div className="details-drawer-header">
-              <Title level={4} style={{ margin: 0 }}>{selectedEmp.empName}</Title>
-              <Text type="secondary">{selectedEmp.empNo} | {selectedEmp.department}</Text>
+              <Flex justify="space-between" align="flex-start">
+                <div>
+                  <Title level={4} style={{ margin: 0 }}>{selectedEmp.empName}</Title>
+                  <Text type="secondary">{selectedEmp.empNo} | {selectedEmp.department}</Text>
+                </div>
+                {/* Available once the month is published — the slip is rendered from the payslip
+                    snapshot, so before publish there is nothing authoritative to print. */}
+                <Tooltip title="Statutory wage slip (Form 25-B). Available once the payroll run for this month is published.">
+                  <Button
+                    icon={<DownloadOutlined />}
+                    loading={downloadingSlip === selectedEmp.empNo}
+                    onClick={() => handleDownloadPayslip(selectedEmp.empNo)}
+                  >
+                    Download Payslip
+                  </Button>
+                </Tooltip>
+              </Flex>
             </div>
             
             <Row gutter={16} align="stretch">
               <Col span={8}>
                 <Card title={<Space><FileTextOutlined /> Attendance</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
+                  {/* The day split the business formula is built on. Every calendar day in the
+                      period is exactly one of these buckets, and absence is DERIVED as the
+                      residual — so these always reconcile to the month. */}
                   <div style={{ flex: 1 }}>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Total Days</Text><Text strong>{selectedEmp.totalDays || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Paid Days</Text><Text strong>{selectedEmp.paidDays}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">LOP Days</Text><Text strong type={selectedEmp.lopDays > 0 ? "danger" : undefined}>{selectedEmp.lopDays}</Text></Flex>
-                    
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Worked</Text><Text strong>{selectedEmp.breakdown?.workedDays ?? '—'}</Text></Flex>
+                    {selectedEmp.breakdown?.salaryType !== 'DAILY' && (
+                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Week Off</Text><Text strong>{selectedEmp.breakdown?.weekOffDays ?? '—'}</Text></Flex>
+                    )}
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Holiday</Text><Text strong>{selectedEmp.breakdown?.holidayDays ?? '—'}</Text></Flex>
+                    {Number(selectedEmp.breakdown?.holidayWorkedDays) > 0 && (
+                      <Flex justify="space-between" style={{ marginBottom: 8 }}>
+                        <Tooltip title="Worked on a holiday — paid at double wages (2x). The premium counts towards PF and ESI.">
+                          <Text type="secondary">Holiday Worked <Tag color="gold" style={{ marginLeft: 4 }}>2x</Tag></Text>
+                        </Tooltip>
+                        <Text strong>{selectedEmp.breakdown?.holidayWorkedDays}</Text>
+                      </Flex>
+                    )}
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Paid Leave</Text><Text strong>{selectedEmp.breakdown?.paidLeaveDays ?? '—'}</Text></Flex>
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}>
+                      <Text type="secondary">Absent / LOP</Text>
+                      <Text strong type={Number(selectedEmp.breakdown?.absentDays ?? selectedEmp.lopDays) > 0 ? "danger" : undefined}>
+                        {selectedEmp.breakdown?.absentDays ?? selectedEmp.lopDays}
+                      </Text>
+                    </Flex>
+
                     {selectedEmp.lopDetails && selectedEmp.lopDetails.length > 0 && (
                       <Flex justify="end" style={{ marginBottom: 8 }}>
                         <Button type="link" size="small" onClick={() => setLopModalVisible(true)} style={{ padding: 0, fontSize: 12 }}>View Details</Button>
@@ -673,20 +1339,57 @@ const SalaryCalculation: React.FC = () => {
                   </div>
 
                   <Divider style={{ margin: '12px 0' }} />
-                  <Flex justify="space-between"><Text type="secondary">Overtime</Text><Text strong>{selectedEmp.overtimeHours || 0} hrs</Text></Flex>
+                  {/* Paid weight is not a plain day count: a worked holiday contributes 2.0.
+                      DAILY has no denominator, so the factor is a day count rather than a ratio. */}
+                  <Flex justify="space-between" style={{ marginBottom: 6 }}>
+                    <Tooltip title="Paid-day weight. A worked holiday counts 2.0, so this can exceed the number of days.">
+                      <Text type="secondary">Paid Weight</Text>
+                    </Tooltip>
+                    <Text strong>{selectedEmp.breakdown?.paidWeight ?? selectedEmp.paidDays}</Text>
+                  </Flex>
+                  <Flex justify="space-between" style={{ marginBottom: 6 }}>
+                    <Text type="secondary">{selectedEmp.breakdown?.salaryType === 'DAILY' ? 'Month Days (info)' : 'Month Days (÷)'}</Text>
+                    <Text strong>{selectedEmp.breakdown?.denominatorDays || selectedEmp.totalDays || 0}</Text>
+                  </Flex>
+                  <Flex justify="space-between">
+                    <Tooltip title="Proration factor. May exceed 1.0 when holiday-work premiums apply — that is correct.">
+                      <Text type="secondary">Factor</Text>
+                    </Tooltip>
+                    <Text strong>{selectedEmp.breakdown?.prorationFactor ?? '—'}</Text>
+                  </Flex>
+                  {selectedEmp.breakdown?.salaryType && (
+                    <div style={{ marginTop: 10 }}>
+                      <Tag color={selectedEmp.breakdown.salaryType === 'DAILY' ? 'volcano' : 'blue'}>
+                        {selectedEmp.breakdown.salaryType}
+                      </Tag>
+                      {selectedEmp.breakdown.calculationType && selectedEmp.breakdown.salaryType !== 'DAILY' && (
+                        <Tag>{selectedEmp.breakdown.calculationType.replace(/_/g, ' ')}</Tag>
+                      )}
+                    </div>
+                  )}
                 </Card>
               </Col>
               <Col span={8}>
                 <Card title={<Space><BankOutlined /> Earnings</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
+                  {/* DATA-DRIVEN: iterate whatever earning components the salary structure
+                      actually has. This was hardcoded to Basic / HRA / Special Allowance, so DA,
+                      WA and SI — which the business structure uses — were invisible on screen even
+                      though they were being paid. */}
                   <div style={{ flex: 1 }}>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Basic</Text><Text strong>₹{selectedEmp.breakdown?.basic?.toLocaleString() || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">HRA</Text><Text strong>₹{selectedEmp.breakdown?.hra?.toLocaleString() || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Special Allow.</Text><Text strong>₹{selectedEmp.breakdown?.specialAllowance?.toLocaleString() || 0}</Text></Flex>
-                    {selectedEmp.breakdown?.overtimePay > 0 && (
-                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Overtime Pay</Text><Text strong>₹{selectedEmp.breakdown.overtimePay.toLocaleString()}</Text></Flex>
+                    {Object.entries(selectedEmp.breakdown?.dynamicEarnings || {}).length > 0 ? (
+                      Object.entries(selectedEmp.breakdown!.dynamicEarnings as Record<string, number>).map(
+                        ([name, amount]) => (
+                          <Flex key={name} justify="space-between" style={{ marginBottom: 8 }}>
+                            <Text type="secondary">{name}</Text>
+                            <Text strong>₹{Number(amount).toLocaleString()}</Text>
+                          </Flex>
+                        )
+                      )
+                    ) : (
+                      <Text type="secondary">No earning components configured.</Text>
                     )}
                     {selectedEmp.breakdown?.customAllowances > 0 && (
-                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Other Allowances</Text><Text strong>₹{selectedEmp.breakdown.customAllowances.toLocaleString()}</Text></Flex>
+                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Incentive / Other</Text><Text strong>₹{selectedEmp.breakdown.customAllowances.toLocaleString()}</Text></Flex>
                     )}
                   </div>
                   <Divider style={{ margin: '12px 0' }} />
@@ -696,11 +1399,20 @@ const SalaryCalculation: React.FC = () => {
               <Col span={8}>
                 <Card title={<Space><CalculatorOutlined /> Deductions</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
                   <div style={{ flex: 1 }}>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">PF</Text><Text strong>₹{selectedEmp.breakdown?.pfEmployee?.toLocaleString() || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">ESI</Text><Text strong>₹{selectedEmp.breakdown?.esiEmployee?.toLocaleString() || 0}</Text></Flex>
-                    {/* Tax / PT removed as per requirements */}
-                    {selectedEmp.lopDays > 0 && selectedEmp.breakdown?.lopDeduction > 0 && (
-                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">LOP Deduction</Text><Text strong type="danger">₹{selectedEmp.breakdown.lopDeduction.toLocaleString()}</Text></Flex>
+                    {/* PF 12% of BASIC+DA; ESI 0.75% of BASIC+DA+HRA+SI+incentive. The bases are
+                        shown because they are NOT the gross — washing allowance sits in the gross
+                        but in neither base, so the figures cannot be reconciled without them. */}
+                    <Flex justify="space-between" style={{ marginBottom: 2 }}><Text type="secondary">PF (12%)</Text><Text strong>₹{selectedEmp.breakdown?.pfEmployee?.toLocaleString() || 0}</Text></Flex>
+                    {selectedEmp.breakdown?.pfBase != null && (
+                      <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
+                        on PF base ₹{Number(selectedEmp.breakdown.pfBase).toLocaleString()}
+                      </Text>
+                    )}
+                    <Flex justify="space-between" style={{ marginBottom: 2 }}><Text type="secondary">ESI (0.75%)</Text><Text strong>₹{selectedEmp.breakdown?.esiEmployee?.toLocaleString() || 0}</Text></Flex>
+                    {selectedEmp.breakdown?.esiBase != null && (
+                      <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
+                        on ESI base ₹{Number(selectedEmp.breakdown.esiBase).toLocaleString()}
+                      </Text>
                     )}
                     {selectedEmp.breakdown?.customDeductions > 0 && (
                       <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Other Deductions</Text><Text strong type="danger">₹{selectedEmp.breakdown.customDeductions.toLocaleString()}</Text></Flex>
@@ -711,6 +1423,39 @@ const SalaryCalculation: React.FC = () => {
                 </Card>
               </Col>
             </Row>
+
+            {/* EMPLOYER COST, SPLIT. Previously a single lumped figure, which made the EPFO
+                challan impossible to reconcile from a payslip. EPF 3.67% is derived as
+                (12% − EPS 8.33%) so the two halves always add to the 12% actually remitted.
+                EDLI and admin charges are pure company cost and are never deducted. */}
+            <Card size="small" title="Employer Cost (not deducted from the employee)" style={{ marginTop: 16 }}>
+              <Row gutter={[16, 8]}>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPF 3.67%</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEpf?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPS 8.33%</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEps?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EDLI</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEdli?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Admin</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfAdmin?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>ESI 3.25%</Text><br/><Text strong>₹{selectedEmp.breakdown?.esiEmployer?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Total PF Cost</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEmployer?.toLocaleString() ?? '—'}</Text></Col>
+              </Row>
+            </Card>
+
+            {/* "Show the working": why a cap bit, why a deduction is zero, why the factor
+                exceeds 1.0. A zero deduction should always explain itself. */}
+            {selectedEmp.breakdown?.computationNotes && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginTop: 16 }}
+                message="How this was calculated"
+                description={
+                  <ul style={{ margin: 0, paddingLeft: 18 }}>
+                    {String(selectedEmp.breakdown.computationNotes).split('\n').filter(Boolean).map((note, i) => (
+                      <li key={i}><Text style={{ fontSize: 12 }}>{note}</Text></li>
+                    ))}
+                  </ul>
+                }
+              />
+            )}
 
             <div className="summary-banner">
               <Row>

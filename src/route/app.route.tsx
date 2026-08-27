@@ -30,6 +30,8 @@ import RecordLoan from "../pages/Salary/Loans/RecordLoan";
 import ManageLoanTypes from "../pages/Salary/Loans/ManageLoanTypes";
 import RecordManualPayment from "../pages/Salary/Loans/RecordManualPayment";
 import Payslips from "../pages/Salary/Salary/Payslips";
+import SalaryAbstract from "../pages/Salary/Salary/SalaryAbstract/SalaryAbstract";
+import AttendanceRegisterReport from "../pages/Attendance/AttendanceRegister/AttendanceRegisterReport";
 import AllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AllowanceAndDeduction";
 import AssignAllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AssignAllowanceAndDeduction/AssignAllowanceAndDeduction";
 import AddSalaryAssignment from "../pages/Salary/Salary/CreateSalaryAssignment/AddSalaryAssignment";
@@ -629,6 +631,25 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["LOAN:CREATE", "LOAN:VIEW_ALL"]}>
                   <RecordManualPayment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              // The month's wage bill grouped by department / division / branch / category.
+              // Gated on the same authorities as payslip viewing: it is aggregate pay data.
+              path: "salary/abstract",
+              element: (
+                <PermissionRoute permissionsAny={["PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]}>
+                  <SalaryAbstract />
+                </PermissionRoute>
+              ),
+            },
+            {
+              // Muster roll: every employee, every day, with first-IN / last-OUT punch times.
+              path: "attendance/register-report",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "EMPLOYEE:VIEW_ALL", "PROCESS_PAYROLL"]}>
+                  <AttendanceRegisterReport />
                 </PermissionRoute>
               ),
             },
