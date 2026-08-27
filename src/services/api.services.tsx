@@ -4582,14 +4582,85 @@ const payrollCalculationService = {
       throw error.response?.data?.message || "Failed to publish payroll run";
     }
   },
-  revertRun: async (id: number) => {
+  /**
+   * Recall a PUBLISHED run.
+   *
+   * Payslips are DEACTIVATED and retained, not deleted, so the figures employees were actually paid
+   * stay inspectable — and the month becomes free for a new attempt.
+   *
+   * @param reason         mandatory; recorded permanently in the audit trail
+   * @param overrideWindow bypass the recall window (default 24h after publish). Privileged and
+   *                       audited — the reason is annotated with [WINDOW OVERRIDE].
+   */
+  revertRun: async (id: number, reason: string, overrideWindow = false) => {
     try {
-      const response = await api.post(`payroll/runs/${id}/revert`);
+      const response = await api.post(`payroll/runs/${id}/revert`, { reason, overrideWindow });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to revert payroll run";
+      throw error.response?.data?.message || "Failed to recall payroll run";
     }
-  }
+  },
+
+  /**
+   * Abandon a DRAFT or COMPUTED run, freeing the month for a new attempt.
+   * Entries are deactivated rather than deleted.
+   */
+  discardRun: async (id: number, reason: string) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/discard`, { reason });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to discard payroll run";
+    }
+  },
+
+  /** Withdraw approval, returning an APPROVED run to COMPUTED so it can be corrected. */
+  unapproveRun: async (id: number, reason: string) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/unapprove`, { reason });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to withdraw approval";
+    }
+  },
+
+  /** The audit trail for one run: every transition with actor, timestamp, reason and totals. */
+  getRunAudit: async (id: number) => {
+    try {
+      const response = await api.get(`payroll/runs/${id}/audit`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch run audit trail";
+    }
+  },
+
+  /** Every attempt for a month, newest first. Only one attempt is ever active. */
+  getRunAttempts: async (payMonth: string, runType = "FULL_RUN") => {
+    try {
+      const response = await api.get("payroll/runs/attempts", { params: { payMonth, runType } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll run attempts";
+    }
+  },
+
+  /**
+   * Can payroll be run for this month, and if not, exactly what needs fixing?
+   *
+   * Drives the disabled Run action. The hard prerequisite is attendance finalization — a production
+   * run refuses to compute on DRAFT attendance, so the UI must not offer the action until this
+   * returns canRun.
+   */
+  checkEligibility: async (payMonth: string, empIds?: string[], runType = "FULL_RUN") => {
+    try {
+      const response = await api.get("payroll/salary-calculation/eligibility", {
+        params: { payMonth, runType, ...(empIds?.length ? { empIds: empIds.join(",") } : {}) },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check payroll eligibility";
+    }
+  },
 };
 
 const dashboardService = {

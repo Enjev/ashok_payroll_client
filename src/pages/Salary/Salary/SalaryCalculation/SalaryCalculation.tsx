@@ -21,6 +21,7 @@ import {
   Checkbox,
   Modal,
   Alert,
+  Tooltip,
   Spin,
 } from "antd";
 import {
@@ -63,7 +64,20 @@ interface PayrollEmployee {
   lopDetails?: { date: string; reason: string }[];
   breakdown?: any;
   isProcessed?: boolean;
+  /**
+   * TRUE when this preview was computed from DRAFT (non-finalized) attendance.
+   * A production run is hard-blocked until attendance is finalized, so this can only be true for a
+   * preview — the figures are indicative and not payable.
+   */
+  draftAttendance?: boolean;
 }
+
+/**
+ * Backend BigDecimals arrive as numbers or strings; a genuinely absent value must stay absent rather
+ * than becoming 0, so the drawer can render "—" instead of a misleading zero.
+ */
+const numOrNull = (v: any): number | null =>
+  v === null || v === undefined || v === "" ? null : Number(v);
 
 const SalaryCalculation: React.FC = () => {
   const navigate = useNavigate();
@@ -81,6 +95,13 @@ const SalaryCalculation: React.FC = () => {
   const [payrollMonth, setPayrollMonth] = useState<any>(dayjs());
   const [lopModalVisible, setLopModalVisible] = useState(false);
   const [processedEmpIds, setProcessedEmpIds] = useState<string[]>([]);
+  /**
+   * Whether payroll may be run for the selected month, and if not, exactly what needs fixing.
+   *
+   * The hard prerequisite is attendance finalization. Fetching this up front means the UI never
+   * offers an action that the API will reject.
+   */
+  const [eligibility, setEligibility] = useState<any>(null);
   // Payroll Run state
   const [runResult, setRunResult] = useState<{ id: number; status: string; payMonth: string } | null>(null);
   const [pollingRunId, setPollingRunId] = useState<number | null>(null);
@@ -108,6 +129,29 @@ const SalaryCalculation: React.FC = () => {
   React.useEffect(() => {
     fetchLookups();
   }, []);
+
+  /**
+   * Re-check the finalization gate whenever the pay month changes.
+   *
+   * Deliberately non-blocking: if the check itself fails we leave the action enabled and let the
+   * API's 409 be authoritative, rather than locking the user out because of a transient error.
+   */
+  React.useEffect(() => {
+    const payMonth = payrollMonth?.format("YYYY-MM");
+    if (!payMonth) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await payrollCalculationService.checkEligibility(payMonth);
+        if (!cancelled) setEligibility(res?.data ?? null);
+      } catch {
+        if (!cancelled) setEligibility(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [payrollMonth]);
 
   const fetchLookups = async () => {
     try {
@@ -263,6 +307,7 @@ const SalaryCalculation: React.FC = () => {
               netSalary: Number(calculatedData.netSalary) || 0,
               breakdown: calculatedData.breakdown
                 ? {
+                    // ── legacy named fields, kept for anything still reading them ──
                     basic: Number(calculatedData.breakdown.basic) || 0,
                     hra: Number(calculatedData.breakdown.hra) || 0,
                     specialAllowance: Number(calculatedData.breakdown.specialAllowance) || 0,
@@ -270,12 +315,47 @@ const SalaryCalculation: React.FC = () => {
                     esiEmployee: Number(calculatedData.breakdown.esiEmployee) || 0,
                     pfEmployer: Number(calculatedData.breakdown.pfEmployer) || 0,
                     esiEmployer: Number(calculatedData.breakdown.esiEmployer) || 0,
-                    overtimePay: Number(calculatedData.breakdown.overtimePay) || 0,
+                    overtimePay: 0, // overtime is out of payroll scope — a separate cash flow
                     lopDeduction: Number(calculatedData.breakdown.lopDeduction) || 0,
                     customAllowances: Number(calculatedData.breakdown.customAllowances) || 0,
                     customDeductions: Number(calculatedData.breakdown.customDeductions) || 0,
+
+                    // ── data-driven earnings: whatever components the structure actually has.
+                    //    The drawer iterates this instead of assuming Basic/HRA/Special, so DA, WA
+                    //    and SI are visible rather than silently paid but never shown.
+                    dynamicEarnings: calculatedData.breakdown.dynamicEarnings || {},
+
+                    // ── the day split the business formula is built on ──
+                    workedDays: numOrNull(calculatedData.breakdown.workedDays),
+                    weekOffDays: numOrNull(calculatedData.breakdown.weekOffDays),
+                    holidayDays: numOrNull(calculatedData.breakdown.holidayDays),
+                    holidayWorkedDays: numOrNull(calculatedData.breakdown.holidayWorkedDays),
+                    paidLeaveDays: numOrNull(calculatedData.breakdown.paidLeaveDays),
+                    absentDays: numOrNull(calculatedData.breakdown.absentDays),
+
+                    // ── proration. denominatorDays is 0 for DAILY, which has no denominator, and
+                    //    prorationFactor may legitimately exceed 1.0 when a holiday was worked.
+                    denominatorDays: numOrNull(calculatedData.breakdown.denominatorDays),
+                    paidWeight: numOrNull(calculatedData.breakdown.paidWeight),
+                    prorationFactor: numOrNull(calculatedData.breakdown.prorationFactor),
+
+                    // ── statutory bases: NOT the gross. Washing allowance is in the gross but in
+                    //    neither base, so the deductions cannot be reconciled without these.
+                    pfBase: numOrNull(calculatedData.breakdown.pfBase),
+                    esiBase: numOrNull(calculatedData.breakdown.esiBase),
+
+                    // ── employer cost, split for challan reconciliation ──
+                    pfEps: numOrNull(calculatedData.breakdown.pfEps),
+                    pfEpf: numOrNull(calculatedData.breakdown.pfEpf),
+                    pfEdli: numOrNull(calculatedData.breakdown.pfEdli),
+                    pfAdmin: numOrNull(calculatedData.breakdown.pfAdmin),
+
+                    salaryType: calculatedData.breakdown.salaryType,
+                    calculationType: calculatedData.breakdown.calculationType,
+                    computationNotes: calculatedData.breakdown.computationNotes,
                   }
                 : undefined,
+              draftAttendance: calculatedData.draftAttendance === true,
             };
           }
           return emp;
@@ -629,22 +709,93 @@ const SalaryCalculation: React.FC = () => {
       </Card>
 
       <Card style={{ marginTop: 24 }}>
+        {/* THE FINALIZATION GATE.
+            A production payroll run refuses to compute unless every employee's monthly attendance
+            is FINALIZED — payroll must never run on attendance nobody has signed off. The API
+            enforces it with a 409, and this banner makes the block visible BEFORE the click, with
+            the count and a link to what needs fixing. Previously the action was always enabled and
+            the run would silently compute the whole month on unapproved DRAFT records. */}
+        {eligibility && !eligibility.canRun && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Payroll cannot be run for this month yet"
+            description={
+              <>
+                <div>{eligibility.blockingReason}</div>
+                {eligibility.attendanceNotFinalized?.length > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {eligibility.attendanceNotFinalized.length} employee(s) awaiting attendance
+                      finalization.
+                    </Text>
+                    <br />
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0 }}
+                      onClick={() => navigate("/attendance/monthly-summary")}
+                    >
+                      Go to Attendance → Monthly Summary
+                    </Button>
+                  </div>
+                )}
+                {eligibility.missingSalaryAssignment?.length > 0 && (
+                  <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
+                    {eligibility.missingSalaryAssignment.length} employee(s) have no active salary
+                    assignment and would be skipped.
+                  </Text>
+                )}
+                {eligibility.missingBenefitDetail?.length > 0 && (
+                  <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
+                    {eligibility.missingBenefitDetail.length} employee(s) have no benefit detail
+                    record, so PF/ESI eligibility is unknown and they would be skipped.
+                  </Text>
+                )}
+              </>
+            }
+          />
+        )}
+
+        {/* A preview computed on draft attendance is indicative only. Labelling it is the whole
+            reason the API returns the flag — an unlabelled draft preview reads as payable. */}
+        {calculated && employees.some((e) => e.draftAttendance) && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Preview based on DRAFT attendance — not payable"
+            description="Attendance for this month has not been finalized, so these figures are indicative. Finalize attendance before running payroll."
+          />
+        )}
+
         <Flex justify="end" gap="small">
           <Button type="primary" size="large" icon={<CalculatorOutlined />} onClick={handleCalculate} loading={calculating} disabled={selectedRowKeys.length === 0}>
             Calculate Selected ({selectedRowKeys.length})
           </Button>
           {calculated && (
-            <Button
-              type="primary"
-              size="large"
-              style={{ background: '#52c41a' }}
-              icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
-              loading={saving}
-            onClick={handleSubmitWithConfirm}
-              disabled={!!pollingRunId}
+            <Tooltip
+              title={
+                eligibility && !eligibility.canRun
+                  ? eligibility.blockingReason
+                  : undefined
+              }
             >
-              {saving ? "Creating Run…" : "Submit Payroll Run"}
-            </Button>
+              <Button
+                type="primary"
+                size="large"
+                style={{ background: eligibility && !eligibility.canRun ? undefined : '#52c41a' }}
+                icon={saving ? <LoadingOutlined /> : <CheckCircleOutlined />}
+                loading={saving}
+                onClick={handleSubmitWithConfirm}
+                // Disabled while a run is polling, and while payroll is blocked. The tooltip always
+                // says why — a disabled action with no explanation is a dead end.
+                disabled={!!pollingRunId || (!!eligibility && !eligibility.canRun)}
+              >
+                {saving ? "Creating Run…" : "Submit Payroll Run"}
+              </Button>
+            </Tooltip>
           )}
         </Flex>
       </Card>
@@ -660,11 +811,31 @@ const SalaryCalculation: React.FC = () => {
             <Row gutter={16} align="stretch">
               <Col span={8}>
                 <Card title={<Space><FileTextOutlined /> Attendance</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
+                  {/* The day split the business formula is built on. Every calendar day in the
+                      period is exactly one of these buckets, and absence is DERIVED as the
+                      residual — so these always reconcile to the month. */}
                   <div style={{ flex: 1 }}>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Total Days</Text><Text strong>{selectedEmp.totalDays || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Paid Days</Text><Text strong>{selectedEmp.paidDays}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">LOP Days</Text><Text strong type={selectedEmp.lopDays > 0 ? "danger" : undefined}>{selectedEmp.lopDays}</Text></Flex>
-                    
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Worked</Text><Text strong>{selectedEmp.breakdown?.workedDays ?? '—'}</Text></Flex>
+                    {selectedEmp.breakdown?.salaryType !== 'DAILY' && (
+                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Week Off</Text><Text strong>{selectedEmp.breakdown?.weekOffDays ?? '—'}</Text></Flex>
+                    )}
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Holiday</Text><Text strong>{selectedEmp.breakdown?.holidayDays ?? '—'}</Text></Flex>
+                    {Number(selectedEmp.breakdown?.holidayWorkedDays) > 0 && (
+                      <Flex justify="space-between" style={{ marginBottom: 8 }}>
+                        <Tooltip title="Worked on a holiday — paid at double wages (2x). The premium counts towards PF and ESI.">
+                          <Text type="secondary">Holiday Worked <Tag color="gold" style={{ marginLeft: 4 }}>2x</Tag></Text>
+                        </Tooltip>
+                        <Text strong>{selectedEmp.breakdown?.holidayWorkedDays}</Text>
+                      </Flex>
+                    )}
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Paid Leave</Text><Text strong>{selectedEmp.breakdown?.paidLeaveDays ?? '—'}</Text></Flex>
+                    <Flex justify="space-between" style={{ marginBottom: 8 }}>
+                      <Text type="secondary">Absent / LOP</Text>
+                      <Text strong type={Number(selectedEmp.breakdown?.absentDays ?? selectedEmp.lopDays) > 0 ? "danger" : undefined}>
+                        {selectedEmp.breakdown?.absentDays ?? selectedEmp.lopDays}
+                      </Text>
+                    </Flex>
+
                     {selectedEmp.lopDetails && selectedEmp.lopDetails.length > 0 && (
                       <Flex justify="end" style={{ marginBottom: 8 }}>
                         <Button type="link" size="small" onClick={() => setLopModalVisible(true)} style={{ padding: 0, fontSize: 12 }}>View Details</Button>
@@ -673,20 +844,57 @@ const SalaryCalculation: React.FC = () => {
                   </div>
 
                   <Divider style={{ margin: '12px 0' }} />
-                  <Flex justify="space-between"><Text type="secondary">Overtime</Text><Text strong>{selectedEmp.overtimeHours || 0} hrs</Text></Flex>
+                  {/* Paid weight is not a plain day count: a worked holiday contributes 2.0.
+                      DAILY has no denominator, so the factor is a day count rather than a ratio. */}
+                  <Flex justify="space-between" style={{ marginBottom: 6 }}>
+                    <Tooltip title="Paid-day weight. A worked holiday counts 2.0, so this can exceed the number of days.">
+                      <Text type="secondary">Paid Weight</Text>
+                    </Tooltip>
+                    <Text strong>{selectedEmp.breakdown?.paidWeight ?? selectedEmp.paidDays}</Text>
+                  </Flex>
+                  <Flex justify="space-between" style={{ marginBottom: 6 }}>
+                    <Text type="secondary">{selectedEmp.breakdown?.salaryType === 'DAILY' ? 'Month Days (info)' : 'Month Days (÷)'}</Text>
+                    <Text strong>{selectedEmp.breakdown?.denominatorDays || selectedEmp.totalDays || 0}</Text>
+                  </Flex>
+                  <Flex justify="space-between">
+                    <Tooltip title="Proration factor. May exceed 1.0 when holiday-work premiums apply — that is correct.">
+                      <Text type="secondary">Factor</Text>
+                    </Tooltip>
+                    <Text strong>{selectedEmp.breakdown?.prorationFactor ?? '—'}</Text>
+                  </Flex>
+                  {selectedEmp.breakdown?.salaryType && (
+                    <div style={{ marginTop: 10 }}>
+                      <Tag color={selectedEmp.breakdown.salaryType === 'DAILY' ? 'volcano' : 'blue'}>
+                        {selectedEmp.breakdown.salaryType}
+                      </Tag>
+                      {selectedEmp.breakdown.calculationType && selectedEmp.breakdown.salaryType !== 'DAILY' && (
+                        <Tag>{selectedEmp.breakdown.calculationType.replace(/_/g, ' ')}</Tag>
+                      )}
+                    </div>
+                  )}
                 </Card>
               </Col>
               <Col span={8}>
                 <Card title={<Space><BankOutlined /> Earnings</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
+                  {/* DATA-DRIVEN: iterate whatever earning components the salary structure
+                      actually has. This was hardcoded to Basic / HRA / Special Allowance, so DA,
+                      WA and SI — which the business structure uses — were invisible on screen even
+                      though they were being paid. */}
                   <div style={{ flex: 1 }}>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Basic</Text><Text strong>₹{selectedEmp.breakdown?.basic?.toLocaleString() || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">HRA</Text><Text strong>₹{selectedEmp.breakdown?.hra?.toLocaleString() || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Special Allow.</Text><Text strong>₹{selectedEmp.breakdown?.specialAllowance?.toLocaleString() || 0}</Text></Flex>
-                    {selectedEmp.breakdown?.overtimePay > 0 && (
-                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Overtime Pay</Text><Text strong>₹{selectedEmp.breakdown.overtimePay.toLocaleString()}</Text></Flex>
+                    {Object.entries(selectedEmp.breakdown?.dynamicEarnings || {}).length > 0 ? (
+                      Object.entries(selectedEmp.breakdown!.dynamicEarnings as Record<string, number>).map(
+                        ([name, amount]) => (
+                          <Flex key={name} justify="space-between" style={{ marginBottom: 8 }}>
+                            <Text type="secondary">{name}</Text>
+                            <Text strong>₹{Number(amount).toLocaleString()}</Text>
+                          </Flex>
+                        )
+                      )
+                    ) : (
+                      <Text type="secondary">No earning components configured.</Text>
                     )}
                     {selectedEmp.breakdown?.customAllowances > 0 && (
-                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Other Allowances</Text><Text strong>₹{selectedEmp.breakdown.customAllowances.toLocaleString()}</Text></Flex>
+                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Incentive / Other</Text><Text strong>₹{selectedEmp.breakdown.customAllowances.toLocaleString()}</Text></Flex>
                     )}
                   </div>
                   <Divider style={{ margin: '12px 0' }} />
@@ -696,11 +904,20 @@ const SalaryCalculation: React.FC = () => {
               <Col span={8}>
                 <Card title={<Space><CalculatorOutlined /> Deductions</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
                   <div style={{ flex: 1 }}>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">PF</Text><Text strong>₹{selectedEmp.breakdown?.pfEmployee?.toLocaleString() || 0}</Text></Flex>
-                    <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">ESI</Text><Text strong>₹{selectedEmp.breakdown?.esiEmployee?.toLocaleString() || 0}</Text></Flex>
-                    {/* Tax / PT removed as per requirements */}
-                    {selectedEmp.lopDays > 0 && selectedEmp.breakdown?.lopDeduction > 0 && (
-                      <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">LOP Deduction</Text><Text strong type="danger">₹{selectedEmp.breakdown.lopDeduction.toLocaleString()}</Text></Flex>
+                    {/* PF 12% of BASIC+DA; ESI 0.75% of BASIC+DA+HRA+SI+incentive. The bases are
+                        shown because they are NOT the gross — washing allowance sits in the gross
+                        but in neither base, so the figures cannot be reconciled without them. */}
+                    <Flex justify="space-between" style={{ marginBottom: 2 }}><Text type="secondary">PF (12%)</Text><Text strong>₹{selectedEmp.breakdown?.pfEmployee?.toLocaleString() || 0}</Text></Flex>
+                    {selectedEmp.breakdown?.pfBase != null && (
+                      <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
+                        on PF base ₹{Number(selectedEmp.breakdown.pfBase).toLocaleString()}
+                      </Text>
+                    )}
+                    <Flex justify="space-between" style={{ marginBottom: 2 }}><Text type="secondary">ESI (0.75%)</Text><Text strong>₹{selectedEmp.breakdown?.esiEmployee?.toLocaleString() || 0}</Text></Flex>
+                    {selectedEmp.breakdown?.esiBase != null && (
+                      <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
+                        on ESI base ₹{Number(selectedEmp.breakdown.esiBase).toLocaleString()}
+                      </Text>
                     )}
                     {selectedEmp.breakdown?.customDeductions > 0 && (
                       <Flex justify="space-between" style={{ marginBottom: 8 }}><Text type="secondary">Other Deductions</Text><Text strong type="danger">₹{selectedEmp.breakdown.customDeductions.toLocaleString()}</Text></Flex>
@@ -711,6 +928,39 @@ const SalaryCalculation: React.FC = () => {
                 </Card>
               </Col>
             </Row>
+
+            {/* EMPLOYER COST, SPLIT. Previously a single lumped figure, which made the EPFO
+                challan impossible to reconcile from a payslip. EPF 3.67% is derived as
+                (12% − EPS 8.33%) so the two halves always add to the 12% actually remitted.
+                EDLI and admin charges are pure company cost and are never deducted. */}
+            <Card size="small" title="Employer Cost (not deducted from the employee)" style={{ marginTop: 16 }}>
+              <Row gutter={[16, 8]}>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPF 3.67%</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEpf?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPS 8.33%</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEps?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EDLI</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEdli?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Admin</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfAdmin?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>ESI 3.25%</Text><br/><Text strong>₹{selectedEmp.breakdown?.esiEmployer?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Total PF Cost</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEmployer?.toLocaleString() ?? '—'}</Text></Col>
+              </Row>
+            </Card>
+
+            {/* "Show the working": why a cap bit, why a deduction is zero, why the factor
+                exceeds 1.0. A zero deduction should always explain itself. */}
+            {selectedEmp.breakdown?.computationNotes && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginTop: 16 }}
+                message="How this was calculated"
+                description={
+                  <ul style={{ margin: 0, paddingLeft: 18 }}>
+                    {String(selectedEmp.breakdown.computationNotes).split('\n').filter(Boolean).map((note, i) => (
+                      <li key={i}><Text style={{ fontSize: 12 }}>{note}</Text></li>
+                    ))}
+                  </ul>
+                }
+              />
+            )}
 
             <div className="summary-banner">
               <Row>

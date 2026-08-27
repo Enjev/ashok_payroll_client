@@ -19,6 +19,8 @@ import {
   Grid,
   Alert,
   Tooltip,
+  Input,
+  Checkbox,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -132,9 +134,23 @@ const PayrollRuns: React.FC = () => {
 
   // confirm modals
   const [confirmAction, setConfirmAction] = useState<{
-    type: "approve" | "publish" | "revert";
+    type: "approve" | "publish" | "revert" | "discard" | "unapprove";
     run: PayrollRun;
   } | null>(null);
+
+  /**
+   * Reason for an irreversible transition.
+   *
+   * Recall, discard and unapprove all require one: it is written to the audit trail and shown to
+   * whoever reviews the month. The API rejects a blank reason, so the dialog must collect it rather
+   * than letting the request fail.
+   */
+  const [actionReason, setActionReason] = useState("");
+  const [overrideWindow, setOverrideWindow] = useState(false);
+
+  /** Transitions that change what people were paid, and therefore need a recorded justification. */
+  const reasonRequired = (type?: string) =>
+    type === "revert" || type === "discard" || type === "unapprove";
 
   // ── fetch runs ──
   const fetchRuns = useCallback(async () => {
@@ -177,6 +193,14 @@ const PayrollRuns: React.FC = () => {
   const executeAction = async () => {
     if (!confirmAction) return;
     const { type, run } = confirmAction;
+
+    // Block locally rather than letting the API reject it, so the user gets the message in context.
+    if (reasonRequired(type) && !actionReason.trim()) {
+      toastService.error("A reason is required — it is recorded in the audit trail.");
+      return;
+    }
+
+    const reason = actionReason.trim();
     setActionLoading(run.id);
     setConfirmAction(null);
     try {
@@ -187,9 +211,19 @@ const PayrollRuns: React.FC = () => {
         await payrollCalculationService.publishRun(run.id);
         toastService.success(`Run #${run.id} published — payslips generated`);
       } else if (type === "revert") {
-        await payrollCalculationService.revertRun(run.id);
-        toastService.success(`Run #${run.id} reverted and payslips deleted`);
+        await payrollCalculationService.revertRun(run.id, reason, overrideWindow);
+        toastService.success(
+          `Run #${run.id} recalled. Payslips were deactivated and kept for audit — this month can now be rerun.`
+        );
+      } else if (type === "discard") {
+        await payrollCalculationService.discardRun(run.id, reason);
+        toastService.success(`Run #${run.id} discarded. The month is free for a new attempt.`);
+      } else if (type === "unapprove") {
+        await payrollCalculationService.unapproveRun(run.id, reason);
+        toastService.success(`Approval withdrawn for run #${run.id}. It is back to COMPUTED.`);
       }
+      setActionReason("");
+      setOverrideWindow(false);
       fetchRuns();
       // Refresh drawer if open
       if (selectedRun?.id === run.id && drawerOpen) {
@@ -849,7 +883,11 @@ const PayrollRuns: React.FC = () => {
             ? "Approve Payroll Run"
             : confirmAction?.type === "publish"
             ? "Publish Payroll Run"
-            : "Revert Payroll Run"
+            : confirmAction?.type === "discard"
+            ? "Discard Payroll Run"
+            : confirmAction?.type === "unapprove"
+            ? "Withdraw Approval"
+            : "Recall Payroll Run"
         }
         destroyOnHidden
       >
@@ -878,9 +916,72 @@ const PayrollRuns: React.FC = () => {
               <Alert
                 type="warning"
                 showIcon
-                message="This will permanently delete all payslips for this month's run."
-                description="Revert is only allowed within 24 hours of publishing. This action cannot be undone."
+                message="Payslips will be deactivated and kept for audit — not deleted."
+                description={
+                  <>
+                    The figures employees were paid stay inspectable, and this month becomes free for
+                    a new attempt. Recall is normally allowed within 24 hours of publishing; past that
+                    a privileged override is required.
+                  </>
+                }
+                style={{ marginBottom: 16 }}
               />
+            )}
+            {confirmAction.type === "discard" && (
+              <Alert
+                type="warning"
+                showIcon
+                message="This run will be abandoned and the month freed for a new attempt."
+                description="No payslips exist yet. The computed entries are deactivated and kept for audit, not deleted."
+                style={{ marginBottom: 16 }}
+              />
+            )}
+            {confirmAction.type === "unapprove" && (
+              <Alert
+                type="info"
+                showIcon
+                message="Approval will be withdrawn and the run returned to COMPUTED."
+                description="Use this to correct a run that was approved in error. It will need approving again before it can be published."
+                style={{ marginBottom: 16 }}
+              />
+            )}
+
+            {/* A reason is mandatory for anything that changes what people were paid — it is
+                recorded permanently in the audit trail and shown to whoever reviews the month. */}
+            {reasonRequired(confirmAction.type) && (
+              <>
+                <Text strong>
+                  Reason <Text type="danger">*</Text>
+                </Text>
+                <Input.TextArea
+                  rows={3}
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  placeholder="Why is this being done? e.g. 'Attendance for 12 employees corrected after finalization — ref HR/2026/114'"
+                  maxLength={2000}
+                  showCount
+                  style={{ marginTop: 6 }}
+                />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Recorded permanently in the run's audit trail.
+                </Text>
+              </>
+            )}
+
+            {confirmAction.type === "revert" && (
+              <div style={{ marginTop: 12 }}>
+                <Checkbox
+                  checked={overrideWindow}
+                  onChange={(e) => setOverrideWindow(e.target.checked)}
+                >
+                  Override the recall window
+                </Checkbox>
+                <br />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Only needed if more than 24 hours have passed since publishing. The override is
+                  audited alongside your reason.
+                </Text>
+              </div>
             )}
           </>
         )}
