@@ -408,11 +408,24 @@ const SalaryCalculation: React.FC = () => {
     fetchProcessedStatus();
   }, [payrollMonth]);
 
+  /**
+   * Employees are loaded a page at a time, not all at once.
+   *
+   * This used to request pageSize 1000. The employee search returns full summary entities, and
+   * against the remote staging database that request took over a minute and frequently appeared to
+   * the browser as a hung or cancelled call — which then blocked the rest of the page.
+   *
+   * 200 is deliberate: enough to work with a department or branch in one go, small enough to return
+   * promptly. Narrowing by branch / department / category / employee number is the intended
+   * workflow, and a filtered query is fast.
+   */
+  const EMPLOYEE_PAGE_SIZE = 200;
+
   const fetchEmployees = async () => {
     setLoadingEmployees(true);
     try {
       const request = {
-        gridProperties: { pageNumber: 1, pageSize: 1000 },
+        gridProperties: { pageNumber: 1, pageSize: EMPLOYEE_PAGE_SIZE },
         search: { searchTerm: searchText.trim() || undefined },
         branchId: selectedBranch || undefined,
         departmentId: selectedDept || undefined,
@@ -1001,14 +1014,29 @@ const SalaryCalculation: React.FC = () => {
                       finalization.
                     </Text>
                     <br />
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{ padding: 0 }}
-                      onClick={() => navigate("/attendance/monthly-summary")}
-                    >
-                      Go to Attendance → Monthly Summary
-                    </Button>
+                    {/* Links to routes that actually EXIST. There is currently no monthly-summary
+                        screen in the UI: the API exposes consolidate/finalize under
+                        /api/v1/attendance/monthly-summary, but no page consumes it, so finalizing a
+                        month cannot be done from the app yet. Attendance Correction is the right
+                        first stop, since unresolved flags are what usually block finalization. */}
+                    <Space size="small" wrap>
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0 }}
+                        onClick={() => navigate("/attendance/decide")}
+                      >
+                        Attendance → Correction
+                      </Button>
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0 }}
+                        onClick={() => navigate("/attendance/register")}
+                      >
+                        Attendance → Register
+                      </Button>
+                    </Space>
                   </div>
                 )}
                 {eligibility.missingSalaryAssignmentCount > 0 && (
