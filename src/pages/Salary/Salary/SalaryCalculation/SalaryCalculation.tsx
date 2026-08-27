@@ -47,6 +47,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import "./SalaryCalculation.css";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
+import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import { message } from "antd";
 
 const { Title, Text } = Typography;
@@ -72,6 +73,10 @@ interface PayrollEmployee {
    * preview — the figures are indicative and not payable.
    */
   draftAttendance?: boolean;
+  /** TRUE when this employee could not be calculated. Carries {@link skipReason}. */
+  skipped?: boolean;
+  /** Why this employee was skipped, in words the user can act on. */
+  skipReason?: string;
 }
 
 /**
@@ -140,6 +145,37 @@ const SalaryCalculation: React.FC = () => {
    * offers an action that the API will reject.
    */
   const [eligibility, setEligibility] = useState<any>(null);
+  /**
+   * How many employees to load per page, chosen by the user.
+   *
+   * Fixed at 1000 before, which made the request slow enough to look hung and produced a page so
+   * long it was unusable. 50 is a deliberate default: enough to work with, quick to return, and the
+   * table paginates so a larger fetch is rarely what you actually want.
+   */
+  const [employeePageSize, setEmployeePageSize] = useState<number>(50);
+  /** Employee number whose payslip PDF is currently downloading. */
+  const [downloadingSlip, setDownloadingSlip] = useState<string | null>(null);
+
+  /**
+   * Download an employee's statutory wage slip (Form 25-B) as a PDF.
+   *
+   * A payslip only exists once the payroll run is PUBLISHED — it is rendered from the snapshot taken
+   * at that moment. Before then the API returns 404, surfaced here as a plain explanation rather
+   * than a failed download, because "nothing happened" on a click is the worst outcome.
+   */
+  const handleDownloadPayslip = async (empNo: string) => {
+    const payMonth = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
+    setDownloadingSlip(empNo);
+    try {
+      const response = await payrollCalculationService.downloadPayslipPdf(empNo, payMonth);
+      downloadBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
+      message.success(`Wage slip downloaded for ${empNo}`);
+    } catch (err: any) {
+      message.error(typeof err === "string" ? err : "Failed to download the payslip");
+    } finally {
+      setDownloadingSlip(null);
+    }
+  };
   // Payroll Run state
   const [runResult, setRunResult] = useState<{ id: number; status: string; payMonth: string } | null>(null);
   const [pollingRunId, setPollingRunId] = useState<number | null>(null);
@@ -419,13 +455,11 @@ const SalaryCalculation: React.FC = () => {
    * promptly. Narrowing by branch / department / category / employee number is the intended
    * workflow, and a filtered query is fast.
    */
-  const EMPLOYEE_PAGE_SIZE = 200;
-
   const fetchEmployees = async () => {
     setLoadingEmployees(true);
     try {
       const request = {
-        gridProperties: { pageNumber: 1, pageSize: EMPLOYEE_PAGE_SIZE },
+        gridProperties: { pageNumber: 1, pageSize: employeePageSize },
         search: { searchTerm: searchText.trim() || undefined },
         branchId: selectedBranch || undefined,
         departmentId: selectedDept || undefined,
@@ -498,8 +532,12 @@ const SalaryCalculation: React.FC = () => {
       width: 460,
       okText: "Start Calculation",
       cancelText: "Go Back",
+      // Modal.confirm renders outside the app's ConfigProvider, so it does not inherit the theme's
+      // font and fell back to a serif stack — visibly different from the rest of the UI. Setting the
+      // family explicitly on the content root fixes it without restructuring the theme provider.
+      className: "app-font-modal",
       content: (
-        <div style={{ paddingTop: 8 }}>
+        <div style={{ paddingTop: 8, fontFamily: 'inherit' }}>
           <p style={{ marginBottom: 12 }}>
             Salary will be calculated for the employees you selected, using the values below.
             Nothing is saved at this stage — this is a preview you can review before submitting a
@@ -537,6 +575,19 @@ const SalaryCalculation: React.FC = () => {
       if (res && res.data) {
         const updatedEmployees = employees.map(emp => {
           const calculatedData = res.data.find((c: any) => c.empNo === emp.empNo);
+
+          // The API now returns a row for employees it could NOT calculate, carrying the reason,
+          // so one bad record never fails the whole preview and nothing silently disappears.
+          if (calculatedData?.skipped) {
+            return {
+              ...emp,
+              skipped: true,
+              skipReason: calculatedData.skipReason || "Could not be calculated",
+              paidDays: 0, lopDays: 0, grossSalary: 0, deductions: 0, netSalary: 0,
+              breakdown: undefined,
+            };
+          }
+
           if (calculatedData) {
             return {
               ...emp,
@@ -600,6 +651,8 @@ const SalaryCalculation: React.FC = () => {
                   }
                 : undefined,
               draftAttendance: calculatedData.draftAttendance === true,
+              skipped: false,
+              skipReason: undefined,
             };
           }
           return emp;
@@ -960,6 +1013,23 @@ const SalaryCalculation: React.FC = () => {
               allowClear={false}
             />
           </div>
+          {/* How many employees to load. Previously hardcoded to 1000, which was slow enough to
+              look hung and produced an unusably long page. Now the user's call. */}
+          <div style={{ width: 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Records to load</div>
+            <Select
+              value={employeePageSize}
+              onChange={(v) => setEmployeePageSize(v)}
+              style={{ width: '100%' }}
+              options={[
+                { value: 25, label: '25' },
+                { value: 50, label: '50' },
+                { value: 100, label: '100' },
+                { value: 200, label: '200' },
+                { value: 500, label: '500 (slow)' },
+              ]}
+            />
+          </div>
           <div>
             <Button type="primary" icon={<SearchOutlined />} onClick={fetchEmployees} loading={loadingEmployees} style={{ height: '32px' }}>Apply</Button>
           </div>
@@ -982,8 +1052,17 @@ const SalaryCalculation: React.FC = () => {
             }}
             columns={columns}
             dataSource={employees}
-            pagination={false}
+            // Paginate rather than rendering every row: with 200+ employees the page became so long
+            // that the action buttons at the bottom were effectively unreachable.
+            pagination={{
+              pageSize: 25,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '25', '50', '100'],
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`,
+              size: 'small',
+            }}
             loading={loadingEmployees}
+            rowClassName={(record: PayrollEmployee) => (record.skipped ? 'row-skipped' : '')}
           />
         ) : (
           renderCardView(employees)
@@ -1056,8 +1135,59 @@ const SalaryCalculation: React.FC = () => {
           />
         )}
 
+        {/* NOT blocking, but the user should know the outcome before committing to a run: how many
+            will be paid, how many skipped and why. Unfinalized or unassigned employees are skipped
+            individually — a few stragglers awaiting attendance approval must not stop everyone else
+            being paid. */}
+        {eligibility?.canRun && eligibility?.warning && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Some employees will be skipped"
+            description={
+              <>
+                <div>{eligibility.warning}</div>
+                <Space size="small" wrap style={{ marginTop: 6 }}>
+                  <Button type="link" size="small" style={{ padding: 0 }}
+                          onClick={() => navigate("/attendance/decide")}>
+                    Attendance → Correction
+                  </Button>
+                  <Button type="link" size="small" style={{ padding: 0 }}
+                          onClick={() => navigate("/salary/assignment")}>
+                    Salary Assignment
+                  </Button>
+                </Space>
+              </>
+            }
+          />
+        )}
+
         {/* A preview computed on draft attendance is indicative only. Labelling it is the whole
             reason the API returns the flag — an unlabelled draft preview reads as payable. */}
+        {calculated && employees.some((e) => e.skipped) && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`${employees.filter((e) => e.skipped).length} employee(s) could not be calculated`}
+            description={
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {employees.filter((e) => e.skipped).slice(0, 10).map((e) => (
+                  <li key={e.empNo}>
+                    <Text style={{ fontSize: 12 }}>
+                      <strong>{e.empNo}</strong> {e.empName} — {e.skipReason}
+                    </Text>
+                  </li>
+                ))}
+                {employees.filter((e) => e.skipped).length > 10 && (
+                  <li><Text type="secondary" style={{ fontSize: 12 }}>…and more</Text></li>
+                )}
+              </ul>
+            }
+          />
+        )}
+
         {calculated && employees.some((e) => e.draftAttendance) && (
           <Alert
             type="warning"
@@ -1102,8 +1232,23 @@ const SalaryCalculation: React.FC = () => {
         {selectedEmp && (
           <div>
             <div className="details-drawer-header">
-              <Title level={4} style={{ margin: 0 }}>{selectedEmp.empName}</Title>
-              <Text type="secondary">{selectedEmp.empNo} | {selectedEmp.department}</Text>
+              <Flex justify="space-between" align="flex-start">
+                <div>
+                  <Title level={4} style={{ margin: 0 }}>{selectedEmp.empName}</Title>
+                  <Text type="secondary">{selectedEmp.empNo} | {selectedEmp.department}</Text>
+                </div>
+                {/* Available once the month is published — the slip is rendered from the payslip
+                    snapshot, so before publish there is nothing authoritative to print. */}
+                <Tooltip title="Statutory wage slip (Form 25-B). Available once the payroll run for this month is published.">
+                  <Button
+                    icon={<DownloadOutlined />}
+                    loading={downloadingSlip === selectedEmp.empNo}
+                    onClick={() => handleDownloadPayslip(selectedEmp.empNo)}
+                  >
+                    Download Payslip
+                  </Button>
+                </Tooltip>
+              </Flex>
             </div>
             
             <Row gutter={16} align="stretch">
