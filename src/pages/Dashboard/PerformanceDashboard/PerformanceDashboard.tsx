@@ -72,9 +72,12 @@ interface PerformanceData {
   machineNo: string;
   expectedMachineCount: number;
   actualMachineCount: number;
-  workHours: string;
+  machineCompareStatus: string;
   efficiencyText: string;
+  workHours: string;
   performance: string;
+  machineDivision?: string;
+  machineDepartment?: string;
   grade?: string;
 }
 
@@ -160,7 +163,13 @@ const PerformanceDashboard: React.FC = () => {
             }
             if (machineRes.status === "fulfilled" && machineRes.value) {
                 const rawMachines = extractApiData(machineRes.value);
-                setMachines(rawMachines.map((m: any) => ({ id: m.machineId || m.id, name: m.machineName || m.name, machineNo: m.machineNo })));
+                setMachines(rawMachines.map((m: any) => ({ 
+                  id: m.machineId || m.id, 
+                  name: m.machineName || m.name, 
+                  machineNo: m.machineNo,
+                  divisionName: m.divisionName,
+                  departmentName: m.departmentName
+                })));
             }
             if (gradeRes.status === "fulfilled" && gradeRes.value) {
                 const rawGrades = extractApiData(gradeRes.value);
@@ -296,11 +305,11 @@ const PerformanceDashboard: React.FC = () => {
 
   const sortedData = useMemo(() => {
     return [...filteredData].sort((a, b) => {
-      const divA = a.division || 'Unassigned';
-      const divB = b.division || 'Unassigned';
+      const divA = a.machineDivision || 'Unassigned';
+      const divB = b.machineDivision || 'Unassigned';
       if (divA !== divB) return divA.localeCompare(divB);
-      const deptA = a.department || 'Unassigned';
-      const deptB = b.department || 'Unassigned';
+      const deptA = a.machineDepartment || 'Unassigned';
+      const deptB = b.machineDepartment || 'Unassigned';
       return deptA.localeCompare(deptB);
     });
   }, [filteredData]);
@@ -519,42 +528,6 @@ const PerformanceDashboard: React.FC = () => {
     },
   };
 
-  const getRowSpan = (dataIndex: 'division' | 'department', value: any, row: any) => {
-    const pageData = sortedData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-    const pageIndex = pageData.findIndex(d => d.id === row.id);
-    
-    if (pageIndex === -1) return { children: value, props: { rowSpan: 1 } };
-    
-    let isFirstInGroup = false;
-    if (pageIndex === 0) {
-      isFirstInGroup = true;
-    } else {
-      const prevRow = pageData[pageIndex - 1];
-      if (dataIndex === 'division') {
-        isFirstInGroup = prevRow.division !== value;
-      } else {
-        isFirstInGroup = prevRow.division !== row.division || prevRow.department !== value;
-      }
-    }
-
-    if (isFirstInGroup) {
-      let span = 1;
-      for (let i = pageIndex + 1; i < pageData.length; i++) {
-        const nextRow = pageData[i];
-        if (dataIndex === 'division') {
-          if (nextRow.division === value) span++;
-          else break;
-        } else {
-          if (nextRow.division === row.division && nextRow.department === value) span++;
-          else break;
-        }
-      }
-      return { children: value, props: { rowSpan: span } };
-    } else {
-      return { children: value, props: { rowSpan: 0 } };
-    }
-  };
-
   const columns = [
     {
       title: 'S.No',
@@ -564,15 +537,13 @@ const PerformanceDashboard: React.FC = () => {
     },
     { 
       title: 'Division', 
-      dataIndex: 'division', 
-      key: 'division',
-      render: (value: any, row: any) => getRowSpan('division', value, row)
+      dataIndex: 'machineDivision',
+      key: 'machineDivision'
     },
     { 
       title: 'Department', 
-      dataIndex: 'department', 
-      key: 'department',
-      render: (value: any, row: any) => getRowSpan('department', value, row)
+      dataIndex: 'machineDepartment',
+      key: 'machineDepartment'
     },
     { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Name', dataIndex: 'empName', key: 'empName' },
@@ -581,8 +552,19 @@ const PerformanceDashboard: React.FC = () => {
     { title: 'Grade', dataIndex: 'grade', key: 'grade' },
     { title: 'Expected M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
     { title: 'Assigned M/C', dataIndex: 'actualMachineCount', key: 'actualMachineCount' },
+    { 
+      title: 'M/C Compare', 
+      dataIndex: 'machineCompareStatus',
+      key: 'machineCompareStatus',
+      render: (val: string) => {
+        if (val === 'Low') return <Typography.Text type="danger">Low</Typography.Text>;
+        if (val === 'High') return <Typography.Text type="success">High</Typography.Text>;
+        return <Typography.Text type="secondary">Equal</Typography.Text>;
+      }
+    },
     { title: 'Machines', dataIndex: 'machineNo', key: 'machineNo' },
     { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
+    { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
     { 
       title: 'Performance', 
       dataIndex: 'performance', 
@@ -649,9 +631,8 @@ const PerformanceDashboard: React.FC = () => {
         }
       };
 
-      if (reportType === 'overall') {
-      // Summary Metric Boxes
-      const boxY = activeFilterList.length > 0 ? 35 : 30;
+      // Summary Metric Boxes (displayed for all report types)
+      const boxY = nextY;
       const boxHeight = 16;
       const boxWidth = (pageWidth - 28 - 24) / 4;
 
@@ -677,12 +658,15 @@ const PerformanceDashboard: React.FC = () => {
         doc.text(String(m.value), x + 6, boxY + 13);
       });
 
+      nextY = boxY + boxHeight + 8;
+
+      if (reportType === 'overall') {
       // Table Data
-      const tableStartY = boxY + boxHeight + 8;
+      const tableStartY = nextY;
       const tableRows = filteredData.map((d, index) => [
         String(index + 1),
-        d.division || "-",
-        d.department || "-",
+        d.machineDivision || "-",
+        d.machineDepartment || "-",
         d.attendDate || "-",
         d.punchInTime || "-",
         d.empNo || "-",
@@ -691,12 +675,14 @@ const PerformanceDashboard: React.FC = () => {
         String(d.expectedMachineCount || 0),
         String(d.actualMachineCount || 0),
         d.machineNo || "-",
+        d.machineCompareStatus || "-",
+        d.efficiencyText || "-",
         d.performance || "-"
       ]);
 
       autoTable(doc, {
         startY: tableStartY,
-        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Exp M/C", "Act M/C", "Machines", "Performance"]],
+        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Exp M/C", "Act M/C", "Machines", "M/C Compare", "Efficiency", "Performance"]],
         body: tableRows,
         styles: {
           fontSize: 8,
@@ -718,17 +704,24 @@ const PerformanceDashboard: React.FC = () => {
           fillColor: [248, 250, 252],
         },
         didParseCell: (data) => {
-          if (data.section === 'body' && data.column.index === 11) {
-            const val = String(data.cell.raw || "");
-            if (val === 'Better') {
-              data.cell.styles.textColor = [56, 158, 13];
-              data.cell.styles.fontStyle = 'bold';
-            } else if (val === 'Good') {
-              data.cell.styles.textColor = [9, 88, 217];
-              data.cell.styles.fontStyle = 'bold';
-            } else if (val === 'Bad') {
-              data.cell.styles.textColor = [207, 19, 34];
-              data.cell.styles.fontStyle = 'bold';
+          if (data.section === 'body') {
+            if (data.column.index === 11) {
+              const val = String(data.cell.raw || "");
+              if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
+              else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
+            }
+            if (data.column.index === 13) {
+              const val = String(data.cell.raw || "");
+              if (val === 'Better') {
+                data.cell.styles.textColor = [56, 158, 13];
+                data.cell.styles.fontStyle = 'bold';
+              } else if (val === 'Good') {
+                data.cell.styles.textColor = [9, 88, 217];
+                data.cell.styles.fontStyle = 'bold';
+              } else if (val === 'Bad') {
+                data.cell.styles.textColor = [207, 19, 34];
+                data.cell.styles.fontStyle = 'bold';
+              }
             }
           }
         },
@@ -743,7 +736,6 @@ const PerformanceDashboard: React.FC = () => {
       nextY = (doc as any).lastAutoTable.finalY + 15;
 
       } else if (reportType === 'division') {
-        nextY = activeFilterList.length > 0 ? 35 : 30;
       // 1. Detailed Breakdown by Division & Department
       doc.setFontSize(14);
       doc.setTextColor(24, 43, 73);
@@ -753,8 +745,8 @@ const PerformanceDashboard: React.FC = () => {
 
       const groupedData: Record<string, Record<string, any[]>> = {};
       filteredData.forEach(d => {
-        const div = d.division || "Unassigned Division";
-        const dept = d.department || "Unassigned Department";
+        const div = d.machineDivision || "Unassigned Division";
+        const dept = d.machineDepartment || "Unassigned Department";
         if (!groupedData[div]) groupedData[div] = {};
         if (!groupedData[div][dept]) groupedData[div][dept] = [];
         groupedData[div][dept].push(d);
@@ -784,12 +776,14 @@ const PerformanceDashboard: React.FC = () => {
             e.empName || "-", 
             e.grade || "-",
             e.machineNo || "-",
+            e.machineCompareStatus || "-",
+            e.efficiencyText || "-",
             e.performance || "-"
           ]);
 
           autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Grade", "Machines", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Grade", "Machines", "M/C Compare", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -811,17 +805,24 @@ const PerformanceDashboard: React.FC = () => {
               fillColor: [248, 250, 252],
             },
             didParseCell: (data) => {
-              if (data.section === 'body' && data.column.index === 5) {
-                const val = String(data.cell.raw || "");
-                if (val === 'Better') {
-                  data.cell.styles.textColor = [56, 158, 13];
-                  data.cell.styles.fontStyle = 'bold';
-                } else if (val === 'Good') {
-                  data.cell.styles.textColor = [9, 88, 217];
-                  data.cell.styles.fontStyle = 'bold';
-                } else if (val === 'Bad') {
-                  data.cell.styles.textColor = [207, 19, 34];
-                  data.cell.styles.fontStyle = 'bold';
+              if (data.section === 'body') {
+                if (data.column.index === 5) {
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
+                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
+                }
+                if (data.column.index === 7) {
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Better') {
+                    data.cell.styles.textColor = [56, 158, 13];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Good') {
+                    data.cell.styles.textColor = [9, 88, 217];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Bad') {
+                    data.cell.styles.textColor = [207, 19, 34];
+                    data.cell.styles.fontStyle = 'bold';
+                  }
                 }
               }
             }
@@ -832,7 +833,6 @@ const PerformanceDashboard: React.FC = () => {
       });
 
       } else if (reportType === 'machine') {
-        nextY = activeFilterList.length > 0 ? 35 : 30;
       // 2. Detailed Breakdown by Machine
       doc.setFontSize(14);
       doc.setTextColor(24, 43, 73);
@@ -859,15 +859,17 @@ const PerformanceDashboard: React.FC = () => {
             String(index + 1),
             e.empNo || "-", 
             e.empName || "-", 
-            e.division || "-",
-            e.department || "-",
+            e.machineDivision || "-",
+            e.machineDepartment || "-",
             e.grade || "-",
+            e.machineCompareStatus || "-",
+            e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "M/C Compare", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -889,17 +891,24 @@ const PerformanceDashboard: React.FC = () => {
               fillColor: [248, 250, 252],
             },
             didParseCell: (data) => {
-              if (data.section === 'body' && data.column.index === 6) {
-                const val = String(data.cell.raw || "");
-                if (val === 'Better') {
-                  data.cell.styles.textColor = [56, 158, 13];
-                  data.cell.styles.fontStyle = 'bold';
-                } else if (val === 'Good') {
-                  data.cell.styles.textColor = [9, 88, 217];
-                  data.cell.styles.fontStyle = 'bold';
-                } else if (val === 'Bad') {
-                  data.cell.styles.textColor = [207, 19, 34];
-                  data.cell.styles.fontStyle = 'bold';
+              if (data.section === 'body') {
+                if (data.column.index === 6) {
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
+                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
+                }
+                if (data.column.index === 8) {
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Better') {
+                    data.cell.styles.textColor = [56, 158, 13];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Good') {
+                    data.cell.styles.textColor = [9, 88, 217];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Bad') {
+                    data.cell.styles.textColor = [207, 19, 34];
+                    data.cell.styles.fontStyle = 'bold';
+                  }
                 }
               }
             }
@@ -908,7 +917,6 @@ const PerformanceDashboard: React.FC = () => {
       });
 
       } else if (reportType === 'grade') {
-        nextY = activeFilterList.length > 0 ? 35 : 30;
       // 3. Detailed Breakdown by Grade
       doc.setFontSize(14);
       doc.setTextColor(24, 43, 73);
@@ -935,15 +943,17 @@ const PerformanceDashboard: React.FC = () => {
             String(index + 1),
             e.empNo || "-", 
             e.empName || "-", 
-            e.division || "-",
-            e.department || "-",
+            e.machineDivision || "-",
+            e.machineDepartment || "-",
             e.machineNo || "-",
+            e.machineCompareStatus || "-",
+            e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Machines", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Machines", "M/C Compare", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -965,17 +975,24 @@ const PerformanceDashboard: React.FC = () => {
               fillColor: [248, 250, 252],
             },
             didParseCell: (data) => {
-              if (data.section === 'body' && data.column.index === 6) {
-                const val = String(data.cell.raw || "");
-                if (val === 'Better') {
-                  data.cell.styles.textColor = [56, 158, 13];
-                  data.cell.styles.fontStyle = 'bold';
-                } else if (val === 'Good') {
-                  data.cell.styles.textColor = [9, 88, 217];
-                  data.cell.styles.fontStyle = 'bold';
-                } else if (val === 'Bad') {
-                  data.cell.styles.textColor = [207, 19, 34];
-                  data.cell.styles.fontStyle = 'bold';
+              if (data.section === 'body') {
+                if (data.column.index === 6) {
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
+                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
+                }
+                if (data.column.index === 8) {
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Better') {
+                    data.cell.styles.textColor = [56, 158, 13];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Good') {
+                    data.cell.styles.textColor = [9, 88, 217];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Bad') {
+                    data.cell.styles.textColor = [207, 19, 34];
+                    data.cell.styles.fontStyle = 'bold';
+                  }
                 }
               }
             }
