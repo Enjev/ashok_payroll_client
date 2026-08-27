@@ -75,6 +75,12 @@ const AttendanceRegisterReport: React.FC = () => {
   const [searched, setSearched] = useState(false);
   const [detail, setDetail] = useState<any>(null);
 
+  /**
+   * Collapse the two export buttons to icon-only when the Employee No(s) field is on screen.
+   * With it present the button column is too narrow for three labelled buttons and the row wraps.
+   */
+  const compactExports = mode === "SELECTED";
+
   const from = () => (range?.[0] ? range[0].format("YYYY-MM-DD") : "");
   const to = () => (range?.[1] ? range[1].format("YYYY-MM-DD") : "");
 
@@ -281,7 +287,7 @@ const AttendanceRegisterReport: React.FC = () => {
             />
           </Col>
           {mode === "SELECTED" && (
-            <Col xs={24} md={5}>
+            <Col xs={24} md={4}>
               <Text type="secondary">Employee No(s)</Text>
               <Select
                 mode="tags"
@@ -294,17 +300,43 @@ const AttendanceRegisterReport: React.FC = () => {
               />
             </Col>
           )}
-          <Col xs={24} md={mode === "SELECTED" ? 5 : 10}>
+          <Col xs={24} md={mode === "SELECTED" ? 6 : 10}>
+            {/* Choosing "Selected" adds the Employee No(s) field, which takes width away from this
+                column and made the three labelled buttons wrap — "Excel (CSV)" dropped onto its own
+                line under Generate/PDF.
+
+                The two EXPORT buttons collapse to icon-only in that mode, while Generate keeps its
+                label. That split is deliberate: Generate is the primary action and the one a
+                first-time user has to find, whereas a PDF and a spreadsheet icon are conventional
+                enough to stand alone. Both keep a Tooltip and an aria-label, so nothing is lost to
+                a screen reader or to anyone unsure what the icon means.
+
+                On xs the columns each take the full width, so there is no squeeze and the labels
+                stay — hence keying off `mode` rather than the breakpoint. */}
             <Space wrap>
               <Button type="primary" icon={<SearchOutlined />} loading={loading} onClick={load}>
                 Generate
               </Button>
-              <Button icon={<FilePdfOutlined />} loading={downloading === "pdf"} onClick={() => download("pdf")}>
-                PDF
-              </Button>
-              <Button icon={<FileExcelOutlined />} loading={downloading === "csv"} onClick={() => download("csv")}>
-                Excel (CSV)
-              </Button>
+              <Tooltip title="Download as PDF — one employee per page, days running down">
+                <Button
+                  icon={<FilePdfOutlined />}
+                  loading={downloading === "pdf"}
+                  onClick={() => download("pdf")}
+                  aria-label="Download the attendance register as PDF"
+                >
+                  {compactExports ? null : "PDF"}
+                </Button>
+              </Tooltip>
+              <Tooltip title="Download as CSV for Excel — one row per employee per day">
+                <Button
+                  icon={<FileExcelOutlined />}
+                  loading={downloading === "csv"}
+                  onClick={() => download("csv")}
+                  aria-label="Download the attendance register as CSV for Excel"
+                >
+                  {compactExports ? null : "Excel (CSV)"}
+                </Button>
+              </Tooltip>
             </Space>
           </Col>
         </Row>
