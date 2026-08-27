@@ -754,7 +754,38 @@ const SalaryCalculation: React.FC = () => {
     { title: "Gross", render: (record: PayrollEmployee) => calculated && record.grossSalary ? `₹${record.grossSalary.toLocaleString()}` : "-" },
     { title: "Deductions", render: (record: PayrollEmployee) => calculated && record.deductions ? `₹${record.deductions.toLocaleString()}` : "-" },
     { title: "Net Salary", render: (record: PayrollEmployee) => calculated && record.netSalary ? <Text strong style={{ color: '#52c41a' }}>₹{record.netSalary.toLocaleString()}</Text> : "-" },
-    { title: "Action", render: (record: PayrollEmployee) => calculated && record.grossSalary ? (<Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>) : null },
+    {
+      title: "Action",
+      render: (record: PayrollEmployee) => {
+        // Two INDEPENDENT affordances, because they become available at different times.
+        //
+        // "Details" needs a fresh preview to show (there are no computed figures otherwise).
+        // "Payslip" needs the opposite: a run that is already published. An employee whose month is
+        // published has their checkbox DISABLED, so they can never appear in a new preview — gating
+        // the payslip download on `calculated` made it unreachable for precisely the employees who
+        // have a payslip to download. It is keyed off processedEmpIds instead.
+        const isProcessed = processedEmpIds.includes(record.empNo);
+        return (
+          <Space size={0}>
+            {calculated && record.grossSalary ? (
+              <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => showDetails(record)}>Details</Button>
+            ) : null}
+            {isProcessed ? (
+              <Tooltip title="Statutory wage slip (Form 25-B), rendered from the published payslip snapshot.">
+                <Button
+                  type="text"
+                  icon={<DownloadOutlined style={{ color: '#1890ff' }} />}
+                  loading={downloadingSlip === record.empNo}
+                  onClick={() => handleDownloadPayslip(record.empNo)}
+                >
+                  Payslip
+                </Button>
+              </Tooltip>
+            ) : null}
+          </Space>
+        );
+      },
+    },
   ];
 
   const renderCardView = (data: PayrollEmployee[]) => {
@@ -771,9 +802,20 @@ const SalaryCalculation: React.FC = () => {
                  else setSelectedRowKeys(selectedRowKeys.filter(k => k !== record.key));
               }} />}
               style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
-              actions={calculated ? [
-                <Button key="details" type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>
-              ] : undefined}
+              actions={(() => {
+                // Same split as the table's Action column: Details needs a preview, Payslip needs a
+                // published run. See the comment there for why they cannot share one condition.
+                const acts = [];
+                if (calculated) acts.push(
+                  <Button key="details" type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>
+                );
+                if (processedEmpIds.includes(record.empNo)) acts.push(
+                  <Button key="payslip" type="text" size="small" icon={<DownloadOutlined style={{ color: '#1890ff' }}/>}
+                          loading={downloadingSlip === record.empNo}
+                          onClick={() => handleDownloadPayslip(record.empNo)}>Payslip</Button>
+                );
+                return acts.length ? acts : undefined;
+              })()}
             >
               <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
                 <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
