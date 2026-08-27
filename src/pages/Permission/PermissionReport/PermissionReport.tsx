@@ -323,39 +323,55 @@ const PermissionReport: React.FC = () => {
   };
 
   const handleExportPDF = async () => {
-    const pdf = new jsPDF();
+    const pdf = new jsPDF({ orientation: "landscape" });
     const pageWidth = pdf.internal.pageSize.getWidth();
 
-    // Title
-    pdf.setFontSize(18);
-    pdf.text('Permission & On-Duty Report', pageWidth / 2, 15, { align: 'center' as const });
-    pdf.setFontSize(11);
-    pdf.text(`Generated on: ${dayjs().format('DD MMM YYYY HH:mm')}`, pageWidth / 2, 22, { align: 'center' as const });
+    // Header Banner
+    pdf.setFontSize(20);
+    pdf.setTextColor(24, 43, 73);
+    pdf.setFont("helvetica", "bold");
+    pdf.text("Ashok Textile Mills Pvt Ltd", 14, 18);
 
-    // Summary section
-    let yPos = 32;
-    const summaryBoxWidth = 40;
-    const summaryBoxHeight = 18;
-    const summaryStartX = 15;
+    pdf.setFontSize(14);
+    pdf.setTextColor(71, 85, 105);
+    pdf.setFont("helvetica", "normal");
+    pdf.text("Permission & On-Duty Report", 14, 26);
 
-    const drawSummaryBox = (label: string, value: number, bgColor: [number, number, number], x: number) => {
-      pdf.setFillColor(...bgColor);
-      pdf.rect(x, yPos, summaryBoxWidth, summaryBoxHeight, 'F');
-      pdf.setTextColor(0, 0, 0);
-      pdf.setFontSize(9);
-      pdf.text(label, x + summaryBoxWidth / 2, yPos + 7, { align: 'center' as const });
-      pdf.setFontSize(12);
-      pdf.text(value.toString(), x + summaryBoxWidth / 2, yPos + 14, { align: 'center' as const });
-      pdf.setFontSize(9);
-      pdf.setTextColor(0, 0, 0);
-    };
+    pdf.setFontSize(9);
+    pdf.setTextColor(100, 116, 139);
+    const isFiltered = (selectedFilters.search || selectedFilters.status || selectedFilters.branchId || selectedFilters.departmentId);
+    pdf.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
 
-    drawSummaryBox('Total', summary.total, [200, 220, 255], summaryStartX);
-    drawSummaryBox('Pending', summary.pending, [220, 220, 220], summaryStartX + 45);
-    drawSummaryBox('Approved', summary.approved, [200, 255, 200], summaryStartX + 90);
-    drawSummaryBox('Rejected', summary.rejected, [255, 200, 200], summaryStartX + 135);
+    const boxY = 40;
+    const boxHeight = 16;
+    const gap = 4;
 
-    yPos += 25;
+    const summaries = [
+      { label: "Total", value: summary.total, color: [24, 144, 255] },
+      { label: "Pending", value: summary.pending, color: [250, 173, 20] },
+      { label: "Approved", value: summary.approved, color: [82, 196, 26] },
+      { label: "Rejected", value: summary.rejected, color: [245, 34, 45] }
+    ];
+
+    const totalGaps = (summaries.length - 1) * gap;
+    const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(4, summaries.length);
+
+    summaries.forEach((m, idx) => {
+      const x = 14 + idx * (boxWidth + gap);
+      pdf.setFillColor(248, 250, 252);
+      pdf.setDrawColor(226, 232, 240);
+      pdf.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
+
+      pdf.setFontSize(7);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(m.label, x + 4, boxY + 6);
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(m.color[0], m.color[1], m.color[2]);
+      pdf.text(String(m.value), x + 4, boxY + 13);
+    });
+
+    let yPos = boxY + boxHeight + 10;
 
     // Export table data
     const tableData = filteredReport.map(row => [
@@ -373,9 +389,25 @@ const PermissionReport: React.FC = () => {
       startY: yPos,
       head: [['Emp ID', 'Employee', 'Dept', 'Date', 'Type', 'Duration', 'Status', 'Approver']],
       body: tableData,
-      headStyles: { fillColor: [24, 144, 255], textColor: 255, fontStyle: 'bold' },
-      bodyStyles: { textColor: 50 },
-      alternateRowStyles: { fillColor: [245, 245, 245] },
+      styles: {
+        fontSize: 8,
+        cellPadding: 2.5,
+        textColor: [30, 41, 59],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.2,
+      },
+      headStyles: {
+        fillColor: [24, 43, 73],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+        fontSize: 8.5,
+      },
+      bodyStyles: {
+        textColor: [71, 85, 105],
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
       margin: { left: 10, right: 10 },
       columnStyles: {
         0: { cellWidth: 15 },
@@ -472,7 +504,7 @@ const PermissionReport: React.FC = () => {
               <Button 
                 type="text" 
                 icon={<ArrowLeftOutlined />} 
-                onClick={() => navigate(-1)}
+                onClick={() => navigate("/reports")}
                 style={{ padding: 0, color: '#000000' }}
               >
                 Back
@@ -483,14 +515,20 @@ const PermissionReport: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: "Permission" },
-                    { title: "Report" },
+                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                    { title: "Permission & On-Duty Report" },
                   ]}
                 />
               </div>
             </div>
-            <Flex align="center" gap="middle">
-              <div style={{ color: "#8c8c8c", fontSize: 12 }}>Organization-wide analytics</div>
+            <Flex align="center" gap="small">
+              <Button
+                type="primary"
+                icon={<FilePdfOutlined />}
+                onClick={handleExportPDF}
+              >
+                Export Report
+              </Button>
             </Flex>
           </Flex>
         </Col>
@@ -646,10 +684,6 @@ const PermissionReport: React.FC = () => {
             >
               {!isMobile && <span className="btn-text">Reset</span>}
             </Button>
-          </Tooltip>
-          <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
-          <Tooltip title="Export to PDF">
-            <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
           </Tooltip>
         </div>
       </div>

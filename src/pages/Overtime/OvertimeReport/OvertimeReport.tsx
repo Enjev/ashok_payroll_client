@@ -351,26 +351,24 @@ const OvertimeReport: React.FC = () => {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
 
-      doc.setFontSize(22);
-      doc.setTextColor(40, 40, 40);
-      doc.text("Overtime Management Comprehensive Report", 14, 22);
+      doc.setFontSize(20);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+      
+      doc.setFontSize(14);
+      doc.setTextColor(71, 85, 105);
+      doc.setFont("helvetica", "normal");
+      doc.text("Overtime Management Comprehensive Report", 14, 26);
 
-      doc.setFontSize(10);
-      doc.setTextColor(100);
-      doc.text(`Generated on: ${dayjs().format('MMMM D, YYYY HH:mm')}`, 14, 28);
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
       const isFiltered = (appliedFilters.search || appliedFilters.status || appliedFilters.branchId || appliedFilters.departmentId);
       doc.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
 
-      doc.setDrawColor(200, 200, 200);
-      doc.line(14, 37, pageWidth - 14, 37);
-
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Executive Summary", 14, 45);
-
-      const boxWidth = (pageWidth - 28 - 16) / 5;
-      const boxY = 50;
-      const boxHeight = 25;
+      const boxY = 40;
+      const boxHeight = 16;
+      const gap = 4;
 
       const summaries = [
         { label: "Total", value: summary.total, color: [24, 144, 255] },
@@ -380,47 +378,25 @@ const OvertimeReport: React.FC = () => {
         { label: "Pending Hrs", value: summary.pendingHours.toFixed(2), color: [114, 46, 209] }
       ];
 
-      summaries.forEach((s, i) => {
-        const x = 14 + i * (boxWidth + 4);
+      const totalGaps = (summaries.length - 1) * gap;
+      const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(5, summaries.length);
 
-        doc.setFillColor(250, 250, 250);
-        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, 'F');
+      summaries.forEach((m, idx) => {
+        const x = 14 + idx * (boxWidth + gap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
 
-        doc.setFontSize(8);
-        doc.setTextColor(120);
-        doc.text(s.label, x + 5, boxY + 10);
+        doc.setFontSize(7);
+        doc.setTextColor(100, 116, 139);
+        doc.text(m.label, x + 4, boxY + 6);
 
-        doc.setFontSize(14);
-        doc.setTextColor(s.color[0], s.color[1], s.color[2]);
-        doc.text(String(s.value), x + 5, boxY + 20);
+        doc.setFontSize(11);
+        doc.setTextColor(m.color[0], m.color[1], m.color[2]);
+        doc.text(String(m.value), x + 4, boxY + 13);
       });
 
       let currentY = boxY + boxHeight + 15;
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Visual Analytics", 14, currentY);
-
-      currentY += 5;
-
-      if (otTypeChartRef.current) {
-        try {
-          const imgData = otTypeChartRef.current.toDataURL();
-          doc.addImage(imgData, 'PNG', 14, currentY, 80, 60);
-        } catch (e) {
-          console.warn("Could not add OT hours chart to PDF", e);
-        }
-      }
-
-      if (statusChartRef.current) {
-        try {
-          const imgData = statusChartRef.current.toDataURL();
-          doc.addImage(imgData, 'PNG', 110, currentY, 80, 60);
-        } catch (e) {
-          console.warn("Could not add status chart to PDF", e);
-        }
-      }
-
-      currentY += 70;
 
       doc.setFontSize(12);
       doc.setTextColor(40);
@@ -444,9 +420,25 @@ const OvertimeReport: React.FC = () => {
         head: headers,
         body: tableData,
         startY: currentY + 5,
-        theme: 'striped',
-        headStyles: { fillColor: [24, 144, 255] },
-        styles: { fontSize: 8, cellPadding: 2 },
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+        },
+        headStyles: {
+          fillColor: [24, 43, 73],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8.5,
+        },
+        bodyStyles: {
+          textColor: [71, 85, 105],
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
         margin: { top: 40 },
         didDrawPage: (data) => {
           doc.setFontSize(8);
@@ -537,7 +529,7 @@ const OvertimeReport: React.FC = () => {
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <div
-                  onClick={() => navigate(-1)}
+                  onClick={() => navigate("/reports")}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -558,14 +550,20 @@ const OvertimeReport: React.FC = () => {
                     style={{ marginTop: "4px" }}
                     items={[
                       { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                      { title: "Overtime" },
-                      { title: "Report" },
+                      { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                      { title: "Overtime Report" },
                     ]}
                   />
                 </div>
               </Flex>
-              <Flex align="center" gap="middle">
-                <div style={{ color: "#8c8c8c", fontSize: 12 }}>Organization-wide analytics</div>
+              <Flex align="center" gap="small">
+                <Button
+                  type="primary"
+                  icon={<FilePdfOutlined />}
+                  onClick={handleExportPDF}
+                >
+                  Export Report
+                </Button>
               </Flex>
             </Flex>
           </Col>
@@ -703,10 +701,6 @@ const OvertimeReport: React.FC = () => {
               >
                 {!isMobile && <span className="btn-text">Reset</span>}
               </Button>
-            </Tooltip>
-            <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
-            <Tooltip title="Export to PDF">
-              <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
             </Tooltip>
           </div>
         </div>
