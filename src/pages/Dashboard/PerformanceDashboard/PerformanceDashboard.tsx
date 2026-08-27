@@ -318,6 +318,10 @@ const PerformanceDashboard: React.FC = () => {
   const betterCount = filteredData.filter(d => d.performance === 'Better').length;
   const goodCount = filteredData.filter(d => d.performance === 'Good').length;
   const badCount = filteredData.filter(d => d.performance === 'Bad').length;
+  
+  const highCapacityCount = filteredData.filter(d => d.machineCompareStatus === 'High').length;
+  const lowCapacityCount = filteredData.filter(d => d.machineCompareStatus === 'Low').length;
+  const equalCapacityCount = filteredData.filter(d => d.machineCompareStatus === 'Equal').length;
 
   const pieData = useMemo(() => {
     return [
@@ -550,10 +554,10 @@ const PerformanceDashboard: React.FC = () => {
     { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
     { title: 'Punch In', dataIndex: 'punchInTime', key: 'punchInTime' },
     { title: 'Grade', dataIndex: 'grade', key: 'grade' },
-    { title: 'Expected M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
+    { title: 'Grade M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
     { title: 'Assigned M/C', dataIndex: 'actualMachineCount', key: 'actualMachineCount' },
     { 
-      title: 'M/C Compare', 
+      title: 'Work Load', 
       dataIndex: 'machineCompareStatus',
       key: 'machineCompareStatus',
       render: (val: string) => {
@@ -592,9 +596,15 @@ const PerformanceDashboard: React.FC = () => {
       const pageHeight = doc.internal.pageSize.getHeight();
 
       // Header Banner
-      doc.setFontSize(18);
+      doc.setFontSize(20);
       doc.setTextColor(24, 43, 73);
-      doc.text("Work Performance Comprehensive Report", 14, 18);
+      doc.setFont("helvetica", "bold");
+      doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+      
+      doc.setFontSize(14);
+      doc.setTextColor(71, 85, 105);
+      doc.setFont("helvetica", "normal");
+      doc.text("Work Performance Comprehensive Report", 14, 26);
 
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
@@ -602,7 +612,7 @@ const PerformanceDashboard: React.FC = () => {
       const periodText = viewMode === "daily" 
         ? `Date: ${selectedDate.format("YYYY-MM-DD")}` 
         : `Period: ${startDate} to ${endDate} (${viewMode.toUpperCase()})`;
-      doc.text(`Generated: ${dayjs().format("DD/MM/YYYY HH:mm")}  |  ${periodText}`, 14, 25);
+      doc.text(periodText, 14, 33);
 
       // Active filters line
       const activeFilterList: string[] = [];
@@ -620,10 +630,10 @@ const PerformanceDashboard: React.FC = () => {
       if (searchTerm) activeFilterList.push(`Search: "${searchTerm}"`);
 
       if (activeFilterList.length > 0) {
-        doc.text(`Filters Applied: ${activeFilterList.join(" | ")}`, 14, 30);
+        doc.text(`Filters Applied: ${activeFilterList.join(" | ")}`, 14, 38);
       }
 
-      let nextY = activeFilterList.length > 0 ? 35 : 30;
+      let nextY = activeFilterList.length > 0 ? 43 : 38;
       const checkPageBreak = (neededHeight: number) => {
         if (nextY + neededHeight > pageHeight - 15) {
           doc.addPage();
@@ -634,28 +644,33 @@ const PerformanceDashboard: React.FC = () => {
       // Summary Metric Boxes (displayed for all report types)
       const boxY = nextY;
       const boxHeight = 16;
-      const boxWidth = (pageWidth - 28 - 24) / 4;
+      const gap = 4;
+      const totalGaps = 6 * gap;
+      const boxWidth = (pageWidth - 28 - totalGaps) / 7;
 
       const metrics = [
-        { label: "Total Logged Employees", value: totalEmployees, color: [24, 144, 255] },
+        { label: "Total Logged", value: totalEmployees, color: [24, 144, 255] },
         { label: "Better Performance", value: betterCount, color: [56, 158, 13] },
         { label: "Good Performance", value: goodCount, color: [9, 88, 217] },
         { label: "Bad Performance", value: badCount, color: [207, 19, 34] },
+        { label: "High Capacity", value: highCapacityCount, color: [56, 158, 13] },
+        { label: "Equal Capacity", value: equalCapacityCount, color: [100, 116, 139] },
+        { label: "Low Capacity", value: lowCapacityCount, color: [207, 19, 34] },
       ];
 
       metrics.forEach((m, idx) => {
-        const x = 14 + idx * (boxWidth + 8);
+        const x = 14 + idx * (boxWidth + gap);
         doc.setFillColor(248, 250, 252);
         doc.setDrawColor(226, 232, 240);
         doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
 
-        doc.setFontSize(8);
+        doc.setFontSize(7);
         doc.setTextColor(100, 116, 139);
-        doc.text(m.label, x + 6, boxY + 6);
+        doc.text(m.label, x + 4, boxY + 6);
 
-        doc.setFontSize(12);
+        doc.setFontSize(11);
         doc.setTextColor(m.color[0], m.color[1], m.color[2]);
-        doc.text(String(m.value), x + 6, boxY + 13);
+        doc.text(String(m.value), x + 4, boxY + 13);
       });
 
       nextY = boxY + boxHeight + 8;
@@ -674,15 +689,16 @@ const PerformanceDashboard: React.FC = () => {
         d.grade || "-",
         String(d.expectedMachineCount || 0),
         String(d.actualMachineCount || 0),
-        d.machineNo || "-",
         d.machineCompareStatus || "-",
+        d.machineNo || "-",
+        d.workHours || "-",
         d.efficiencyText || "-",
         d.performance || "-"
       ]);
 
       autoTable(doc, {
         startY: tableStartY,
-        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Exp M/C", "Act M/C", "Machines", "M/C Compare", "Efficiency", "Performance"]],
+        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
         body: tableRows,
         styles: {
           fontSize: 8,
@@ -705,12 +721,12 @@ const PerformanceDashboard: React.FC = () => {
         },
         didParseCell: (data) => {
           if (data.section === 'body') {
-            if (data.column.index === 11) {
+            if (data.column.index === 10) { // M/C Compare
               const val = String(data.cell.raw || "");
               if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
               else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
             }
-            if (data.column.index === 13) {
+            if (data.column.index === 14) { // Performance
               const val = String(data.cell.raw || "");
               if (val === 'Better') {
                 data.cell.styles.textColor = [56, 158, 13];
@@ -736,13 +752,7 @@ const PerformanceDashboard: React.FC = () => {
       nextY = (doc as any).lastAutoTable.finalY + 15;
 
       } else if (reportType === 'division') {
-      // 1. Detailed Breakdown by Division & Department
-      doc.setFontSize(14);
-      doc.setTextColor(24, 43, 73);
-      doc.setFont("helvetica", "bold");
-      doc.text("Detailed Breakdown by Division & Department", 14, nextY);
-      nextY += 10;
-
+      // 1. Group by Division & Department
       const groupedData: Record<string, Record<string, any[]>> = {};
       filteredData.forEach(d => {
         const div = d.machineDivision || "Unassigned Division";
@@ -774,16 +784,21 @@ const PerformanceDashboard: React.FC = () => {
             String(index + 1),
             e.empNo || "-", 
             e.empName || "-", 
+            e.attendDate || "-",
+            e.punchInTime || "-",
             e.grade || "-",
-            e.machineNo || "-",
+            String(e.expectedMachineCount || 0),
+            String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
+            e.machineNo || "-",
+            e.workHours || "-",
             e.efficiencyText || "-",
             e.performance || "-"
           ]);
 
           autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Grade", "Machines", "M/C Compare", "Efficiency", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Date", "Punch In", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -806,12 +821,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 5) {
+                if (data.column.index === 8) { // M/C Compare
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 7) {
+                if (data.column.index === 12) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -833,13 +848,7 @@ const PerformanceDashboard: React.FC = () => {
       });
 
       } else if (reportType === 'machine') {
-      // 2. Detailed Breakdown by Machine
-      doc.setFontSize(14);
-      doc.setTextColor(24, 43, 73);
-      doc.setFont("helvetica", "bold");
-      doc.text("Detailed Breakdown by Machine", 14, nextY);
-      nextY += 10;
-
+      // 2. Group by Machine
       const groupedByMachine: Record<string, any[]> = {};
       filteredData.forEach(d => {
         const mac = d.machineNo || "Unassigned Machine";
@@ -861,15 +870,20 @@ const PerformanceDashboard: React.FC = () => {
             e.empName || "-", 
             e.machineDivision || "-",
             e.machineDepartment || "-",
+            e.attendDate || "-",
+            e.punchInTime || "-",
             e.grade || "-",
+            String(e.expectedMachineCount || 0),
+            String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
+            e.workHours || "-",
             e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "M/C Compare", "Efficiency", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Punch In", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Work Hrs", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -892,12 +906,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 6) {
+                if (data.column.index === 10) { // M/C Compare
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 8) {
+                if (data.column.index === 13) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -917,13 +931,7 @@ const PerformanceDashboard: React.FC = () => {
       });
 
       } else if (reportType === 'grade') {
-      // 3. Detailed Breakdown by Grade
-      doc.setFontSize(14);
-      doc.setTextColor(24, 43, 73);
-      doc.setFont("helvetica", "bold");
-      doc.text("Detailed Breakdown by Grade", 14, nextY);
-      nextY += 10;
-
+      // 3. Group by Grade
       const groupedByGrade: Record<string, any[]> = {};
       filteredData.forEach(d => {
         const grd = d.grade || "Unassigned Grade";
@@ -945,15 +953,20 @@ const PerformanceDashboard: React.FC = () => {
             e.empName || "-", 
             e.machineDivision || "-",
             e.machineDepartment || "-",
-            e.machineNo || "-",
+            e.attendDate || "-",
+            e.punchInTime || "-",
+            String(e.expectedMachineCount || 0),
+            String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
+            e.machineNo || "-",
+            e.workHours || "-",
             e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Machines", "M/C Compare", "Efficiency", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Punch In", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -976,12 +989,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 6) {
+                if (data.column.index === 9) { // M/C Compare
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 8) {
+                if (data.column.index === 13) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -1092,7 +1105,7 @@ const PerformanceDashboard: React.FC = () => {
             />
           </div>
 
-          <div className="field">
+          <div className={`field ${viewMode === 'custom' ? 'date-period' : ''}`}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Select Period</div>
             <div style={{ width: "100%" }}>{getDatePicker()}</div>
           </div>
@@ -1252,17 +1265,17 @@ const PerformanceDashboard: React.FC = () => {
 
       <Divider style={{ margin: "24px 0" }} />
 
-      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
-        <Col xs={24} sm={12} md={6}>
+      <Row gutter={[12, 12]} style={{ marginBottom: '24px' }}>
+        <Col flex={1} style={{ minWidth: 130 }}>
           <Card bordered={false} className="metric-card-total">
             <Statistic 
-              title="Total Logged Employees" 
+              title="Total Logged" 
               value={totalEmployees} 
               prefix={<UserOutlined />} 
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={6}>
+        <Col flex={1} style={{ minWidth: 130 }}>
           <Card bordered={false} className="metric-card-excellent">
             <Statistic 
               title="Better Performance" 
@@ -1272,7 +1285,7 @@ const PerformanceDashboard: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={6}>
+        <Col flex={1} style={{ minWidth: 130 }}>
           <Card bordered={false} className="metric-card-good">
             <Statistic 
               title="Good Performance" 
@@ -1282,11 +1295,41 @@ const PerformanceDashboard: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={6}>
+        <Col flex={1} style={{ minWidth: 130 }}>
           <Card bordered={false} className="metric-card-bad">
             <Statistic 
               title="Bad Performance" 
               value={badCount} 
+              prefix={<CloseCircleOutlined />} 
+              valueStyle={{ color: '#cf1322' }}
+            />
+          </Card>
+        </Col>
+        <Col flex={1} style={{ minWidth: 130 }}>
+          <Card bordered={false} className="metric-card-high">
+            <Statistic 
+              title="High Capacity" 
+              value={highCapacityCount} 
+              prefix={<CheckCircleOutlined />} 
+              valueStyle={{ color: '#389e0d' }}
+            />
+          </Card>
+        </Col>
+        <Col flex={1} style={{ minWidth: 130 }}>
+          <Card bordered={false} className="metric-card-equal">
+            <Statistic 
+              title="Equal Capacity" 
+              value={equalCapacityCount} 
+              prefix={<InfoCircleOutlined />} 
+              valueStyle={{ color: '#8c8c8c' }}
+            />
+          </Card>
+        </Col>
+        <Col flex={1} style={{ minWidth: 130 }}>
+          <Card bordered={false} className="metric-card-low">
+            <Statistic 
+              title="Low Capacity" 
+              value={lowCapacityCount} 
               prefix={<CloseCircleOutlined />} 
               valueStyle={{ color: '#cf1322' }}
             />

@@ -326,11 +326,16 @@ const PermissionReport: React.FC = () => {
     const pdf = new jsPDF();
     const pageWidth = pdf.internal.pageSize.getWidth();
 
-    // Title
-    pdf.setFontSize(18);
-    pdf.text('Permission & On-Duty Report', pageWidth / 2, 15, { align: 'center' as const });
-    pdf.setFontSize(11);
-    pdf.text(`Generated on: ${dayjs().format('DD MMM YYYY HH:mm')}`, pageWidth / 2, 22, { align: 'center' as const });
+    // Header Banner
+    pdf.setFontSize(20);
+    pdf.setTextColor(24, 43, 73);
+    pdf.setFont("helvetica", "bold");
+    pdf.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+
+    pdf.setFontSize(14);
+    pdf.setTextColor(71, 85, 105);
+    pdf.setFont("helvetica", "normal");
+    pdf.text("Permission & On-Duty Report", 14, 26);
 
     // Summary section
     let yPos = 32;
@@ -373,9 +378,25 @@ const PermissionReport: React.FC = () => {
       startY: yPos,
       head: [['Emp ID', 'Employee', 'Dept', 'Date', 'Type', 'Duration', 'Status', 'Approver']],
       body: tableData,
-      headStyles: { fillColor: [24, 144, 255], textColor: 255, fontStyle: 'bold' },
-      bodyStyles: { textColor: 50 },
-      alternateRowStyles: { fillColor: [245, 245, 245] },
+      styles: {
+        fontSize: 8,
+        cellPadding: 2.5,
+        textColor: [30, 41, 59],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.2,
+      },
+      headStyles: {
+        fillColor: [24, 43, 73],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+        fontSize: 8.5,
+      },
+      bodyStyles: {
+        textColor: [71, 85, 105],
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
       margin: { left: 10, right: 10 },
       columnStyles: {
         0: { cellWidth: 15 },
@@ -489,8 +510,14 @@ const PermissionReport: React.FC = () => {
                 />
               </div>
             </div>
-            <Flex align="center" gap="middle">
-              <div style={{ color: "#8c8c8c", fontSize: 12 }}>Organization-wide analytics</div>
+            <Flex align="center" gap="small">
+              <Button
+                type="primary"
+                icon={<FilePdfOutlined />}
+                onClick={handleExportPDF}
+              >
+                Export Report
+              </Button>
             </Flex>
           </Flex>
         </Col>
@@ -646,10 +673,6 @@ const PermissionReport: React.FC = () => {
             >
               {!isMobile && <span className="btn-text">Reset</span>}
             </Button>
-          </Tooltip>
-          <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
-          <Tooltip title="Export to PDF">
-            <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
           </Tooltip>
         </div>
       </div>

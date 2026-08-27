@@ -351,13 +351,18 @@ const OvertimeReport: React.FC = () => {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
 
-      doc.setFontSize(22);
-      doc.setTextColor(40, 40, 40);
-      doc.text("Overtime Management Comprehensive Report", 14, 22);
+      doc.setFontSize(20);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+      
+      doc.setFontSize(14);
+      doc.setTextColor(71, 85, 105);
+      doc.setFont("helvetica", "normal");
+      doc.text("Overtime Management Comprehensive Report", 14, 26);
 
-      doc.setFontSize(10);
-      doc.setTextColor(100);
-      doc.text(`Generated on: ${dayjs().format('MMMM D, YYYY HH:mm')}`, 14, 28);
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
       const isFiltered = (appliedFilters.search || appliedFilters.status || appliedFilters.branchId || appliedFilters.departmentId);
       doc.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
 
@@ -444,9 +449,25 @@ const OvertimeReport: React.FC = () => {
         head: headers,
         body: tableData,
         startY: currentY + 5,
-        theme: 'striped',
-        headStyles: { fillColor: [24, 144, 255] },
-        styles: { fontSize: 8, cellPadding: 2 },
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+        },
+        headStyles: {
+          fillColor: [24, 43, 73],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8.5,
+        },
+        bodyStyles: {
+          textColor: [71, 85, 105],
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
         margin: { top: 40 },
         didDrawPage: (data) => {
           doc.setFontSize(8);
@@ -564,8 +585,14 @@ const OvertimeReport: React.FC = () => {
                   />
                 </div>
               </Flex>
-              <Flex align="center" gap="middle">
-                <div style={{ color: "#8c8c8c", fontSize: 12 }}>Organization-wide analytics</div>
+              <Flex align="center" gap="small">
+                <Button
+                  type="primary"
+                  icon={<FilePdfOutlined />}
+                  onClick={handleExportPDF}
+                >
+                  Export Report
+                </Button>
               </Flex>
             </Flex>
           </Col>
@@ -703,10 +730,6 @@ const OvertimeReport: React.FC = () => {
               >
                 {!isMobile && <span className="btn-text">Reset</span>}
               </Button>
-            </Tooltip>
-            <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
-            <Tooltip title="Export to PDF">
-              <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
             </Tooltip>
           </div>
         </div>
