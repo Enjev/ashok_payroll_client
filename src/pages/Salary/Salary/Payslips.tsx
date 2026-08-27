@@ -30,9 +30,8 @@ import {
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { superAdmin, api } from "../../../services/api.services";
+import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
+import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -49,10 +48,30 @@ const Payslips: React.FC = () => {
   
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState<any>(null);
+  /** Real company name, so the slip never says "COMPANY NAME" to an employee. */
+  const [companyName, setCompanyName] = useState<string>("");
+  const [downloading, setDownloading] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPayslips();
+    fetchCompanyName();
   }, []);
+
+  /**
+   * The header used to be the literal string "COMPANY NAME". It is master data, so it is read from
+   * master/company — the same source the server-side wage slip uses, which keeps the on-screen
+   * preview and the printed PDF from disagreeing.
+   */
+  const fetchCompanyName = async () => {
+    try {
+      const res = await superAdmin.getCompanies();
+      const list = res?.data ?? res;
+      const first = Array.isArray(list) ? list[0] : null;
+      if (first?.companyName) setCompanyName(first.companyName);
+    } catch {
+      // A missing name must not break the page; the heading simply falls back below.
+    }
+  };
 
   const fetchPayslips = async () => {
     setLoading(true);
@@ -89,74 +108,36 @@ const Payslips: React.FC = () => {
     }
   };
 
-  const generatePayslipPDF = (data: any) => {
-    if (!data) return;
-    const doc = new jsPDF();
-    
-    doc.setFontSize(18);
-    doc.text("COMPANY NAME", 105, 15, { align: "center" });
-    doc.setFontSize(11);
-    doc.text(`Payslip for the month of ${dayjs(data.payMonth).format("MMMM YYYY")}`, 105, 22, { align: "center" });
-    
-    doc.line(14, 25, 196, 25);
-    
-    doc.setFontSize(10);
-    doc.text(`Employee Name: ${data.employee?.firstName} ${data.employee?.lastName}`, 14, 35);
-    doc.text(`Employee ID: ${data.employee?.empNo}`, 14, 42);
-    doc.text(`Department: ${data.employee?.department || 'N/A'}`, 14, 49);
-    
-    doc.text(`Working Days: ${data.workingDays}`, 120, 35);
-    doc.text(`Paid Days: ${data.paidDays}`, 120, 42);
-    doc.text(`LOP Days: ${data.lopDays}`, 120, 49);
-    
-    doc.line(14, 55, 196, 55);
-
-    const earnings = data.lines?.filter((l: any) => l.lineType === "EARNING") || [];
-    const deductions = data.lines?.filter((l: any) => l.lineType === "DEDUCTION") || [];
-    
-    autoTable(doc, {
-      startY: 60,
-      head: [["Earnings", "Amount (INR)"]],
-      body: earnings.map((e: any) => [e.variableName, e.amount?.toLocaleString()]),
-      foot: [["Total Earnings", data.grossEarnings?.toLocaleString() || "0"]],
-      theme: 'grid',
-      headStyles: { fillColor: [41, 128, 185] }
-    });
-    
-    const finalY = (doc as any).lastAutoTable.finalY || 60;
-    
-    autoTable(doc, {
-      startY: finalY + 10,
-      head: [["Deductions", "Amount (INR)"]],
-      body: deductions.map((d: any) => [d.variableName, d.amount?.toLocaleString()]),
-      foot: [["Total Deductions", data.totalDeductions?.toLocaleString() || "0"]],
-      theme: 'grid',
-      headStyles: { fillColor: [192, 57, 43] }
-    });
-    
-    const finalY2 = (doc as any).lastAutoTable.finalY || finalY + 10;
-    
-    doc.setFontSize(12);
-    doc.setTextColor(39, 174, 96);
-    doc.text(`Net Pay: INR ${data.netPay?.toLocaleString() || 0}`, 14, finalY2 + 15);
-    
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(9);
-    doc.text("This is a computer-generated payslip and does not require a signature.", 105, finalY2 + 30, { align: "center" });
-    
-    doc.save(`Payslip_${data.employee?.empNo}_${dayjs(data.payMonth).format("MMM_YYYY")}.pdf`);
-  };
-
-  const handleDownloadTable = async (record: any) => {
+  /**
+   * Download the statutory wage slip for one payslip row.
+   *
+   * This page previously built its OWN PDF client-side with jsPDF — a blue/red two-table layout
+   * with "COMPANY NAME" as the heading. That meant the app emitted two completely different
+   * documents for the same payslip depending on which screen you downloaded it from, and only one
+   * of them was the statutory form the business actually asked for.
+   *
+   * There is now a single source: the server-rendered Form 25-B wage slip, identical to the one
+   * the Payroll Runs and Run Payroll screens produce. jsPDF is no longer used here.
+   */
+  const handleDownloadWageSlip = async (empNo?: string, payMonth?: string) => {
+    if (!empNo || !payMonth) {
+      message.error("This payslip is missing its employee or month, so it cannot be downloaded.");
+      return;
+    }
+    const month = dayjs(payMonth).format("YYYY-MM");
+    setDownloading(empNo);
+    message.loading({ content: "Generating wage slip...", key: "slip" });
     try {
-      message.loading({ content: "Generating PDF...", key: "pdf" });
-      const res = await api.get(`salary/payslips/${record.employee.empNo}/${record.payMonth}`);
-      if (res.data && res.data.data) {
-        generatePayslipPDF(res.data.data);
-        message.success({ content: "PDF Downloaded", key: "pdf" });
-      }
-    } catch (err) {
-      message.error({ content: "Failed to download payslip", key: "pdf" });
+      const response = await payrollCalculationService.downloadPayslipPdf(empNo, month);
+      downloadBlobResponse(response, `Wage-Slip_${empNo}_${month}.pdf`);
+      message.success({ content: "Wage slip downloaded", key: "slip" });
+    } catch (err: any) {
+      message.error({
+        content: typeof err === "string" ? err : "Failed to download the wage slip",
+        key: "slip",
+      });
+    } finally {
+      setDownloading(null);
     }
   };
 
@@ -202,7 +183,12 @@ const Payslips: React.FC = () => {
           <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => handleViewPayslip(record)}>
             View
           </Button>
-          <Button type="text" icon={<DownloadOutlined />} onClick={() => handleDownloadTable(record)} />
+          <Button
+            type="text"
+            icon={<DownloadOutlined />}
+            loading={downloading === record.employee?.empNo}
+            onClick={() => handleDownloadWageSlip(record.employee?.empNo, record.payMonth)}
+          />
         </Space>
       )
     }
@@ -307,14 +293,21 @@ const Payslips: React.FC = () => {
         extra={
           <Space>
             <Button icon={<PrinterOutlined />} onClick={() => window.print()}>Print</Button>
-            <Button type="primary" icon={<DownloadOutlined />} onClick={() => generatePayslipPDF(selectedPayslip)}>Download PDF</Button>
+            <Button
+              type="primary"
+              icon={<DownloadOutlined />}
+              loading={downloading === selectedPayslip?.employee?.empNo}
+              onClick={() => handleDownloadWageSlip(selectedPayslip?.employee?.empNo, selectedPayslip?.payMonth)}
+            >
+              Download PDF
+            </Button>
           </Space>
         }
       >
         {selectedPayslip && (
           <div style={{ padding: "10px 20px" }}>
             <div style={{ textAlign: "center", marginBottom: 30 }}>
-              <Title level={3} style={{ margin: 0 }}>COMPANY NAME</Title>
+              <Title level={3} style={{ margin: 0 }}>{companyName || "Payslip"}</Title>
               <Text>Payslip for the month of {dayjs(selectedPayslip.payMonth).format("MMMM YYYY")}</Text>
             </div>
 
