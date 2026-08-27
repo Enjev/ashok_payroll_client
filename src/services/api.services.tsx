@@ -4645,6 +4645,34 @@ const payrollCalculationService = {
   },
 
   /**
+   * Download an employee's statutory wage slip PDF for a pay month.
+   *
+   * Returns a Blob. The payslip only exists once a run is PUBLISHED, so a 404 here means the month
+   * has not been published for that employee — surfaced as a clear message rather than a broken
+   * download.
+   */
+  downloadPayslipPdf: async (empNo: string, payMonth: string) => {
+    try {
+      // The FULL response is returned so downloadBlobResponse() can read the server's
+      // content-disposition filename rather than guessing one.
+      //
+      // Accept MUST be overridden. The shared axios instance pins `Accept: application/json`
+      // (api.client.ts), but this endpoint is mapped `produces = application/pdf`, so Spring finds
+      // no acceptable representation and the request fails before the controller body ever runs.
+      // Testing this endpoint with curl hides the problem, because curl sends no Accept header.
+      return await api.get(`salary/payslips/${empNo}/${payMonth}/pdf`, {
+        responseType: "blob",
+        headers: { Accept: "application/pdf" },
+      });
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        throw "No payslip exists yet for this employee and month. A payslip is created when the payroll run is published.";
+      }
+      throw error.response?.data?.message || "Failed to download the payslip";
+    }
+  },
+
+  /**
    * Can payroll be run for this month, and if not, exactly what needs fixing?
    *
    * Drives the disabled Run action. The hard prerequisite is attendance finalization — a production

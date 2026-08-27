@@ -34,11 +34,13 @@ import {
   WalletOutlined,
   FundOutlined,
   InfoCircleOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { payrollCalculationService } from "../../../../services/api.services";
+import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
@@ -146,6 +148,28 @@ const PayrollRuns: React.FC = () => {
    * than letting the request fail.
    */
   const [actionReason, setActionReason] = useState("");
+  /** Employee number whose wage slip is currently downloading. */
+  const [downloadingSlip, setDownloadingSlip] = useState<string | null>(null);
+
+  /**
+   * Download an employee's statutory wage slip for this run's pay month.
+   *
+   * Rendered server-side from the published payslip snapshot, so it reproduces exactly what the
+   * employee was paid even if masters have changed since.
+   */
+  const handleDownloadPayslip = async (empNo: string) => {
+    if (!selectedRun) return;
+    setDownloadingSlip(empNo);
+    try {
+      const response = await payrollCalculationService.downloadPayslipPdf(empNo, selectedRun.payMonth);
+      downloadBlobResponse(response, `Wage-Slip_${empNo}_${selectedRun.payMonth}.pdf`);
+      toastService.success(`Wage slip downloaded for ${empNo}`);
+    } catch (err: any) {
+      toastService.error(typeof err === "string" ? err : "Failed to download the payslip");
+    } finally {
+      setDownloadingSlip(null);
+    }
+  };
   const [overrideWindow, setOverrideWindow] = useState(false);
 
   /** Transitions that change what people were paid, and therefore need a recorded justification. */
@@ -443,6 +467,37 @@ const PayrollRuns: React.FC = () => {
           Lines
         </Button>
       ),
+    },
+    {
+      title: "Payslip",
+      key: "payslip",
+      width: 110,
+      render: (_, e) => {
+        // Only offered once the run is PUBLISHED: the slip is rendered from the payslip snapshot
+        // taken at publish, so before then there is nothing authoritative to print. Disabled with
+        // an explanation rather than hidden, so it is obvious the capability exists.
+        const published = selectedRun?.status === "PUBLISHED";
+        return (
+          <Tooltip
+            title={
+              published
+                ? "Download the statutory wage slip (Form 25-B) as PDF"
+                : "Available once this run is published — the slip is generated from the published payslip."
+            }
+          >
+            <Button
+              size="small"
+              type="text"
+              disabled={!published}
+              loading={downloadingSlip === e.empNo}
+              icon={<DownloadOutlined style={{ color: published ? "#52c41a" : undefined }} />}
+              onClick={() => handleDownloadPayslip(e.empNo)}
+            >
+              PDF
+            </Button>
+          </Tooltip>
+        );
+      },
     },
   ];
 
