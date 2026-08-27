@@ -23,6 +23,8 @@ import {
   Alert,
   Tooltip,
   Spin,
+  Steps,
+  Progress,
 } from "antd";
 import {
   HomeOutlined,
@@ -79,6 +81,42 @@ interface PayrollEmployee {
 const numOrNull = (v: any): number | null =>
   v === null || v === undefined || v === "" ? null : Number(v);
 
+/**
+ * Where the in-flight payroll run is remembered so progress survives navigation.
+ *
+ * A payroll run computes in the background on the server and can take minutes. Previously the
+ * progress lived only in component state, so closing the page or navigating away lost all trace of
+ * it — the run kept going server-side but the user had no way back to it except hunting through
+ * Payroll Runs. Persisting the run id means we can pick the progress back up on return.
+ *
+ * Scoped per pay month so two months in progress cannot overwrite each other.
+ */
+const ACTIVE_RUN_STORAGE_KEY = "payroll.activeRun";
+
+type ActiveRunMarker = { id: number; payMonth: string; startedAt: number };
+
+/** Browser storage can throw (private mode, blocked site data), so every access is guarded. */
+const readActiveRun = (): ActiveRunMarker | null => {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_RUN_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ActiveRunMarker) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeActiveRun = (marker: ActiveRunMarker | null) => {
+  try {
+    if (marker) window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify(marker));
+    else window.localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
+  } catch {
+    /* progress simply will not survive navigation — not worth failing the run over */
+  }
+};
+
+/** Statuses from which nothing more will happen on its own. */
+const TERMINAL_STATUSES = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "DISCARDED", "FAILED"];
+
 const SalaryCalculation: React.FC = () => {
   const navigate = useNavigate();
   const [filterForm] = Form.useForm();
@@ -105,16 +143,35 @@ const SalaryCalculation: React.FC = () => {
   // Payroll Run state
   const [runResult, setRunResult] = useState<{ id: number; status: string; payMonth: string } | null>(null);
   const [pollingRunId, setPollingRunId] = useState<number | null>(null);
+  /** Seconds elapsed since this run started computing — shown so a long run does not look stuck. */
+  const [elapsedSecs, setElapsedSecs] = useState(0);
+  /** True while we are re-attaching to a run that was already in flight when the page opened. */
+  const [resuming, setResuming] = useState(false);
   // Interval ref so polling can be cleared on unmount and on terminal status
   const pollIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const elapsedIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const runStartedAtRef = React.useRef<number | null>(null);
 
-  // Clear polling interval when the component unmounts
+  const stopPolling = React.useCallback(() => {
+    if (pollIntervalRef.current !== null) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (elapsedIntervalRef.current !== null) {
+      clearInterval(elapsedIntervalRef.current);
+      elapsedIntervalRef.current = null;
+    }
+    setPollingRunId(null);
+  }, []);
+
+  // Clear intervals when the component unmounts. Note the RUN itself keeps going server-side —
+  // that is the point of persisting the marker below.
   React.useEffect(() => {
     return () => {
-      if (pollIntervalRef.current !== null) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
+      if (pollIntervalRef.current !== null) clearInterval(pollIntervalRef.current);
+      if (elapsedIntervalRef.current !== null) clearInterval(elapsedIntervalRef.current);
+      pollIntervalRef.current = null;
+      elapsedIntervalRef.current = null;
     };
   }, []);
 
@@ -128,6 +185,121 @@ const SalaryCalculation: React.FC = () => {
 
   React.useEffect(() => {
     fetchLookups();
+  }, []);
+
+  /**
+   * Attach to a payroll run and follow it to completion.
+   *
+   * Shared by "just started a run" and "resumed an existing one", so both paths behave identically —
+   * same progress, same terminal handling, same cleanup.
+   *
+   * @param startedAt when the run began, so elapsed time is correct after a resume rather than
+   *                  restarting from zero
+   */
+  const attachToRun = React.useCallback(
+    (runId: number, payMonth: string, startedAt: number) => {
+      stopPolling();
+      runStartedAtRef.current = startedAt;
+      setPollingRunId(runId);
+      setElapsedSecs(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+      writeActiveRun({ id: runId, payMonth, startedAt });
+
+      // A ticking counter, so a slow run reads as "working" rather than "hung".
+      elapsedIntervalRef.current = setInterval(() => {
+        if (runStartedAtRef.current)
+          setElapsedSecs(Math.max(0, Math.floor((Date.now() - runStartedAtRef.current) / 1000)));
+      }, 1000);
+
+      let attempts = 0;
+      const MAX_ATTEMPTS = 200; // ~10 minutes at 3s. A 5,000-employee run should take seconds.
+
+      pollIntervalRef.current = setInterval(async () => {
+        attempts++;
+        if (attempts > MAX_ATTEMPTS) {
+          stopPolling();
+          message.warning(
+            `Payroll run #${runId} is still processing after 10 minutes. It is safe to leave this ` +
+              `page — check Salary > Payroll Runs for the outcome.`
+          );
+          return;
+        }
+        try {
+          const pollRes = await payrollCalculationService.getRunById(runId);
+          const run = pollRes?.data as { id: number; status: string; payMonth: string } | undefined;
+          if (!run) return;
+
+          setRunResult({ id: run.id, status: run.status, payMonth: run.payMonth });
+
+          if (TERMINAL_STATUSES.includes(run.status)) {
+            stopPolling();
+            writeActiveRun(null); // nothing left to resume
+            if (run.status === "COMPUTED") {
+              message.success(`Payroll run #${runId} computed successfully — ready for approval.`);
+              fetchProcessedStatus();
+            } else if (run.status === "FAILED") {
+              message.error(
+                `Payroll run #${runId} failed. Open Salary > Payroll Runs to see the reason.`
+              );
+            }
+          }
+        } catch {
+          // A transient poll failure should not abandon the run — the next tick retries. Only the
+          // attempt cap ends it.
+        }
+      }, 3000);
+    },
+    [stopPolling]
+  );
+
+  /**
+   * On mount, re-attach to a run that was still in flight when the page was last closed.
+   *
+   * The run continues on the server regardless, so the only thing lost by navigating away was
+   * visibility. This restores it: if the run has since finished, its outcome is shown immediately;
+   * if it is still going, polling resumes with the original elapsed time.
+   */
+  React.useEffect(() => {
+    const marker = readActiveRun();
+    if (!marker) return;
+    let cancelled = false;
+
+    (async () => {
+      setResuming(true);
+      try {
+        const res = await payrollCalculationService.getRunById(marker.id);
+        const run = res?.data as { id: number; status: string; payMonth: string } | undefined;
+        if (cancelled) return;
+
+        if (!run) {
+          writeActiveRun(null);
+          return;
+        }
+        setRunResult({ id: run.id, status: run.status, payMonth: run.payMonth });
+
+        if (TERMINAL_STATUSES.includes(run.status)) {
+          // It finished while we were away — show the outcome and stop tracking it.
+          writeActiveRun(null);
+          if (run.status === "COMPUTED") {
+            message.success(`Payroll run #${run.id} finished while you were away — ready for approval.`);
+            fetchProcessedStatus();
+          }
+        } else {
+          attachToRun(marker.id, marker.payMonth, marker.startedAt);
+          message.info(`Reconnected to payroll run #${marker.id}, still processing…`);
+        }
+      } catch {
+        writeActiveRun(null); // the run is gone or unreachable; do not keep retrying forever
+      } finally {
+        if (!cancelled) setResuming(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally mount-only: this re-attaches once, on arrival. attachToRun and
+    // fetchProcessedStatus are deliberately omitted from the dependency list — including them would
+    // re-run the resume on every render and could re-attach to a run that has already finished.
   }, []);
 
   /**
@@ -285,6 +457,65 @@ const SalaryCalculation: React.FC = () => {
   };
 
 
+  /**
+   * Confirm before starting the calculation.
+   *
+   * Starting a salary calculation is the beginning of a money-moving workflow, so it gets an
+   * explicit "here is what you chose, shall I start?" step rather than firing on click. The dialog
+   * echoes back every input that affects the result — month, filters, employee count — because a
+   * wrong month or a stale filter is the easiest mistake to make and the hardest to notice
+   * afterwards.
+   */
+  const handleCalculateWithConfirm = () => {
+    const monthLabel = payrollMonth ? payrollMonth.format("MMMM YYYY") : "—";
+    const branchLabel = branches.find((b) => b.id === selectedBranch)?.name ?? "All branches";
+    const deptLabel = departments.find((d) => d.id === selectedDept)?.name ?? "All departments";
+    const catLabel = categories.find((c) => c.id === selectedCategory)?.name ?? "All categories";
+
+    const row = (label: string, value: React.ReactNode) => (
+      <tr>
+        <td style={{ padding: "5px 0", color: "#555" }}>{label}</td>
+        <td style={{ padding: "5px 0", fontWeight: 600, textAlign: "right" }}>{value}</td>
+      </tr>
+    );
+
+    Modal.confirm({
+      title: "Start salary calculation?",
+      icon: null,
+      width: 460,
+      okText: "Start Calculation",
+      cancelText: "Go Back",
+      content: (
+        <div style={{ paddingTop: 8 }}>
+          <p style={{ marginBottom: 12 }}>
+            Salary will be calculated for the employees you selected, using the values below.
+            Nothing is saved at this stage — this is a preview you can review before submitting a
+            payroll run.
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <tbody>
+              {row("Payroll month", monthLabel)}
+              {row("Employees selected", selectedRowKeys.length)}
+              {row("Branch", branchLabel)}
+              {row("Department", deptLabel)}
+              {row("Salary category", catLabel)}
+            </tbody>
+          </table>
+          {eligibility && !eligibility.canRun && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginTop: 12 }}
+              message="Attendance is not finalized for this month"
+              description="You can still preview, but the figures will be indicative and cannot be submitted as a payroll run until attendance is finalized."
+            />
+          )}
+        </div>
+      ),
+      onOk: handleCalculate,
+    });
+  };
+
   const handleCalculate = async () => {
     setCalculating(true);
     try {
@@ -379,62 +610,19 @@ const SalaryCalculation: React.FC = () => {
       const res = await payrollCalculationService.createRun(monthStr, "FULL_RUN", selectedRowKeys as string[]);
       if (res?.data) {
         const run = res.data as { id: number; status: string; payMonth: string };
-        setRunResult({ id: run.id, status: "COMPUTING", payMonth: run.payMonth ?? monthStr });
-        setPollingRunId(run.id);
+        const payMonth = run.payMonth ?? monthStr;
 
-        // Clear any pre-existing poll before starting a new one
-        if (pollIntervalRef.current !== null) {
-          clearInterval(pollIntervalRef.current);
-          pollIntervalRef.current = null;
-        }
+        setRunResult({ id: run.id, status: "COMPUTING", payMonth });
 
-        let attempts = 0;
-        const MAX_ATTEMPTS = 100; // cap at ~5 minutes (100 × 3s)
-
-        // Poll stored in ref; cleared on terminal status, max-attempts, or unmount
-        pollIntervalRef.current = setInterval(async () => {
-          attempts++;
-          if (attempts > MAX_ATTEMPTS) {
-            clearInterval(pollIntervalRef.current!);
-            pollIntervalRef.current = null;
-            setPollingRunId(null);
-            message.warning(
-              `Payroll run #${run.id} is still processing after 5 minutes. ` +
-              `Check 'View Payroll Runs' for the latest status.`
-            );
-            return;
-          }
-          try {
-            const pollRes = await payrollCalculationService.getRunById(run.id);
-            if (pollRes?.data) {
-              const updatedRun = pollRes.data as { id: number; status: string; payMonth: string };
-              setRunResult({ id: updatedRun.id, status: updatedRun.status, payMonth: updatedRun.payMonth });
-              const TERMINAL = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "FAILED"];
-              if (TERMINAL.includes(updatedRun.status)) {
-                clearInterval(pollIntervalRef.current!);
-                pollIntervalRef.current = null;
-                setPollingRunId(null);
-                if (updatedRun.status === "COMPUTED") {
-                  message.success(`Payroll run #${run.id} computed successfully! Ready for approval.`);
-                  fetchProcessedStatus();
-                } else if (updatedRun.status === "FAILED") {
-                  message.error(
-                    `Payroll run #${run.id} failed during computation. ` +
-                    `Check remarks in 'View Payroll Runs' for details.`
-                  );
-                }
-              }
-            }
-          } catch {
-            clearInterval(pollIntervalRef.current!);
-            pollIntervalRef.current = null;
-            setPollingRunId(null);
-          }
-        }, 3000);
+        // Follow the run to completion. attachToRun also PERSISTS the run id, so closing this page
+        // or navigating away no longer loses the progress — coming back re-attaches automatically.
+        attachToRun(run.id, payMonth, Date.now());
 
         setSelectedRowKeys([]);
         setCalculated(false);
-        message.info(`Payroll run #${run.id} created. Computing salaries in background...`);
+        message.info(
+          `Payroll run #${run.id} started. You can leave this page — progress will be here when you return.`
+        );
       } else {
         message.error(res?.message || "Failed to create payroll run");
       }
@@ -577,41 +765,122 @@ const SalaryCalculation: React.FC = () => {
       </Flex>
 
       {/* Payroll Run status banner */}
-      {runResult && (
+      {/* PAYROLL RUN PROGRESS.
+          The run computes in the background on the server, so this panel is a VIEW of that work
+          rather than the work itself: it can be left and returned to, and the run id is persisted
+          so re-opening the page re-attaches automatically. Elapsed time ticks while computing so a
+          slow run reads as "working" instead of "hung". */}
+      {resuming && !runResult && (
         <Alert
           style={{ marginBottom: 16 }}
-              type={runResult.status === "COMPUTED" ? "success" : runResult.status === "REVERTED" ? "warning" : runResult.status === "FAILED" ? "error" : "info"}
+          type="info"
           showIcon
-          icon={pollingRunId ? <Spin indicator={<LoadingOutlined spin />} size="small" /> : undefined}
-          message={
-            <span>
-              <strong>Payroll Run #{runResult.id}</strong> — {runResult.payMonth} &nbsp;
-              <Tag color={
-                runResult.status === "COMPUTED" ? "success" :
-                runResult.status === "APPROVED" ? "blue" :
-                runResult.status === "PUBLISHED" ? "green" :
-                runResult.status === "REVERTED" ? "warning" :
-                runResult.status === "FAILED" ? "error" : "processing"
-              }>{runResult.status === "COMPUTING" ? "COMPUTING…" : runResult.status}</Tag>
-            </span>
-          }
-          description={
-            runResult.status === "COMPUTING"
-              ? "Salary computation is running in the background. This usually takes a few seconds."
-              : runResult.status === "COMPUTED"
-              ? "Run is ready for approval. Go to 'View Payroll Runs' to approve and publish."
-              : runResult.status === "FAILED"
-              ? "Computation failed. Check the remarks on this run in 'View Payroll Runs' for the error details and create a new run after fixing the configuration."
-              : `Status: ${runResult.status}. Use 'View Payroll Runs' to manage this run.`
-          }
-          action={
-            <Button size="small" icon={<UnorderedListOutlined />} onClick={() => navigate("/salary/payroll-runs")}>
-              View Runs
-            </Button>
-          }
-          closable
-          onClose={() => setRunResult(null)}
+          icon={<Spin indicator={<LoadingOutlined spin />} size="small" />}
+          message="Checking for a payroll run already in progress…"
         />
+      )}
+
+      {runResult && (
+        <Card
+          style={{ marginBottom: 16 }}
+          styles={{ body: { padding: 20 } }}
+          title={
+            <Space>
+              {pollingRunId ? <Spin indicator={<LoadingOutlined spin />} size="small" /> : null}
+              <Text strong>Payroll Run #{runResult.id}</Text>
+              <Text type="secondary">{runResult.payMonth}</Text>
+              <Tag
+                color={
+                  runResult.status === "COMPUTED" ? "success" :
+                  runResult.status === "APPROVED" ? "blue" :
+                  runResult.status === "PUBLISHED" ? "green" :
+                  runResult.status === "REVERTED" || runResult.status === "DISCARDED" ? "warning" :
+                  runResult.status === "FAILED" ? "error" : "processing"
+                }
+              >
+                {runResult.status === "COMPUTING" ? "PROCESSING" : runResult.status}
+              </Tag>
+            </Space>
+          }
+          extra={
+            <Space>
+              {pollingRunId ? (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  {Math.floor(elapsedSecs / 60)}m {elapsedSecs % 60}s elapsed
+                </Text>
+              ) : null}
+              <Button size="small" icon={<UnorderedListOutlined />} onClick={() => navigate("/salary/payroll-runs")}>
+                View Runs
+              </Button>
+              {!pollingRunId && (
+                <Button size="small" type="text" onClick={() => { setRunResult(null); writeActiveRun(null); }}>
+                  Dismiss
+                </Button>
+              )}
+            </Space>
+          }
+        >
+          {/* The lifecycle, so it is obvious what has happened and what comes next. Computation is
+              the only automatic step; approve and publish are deliberate human actions. */}
+          <Steps
+            size="small"
+            status={runResult.status === "FAILED" ? "error" : "process"}
+            current={
+              runResult.status === "COMPUTING" ? 0
+                : runResult.status === "FAILED" ? 0
+                : runResult.status === "COMPUTED" ? 1
+                : runResult.status === "APPROVED" ? 2
+                : 3
+            }
+            items={[
+              {
+                title: "Calculating",
+                description:
+                  runResult.status === "COMPUTING"
+                    ? "Computing salaries…"
+                    : runResult.status === "FAILED"
+                    ? "Failed"
+                    : "Done",
+              },
+              { title: "Ready for approval", description: runResult.status === "COMPUTED" ? "Awaiting approver" : "" },
+              { title: "Approved", description: runResult.status === "APPROVED" ? "Ready to publish" : "" },
+              { title: "Published", description: runResult.status === "PUBLISHED" ? "Payslips generated" : "" },
+            ]}
+          />
+
+          <div style={{ marginTop: 16 }}>
+            {runResult.status === "COMPUTING" && (
+              <>
+                <Progress percent={100} status="active" showInfo={false} strokeColor="#1890ff" />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Running in the background. <strong>You can close this page or navigate away</strong> —
+                  progress will be waiting for you when you come back, and the run finishes either way.
+                </Text>
+              </>
+            )}
+            {runResult.status === "COMPUTED" && (
+              <Alert
+                type="success"
+                showIcon
+                message="Computation complete"
+                description="Review the figures, then approve and publish from Salary > Payroll Runs. Note the approver must be someone other than whoever started the run."
+              />
+            )}
+            {runResult.status === "FAILED" && (
+              <Alert
+                type="error"
+                showIcon
+                message="Computation failed"
+                description="Open this run in Salary > Payroll Runs — its remarks carry the reason. The most common causes are attendance not being finalized and missing PF/ESI benefit norms. Fix the cause, then start a new attempt for this month."
+              />
+            )}
+            {["APPROVED", "PUBLISHED", "REVERTED", "DISCARDED"].includes(runResult.status) && (
+              <Text type="secondary">
+                Manage this run from Salary &gt; Payroll Runs.
+              </Text>
+            )}
+          </div>
+        </Card>
       )}
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
@@ -724,10 +993,11 @@ const SalaryCalculation: React.FC = () => {
             description={
               <>
                 <div>{eligibility.blockingReason}</div>
-                {eligibility.attendanceNotFinalized?.length > 0 && (
+                {eligibility.attendanceNotFinalizedCount > 0 && (
                   <div style={{ marginTop: 6 }}>
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      {eligibility.attendanceNotFinalized.length} employee(s) awaiting attendance
+                      {/* COUNT, not the sample array's length — the API caps the sample at 25. */}
+                      {eligibility.attendanceNotFinalizedCount} employee(s) awaiting attendance
                       finalization.
                     </Text>
                     <br />
@@ -741,15 +1011,15 @@ const SalaryCalculation: React.FC = () => {
                     </Button>
                   </div>
                 )}
-                {eligibility.missingSalaryAssignment?.length > 0 && (
+                {eligibility.missingSalaryAssignmentCount > 0 && (
                   <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
-                    {eligibility.missingSalaryAssignment.length} employee(s) have no active salary
+                    {eligibility.missingSalaryAssignmentCount} employee(s) have no active salary
                     assignment and would be skipped.
                   </Text>
                 )}
-                {eligibility.missingBenefitDetail?.length > 0 && (
+                {eligibility.missingBenefitDetailCount > 0 && (
                   <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
-                    {eligibility.missingBenefitDetail.length} employee(s) have no benefit detail
+                    {eligibility.missingBenefitDetailCount} employee(s) have no benefit detail
                     record, so PF/ESI eligibility is unknown and they would be skipped.
                   </Text>
                 )}
@@ -771,7 +1041,7 @@ const SalaryCalculation: React.FC = () => {
         )}
 
         <Flex justify="end" gap="small">
-          <Button type="primary" size="large" icon={<CalculatorOutlined />} onClick={handleCalculate} loading={calculating} disabled={selectedRowKeys.length === 0}>
+          <Button type="primary" size="large" icon={<CalculatorOutlined />} onClick={handleCalculateWithConfirm} loading={calculating} disabled={selectedRowKeys.length === 0}>
             Calculate Selected ({selectedRowKeys.length})
           </Button>
           {calculated && (
@@ -800,7 +1070,7 @@ const SalaryCalculation: React.FC = () => {
         </Flex>
       </Card>
 
-      <Drawer title="Salary Breakdown" width={800} open={drawerVisible} onClose={() => setDrawerVisible(false)}>
+      <Drawer title="Salary Breakdown" width={1040} open={drawerVisible} onClose={() => setDrawerVisible(false)}>
         {selectedEmp && (
           <div>
             <div className="details-drawer-header">

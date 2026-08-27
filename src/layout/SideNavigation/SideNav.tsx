@@ -256,15 +256,27 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       'ALLOWANCE_DEDUCTION:VIEW_ALL',
     ]);
 
+    // Salary menu, ordered by what people actually come here to do.
+    //
+    // Two naming problems fixed here:
+    //  1. "Apply" meant "apply a salary structure to an employee" — it read as a filter button, not
+    //     a page. It is now "Salary Assignment", which is what it is.
+    //  2. Running payroll had NO menu entry at all: /salary/calculation was only reachable by
+    //     finding a card on the Overview dashboard, even though it is the single most important
+    //     action in the module. It is now a first-class item, named for the action.
     const salaryChildren = [];
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
       salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
     }
+    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:CREATE', 'PROCESS_PAYROLL'])) {
+      salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
+      salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll Runs", path: "/salary/payroll-runs" });
+    }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
-      salaryChildren.push({ key: "/salary/assignment", label: "Apply", path: "/salary/assignment" });
+      salaryChildren.push({ key: "/salary/assignment", label: "Salary Assignment", path: "/salary/assignment" });
     }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:APPROVE', 'SALARY_ASSIGNMENT:VIEW_ALL'])) {
-      salaryChildren.push({ key: "/salary/assignment/approvals", label: "Approvals", path: "/salary/assignment/approvals" });
+      salaryChildren.push({ key: "/salary/assignment/approvals", label: "Assignment Approvals", path: "/salary/assignment/approvals" });
       salaryChildren.push({ key: "/salary/it-declaration-approvals", label: "IT Approvals", path: "/salary/it-declaration-approvals" });
     }
     if (hasAnyPermission(['LOAN:VIEW_ALL', 'LOAN:VIEW_OWN'])) {
