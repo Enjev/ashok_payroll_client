@@ -1082,36 +1082,16 @@ const SalaryCalculation: React.FC = () => {
       </Card>
 
 
-      <Card>
-        {viewMode === "table" ? (
-          <Table
-            rowSelection={{ 
-              selectedRowKeys, 
-              onChange: setSelectedRowKeys,
-              getCheckboxProps: (record: PayrollEmployee) => ({
-                disabled: processedEmpIds.includes(record.empNo),
-              })
-            }}
-            columns={columns}
-            dataSource={employees}
-            // Paginate rather than rendering every row: with 200+ employees the page became so long
-            // that the action buttons at the bottom were effectively unreachable.
-            pagination={{
-              pageSize: 25,
-              showSizeChanger: true,
-              pageSizeOptions: ['10', '25', '50', '100'],
-              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`,
-              size: 'small',
-            }}
-            loading={loadingEmployees}
-            rowClassName={(record: PayrollEmployee) => (record.skipped ? 'row-skipped' : '')}
-          />
-        ) : (
-          renderCardView(employees)
-        )}
-      </Card>
+      {/* STATUS AND ACTIONS SIT ABOVE THE TABLE.
+          They used to sit below it. With 25-100 rows on screen the primary actions were pushed
+          off the bottom of the page, so running payroll meant scrolling past every employee to
+          find the button — and after clicking Calculate the resulting skip/error alerts were
+          off-screen too, which read as "nothing happened".
 
-      <Card style={{ marginTop: 24 }}>
+          The alerts move with the buttons deliberately: an action and the explanation of what that
+          action just did belong in the same place. The employee table is reference data and is
+          therefore the thing that goes below. */}
+      <Card style={{ marginBottom: 24 }}>
         {/* THE FINALIZATION GATE.
             A production payroll run refuses to compute unless every employee's monthly attendance
             is FINALIZED — payroll must never run on attendance nobody has signed off. The API
@@ -1268,6 +1248,36 @@ const SalaryCalculation: React.FC = () => {
             </Tooltip>
           )}
         </Flex>
+      </Card>
+
+      <Card>
+        {viewMode === "table" ? (
+          <Table
+            rowSelection={{ 
+              selectedRowKeys, 
+              onChange: setSelectedRowKeys,
+              getCheckboxProps: (record: PayrollEmployee) => ({
+                disabled: processedEmpIds.includes(record.empNo),
+              })
+            }}
+            columns={columns}
+            dataSource={employees}
+            // Paginate rather than rendering every row. With 200+ employees the page grew long
+            // enough to be unusable; the actions have also moved above this table so they no
+            // longer depend on the page being short.
+            pagination={{
+              pageSize: 25,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '25', '50', '100'],
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`,
+              size: 'small',
+            }}
+            loading={loadingEmployees}
+            rowClassName={(record: PayrollEmployee) => (record.skipped ? 'row-skipped' : '')}
+          />
+        ) : (
+          renderCardView(employees)
+        )}
       </Card>
 
       <Drawer title="Salary Breakdown" width={1040} open={drawerVisible} onClose={() => setDrawerVisible(false)}>
