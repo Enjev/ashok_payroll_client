@@ -409,7 +409,7 @@ const LeaveReport: React.FC = () => {
 
   const handleExportPDF = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF({ orientation: "landscape" });
       const pageWidth = doc.internal.pageSize.getWidth();
       
       // Header Section
@@ -428,18 +428,9 @@ const LeaveReport: React.FC = () => {
       const isFiltered = (appliedFilters.search || appliedFilters.status || appliedFilters.branchId || appliedFilters.departmentId);
       doc.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
       
-      // Horizontal Line
-      doc.setDrawColor(200, 200, 200);
-      doc.line(14, 37, pageWidth - 14, 37);
-
-      // 1. Summary Section (Horizontal Boxes)
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Executive Summary", 14, 45);
-      
-      const boxWidth = (pageWidth - 28 - 16) / 5; // 5 boxes with 4px gap
-      const boxY = 50;
-      const boxHeight = 25;
+      const boxY = 40;
+      const boxHeight = 16;
+      const gap = 4;
 
       const summaries = [
         { label: "Total", value: summary.total, color: [24, 144, 255] },
@@ -449,52 +440,25 @@ const LeaveReport: React.FC = () => {
         { label: "On Leave", value: summary.onLeaveToday, color: [114, 46, 209] }
       ];
 
-      summaries.forEach((s, i) => {
-        const x = 14 + i * (boxWidth + 4);
-        
-        // Draw box background
-        doc.setFillColor(250, 250, 250);
-        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, 'F');
-        
-        // Label
-        doc.setFontSize(8);
-        doc.setTextColor(120);
-        doc.text(s.label, x + 5, boxY + 10);
-        
-        // Value
-        doc.setFontSize(14);
-        doc.setTextColor(s.color[0], s.color[1], s.color[2]);
-        doc.text(String(s.value), x + 5, boxY + 20);
+      const totalGaps = (summaries.length - 1) * gap;
+      const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(5, summaries.length);
+
+      summaries.forEach((m, idx) => {
+        const x = 14 + idx * (boxWidth + gap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
+
+        doc.setFontSize(7);
+        doc.setTextColor(100, 116, 139);
+        doc.text(m.label, x + 4, boxY + 6);
+
+        doc.setFontSize(11);
+        doc.setTextColor(m.color[0], m.color[1], m.color[2]);
+        doc.text(String(m.value), x + 4, boxY + 13);
       });
 
-      // 2. Charts Section
       let currentY = boxY + boxHeight + 15;
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Visual Analytics", 14, currentY);
-      
-      currentY += 5;
-      
-      // Capture charts as images
-      if (leaveTypeChartRef.current) {
-        try {
-          const imgData = leaveTypeChartRef.current.toDataURL();
-          doc.addImage(imgData, 'PNG', 14, currentY, 80, 60);
-        } catch (e) {
-          console.warn("Could not add leave type chart to PDF", e);
-        }
-      }
-
-      if (statusChartRef.current) {
-        try {
-          const imgData = statusChartRef.current.toDataURL();
-          doc.addImage(imgData, 'PNG', 110, currentY, 80, 60);
-        } catch (e) {
-          console.warn("Could not add status chart to PDF", e);
-        }
-      }
-
-      currentY += 70;
 
       // 3. Detailed Data Table
       doc.setFontSize(12);
@@ -632,7 +596,7 @@ const LeaveReport: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <div 
-                onClick={() => navigate(-1)}
+                onClick={() => navigate("/reports")}
                 style={{ 
                   display: 'flex', 
                   alignItems: 'center', 
@@ -653,8 +617,8 @@ const LeaveReport: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: "Leave" },
-                    { title: "Report" },
+                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                    { title: "Leave Report" },
                   ]}
                 />
               </div>

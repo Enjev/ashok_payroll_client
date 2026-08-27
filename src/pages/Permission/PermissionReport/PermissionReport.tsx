@@ -323,7 +323,7 @@ const PermissionReport: React.FC = () => {
   };
 
   const handleExportPDF = async () => {
-    const pdf = new jsPDF();
+    const pdf = new jsPDF({ orientation: "landscape" });
     const pageWidth = pdf.internal.pageSize.getWidth();
 
     // Header Banner
@@ -337,30 +337,41 @@ const PermissionReport: React.FC = () => {
     pdf.setFont("helvetica", "normal");
     pdf.text("Permission & On-Duty Report", 14, 26);
 
-    // Summary section
-    let yPos = 32;
-    const summaryBoxWidth = 40;
-    const summaryBoxHeight = 18;
-    const summaryStartX = 15;
+    pdf.setFontSize(9);
+    pdf.setTextColor(100, 116, 139);
+    const isFiltered = (selectedFilters.search || selectedFilters.status || selectedFilters.branchId || selectedFilters.departmentId);
+    pdf.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
 
-    const drawSummaryBox = (label: string, value: number, bgColor: [number, number, number], x: number) => {
-      pdf.setFillColor(...bgColor);
-      pdf.rect(x, yPos, summaryBoxWidth, summaryBoxHeight, 'F');
-      pdf.setTextColor(0, 0, 0);
-      pdf.setFontSize(9);
-      pdf.text(label, x + summaryBoxWidth / 2, yPos + 7, { align: 'center' as const });
-      pdf.setFontSize(12);
-      pdf.text(value.toString(), x + summaryBoxWidth / 2, yPos + 14, { align: 'center' as const });
-      pdf.setFontSize(9);
-      pdf.setTextColor(0, 0, 0);
-    };
+    const boxY = 40;
+    const boxHeight = 16;
+    const gap = 4;
 
-    drawSummaryBox('Total', summary.total, [200, 220, 255], summaryStartX);
-    drawSummaryBox('Pending', summary.pending, [220, 220, 220], summaryStartX + 45);
-    drawSummaryBox('Approved', summary.approved, [200, 255, 200], summaryStartX + 90);
-    drawSummaryBox('Rejected', summary.rejected, [255, 200, 200], summaryStartX + 135);
+    const summaries = [
+      { label: "Total", value: summary.total, color: [24, 144, 255] },
+      { label: "Pending", value: summary.pending, color: [250, 173, 20] },
+      { label: "Approved", value: summary.approved, color: [82, 196, 26] },
+      { label: "Rejected", value: summary.rejected, color: [245, 34, 45] }
+    ];
 
-    yPos += 25;
+    const totalGaps = (summaries.length - 1) * gap;
+    const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(4, summaries.length);
+
+    summaries.forEach((m, idx) => {
+      const x = 14 + idx * (boxWidth + gap);
+      pdf.setFillColor(248, 250, 252);
+      pdf.setDrawColor(226, 232, 240);
+      pdf.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
+
+      pdf.setFontSize(7);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(m.label, x + 4, boxY + 6);
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(m.color[0], m.color[1], m.color[2]);
+      pdf.text(String(m.value), x + 4, boxY + 13);
+    });
+
+    let yPos = boxY + boxHeight + 10;
 
     // Export table data
     const tableData = filteredReport.map(row => [
@@ -493,7 +504,7 @@ const PermissionReport: React.FC = () => {
               <Button 
                 type="text" 
                 icon={<ArrowLeftOutlined />} 
-                onClick={() => navigate(-1)}
+                onClick={() => navigate("/reports")}
                 style={{ padding: 0, color: '#000000' }}
               >
                 Back
@@ -504,8 +515,8 @@ const PermissionReport: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: "Permission" },
-                    { title: "Report" },
+                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                    { title: "Permission & On-Duty Report" },
                   ]}
                 />
               </div>

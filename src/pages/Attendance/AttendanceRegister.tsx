@@ -586,26 +586,65 @@ const AttendanceRegister: React.FC = () => {
 
     const exportToPDF = () => {
         const doc = new jsPDF({ orientation: "landscape" });
-        const selectedBranchObj = branches.find(b => b.id === selectedBranch);
-        const branchText = selectedBranchObj ? selectedBranchObj.name : "--";
-        const companyText = selectedBranchObj?.companyName ? selectedBranchObj.companyName : "--";
-
-        doc.setFontSize(16);
-        doc.text(getTitle(), 14, 15);
-        
         const pageWidth = doc.internal.pageSize.getWidth();
-        doc.setFontSize(10);
-        doc.setTextColor(100);
         
-        const companyStr = `Company: ${companyText}`;
-        const branchStr = `Branch: ${branchText}`;
-        const companyWidth = doc.getTextWidth(companyStr);
-        const branchWidth = doc.getTextWidth(branchStr);
-        const maxWidth = Math.max(companyWidth, branchWidth);
-        const startX = pageWidth - 14 - maxWidth;
+        // Header Banner
+        doc.setFontSize(20);
+        doc.setTextColor(24, 43, 73);
+        doc.setFont("helvetica", "bold");
+        doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+        
+        doc.setFontSize(14);
+        doc.setTextColor(71, 85, 105);
+        doc.setFont("helvetica", "normal");
+        doc.text(getTitle(), 14, 26);
+        
+        doc.setFontSize(9);
+        doc.setTextColor(100, 116, 139);
+        const isFiltered = (selectedBranch || selectedDivision || selectedDept || selectedDesig || selectedCategory || searchTerm);
+        
+        let filterText = `Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`;
+        if (selectedBranch) {
+            const selectedBranchObj = branches.find(b => b.id === selectedBranch);
+            if (selectedBranchObj) {
+                filterText += ` | Branch: ${selectedBranchObj.name}`;
+            }
+        }
+        
+        doc.text(filterText, 14, 33);
 
-        doc.text(companyStr, startX, 15);
-        doc.text(branchStr, startX, 20);
+        // Summary section
+        const metrics = [
+            { label: 'Total Records', value: filteredData.length, color: [24, 144, 255] },
+            { label: 'Present', value: presentCount, color: [56, 158, 13] },
+            { label: 'Late', value: lateCount, color: [250, 173, 20] },
+            { label: 'Absent', value: absentCount, color: [207, 19, 34] },
+            { label: 'Overtime Hrs', value: `${overtimeHrs}h`, color: [114, 46, 209] }
+        ];
+        if (needsAttentionCount > 0) {
+            metrics.push({ label: 'Needs Attention', value: needsAttentionCount, color: [250, 140, 22] });
+        }
+
+        const boxY = 40;
+        const boxHeight = 16;
+        const gap = 4;
+        const totalGaps = (metrics.length - 1) * gap;
+        const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(6, metrics.length);
+
+        metrics.forEach((m, idx) => {
+            const x = 14 + idx * (boxWidth + gap);
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(226, 232, 240);
+            doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
+
+            doc.setFontSize(7);
+            doc.setTextColor(100, 116, 139);
+            doc.text(m.label, x + 4, boxY + 6);
+
+            doc.setFontSize(11);
+            doc.setTextColor(m.color[0], m.color[1], m.color[2]);
+            doc.text(String(m.value), x + 4, boxY + 13);
+        });
 
         const tableColumn = ["Emp ID", "Date", "Employee Name", "Shift", "In Time", "Out Time", "Work Hours", "Status"];
         const tableRows: any[] = [];
@@ -627,10 +666,27 @@ const AttendanceRegister: React.FC = () => {
         autoTable(doc, {
             head: [tableColumn],
             body: tableRows,
-            startY: 32,
-            styles: { fontSize: 9, cellPadding: 3 },
-            headStyles: { fillColor: [22, 119, 255], textColor: 255, fontStyle: "bold" },
-            alternateRowStyles: { fillColor: [248, 250, 252] },
+            startY: 65,
+            styles: {
+                fontSize: 8,
+                cellPadding: 2.5,
+                textColor: [30, 41, 59],
+                lineColor: [226, 232, 240],
+                lineWidth: 0.2,
+            },
+            headStyles: {
+                fillColor: [24, 43, 73],
+                textColor: [255, 255, 255],
+                fontStyle: "bold",
+                fontSize: 8.5,
+            },
+            bodyStyles: {
+                textColor: [71, 85, 105],
+            },
+            alternateRowStyles: {
+                fillColor: [248, 250, 252],
+            },
+            margin: { left: 14, right: 14 },
         });
 
         doc.save(`Attendance_Register_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
@@ -697,14 +753,36 @@ const AttendanceRegister: React.FC = () => {
                                 />
                             </div>
                         </Flex>
-                        <Button
-                            type="primary"
-                            icon={<UploadOutlined />}
-                            onClick={() => setImportModalVisible(true)}
-                            style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
-                        >
-                            Import attendance
-                        </Button>
+                        <Flex gap="middle" align="center">
+                            <Button
+                                type="primary"
+                                icon={<UploadOutlined />}
+                                onClick={() => setImportModalVisible(true)}
+                                style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
+                            >
+                                Import attendance
+                            </Button>
+                            <Space align="center">
+                                <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
+                                <Select
+                                    value={exportFormat}
+                                    onChange={(val) => setExportFormat(val)}
+                                    options={[
+                                        { value: "pdf", label: "PDF" },
+                                        { value: "excel", label: "Excel" }
+                                    ]}
+                                    style={{ width: 130 }}
+                                />
+                                <Button
+                                    type="primary"
+                                    icon={<DownloadOutlined />}
+                                    onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
+                                    disabled={dailyDataSource.length === 0}
+                                >
+                                    Download
+                                </Button>
+                            </Space>
+                        </Flex>
                     </Flex>
                 </Col>
             </Row>
@@ -896,28 +974,6 @@ const AttendanceRegister: React.FC = () => {
             <Card
                 bordered={false}
                 title={getTitle()}
-                extra={
-                    <Space align="center">
-                        <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
-                        <Select
-                            value={exportFormat}
-                            onChange={(val) => setExportFormat(val)}
-                            options={[
-                                { value: "pdf", label: "PDF" },
-                                { value: "excel", label: "Excel" }
-                            ]}
-                            style={{ width: 130 }}
-                        />
-                        <Button
-                            type="primary"
-                            icon={<DownloadOutlined />}
-                            onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
-                            disabled={dailyDataSource.length === 0}
-                        >
-                            Download
-                        </Button>
-                    </Space>
-                }
             >
                 {loading ? (
                     <div style={{ textAlign: "center", padding: 40 }}>
