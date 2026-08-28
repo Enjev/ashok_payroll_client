@@ -1,6 +1,6 @@
 import React from "react";
 import { Breadcrumb, Card, Col, Row, Typography } from "antd";
-import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./SalaryDashboard.css";
@@ -51,6 +51,16 @@ const SalaryDashboard: React.FC = () => {
       color: "#52c41a",
       bgColor: "#f6ffed",
       allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]),
+    },
+    {
+      key: "abstract",
+      title: "Salary Abstract",
+      description: "View monthly wage bill summaries grouped by department, division, or branch.",
+      path: "/salary/abstract",
+      icon: <BarChartOutlined />,
+      color: "#2f54eb",
+      bgColor: "#f0f5ff",
+      allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]),
     },
     {
       key: "loans",

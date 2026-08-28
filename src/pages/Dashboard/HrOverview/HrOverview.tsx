@@ -425,6 +425,24 @@ const HrOverview: React.FC = () => {
             />
           </div>
         </div>
+        <Space>
+          <Select 
+            style={{ width: "110px" }} 
+            value={downloadFormat} 
+            onChange={setDownloadFormat} 
+            size="middle"
+            options={[{ label: "Excel", value: "excel" }, { label: "PDF", value: "pdf" }]}
+          />
+          <Button 
+            onClick={handleDownload} 
+            type="primary" 
+            icon={<DownloadOutlined />} 
+            size="middle" 
+            style={{ borderRadius: "6px" }}
+          >
+            Download
+          </Button>
+        </Space>
       </div>
 
       {/* Filters */}
@@ -587,16 +605,6 @@ const HrOverview: React.FC = () => {
               </Text>
             )}
           </span>
-        }
-        extra={
-          <Space>
-            <Select style={{ width: "110px" }} value={downloadFormat} onChange={setDownloadFormat} size="middle"
-              options={[{ label: "Excel", value: "excel" }, { label: "PDF", value: "pdf" }]}
-            />
-            <Button onClick={handleDownload} type="primary" icon={<DownloadOutlined />} size="middle" style={{ borderRadius: "6px" }}>
-              Download
-            </Button>
-          </Space>
         }
         style={{ borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}
       >

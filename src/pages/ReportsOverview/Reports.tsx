@@ -8,7 +8,8 @@ import {
     BarChartOutlined,
     HomeOutlined,
     LineChartOutlined,
-    DashboardOutlined
+    DashboardOutlined,
+    FileTextOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -19,7 +20,7 @@ const { Title, Text } = Typography;
 const ReportsOverview: React.FC = () => {
     usePageTitle('Reports Overview');
     const navigate = useNavigate();
-    const { hasPermission } = usePermissions();
+    const { hasPermission, hasAnyPermission } = usePermissions();
 
     const reportModules = [
         {
@@ -30,6 +31,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#e6f7ff',
             path: '/attendance/register',
             permission: 'ATTENDANCE:VIEW_ALL'
+        },
+        {
+            title: 'Attendance Monthly Report',
+            description: 'Exportable muster roll and monthly attendance register with first-in and last-out punches.',
+            icon: <FileTextOutlined />,
+            color: '#08979c',
+            bgColor: '#e6fffb',
+            path: '/attendance/register-report',
+            permission: ['ATTENDANCE:VIEW_ALL', 'EMPLOYEE:VIEW_ALL', 'PROCESS_PAYROLL']
         },
         {
             title: 'Overtime Reports',
@@ -78,7 +88,11 @@ const ReportsOverview: React.FC = () => {
         }
     ];
 
-    const availableReports = reportModules.filter(r => hasPermission(r.permission as any));
+    const availableReports = reportModules.filter(r => 
+        Array.isArray(r.permission) 
+            ? hasAnyPermission(r.permission) 
+            : hasPermission(r.permission as any)
+    );
 
     return (
         <div className="reports-overview-container">
