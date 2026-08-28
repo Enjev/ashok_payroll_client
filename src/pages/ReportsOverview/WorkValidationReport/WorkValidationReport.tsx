@@ -1,0 +1,608 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid, Checkbox } from 'antd';
+import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
+import dayjs, { Dayjs } from 'dayjs';
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+import advancedFormat from "dayjs/plugin/advancedFormat";
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { superAdmin } from '../../../services/api.services';
+import toastService from '../../../utils/toastService';
+import './WorkValidationReport.css';
+
+dayjs.extend(quarterOfYear);
+dayjs.extend(weekOfYear);
+dayjs.extend(advancedFormat);
+
+const { Title } = Typography;
+const { RangePicker } = DatePicker;
+const { Option } = Select;
+const { useBreakpoint } = Grid;
+
+type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+const getDateRange = (
+    mode: ViewMode,
+    selectedDate: Dayjs,
+    dateRange: [Dayjs | null, Dayjs | null]
+): { startDate: string, endDate: string } => {
+    switch (mode) {
+        case "daily":
+            return { startDate: selectedDate.format("YYYY-MM-DD"), endDate: selectedDate.format("YYYY-MM-DD") };
+        case "weekly":
+            return {
+                startDate: selectedDate.startOf("week").format("YYYY-MM-DD"),
+                endDate: selectedDate.endOf("week").format("YYYY-MM-DD")
+            };
+        case "monthly":
+            return {
+                startDate: selectedDate.startOf("month").format("YYYY-MM-DD"),
+                endDate: selectedDate.endOf("month").format("YYYY-MM-DD")
+            };
+        case "quarterly":
+            return {
+                startDate: selectedDate.startOf("quarter").format("YYYY-MM-DD"),
+                endDate: selectedDate.endOf("quarter").format("YYYY-MM-DD")
+            };
+        case "custom":
+            return {
+                startDate: dateRange[0]?.format("YYYY-MM-DD") || selectedDate.format("YYYY-MM-DD"),
+                endDate: dateRange[1]?.format("YYYY-MM-DD") || selectedDate.format("YYYY-MM-DD")
+            };
+        default:
+            return { startDate: selectedDate.format("YYYY-MM-DD"), endDate: selectedDate.format("YYYY-MM-DD") };
+    }
+};
+
+export interface WorkValidationData {
+    empNo: string;
+    empName: string;
+    attendDate: string;
+    shiftName: string;
+    attendanceStatus: string;
+    firstInTime: string;
+    lastOutTime: string;
+    workHours: string;
+    allocatedMachines: string;
+    performance: string;
+    efficiencyText: string;
+    assignmentStatus: string;
+    division: string;
+    department: string;
+    departmentId: number;
+    categoryName: string;
+    shiftId: number;
+    branchId: number;
+    branchName: string;
+}
+
+const WorkValidationReport: React.FC = () => {
+    const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
+
+    const [loading, setLoading] = useState<boolean>(false);
+    const [data, setData] = useState<WorkValidationData[]>([]);
+    
+    // Filters
+    const [viewMode, setViewMode] = useState<ViewMode>("daily");
+    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+    const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().startOf("week"), dayjs()]);
+    
+    const [includeAbsent, setIncludeAbsent] = useState<boolean>(false);
+    
+    // Master data for filters
+    const [branches, setBranches] = useState<{ id: number, name: string }[]>([]);
+    const [divisions, setDivisions] = useState<{ id: number, name: string }[]>([]);
+    const [departments, setDepartments] = useState<{ id: number, name: string }[]>([]);
+    const [shifts, setShifts] = useState<{ id: number, name: string }[]>([]);
+    const [categories, setCategories] = useState<{ id: number, name: string }[]>([]);
+    
+    // Selected states
+    const [selectedBranch, setSelectedBranch] = useState<number | undefined>();
+    const [selectedDivision, setSelectedDivision] = useState<number | undefined>();
+    const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>();
+    const [selectedShift, setSelectedShift] = useState<number | undefined>();
+    const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
+    const [selectedStatus, setSelectedStatus] = useState<string | undefined>();
+    
+    const [exportingPdf, setExportingPdf] = useState(false);
+    const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'category' | 'shift'>('division_dept');
+    
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
+
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+            const response = await superAdmin.getWorkValidationData(
+                startDate,
+                endDate,
+                includeAbsent,
+                selectedBranch,
+                selectedDivision,
+                selectedDepartment,
+                selectedShift,
+                selectedCategory,
+                selectedStatus
+            );
+            setData(response || []);
+        } catch (error) {
+            console.error("Error fetching work validation data", error);
+            toastService.error("Failed to fetch work validation report data.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchFilters = async () => {
+        try {
+            const extractData = (res: any) => {
+                if (!res) return [];
+                if (Array.isArray(res)) return res;
+                if (res.data && Array.isArray(res.data)) return res.data;
+                if (res.content && Array.isArray(res.content)) return res.content;
+                if (res.data && res.data.content && Array.isArray(res.data.content)) return res.data.content;
+                return [];
+            };
+
+            const branchRes = await superAdmin.getBranches();
+            const branchesData = extractData(branchRes);
+            setBranches(branchesData.map((b: any) => ({ id: b.branchId ?? b.id, name: b.branchName ?? b.name })));
+
+            const divRes = await superAdmin.getDivisions();
+            const divData = extractData(divRes);
+            setDivisions(divData.map((d: any) => ({ id: d.lookupId ?? d.id, name: d.lookupValue ?? d.name })));
+
+            const deptRes = await superAdmin.getDepartments();
+            const deptData = extractData(deptRes);
+            setDepartments(deptData.map((d: any) => ({ id: d.lookupId ?? d.id, name: d.lookupValue ?? d.name })));
+            
+            const shiftRes = await superAdmin.getAllShifts();
+            const shiftData = extractData(shiftRes);
+            setShifts(shiftData.map((s: any) => ({ id: s.shiftId ?? s.id, name: s.shiftName ?? s.name })));
+
+            const catRes = await superAdmin.getAllCategories();
+            const catData = extractData(catRes);
+            setCategories(catData.map((c: any) => ({ id: c.id, name: c.categoryName })));
+        } catch (error) {
+            console.error("Failed to load filters", error);
+        }
+    };
+
+    useEffect(() => {
+        fetchFilters();
+        fetchData();
+    }, []);
+
+    const getStatusColor = (status: string) => {
+        switch (status) {
+            case "Worked": return "success";
+            case "Present - No Assignment": return "warning";
+            case "Assigned - Absent": return "error";
+            case "Absent": return "default";
+            default: return "default";
+        }
+    };
+
+    const columns = [
+        {
+            title: 'Emp ID',
+            dataIndex: 'empNo',
+            key: 'empNo',
+            width: 100,
+        },
+        {
+            title: 'Emp Name',
+            dataIndex: 'empName',
+            key: 'empName',
+            width: 180,
+        },
+        {
+            title: 'Date',
+            dataIndex: 'attendDate',
+            key: 'attendDate',
+            width: 120,
+        },
+        {
+            title: 'Shift',
+            dataIndex: 'shiftName',
+            key: 'shiftName',
+            width: 100,
+        },
+        {
+            title: 'In Punch',
+            dataIndex: 'firstInTime',
+            key: 'firstInTime',
+            width: 100,
+        },
+        {
+            title: 'Out Punch',
+            dataIndex: 'lastOutTime',
+            key: 'lastOutTime',
+            width: 100,
+        },
+        {
+            title: 'Allocated Machine',
+            dataIndex: 'allocatedMachines',
+            key: 'allocatedMachines',
+            width: 180,
+        },
+        {
+            title: 'Working Hrs',
+            dataIndex: 'workHours',
+            key: 'workHours',
+            width: 100,
+        },
+        {
+            title: 'Present / WeekOff',
+            dataIndex: 'attendanceStatus',
+            key: 'attendanceStatus',
+            width: 120,
+            render: (text: string) => <Tag>{text}</Tag>
+        },
+        {
+            title: 'Performance',
+            dataIndex: 'performance',
+            key: 'performance',
+            width: 120,
+        },
+        {
+            title: 'Status',
+            dataIndex: 'assignmentStatus',
+            key: 'assignmentStatus',
+            width: 180,
+            render: (text: string) => <Tag color={getStatusColor(text)}>{text}</Tag>
+        },
+    ];
+
+    const handleDownloadPDF = (reportType: 'division_dept' | 'category' | 'shift' = 'division_dept') => {
+        if (data.length === 0) {
+            toastService.warning("No data available to export.");
+            return;
+        }
+
+        try {
+            setExportingPdf(true);
+            const doc = new jsPDF({ orientation: "landscape" });
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+
+            // Header Banner
+            doc.setFontSize(20);
+            doc.setTextColor(24, 43, 73);
+            doc.setFont("helvetica", "bold");
+            doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+            
+            doc.setFontSize(14);
+            doc.setTextColor(71, 85, 105);
+            doc.setFont("helvetica", "normal");
+            doc.text("Work Validation Report", 14, 26);
+
+            doc.setFontSize(9);
+            doc.setTextColor(100, 116, 139);
+            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+            const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
+            doc.text(`Date: ${dateStr}`, 14, 32);
+            doc.text(`Generated on: ${dayjs().format('YYYY-MM-DD HH:mm')}`, 14, 37);
+
+            // Grouping Logic
+            const groupedData = data.reduce((acc, curr) => {
+                let groupKey = "Unknown";
+                if (reportType === 'division_dept') {
+                    const div = curr.division || "Unknown Division";
+                    const dept = curr.department || "Unknown Department";
+                    groupKey = `${div} - ${dept}`;
+                } else if (reportType === 'category') {
+                    groupKey = curr.categoryName || "Unknown Category";
+                } else if (reportType === 'shift') {
+                    groupKey = curr.shiftName || "Unknown Shift";
+                }
+
+                if (!acc[groupKey]) {
+                    acc[groupKey] = [];
+                }
+                acc[groupKey].push(curr);
+                return acc;
+            }, {} as Record<string, WorkValidationData[]>);
+
+            let currentY = 45;
+
+            const tableColumns = [
+                { header: "Emp ID", dataKey: "empNo" },
+                { header: "Emp Name", dataKey: "empName" },
+                { header: "Date", dataKey: "attendDate" },
+                { header: "Shift", dataKey: "shiftName" },
+                { header: "In", dataKey: "firstInTime" },
+                { header: "Out", dataKey: "lastOutTime" },
+                { header: "Allocated Machine", dataKey: "allocatedMachines" },
+                { header: "Work Hrs", dataKey: "workHours" },
+                { header: "Attendance", dataKey: "attendanceStatus" },
+                { header: "Performance", dataKey: "performance" },
+                { header: "Validation Status", dataKey: "assignmentStatus" },
+            ];
+
+            Object.entries(groupedData).forEach(([groupName, groupRecords], index) => {
+                if (index > 0) {
+                    currentY += 15;
+                    if (currentY > pageHeight - 30) {
+                        doc.addPage();
+                        currentY = 20;
+                    }
+                }
+
+                doc.setFontSize(12);
+                doc.setTextColor(24, 43, 73);
+                doc.setFont("helvetica", "bold");
+                
+                let labelPrefix = "";
+                if (reportType === 'division_dept') labelPrefix = "Division & Dept: ";
+                else if (reportType === 'category') labelPrefix = "Salary Category: ";
+                else if (reportType === 'shift') labelPrefix = "Shift: ";
+
+                doc.text(`${labelPrefix}${groupName}`, 14, currentY);
+                currentY += 5;
+
+                autoTable(doc, {
+                    startY: currentY,
+                    head: [tableColumns.map(c => c.header)],
+                    body: groupRecords.map(r => [
+                        r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
+                        r.allocatedMachines, r.workHours, r.attendanceStatus, r.performance, r.assignmentStatus
+                    ]),
+                    styles: { fontSize: 8, cellPadding: 3 },
+                    headStyles: { fillColor: [41, 128, 185], textColor: 255 },
+                    alternateRowStyles: { fillColor: [245, 247, 250] },
+                    margin: { left: 14, right: 14 },
+                    didDrawPage: (data) => {
+                        currentY = data.cursor ? data.cursor.y : currentY;
+                    }
+                });
+            });
+
+            // Footer
+            const pageCount = (doc as any).internal.getNumberOfPages();
+            for (let i = 1; i <= pageCount; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.setTextColor(150);
+                doc.text(
+                    `Page ${i} of ${pageCount}`,
+                    pageWidth / 2,
+                    pageHeight - 10,
+                    { align: 'center' }
+                );
+            }
+
+            doc.save(`Work_Validation_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+            toastService.success("Report downloaded successfully");
+        } catch (error) {
+            console.error("Failed to generate PDF:", error);
+            toastService.error("Failed to generate PDF");
+        } finally {
+            setExportingPdf(false);
+        }
+    };
+
+    return (
+        <div className="reports-overview-container">
+            <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
+                <div>
+                    <Title level={2} style={{ margin: 0 }}>Work Validation Report</Title>
+                    <Breadcrumb
+                        style={{ marginTop: 8 }}
+                        items={[
+                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                            { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate('/reports')}>Reports</span> },
+                            { title: 'Work Validation' },
+                        ]}
+                    />
+                </div>
+                <Flex gap="small" align="center">
+                    <Select
+                        value={selectedReportType}
+                        onChange={(value: 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
+                        style={{ width: 230 }}
+                        options={[
+                            { value: "division_dept", label: "Order by Division and Department" },
+                            { value: "shift", label: "Order by Shift" },
+                            { value: "category", label: "Order by Salary Category" }
+                        ]}
+                    />
+                    <Button
+                        type="primary"
+                        ghost
+                        icon={<FilePdfOutlined />}
+                        onClick={() => handleDownloadPDF(selectedReportType)}
+                        loading={exportingPdf}
+                    >
+                        Export PDF
+                    </Button>
+                </Flex>
+            </div>
+
+            <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px", marginBottom: 24 }}>
+                {/* view mode |date | branch | divison | shift  | depatemnt | salary category | include absent tick box | apply  | reset */}
+                <div className="filter-bar">
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
+                        <Select
+                            value={viewMode}
+                            onChange={(value) => setViewMode(value)}
+                            style={{ width: "100%", height: 32 }}
+                            options={[
+                                { value: "daily", label: "Daily" },
+                                { value: "weekly", label: "Weekly" },
+                                { value: "monthly", label: "Monthly" },
+                                { value: "quarterly", label: "3 Months" },
+                                { value: "custom", label: "Custom" },
+                            ]}
+                        />
+                    </div>
+
+                    <div className={`field ${viewMode === "custom" ? "custom-date-field" : "date-field"}`}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Date</div>
+                        {viewMode === "custom" ? (
+                            <RangePicker
+                                value={dateRange}
+                                onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null])}
+                                style={{ width: "100%", height: 32 }}
+                            />
+                        ) : (
+                            <DatePicker
+                                value={selectedDate}
+                                onChange={(date) => setSelectedDate(date || dayjs())}
+                                picker={viewMode === "daily" ? "date" : viewMode === "weekly" ? "week" : viewMode === "monthly" ? "month" : "quarter"}
+                                style={{ width: "100%", height: 32 }}
+                                allowClear={false}
+                            />
+                        )}
+                    </div>
+
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+                        <Select
+                            placeholder="All Branches"
+                            allowClear
+                            value={selectedBranch}
+                            onChange={setSelectedBranch}
+                            style={{ width: "100%", height: 32 }}
+                            options={branches.map(b => ({ value: b.id, label: b.name }))}
+                        />
+                    </div>
+                    
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+                        <Select
+                            placeholder="All Divisions"
+                            allowClear
+                            value={selectedDivision}
+                            onChange={setSelectedDivision}
+                            style={{ width: "100%", height: 32 }}
+                            options={divisions.map(d => ({ value: d.id, label: d.name }))}
+                        />
+                    </div>
+                    
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Shift</div>
+                        <Select
+                            placeholder="All Shifts"
+                            allowClear
+                            value={selectedShift}
+                            onChange={setSelectedShift}
+                            style={{ width: "100%", height: 32 }}
+                            options={shifts.map(s => ({ value: s.id, label: s.name }))}
+                        />
+                    </div>
+
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+                        <Select
+                            placeholder="All Departments"
+                            allowClear
+                            value={selectedDepartment}
+                            onChange={setSelectedDepartment}
+                            style={{ width: "100%", height: 32 }}
+                            options={departments.map(d => ({ value: d.id, label: d.name }))}
+                        />
+                    </div>
+
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+                        <Select
+                            placeholder="All Categories"
+                            allowClear
+                            value={selectedCategory}
+                            onChange={setSelectedCategory}
+                            style={{ width: "100%", height: 32 }}
+                            options={categories.map(c => ({ value: c.name, label: c.name }))}
+                        />
+                    </div>
+                    
+                    <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
+                        <Select
+                            placeholder="All Statuses"
+                            allowClear
+                            value={selectedStatus}
+                            onChange={setSelectedStatus}
+                            style={{ width: "100%", height: 32 }}
+                            options={[
+                                { value: "Worked", label: "Worked" },
+                                { value: "Present - No Assignment", label: "Present - No Assignment" },
+                                { value: "Assigned - Absent", label: "Assigned - Absent" },
+                                { value: "Absent", label: "Absent" }
+                            ]}
+                        />
+                    </div>
+                    
+                    <div className="field" style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
+                        <Checkbox checked={includeAbsent} onChange={(e) => setIncludeAbsent(e.target.checked)}>
+                            Include Absent
+                        </Checkbox>
+                    </div>
+
+                    <div className="actions" style={{ marginTop: 20 }}>
+                        <Button
+                            type="primary"
+                            icon={<SearchOutlined />}
+                            onClick={fetchData}
+                            style={{ height: 32 }}
+                            loading={loading}
+                        >
+                            Apply
+                        </Button>
+                        <Button
+                            icon={<ReloadOutlined />}
+                            onClick={() => {
+                                setViewMode("daily");
+                                setSelectedDate(dayjs());
+                                setDateRange([dayjs().startOf("week"), dayjs()]);
+                                setSelectedBranch(undefined);
+                                setSelectedDivision(undefined);
+                                setSelectedDepartment(undefined);
+                                setSelectedShift(undefined);
+                                setSelectedCategory(undefined);
+                                setSelectedStatus(undefined);
+                                setIncludeAbsent(false);
+                            }}
+                            style={{ height: 32 }}
+                        >
+                            Reset
+                        </Button>
+                    </div>
+                </div>
+            </div>
+
+            <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px" }}>
+                <div style={{ marginBottom: 16 }}>
+                    <Title level={4} style={{ margin: 0 }}>Validation Records ({data.length})</Title>
+                </div>
+
+                <Table
+                    columns={columns}
+                    dataSource={data}
+                    rowKey={(record) => `${record.empNo}_${record.attendDate}`}
+                    loading={loading}
+                    pagination={{
+                        current: currentPage,
+                        pageSize: pageSize,
+                        showSizeChanger: true,
+                        pageSizeOptions: ['10', '20', '50', '100'],
+                        onChange: (page, size) => {
+                            setCurrentPage(page);
+                            if (size) setPageSize(size);
+                        }
+                    }}
+                    scroll={{ x: 'max-content' }}
+                    bordered
+                />
+            </div>
+        </div>
+    );
+};
+
+export default WorkValidationReport;

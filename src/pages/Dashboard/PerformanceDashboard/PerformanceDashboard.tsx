@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, message, Tooltip, Divider, Grid } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid } from 'antd';
 import { Pie, Column, Line } from '@ant-design/plots';
 import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -10,6 +10,7 @@ import advancedFormat from "dayjs/plugin/advancedFormat";
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
+import toastService from '../../../utils/toastService';
 import './PerformanceDashboard.css';
 
 dayjs.extend(quarterOfYear);
@@ -79,6 +80,7 @@ interface PerformanceData {
   machineDivision?: string;
   machineDepartment?: string;
   grade?: string;
+  categoryName?: string;
 }
 
 const PerformanceDashboard: React.FC = () => {
@@ -581,11 +583,11 @@ const PerformanceDashboard: React.FC = () => {
   ];
 
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division' | 'grade' | 'machine'>('overall');
+  const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division' | 'grade' | 'machine' | 'category'>('overall');
 
-  const handleDownloadPDF = (reportType: 'overall' | 'division' | 'grade' | 'machine' = 'overall') => {
+  const handleDownloadPDF = (reportType: 'overall' | 'division' | 'grade' | 'machine' | 'category' = 'overall') => {
     if (filteredData.length === 0) {
-      message.warning("No data available to export.");
+      toastService.warning("No data available to export.");
       return;
     }
 
@@ -1012,16 +1014,99 @@ const PerformanceDashboard: React.FC = () => {
         });
         nextY = (doc as any).lastAutoTable.finalY + 10;
       });
+      } else if (reportType === 'category') {
+      // 5. Group by Salary Category
+      const groupedByCategory: Record<string, any[]> = {};
+      filteredData.forEach(d => {
+        const cat = d.categoryName || "Unassigned Category";
+        if (!groupedByCategory[cat]) groupedByCategory[cat] = [];
+        groupedByCategory[cat].push(d);
+      });
+
+      Object.keys(groupedByCategory).sort().forEach(cat => {
+        checkPageBreak(30);
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Salary Category: ${cat}`, 14, nextY);
+
+        const employees = groupedByCategory[cat];
+        const rows = employees.map((e, index) => [
+            String(index + 1),
+            e.empNo || "-", 
+            e.empName || "-", 
+            e.machineDivision || "-",
+            e.machineDepartment || "-",
+            e.grade || "-",
+            e.attendDate || "-",
+            e.punchInTime || "-",
+            String(e.expectedMachineCount || 0),
+            String(e.actualMachineCount || 0),
+            e.machineCompareStatus || "-",
+            e.machineNo || "-",
+            e.workHours || "-",
+            e.efficiencyText || "-",
+            e.performance || "-"
+        ]);
+
+        autoTable(doc, {
+            startY: nextY + 4,
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "Date", "Punch In", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
+            body: rows,
+            styles: {
+              fontSize: 8,
+              cellPadding: 2.5,
+              textColor: [30, 41, 59],
+              lineColor: [226, 232, 240],
+              lineWidth: 0.2,
+            },
+            headStyles: {
+              fillColor: [24, 43, 73],
+              textColor: [255, 255, 255],
+              fontStyle: "bold",
+              fontSize: 8.5,
+            },
+            bodyStyles: {
+              textColor: [71, 85, 105],
+            },
+            alternateRowStyles: {
+              fillColor: [248, 250, 252],
+            },
+            didParseCell: (data) => {
+              if (data.section === 'body') {
+                if (data.column.index === 10) { // M/C Compare
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
+                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
+                }
+                if (data.column.index === 14) { // Performance
+                  const val = String(data.cell.raw || "");
+                  if (val === 'Better') {
+                    data.cell.styles.textColor = [56, 158, 13];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Good') {
+                    data.cell.styles.textColor = [9, 88, 217];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (val === 'Bad') {
+                    data.cell.styles.textColor = [207, 19, 34];
+                    data.cell.styles.fontStyle = 'bold';
+                  }
+                }
+              }
+            }
+        });
+        nextY = (doc as any).lastAutoTable.finalY + 10;
+      });
       }
 
       doc.setFont("helvetica", "normal");
 
       const fileName = `Work_Performance_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`;
       doc.save(fileName);
-      message.success("PDF report downloaded successfully!");
+      toastService.success("PDF report downloaded successfully!");
     } catch (err) {
       console.error("Error generating PDF:", err);
-      message.error("Failed to generate PDF report.");
+      toastService.error("Failed to generate PDF report.");
     } finally {
       setExportingPdf(false);
     }
@@ -1067,10 +1152,11 @@ const PerformanceDashboard: React.FC = () => {
                 onChange={(val) => setSelectedReportType(val)}
                 style={{ width: 220 }}
                 options={[
-                  { value: 'overall', label: 'Overall Report' },
-                  { value: 'division', label: 'Report by Division & Dept' },
-                  { value: 'grade', label: 'Report by Grade' },
-                  { value: 'machine', label: 'Report by Machine' },
+                  { value: 'overall', label: 'Overall' },
+                  { value: 'division', label: 'Order by Division & Dept' },
+                  { value: 'grade', label: 'Order by Grade' },
+                  { value: 'machine', label: 'Order by Machine' },
+                  { value: 'category', label: 'Order by Salary Category' },
                 ]}
               />
               <Button
