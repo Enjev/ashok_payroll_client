@@ -103,7 +103,7 @@ import PermissionReport from "../pages/Permission/PermissionReport/PermissionRep
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
-
+import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -167,6 +167,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <ReportsOverview />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/work-validation",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <WorkValidationReport />
                 </PermissionRoute>
               ),
             },

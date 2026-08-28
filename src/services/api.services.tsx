@@ -386,6 +386,27 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch performance dashboard data";
     }
   },
+
+  getWorkValidationData: async (
+    startDate: string,
+    endDate: string,
+    includeAbsent?: boolean,
+    branchId?: number,
+    divisionId?: number,
+    departmentId?: number,
+    shiftId?: number,
+    categoryName?: string,
+    status?: string
+  ) => {
+    try {
+      const response = await api.get('dashboard/work-validation/data', {
+        params: { startDate, endDate, includeAbsent, branchId, divisionId, departmentId, shiftId, categoryName, status }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch work validation data";
+    }
+  },
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);

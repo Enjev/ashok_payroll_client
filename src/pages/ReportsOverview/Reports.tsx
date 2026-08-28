@@ -85,6 +85,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#fff0f6',
             path: '/hr-overview',
             permission: 'HR_OVERVIEW:VIEW_ALL'
+        },
+        {
+            title: 'Work Validation',
+            description: 'Cross-check attendance against machine assignment to validate actual work.',
+            icon: <FileTextOutlined />,
+            color: '#2f54eb',
+            bgColor: '#f0f5ff',
+            path: '/reports/work-validation',
+            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL']
         }
     ];
 
