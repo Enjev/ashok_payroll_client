@@ -32,15 +32,15 @@ const ReportsOverview: React.FC = () => {
             path: '/attendance/register',
             permission: 'ATTENDANCE:VIEW_ALL'
         },
-        {
-            title: 'Attendance Monthly Report',
-            description: 'Exportable muster roll and monthly attendance register with first-in and last-out punches.',
-            icon: <FileTextOutlined />,
-            color: '#08979c',
-            bgColor: '#e6fffb',
-            path: '/attendance/register-report',
-            permission: ['ATTENDANCE:VIEW_ALL', 'EMPLOYEE:VIEW_ALL', 'PROCESS_PAYROLL']
-        },
+        // {
+        //     title: 'Attendance Monthly Report',
+        //     description: 'Exportable muster roll and monthly attendance register with first-in and last-out punches.',
+        //     icon: <FileTextOutlined />,
+        //     color: '#08979c',
+        //     bgColor: '#e6fffb',
+        //     path: '/attendance/register-report',
+        //     permission: ['ATTENDANCE:VIEW_ALL', 'EMPLOYEE:VIEW_ALL', 'PROCESS_PAYROLL']
+        // },
         {
             title: 'Overtime Reports',
             description: 'Analyze overtime hours and generate comprehensive overtime summaries.',

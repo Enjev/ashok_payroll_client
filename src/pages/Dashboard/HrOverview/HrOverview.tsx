@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   Card, Row, Col, Typography, Table, Select, Button, Space, Input, AutoComplete,
-  Tag, Empty, message, DatePicker, Breadcrumb, Grid
+  Tag, Empty, DatePicker, Breadcrumb, Grid, Flex
 } from "antd";
 import { useNavigate } from "react-router-dom";
 import {
@@ -290,7 +290,7 @@ const HrOverview: React.FC = () => {
 
   const handleDownload = () => {
     if (employees.length === 0) {
-      message.warning("No data to download. Please apply filters first.");
+      toastService.warning("No data to download. Please apply filters first.");
       return;
     }
 
@@ -302,43 +302,164 @@ const HrOverview: React.FC = () => {
       return "Active";
     };
 
-    const headers = ["Emp ID", "Name", "Department", "Designation", "Branch", "Gender", "Phone", "Status"];
-    const rows = employees.map((e) => [
-      e.empNo || "", e.empName || "", e.department || "",
-      e.designation || "", e.branchName || "", e.gender || "",
-      e.mobileNo || "", getStatusText(e.status),
-    ]);
-
     if (downloadFormat === "excel") {
       // ── CSV Download ──────────────────────────────────────────────────────────
+      const headers = ["S.No", "Emp ID", "Employee Name", "Department", "Designation", "Branch", "Division", "Gender", "Contact", "Status"];
+      const rows = employees.map((e, index) => [
+        String(index + 1),
+        e.empNo || "",
+        e.empName || "",
+        e.department || "",
+        e.designation || "",
+        e.branchName || "",
+        e.division || "",
+        e.gender || "",
+        e.mobileNo || "",
+        getStatusText(e.status),
+      ]);
       const csv = [headers.join(","), ...rows.map((r) => r.map((c) => `"${c}"`).join(","))].join("\n");
       const el = document.createElement("a");
       el.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      el.download = `HR_Report_${new Date().toISOString().split("T")[0]}.csv`;
+      el.download = `Custom_HR_Report_${dayjs().format("YYYY-MM-DD")}.csv`;
       document.body.appendChild(el);
       el.click();
       document.body.removeChild(el);
-      message.success("Excel (CSV) report downloaded!");
+      toastService.success("Excel (CSV) report downloaded!");
     } else {
-      // ── PDF Download via jspdf ────────────────────────────────────────────────
+      // ── PDF Download via jspdf (Performance Dashboard style) ───────────────────
       const doc = new jsPDF({ orientation: "landscape" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+
+      // Header Banner
+      doc.setFontSize(20);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+
       doc.setFontSize(14);
-      doc.text("HR Operations Report", 14, 15);
+      doc.setTextColor(71, 85, 105);
+      doc.setFont("helvetica", "normal");
+      doc.text("Custom HR Operations Report", 14, 26);
+
       doc.setFontSize(9);
-      doc.setTextColor(100);
-      doc.text(`Generated: ${new Date().toLocaleString()}   |   Total: ${employees.length} employees`, 14, 22);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Generated: ${dayjs().format("DD MMM YYYY, hh:mm A")}   |   Total Employees: ${pagination.total || employees.length}`,
+        14,
+        33
+      );
+
+      // Active filters line
+      const activeFilterList: string[] = [];
+      if (selectedBranch) {
+        const br = branches.find((b) => b.id === selectedBranch)?.name;
+        if (br) activeFilterList.push(`Branch: ${br}`);
+      }
+      if (selectedShift) {
+        const sh = shifts.find((s) => s.id === selectedShift)?.name;
+        if (sh) activeFilterList.push(`Shift: ${sh}`);
+      }
+      if (selectedDivision) {
+        const dv = divisions.find((d) => d.id === selectedDivision)?.name;
+        if (dv) activeFilterList.push(`Division: ${dv}`);
+      }
+      if (selectedDepartment) {
+        const dp = departments.find((d) => d.id === selectedDepartment)?.name;
+        if (dp) activeFilterList.push(`Department: ${dp}`);
+      }
+      if (selectedDesignation) {
+        const dg = designations.find((d) => d.id === selectedDesignation)?.name;
+        if (dg) activeFilterList.push(`Designation: ${dg}`);
+      }
+      if (selectedCategory) {
+        const cat = categories.find((c) => c.id === selectedCategory)?.name;
+        if (cat) activeFilterList.push(`Category: ${cat}`);
+      }
+      if (selectedStatus) activeFilterList.push(`Status: ${selectedStatus}`);
+      if (selectedGender) activeFilterList.push(`Gender: ${selectedGender}`);
+      if (selectedCountry) {
+        const co = countries.find((c) => c.id === selectedCountry)?.name;
+        if (co) activeFilterList.push(`Country: ${co}`);
+      }
+      if (selectedState) {
+        const st = states.find((s) => s.id === selectedState)?.name;
+        if (st) activeFilterList.push(`State: ${st}`);
+      }
+      if (selectedDistrict) {
+        const ds = districts.find((d) => d.id === selectedDistrict)?.name;
+        if (ds) activeFilterList.push(`District: ${ds}`);
+      }
+      if (searchText) activeFilterList.push(`Search: "${searchText}"`);
+
+      let startY = 38;
+      if (activeFilterList.length > 0) {
+        doc.text(`Filters Applied: ${activeFilterList.join(" | ")}`, 14, 38);
+        startY = 44;
+      }
+
+      const rows = employees.map((e, index) => [
+        String(index + 1),
+        e.empNo || "-",
+        e.empName || "-",
+        e.department || "-",
+        e.designation || "-",
+        e.branchName || "-",
+        e.gender || "-",
+        e.mobileNo || "-",
+        getStatusText(e.status),
+      ]);
 
       autoTable(doc, {
-        startY: 28,
-        head: [["Emp ID", "Name", "Department", "Designation", "Branch", "Gender", "Phone", "Status"]],
+        startY: startY,
+        head: [["S.No", "Emp ID", "Employee Name", "Department", "Designation", "Branch", "Gender", "Contact", "Status"]],
         body: rows,
-        styles: { fontSize: 8, cellPadding: 3 },
-        headStyles: { fillColor: [22, 119, 255], textColor: 255, fontStyle: "bold" },
-        alternateRowStyles: { fillColor: [248, 250, 252] },
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+        },
+        headStyles: {
+          fillColor: [24, 43, 73],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8.5,
+        },
+        bodyStyles: {
+          textColor: [71, 85, 105],
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
+        didParseCell: (data) => {
+          if (data.section === "body") {
+            if (data.column.index === 8) {
+              const val = String(data.cell.raw || "");
+              if (val === "Active") {
+                data.cell.styles.textColor = [56, 158, 13];
+                data.cell.styles.fontStyle = "bold";
+              } else if (val === "Draft" || val === "Pending") {
+                data.cell.styles.textColor = [250, 140, 22];
+                data.cell.styles.fontStyle = "bold";
+              } else if (val === "Inactive" || val === "Resigned") {
+                data.cell.styles.textColor = [207, 19, 34];
+                data.cell.styles.fontStyle = "bold";
+              }
+            }
+          }
+        },
+        didDrawPage: (data) => {
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(`Page ${data.pageNumber}`, pageWidth - 28, pageHeight - 8);
+          doc.text("Custom HR Operations Report - Confidential", 14, pageHeight - 8);
+        },
       });
 
-      doc.save(`HR_Report_${new Date().toISOString().split("T")[0]}.pdf`);
-      message.success("PDF report downloaded!");
+      doc.save(`Custom_HR_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`);
+      toastService.success("PDF report downloaded successfully!");
     }
   };
 
@@ -403,28 +524,36 @@ const HrOverview: React.FC = () => {
   return (
     <div style={{ backgroundColor: "#ffffff", minHeight: "100vh", padding: "24px" }}>
       {/* Header */}
-      <div style={{ marginBottom: "32px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-          <Button 
-            type="text" 
-            icon={<ArrowLeftOutlined />} 
+      <div style={{ marginBottom: "32px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+        <Flex align="center" gap="large">
+          <span
             onClick={() => navigate(-1)}
-            style={{ padding: 0, color: '#000000' }}
+            style={{
+              cursor: "pointer",
+              color: "black",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "16px",
+              fontWeight: 500,
+            }}
           >
-            Back
-          </Button>
-          <div style={{ marginLeft: '16px' }}>
-            <Title level={2} style={{ margin: "0 0 8px 0", color: "#0f172a" }}>Custom Reports</Title>
+            <ArrowLeftOutlined /> Back
+          </span>
+          <div>
+            <Title level={2} style={{ margin: 0, color: "#0f172a" }}>
+              Custom Reports
+            </Title>
             <Breadcrumb
-              style={{ marginTop: 4 }}
+              style={{ marginTop: "4px" }}
               items={[
-                { title: <HomeOutlined />, onClick: () => navigate("/"), className: "cursor-pointer" },
-                { title: "Dashboard", onClick: () => navigate("/"), className: "cursor-pointer" },
+                { title: <HomeOutlined style={{ cursor: "pointer" }} />, onClick: () => navigate("/") },
+                { title: <a onClick={() => navigate("/reports")}>Reports</a> },
                 { title: "Custom Reports" },
               ]}
             />
           </div>
-        </div>
+        </Flex>
         <Space>
           <Select 
             style={{ width: "110px" }} 
