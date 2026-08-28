@@ -129,12 +129,25 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
     }
   };
 
+  /**
+   * The calculation type answers "what do we divide the monthly salary by?" — so it only applies to
+   * salary types that divide at all.
+   *
+   * MONTHLY  earned = salary / D * paidDays, where D comes from this setting.
+   * DAILY    earned = dayRate * paidDays. There is NO denominator, so no calculation type.
+   *
+   * The salary engine reads this setting for every payroll run (master_salary_calculation_settings),
+   * so the choice here changes every payslip for the category. ACTUAL_MONTH_DAYS is what the
+   * business uses.
+   */
   const renderCalculationTypeOptions = () => {
     const type = String(selectedSalaryType || "").toUpperCase();
     if (type === "MONTHLY") {
       return (
         <>
-          <Option value="ACTUAL_MONTH_DAYS">Actual Month Days</Option>
+          <Option value="ACTUAL_MONTH_DAYS">
+            Actual Month Days (28/29/30/31)
+          </Option>
           <Option value="FIXED_30_DAYS">Fixed 30 Days</Option>
           <Option value="FIXED_26_DAYS">Fixed 26 Days</Option>
         </>
@@ -148,12 +161,29 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
         </>
       );
     }
+    // DAILY: no denominator exists, so no option is offered.
     return null;
   };
 
+  const normalizedSalaryType = String(selectedSalaryType || "").toUpperCase();
+  const isDaily = normalizedSalaryType === "DAILY";
+
   const isCalculationTypeRequired =
-    String(selectedSalaryType || "").toUpperCase() === "MONTHLY" ||
-    String(selectedSalaryType || "").toUpperCase() === "WEEKLY";
+    normalizedSalaryType === "MONTHLY" || normalizedSalaryType === "WEEKLY";
+
+  /** Plain-English summary of what this configuration will do to a payslip. */
+  const salaryTypeHelp = () => {
+    if (isDaily) {
+      return "Daily wage: pay = day rate x paid days. Week-offs are not paid; holidays and paid leave are. No denominator applies.";
+    }
+    if (normalizedSalaryType === "MONTHLY") {
+      return "Monthly salary: pay = salary / month days x paid days. Week-offs, holidays and paid leave are all paid.";
+    }
+    if (normalizedSalaryType === "WEEKLY") {
+      return "Weekly salary type is not yet supported by the salary engine.";
+    }
+    return null;
+  };
 
   return (
     <Modal
@@ -202,6 +232,7 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
                 name="salaryType"
                 label="Salary Type"
                 rules={[{ required: true, message: "Salary type is required" }]}
+                extra={salaryTypeHelp()}
               >
                 <Input disabled placeholder="Auto-populated from category" />
               </Form.Item>
@@ -218,14 +249,30 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
                       message: "Please select a calculation type",
                     },
                   ]}
+                  extra="The denominator the monthly salary is divided by. This changes every payslip for the category."
                 >
                   <Select placeholder="Select calculation type">
                     {renderCalculationTypeOptions()}
                   </Select>
                 </Form.Item>
               ) : (
-                <Form.Item name="calculationType" label="Calculation Type">
-                  <Input disabled placeholder="Not applicable for Daily" />
+                <Form.Item
+                  name="calculationType"
+                  label="Calculation Type"
+                  extra={
+                    isDaily
+                      ? "Not applicable — a daily wage multiplies the day rate by paid days, so there is no denominator."
+                      : undefined
+                  }
+                >
+                  <Input
+                    disabled
+                    placeholder={
+                      isDaily
+                        ? "Not applicable for Daily"
+                        : "Select a category first"
+                    }
+                  />
                 </Form.Item>
               )}
             </Col>
