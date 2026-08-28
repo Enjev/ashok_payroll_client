@@ -1152,11 +1152,11 @@ const PerformanceDashboard: React.FC = () => {
                 onChange={(val) => setSelectedReportType(val)}
                 style={{ width: 220 }}
                 options={[
-                  { value: 'overall', label: 'Overall Report' },
-                  { value: 'division', label: 'Report by Division & Dept' },
-                  { value: 'grade', label: 'Report by Grade' },
-                  { value: 'machine', label: 'Report by Machine' },
-                  { value: 'category', label: 'Report by Salary Category' },
+                  { value: 'overall', label: 'Overall' },
+                  { value: 'division', label: 'Order by Division & Dept' },
+                  { value: 'grade', label: 'Order by Grade' },
+                  { value: 'machine', label: 'Order by Machine' },
+                  { value: 'category', label: 'Order by Salary Category' },
                 ]}
               />
               <Button
