@@ -448,6 +448,35 @@ const OvertimeReport: React.FC = () => {
         }
       });
 
+      let finalY = (doc as any).lastAutoTable.finalY || 40;
+      const currentPageHeight = doc.internal.pageSize.getHeight();
+      if (finalY + 50 > currentPageHeight) {
+          doc.addPage();
+          finalY = 40;
+      } else {
+          finalY += 40;
+      }
+
+      doc.setFontSize(10);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      
+      const lineY = finalY - 8;
+      doc.setDrawColor(100);
+      doc.setLineWidth(0.5);
+      
+      // Supervisor (Left)
+      doc.text("Supervisor", 40, finalY, { align: "center" });
+      doc.line(20, lineY, 60, lineY);
+      
+      // Manager (Center)
+      doc.text("Manager", pageWidth / 2, finalY, { align: "center" });
+      doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
+      
+      // General Manager (Right)
+      doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
+      doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+
       doc.save(`Overtime_Full_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
       toastService.success("Full PDF report exported successfully");
     } catch (error) {
