@@ -1,0 +1,254 @@
+/* Cron Job Runner & Dashboard Styles */
+
+.cron-jobs-container {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+.cron-header-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.cron-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cron-back-btn {
+  font-size: 18px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  background: #f0f2f5;
+  border: 1px solid #d9d9d9;
+}
+
+.cron-back-btn:hover {
+  background: #e6f7ff;
+  color: #1890ff;
+  border-color: #91d5ff;
+}
+
+/* Stat Cards */
+.cron-stat-card {
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid #f0f0f0;
+  overflow: hidden;
+  height: 100%;
+}
+
+.cron-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.cron-stat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.cron-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.cron-stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.cron-stat-label {
+  font-size: 13px;
+  color: #8c8c8c;
+  font-weight: 500;
+}
+
+/* Scheduler Cards */
+.scheduler-overview-card {
+  border-radius: 12px;
+  border: 1px solid #e8e8e8;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.scheduler-item-card {
+  border-radius: 10px;
+  border: 1px solid #f0f0f0;
+  background: #fafafa;
+  padding: 16px;
+  transition: all 0.2s ease;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.scheduler-item-card:hover {
+  background: #ffffff;
+  border-color: #1890ff;
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.08);
+}
+
+.cron-badge-pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #52c41a;
+  box-shadow: 0 0 0 0 rgba(82, 196, 26, 0.7);
+  animation: cron-pulse 1.8s infinite;
+  margin-right: 6px;
+}
+
+.cron-badge-pulse.running {
+  background-color: #1890ff;
+  box-shadow: 0 0 0 0 rgba(24, 144, 255, 0.7);
+  animation: cron-pulse-blue 1.5s infinite;
+}
+
+.cron-badge-pulse.degraded {
+  background-color: #faad14;
+  box-shadow: 0 0 0 0 rgba(250, 173, 20, 0.7);
+  animation: cron-pulse-yellow 1.8s infinite;
+}
+
+@keyframes cron-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(82, 196, 26, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(82, 196, 26, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(82, 196, 26, 0);
+  }
+}
+
+@keyframes cron-pulse-blue {
+  0% {
+    box-shadow: 0 0 0 0 rgba(24, 144, 255, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(24, 144, 255, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(24, 144, 255, 0);
+  }
+}
+
+@keyframes cron-pulse-yellow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(250, 173, 20, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(250, 173, 20, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(250, 173, 20, 0);
+  }
+}
+
+/* Date Inspector & Runner Cards */
+.runner-action-card {
+  border-radius: 12px;
+  border: 1px solid #e8e8e8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+  margin-bottom: 24px;
+}
+
+.date-inspector-box {
+  background: linear-gradient(135deg, #f6ffed 0%, #e6f7ff 100%);
+  border: 1px solid #b7eb8f;
+  border-radius: 10px;
+  padding: 18px;
+  margin-top: 16px;
+}
+
+.date-inspector-box.not-run {
+  background: linear-gradient(135deg, #fffbe6 0%, #fff2e8 100%);
+  border-color: #ffe58f;
+}
+
+.date-inspector-box.failed {
+  background: linear-gradient(135deg, #fff1f0 0%, #fff2e8 100%);
+  border-color: #ffa39e;
+}
+
+.date-inspector-box.running {
+  background: linear-gradient(135deg, #e6f7ff 0%, #f0f5ff 100%);
+  border-color: #91d5ff;
+}
+
+/* History Table Styling */
+.cron-history-card {
+  border-radius: 12px;
+  border: 1px solid #e8e8e8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.cron-table-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.status-tag-running {
+  animation: pulse-border 1.5s infinite;
+}
+
+@keyframes pulse-border {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.cron-log-code-block {
+  background: #1f1f1f;
+  color: #d4d4d4;
+  padding: 14px;
+  border-radius: 8px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 12px;
+  max-height: 280px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+@media (max-width: 768px) {
+  .cron-jobs-container {
+    padding: 12px;
+  }
+  .cron-header-section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
