@@ -4144,6 +4144,26 @@ const attendanceService = {
     }
   },
 
+  recordManualAttendance: async (data: {
+    empNo: string;
+    attendDate: string; // YYYY-MM-DD
+    status: string;
+    inTime?: string;    // HH:mm:ss
+    outTime?: string;   // HH:mm:ss
+    overtimeMins?: number;
+    permissionMins?: number;
+    onDutyMins?: number;
+    remarks?: string;
+    branchId?: number;
+  }) => {
+    try {
+      const response = await api.post("attendance/summary/manual-entry", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to record manual attendance";
+    }
+  },
+
   deletePunch: async (punchId: number) => {
     try {
       const response = await api.delete(`attendance/punch/${punchId}`);

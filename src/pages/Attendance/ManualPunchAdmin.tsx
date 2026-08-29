@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Tag, Input, Breadcrumb, Flex, Divider, Space,
-    Spin, Empty, Badge, Tooltip, Alert, Modal, Grid
+    Spin, Empty, Badge, Tooltip, Alert, Modal, Grid, Checkbox
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -49,7 +49,10 @@ const ManualPunchAdmin: React.FC = () => {
     const screens = Grid.useBreakpoint();
     const navigate = useNavigate();
     const [form] = Form.useForm();
-    const punchDirection = Form.useWatch("punchDirection", form);
+    const attendanceStatus = Form.useWatch("status", form);
+    const hasOvertime = Form.useWatch("hasOvertime", form);
+    const hasPermission = Form.useWatch("hasPermission", form);
+    const hasOnDuty = Form.useWatch("hasOnDuty", form);
 
     // Admin user info
     const [adminName, setAdminName] = useState("");
@@ -92,11 +95,13 @@ const ManualPunchAdmin: React.FC = () => {
         // Default form values
         form.setFieldsValue({
             punchDate: dayjs(),
-            punchTime: dayjs(),
+            status: "PRESENT",
             inTime: dayjs().hour(9).minute(0),
             outTime: dayjs().hour(18).minute(0),
-            punchDirection: "IN_OUT",
-            punchLocation: "Manual Entry",
+            hasOvertime: false,
+            hasPermission: false,
+            hasOnDuty: false,
+            remarks: "",
         });
     }, []);
 
@@ -137,14 +142,14 @@ const ManualPunchAdmin: React.FC = () => {
                 const r = res.data;
                 setSelectedEmployee((prev) =>
                     prev
-                        ? { 
-                            ...prev, 
+                        ? {
+                            ...prev,
                             empName: r.empName || prev.empName,
                             department: r.branchName || prev.department,
-                            phone: r.mobileNo || r.mobile, 
-                            shiftName: r.shiftName, 
-                            shiftStart: r.shiftStartTime, 
-                            shiftEnd: r.shiftEndTime 
+                            phone: r.mobileNo || r.mobile,
+                            shiftName: r.shiftName,
+                            shiftStart: r.shiftStartTime,
+                            shiftEnd: r.shiftEndTime
                         }
                         : null
                 );
@@ -164,11 +169,11 @@ const ManualPunchAdmin: React.FC = () => {
             const punches: any[] = Array.isArray(res?.data?.punches) ? res.data.punches : [];
             setPunchLog(punches);
 
-            // Default to IN_OUT as requested by user
-            form.setFieldValue("punchDirection", "IN_OUT");
+            // Default to PRESENT
+            form.setFieldValue("status", "PRESENT");
         } catch {
             setPunchLog([]);
-            form.setFieldValue("punchDirection", "IN_OUT");
+            form.setFieldValue("status", "PRESENT");
         } finally {
             setPunchLogLoading(false);
         }
@@ -177,29 +182,29 @@ const ManualPunchAdmin: React.FC = () => {
     const handleEmpNoSearch = async () => {
         const empNo = form.getFieldValue("empNo")?.trim();
         if (!empNo) return;
-        
+
         setSearchLoading(true);
         try {
             const res = await superAdmin.searchEmployeesQuickDebounced(empNo);
             const employees = res?.data || [];
-            
+
             if (employees.length === 0) {
                 setSelectedEmployee(null);
                 toastService.error("No employee has such no");
                 return;
             }
-            
+
             const matchedEmp = employees.find((e: any) => e.empNo.toLowerCase() === empNo.toLowerCase()) || employees[0];
-            
-            const emp: EmployeeOption = { 
-                empNo: matchedEmp.empNo, 
-                empName: matchedEmp.empName, 
-                department: matchedEmp.department || "—" 
+
+            const emp: EmployeeOption = {
+                empNo: matchedEmp.empNo,
+                empName: matchedEmp.empName,
+                department: matchedEmp.department || "—"
             };
-            
+
             setSelectedEmployee(emp);
             form.setFieldValue("empNo", matchedEmp.empNo); // Update input to exact empNo
-            
+
             await loadEmployeeRoster(matchedEmp.empNo);
             const date = form.getFieldValue("punchDate") || dayjs();
             await loadPunchLog(matchedEmp.empNo, date);
@@ -225,39 +230,11 @@ const ManualPunchAdmin: React.FC = () => {
             if (!selectedEmployee) return;
             setBlockedError(null);
 
-            // Validate IN punches before proceeding
-            const needsValidation = values.punchDirection === "IN" || values.punchDirection === "IN_OUT";
-            if (needsValidation) {
-                setValidating(true);
-                try {
-                    const punchDate = values.punchDate.format("YYYY-MM-DD");
-                    const res = await attendanceService.validatePunch(selectedEmployee.empNo, punchDate, "IN");
-                    const validation = res?.data;
-
-                    if (!validation?.valid) {
-                        // BLOCKED — too early or not allowed
-                        setBlockedError(validation?.message || "Punch is not allowed at this time.");
-                        return;
-                    }
-
-                    if (validation?.conflictType && validation.conflictType !== "NONE") {
-                        // Conflict found — show warning modal
-                        setConflictData(validation);
-                        setPendingValues(values);
-                        setConflictModalVisible(true);
-                        return;
-                    }
-                } catch (err: any) {
-                    // HTTP error from backend (e.g., blocked punch returns 500)
-                    const msg = typeof err === "string" ? err : err?.message || "Punch validation failed";
-                    setBlockedError(msg);
-                    return;
-                } finally {
-                    setValidating(false);
-                }
+            if (values.hasOvertime && (!values.overtimeMins || values.overtimeMins < 60)) {
+                toastService.error("Overtime must be at least 60 minutes");
+                return;
             }
 
-            // No conflict — proceed with normal confirm modal
             setPendingValues(values);
             setConfirmVisible(true);
         } catch {
@@ -271,141 +248,26 @@ const ManualPunchAdmin: React.FC = () => {
         try {
             const punchDate = pendingValues.punchDate.format("YYYY-MM-DD");
 
-            if (pendingValues.punchDirection === "IN_OUT") {
-                const inTimeStr = pendingValues.inTime.format("HH:mm:ss");
-                const outTimeStr = pendingValues.outTime.format("HH:mm:ss");
+            const payload = {
+                empNo: selectedEmployee.empNo,
+                attendDate: punchDate,
+                status: pendingValues.status,
+                inTime: (pendingValues.status === "PRESENT" || pendingValues.status === "HALF_DAY" || pendingValues.status === "ON_DUTY" || pendingValues.status === "OVERTIME") ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
+                outTime: (pendingValues.status === "PRESENT" || pendingValues.status === "HALF_DAY" || pendingValues.status === "ON_DUTY" || pendingValues.status === "OVERTIME") ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
+                overtimeMins: pendingValues.hasOvertime ? parseInt(pendingValues.overtimeMins, 10) : undefined,
+                permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
+                onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
+                remarks: pendingValues.remarks,
+                branchId: 1
+            };
 
-                await attendanceService.recordPunch({
-                    empNo: selectedEmployee.empNo,
-                    branchId: 1,
-                    punchDirection: "IN",
-                    punchTime: `${punchDate}T${inTimeStr}`,
-                    punchLocation: "Manual Entry",
-                });
-
-                await attendanceService.recordPunch({
-                    empNo: selectedEmployee.empNo,
-                    branchId: 1,
-                    punchDirection: "OUT",
-                    punchTime: `${punchDate}T${outTimeStr}`,
-                    punchLocation: "Manual Entry",
-                });
-
-                toastService.success(`Punch IN & OUT recorded for ${selectedEmployee.empName}`);
-
-                const inRecord: PunchRecord = {
-                    key: Date.now().toString() + "_IN",
-                    empNo: selectedEmployee.empNo,
-                    empName: selectedEmployee.empName,
-                    punchDateTime: `${punchDate}T${inTimeStr}`,
-                    punchDirection: "IN",
-                    punchLocation: "Manual Entry",
-                    recordedBy: adminName,
-                    status: "SUCCESS",
-                };
-                const outRecord: PunchRecord = {
-                    key: Date.now().toString() + "_OUT",
-                    empNo: selectedEmployee.empNo,
-                    empName: selectedEmployee.empName,
-                    punchDateTime: `${punchDate}T${outTimeStr}`,
-                    punchDirection: "OUT",
-                    punchLocation: "Manual Entry",
-                    recordedBy: adminName,
-                    status: "SUCCESS",
-                };
-                setRecentPunches((prev) => [inRecord, outRecord, ...prev]);
-
-            } else {
-                const punchTime = pendingValues.punchTime.format("HH:mm:ss");
-
-                await attendanceService.recordPunch({
-                    empNo: selectedEmployee.empNo,
-                    branchId: 1,
-                    punchDirection: pendingValues.punchDirection,
-                    punchTime: `${punchDate}T${punchTime}`,
-                    punchLocation: "Manual Entry",
-                });
-
-                toastService.success(
-                    `Punch ${pendingValues.punchDirection} recorded for ${selectedEmployee.empName} at ${pendingValues.punchTime.format("hh:mm A")}`
-                );
-
-                const newRecord: PunchRecord = {
-                    key: Date.now().toString(),
-                    empNo: selectedEmployee.empNo,
-                    empName: selectedEmployee.empName,
-                    punchDateTime: `${punchDate}T${punchTime}`,
-                    punchDirection: pendingValues.punchDirection,
-                    punchLocation: "Manual Entry",
-                    recordedBy: adminName,
-                    status: "SUCCESS",
-                };
-                setRecentPunches((prev) => [newRecord, ...prev]);
-            }
+            await attendanceService.recordManualAttendance(payload);
+            toastService.success(`Attendance recorded for ${selectedEmployee.empName}`);
 
             setConfirmVisible(false);
-
-            // Re-load punch log
             await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
-
-            // Optionally reprocess the daily summary
-            try {
-                await attendanceService.reprocessDailySummary(
-                    selectedEmployee.empNo,
-                    punchDate
-                );
-            } catch {
-                // Non-critical
-            }
         } catch (err: any) {
-            toastService.error(typeof err === "string" ? err : "Failed to record punch");
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    // ── Conflict Confirm (has leave/holiday/weekoff conflict) ─────
-    const handleConflictConfirm = async () => {
-        if (!pendingValues || !selectedEmployee || !conflictData) return;
-        setSubmitting(true);
-        try {
-            const punchDate = pendingValues.punchDate.format("YYYY-MM-DD");
-            const inTimeStr = pendingValues.punchDirection === "IN_OUT"
-                ? pendingValues.inTime.format("HH:mm:ss")
-                : pendingValues.punchTime.format("HH:mm:ss");
-
-            await attendanceService.confirmPunch({
-                empNo: selectedEmployee.empNo,
-                branchId: 1,
-                punchDirection: "IN",
-                punchTime: `${punchDate}T${inTimeStr}`,
-                punchLocation: "Manual Entry",
-                requiresAction: conflictData.requiresAction,
-                actionType: conflictData.actionType,
-                reason: pendingValues.remarks || undefined,
-            });
-
-            // For IN_OUT — also record the OUT punch via regular recordPunch
-            if (pendingValues.punchDirection === "IN_OUT") {
-                const outTimeStr = pendingValues.outTime.format("HH:mm:ss");
-                await attendanceService.recordPunch({
-                    empNo: selectedEmployee.empNo,
-                    branchId: 1,
-                    punchDirection: "OUT",
-                    punchTime: `${punchDate}T${outTimeStr}`,
-                    punchLocation: "Manual Entry",
-                });
-            }
-
-            toastService.success(`Punch recorded for ${selectedEmployee.empName} — flagged for HR review`);
-            setConflictModalVisible(false);
-            setConflictData(null);
-            await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
-            try {
-                await attendanceService.reprocessDailySummary(selectedEmployee.empNo, punchDate);
-            } catch { /* Non-critical */ }
-        } catch (err: any) {
-            toastService.error(typeof err === "string" ? err : "Failed to record punch");
+            toastService.error(typeof err === "string" ? err : "Failed to record attendance");
         } finally {
             setSubmitting(false);
         }
@@ -501,33 +363,33 @@ const ManualPunchAdmin: React.FC = () => {
                 <Col span={24}>
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
-                            <span 
-                                onClick={() => navigate("/attendance")} 
+                            <span
+                                onClick={() => navigate("/attendance")}
                                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                             >
                                 <ArrowLeftOutlined /> Back
                             </span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
-                                    Manual Punch Management
+                                    Manual Attendance Entry
                                 </Title>
                                 <Breadcrumb
                                     style={{ marginTop: 4 }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                                         { title: "Attendance", onClick: () => navigate("/attendance") },
-                                        { title: "Manual Punch" },
+                                        { title: "Manual Attendance" },
                                     ]}
                                 />
                             </div>
                         </Flex>
                         <Space>
-                            <Button 
-                                type="primary" 
-                                icon={<TeamOutlined />} 
+                            <Button
+                                type="primary"
+                                icon={<TeamOutlined />}
                                 onClick={() => navigate("/attendance/manual-punch/bulk")}
                             >
-                                Bulk Manual Punch
+                                Bulk Manual Attendance
                             </Button>
                         </Space>
                     </Flex>
@@ -542,7 +404,7 @@ const ManualPunchAdmin: React.FC = () => {
                         title={
                             <Flex align="center" gap={8}>
                                 <PlusOutlined style={{ color: "#1890ff" }} />
-                                <span>Record Punch Entry</span>
+                                <span>Record Attendance Entry</span>
                             </Flex>
                         }
                         style={{ height: "100%" }}
@@ -669,83 +531,33 @@ const ManualPunchAdmin: React.FC = () => {
                                 </Col>
                                 <Col span={12}>
                                     <Form.Item
-                                        name="punchDirection"
-                                        label="Punch Type"
+                                        name="status"
+                                        label="Attendance Status"
                                         rules={[{ required: true }]}
                                     >
                                         <Select
                                             options={[
-                                                {
-                                                    value: "IN_OUT",
-                                                    label: (
-                                                        <Space>
-                                                            <CheckCircleOutlined style={{ color: "#1890ff" }} />
-                                                            Punch IN & OUT
-                                                        </Space>
-                                                    ),
-                                                },
-                                                {
-                                                    value: "IN",
-                                                    label: (
-                                                        <Space>
-                                                            <LoginOutlined style={{ color: "#52c41a" }} />
-                                                            Punch IN
-                                                        </Space>
-                                                    ),
-                                                },
-                                                {
-                                                    value: "OUT",
-                                                    label: (
-                                                        <Space>
-                                                            <LogoutOutlined style={{ color: "#faad14" }} />
-                                                            Punch OUT
-                                                        </Space>
-                                                    ),
-                                                },
+                                                { value: "PRESENT", label: "Present" },
+                                                { value: "ABSENT", label: "Absent" },
+                                                { value: "HALF_DAY", label: "Half Day" },
+                                                { value: "HOLIDAY", label: "Holiday" },
+                                                { value: "LEAVE", label: "Leave" },
+                                                { value: "WEEK_OFF", label: "Week Off" },
+                                                { value: "ON_DUTY", label: "On Duty (Full Day)" },
+                                                { value: "OVERTIME", label: "Overtime" },
                                             ]}
                                         />
                                     </Form.Item>
                                 </Col>
                             </Row>
 
-                            <Row gutter={16}>
-                                {punchDirection === "IN_OUT" ? (
-                                    <>
-                                        <Col span={12}>
-                                            <Form.Item
-                                                name="inTime"
-                                                label="IN Time"
-                                                rules={[{ required: true, message: "Select IN time" }]}
-                                            >
-                                                <TimePicker
-                                                    style={{ width: "100%" }}
-                                                    format="hh:mm A"
-                                                    use12Hours
-                                                    allowClear={false}
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                        <Col span={12}>
-                                            <Form.Item
-                                                name="outTime"
-                                                label="OUT Time"
-                                                rules={[{ required: true, message: "Select OUT time" }]}
-                                            >
-                                                <TimePicker
-                                                    style={{ width: "100%" }}
-                                                    format="hh:mm A"
-                                                    use12Hours
-                                                    allowClear={false}
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                    </>
-                                ) : (
+                            {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY" || attendanceStatus === "OVERTIME") && (
+                                <Row gutter={16}>
                                     <Col span={12}>
                                         <Form.Item
-                                            name="punchTime"
-                                            label="Time"
-                                            rules={[{ required: true, message: "Select time" }]}
+                                            name="inTime"
+                                            label="IN Time"
+                                            rules={[{ required: true, message: "Select IN time" }]}
                                         >
                                             <TimePicker
                                                 style={{ width: "100%" }}
@@ -755,12 +567,64 @@ const ManualPunchAdmin: React.FC = () => {
                                             />
                                         </Form.Item>
                                     </Col>
-                                )}
-                                <Col span={punchDirection === "IN_OUT" ? 24 : 12}>
+                                    <Col span={12}>
+                                        <Form.Item
+                                            name="outTime"
+                                            label="OUT Time"
+                                            rules={[{ required: true, message: "Select OUT time" }]}
+                                        >
+                                            <TimePicker
+                                                style={{ width: "100%" }}
+                                                format="hh:mm A"
+                                                use12Hours
+                                                allowClear={false}
+                                            />
+                                        </Form.Item>
+                                    </Col>
+                                </Row>
+                            )}
+
+                            {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY") && (
+                                <Row gutter={16}>
+                                    <Col span={8}>
+                                        <Form.Item name="hasOvertime" valuePropName="checked">
+                                            <Checkbox>Add Overtime</Checkbox>
+                                        </Form.Item>
+                                        {hasOvertime && (
+                                            <Form.Item name="overtimeMins" rules={[{ required: true, message: "Required" }]}>
+                                                <Input type="number" min={60} addonAfter="mins" placeholder="e.g. 60" />
+                                            </Form.Item>
+                                        )}
+                                    </Col>
+                                    <Col span={8}>
+                                        <Form.Item name="hasPermission" valuePropName="checked">
+                                            <Checkbox>Add Permission</Checkbox>
+                                        </Form.Item>
+                                        {hasPermission && (
+                                            <Form.Item name="permissionMins" rules={[{ required: true, message: "Required" }]}>
+                                                <Input type="number" min={1} addonAfter="mins" placeholder="e.g. 120" />
+                                            </Form.Item>
+                                        )}
+                                    </Col>
+                                    <Col span={8}>
+                                        <Form.Item name="hasOnDuty" valuePropName="checked">
+                                            <Checkbox>Add Partial On Duty</Checkbox>
+                                        </Form.Item>
+                                        {hasOnDuty && (
+                                            <Form.Item name="onDutyMins" rules={[{ required: true, message: "Required" }]}>
+                                                <Input type="number" min={1} addonAfter="mins" placeholder="e.g. 120" />
+                                            </Form.Item>
+                                        )}
+                                    </Col>
+                                </Row>
+                            )}
+
+                            <Row>
+                                <Col span={24}>
                                     <Form.Item name="remarks" label="Remarks (optional)">
                                         <Input.TextArea
                                             rows={2}
-                                            placeholder="Why is this manual entry needed? e.g. Biometric device was offline"
+                                            placeholder="Why is this manual entry needed?"
                                         />
                                     </Form.Item>
                                 </Col>
@@ -786,9 +650,9 @@ const ManualPunchAdmin: React.FC = () => {
                                 icon={<LoginOutlined />}
                                 onClick={handleFormSubmit}
                                 disabled={!selectedEmployee}
-                                loading={validating}
+                                loading={submitting}
                             >
-                                {validating ? "Validating..." : "Record Punch Entry"}
+                                {"Record Attendance Entry"}
                             </Button>
                             {!selectedEmployee && (
                                 <Text type="secondary" style={{ display: "block", textAlign: "center", marginTop: 8, fontSize: 12 }}>
@@ -885,13 +749,13 @@ const ManualPunchAdmin: React.FC = () => {
                 title={
                     <Flex align="center" gap={8}>
                         <WarningOutlined style={{ color: "#faad14" }} />
-                        Confirm Manual Punch Entry
+                        Confirm Manual Attendance Entry
                     </Flex>
                 }
                 open={confirmVisible}
                 onCancel={() => setConfirmVisible(false)}
                 onOk={handleConfirm}
-                okText="Yes, Record Punch"
+                okText="Yes, Record Attendance"
                 cancelText="Cancel"
                 confirmLoading={submitting}
                 okButtonProps={{ danger: false, type: "primary" }}
@@ -900,14 +764,18 @@ const ManualPunchAdmin: React.FC = () => {
                 {pendingValues && selectedEmployee && (
                     <div>
                         <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
-                            You are about to record the following manual punch entry:
+                            You are about to record the following manual attendance entry:
                         </Text>
                         {[
                             { label: "Employee", value: `${selectedEmployee.empName} (${selectedEmployee.empNo})` },
-                            { label: "Punch Type", value: pendingValues.punchDirection === "IN" ? "🟢 Punch IN" : pendingValues.punchDirection === "OUT" ? "🟡 Punch OUT" : "🟢🟡 Punch IN & OUT" },
+                            { label: "Status", value: pendingValues.status },
                             { label: "Date", value: pendingValues.punchDate?.format("DD MMMM YYYY") },
-                            { label: "Time", value: pendingValues.punchDirection === "IN_OUT" ? `${pendingValues.inTime?.format("hh:mm A")} to ${pendingValues.outTime?.format("hh:mm A")}` : pendingValues.punchTime?.format("hh:mm A") },
-                            { label: "Location", value: "Manual Entry" },
+                            ...((pendingValues.status === "PRESENT" || pendingValues.status === "HALF_DAY" || pendingValues.status === "ON_DUTY" || pendingValues.status === "OVERTIME") && pendingValues.inTime && pendingValues.outTime ? [
+                                { label: "Time", value: `${pendingValues.inTime?.format("hh:mm A")} to ${pendingValues.outTime?.format("hh:mm A")}` }
+                            ] : []),
+                            ...(pendingValues.hasOvertime ? [{ label: "Overtime", value: `${pendingValues.overtimeMins} mins` }] : []),
+                            ...(pendingValues.hasPermission ? [{ label: "Permission", value: `${pendingValues.permissionMins} mins` }] : []),
+                            ...(pendingValues.hasOnDuty ? [{ label: "On Duty", value: `${pendingValues.onDutyMins} mins` }] : []),
                             { label: "Recorded By", value: adminName },
                         ].map(({ label, value }) => (
                             <Flex justify="space-between" key={label} style={{ padding: "6px 0", borderBottom: "1px solid #f5f5f5" }}>
@@ -918,57 +786,14 @@ const ManualPunchAdmin: React.FC = () => {
                         <Alert
                             type="info"
                             showIcon
-                            message="Daily attendance summary will be automatically reprocessed after saving."
+                            message="Attendance record will be saved and locked."
                             style={{ marginTop: 16 }}
                         />
                     </div>
                 )}
             </Modal>
 
-            {/* ── Conflict Warning Modal ─────────────────────────────────────── */}
-            <Modal
-                title={
-                    <Flex align="center" gap={8}>
-                        <WarningOutlined style={{ color: "#faad14" }} />
-                        Attendance Conflict Detected
-                    </Flex>
-                }
-                open={conflictModalVisible}
-                onCancel={() => { setConflictModalVisible(false); setConflictData(null); }}
-                onOk={handleConflictConfirm}
-                okText="Proceed — Record Attendance"
-                cancelText="Cancel"
-                confirmLoading={submitting}
-                okButtonProps={{ type: "primary" }}
-                width={480}
-            >
-                {conflictData && selectedEmployee && (
-                    <div>
-                        <Alert
-                            type="warning"
-                            showIcon
-                            message={conflictData.message || "This employee has a scheduling conflict on the selected date."}
-                            style={{ marginBottom: 16 }}
-                        />
-                        {conflictData.conflictDetails && (
-                            <div style={{ background: "#fffbe6", border: "1px solid #ffe58f", borderRadius: 6, padding: "12px 16px", marginBottom: 16 }}>
-                                <Text strong style={{ display: "block", marginBottom: 4 }}>Conflict Details</Text>
-                                <Text type="secondary">{conflictData.conflictDetails.conflictName}</Text>
-                                {conflictData.conflictDetails.details && (
-                                    <Text type="secondary" style={{ display: "block", fontSize: 12, marginTop: 2 }}>
-                                        {conflictData.conflictDetails.details}
-                                    </Text>
-                                )}
-                            </div>
-                        )}
-                        <Alert
-                            type="info"
-                            showIcon
-                            message="Attendance will be recorded and flagged for HR review. Leave will NOT be cancelled automatically."
-                        />
-                    </div>
-                )}
-            </Modal>
+
         </div>
     );
 };
