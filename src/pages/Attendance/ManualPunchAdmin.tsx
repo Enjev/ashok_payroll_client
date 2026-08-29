@@ -266,6 +266,19 @@ const ManualPunchAdmin: React.FC = () => {
 
             setConfirmVisible(false);
             await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
+
+            form.setFieldsValue({
+                status: "PRESENT",
+                inTime: dayjs().hour(9).minute(0),
+                outTime: dayjs().hour(18).minute(0),
+                hasOvertime: false,
+                overtimeMins: undefined,
+                hasPermission: false,
+                permissionMins: undefined,
+                hasOnDuty: false,
+                onDutyMins: undefined,
+                remarks: "",
+            });
         } catch (err: any) {
             toastService.error(typeof err === "string" ? err : "Failed to record attendance");
         } finally {

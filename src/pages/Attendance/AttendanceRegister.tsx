@@ -781,12 +781,6 @@ const AttendanceRegister: React.FC = () => {
                 <Col span={24}>
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
-                            <span
-                                onClick={() => navigate("/attendance")}
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
                                     Attendance Register
