@@ -421,6 +421,35 @@ const PermissionReport: React.FC = () => {
       },
     });
 
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    let finalY = (pdf as any).lastAutoTable.finalY || 40;
+    if (finalY + 50 > pageHeight) {
+        pdf.addPage();
+        finalY = 40;
+    } else {
+        finalY += 40;
+    }
+
+    pdf.setFontSize(10);
+    pdf.setTextColor(24, 43, 73);
+    pdf.setFont("helvetica", "bold");
+    
+    const lineY = finalY - 8;
+    pdf.setDrawColor(100);
+    pdf.setLineWidth(0.5);
+    
+    // Supervisor (Left)
+    pdf.text("Supervisor", 40, finalY, { align: "center" });
+    pdf.line(20, lineY, 60, lineY);
+    
+    // Manager (Center)
+    pdf.text("Manager", pageWidth / 2, finalY, { align: "center" });
+    pdf.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
+    
+    // General Manager (Right)
+    pdf.text("General Manager", pageWidth - 40, finalY, { align: "center" });
+    pdf.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+
     pdf.save(`Permission_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
     toastService.success('PDF exported successfully');
   };

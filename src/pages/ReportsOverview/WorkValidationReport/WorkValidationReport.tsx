@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid, Checkbox } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid } from 'antd';
 import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
@@ -65,6 +65,7 @@ export interface WorkValidationData {
     firstInTime: string;
     lastOutTime: string;
     workHours: string;
+    loggedHours: string;
     allocatedMachines: string;
     performance: string;
     efficiencyText: string;
@@ -88,10 +89,8 @@ const WorkValidationReport: React.FC = () => {
     
     // Filters
     const [viewMode, setViewMode] = useState<ViewMode>("daily");
-    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, 'day'));
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().startOf("week"), dayjs()]);
-    
-    const [includeAbsent, setIncludeAbsent] = useState<boolean>(false);
     
     // Master data for filters
     const [branches, setBranches] = useState<{ id: number, name: string }[]>([]);
@@ -107,6 +106,7 @@ const WorkValidationReport: React.FC = () => {
     const [selectedShift, setSelectedShift] = useState<number | undefined>();
     const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
     const [selectedStatus, setSelectedStatus] = useState<string | undefined>();
+    const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<string | undefined>();
     
     const [exportingPdf, setExportingPdf] = useState(false);
     const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'category' | 'shift'>('division_dept');
@@ -118,17 +118,18 @@ const WorkValidationReport: React.FC = () => {
         setLoading(true);
         try {
             const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
-            const response = await superAdmin.getWorkValidationData(
+            const response = await superAdmin.getWorkValidationData({
                 startDate,
                 endDate,
-                includeAbsent,
-                selectedBranch,
-                selectedDivision,
-                selectedDepartment,
-                selectedShift,
-                selectedCategory,
-                selectedStatus
-            );
+                includeAbsent: false,
+                branchId: selectedBranch ?? undefined,
+                divisionId: selectedDivision ?? undefined,
+                departmentId: selectedDepartment ?? undefined,
+                shiftId: selectedShift ?? undefined,
+                categoryName: selectedCategory ?? undefined,
+                status: selectedStatus ?? undefined,
+                attendanceStatus: selectedAttendanceStatus ?? undefined,
+            });
             setData(response || []);
         } catch (error) {
             console.error("Error fetching work validation data", error);
@@ -188,7 +189,26 @@ const WorkValidationReport: React.FC = () => {
         }
     };
 
+    const getAttendanceStatusColor = (status: string): string => {
+        switch (status?.toUpperCase()) {
+            case 'PRESENT': return 'green';
+            case 'HALF_DAY': return 'volcano';
+            case 'ABSENT': return 'red';
+            case 'WEEK_OFF':
+            case 'WEEKOFF': return 'cyan';
+            case 'HOLIDAY': return 'purple';
+            case 'LEAVE': return 'gold';
+            default: return 'default';
+        }
+    };
+
     const columns = [
+        {
+            title: 'S.No',
+            key: 'sno',
+            width: 70,
+            render: (_text: any, _record: any, index: number) => (currentPage - 1) * pageSize + index + 1,
+        },
         {
             title: 'Emp ID',
             dataIndex: 'empNo',
@@ -199,7 +219,7 @@ const WorkValidationReport: React.FC = () => {
             title: 'Emp Name',
             dataIndex: 'empName',
             key: 'empName',
-            width: 180,
+            width: 150,
         },
         {
             title: 'Date',
@@ -214,19 +234,19 @@ const WorkValidationReport: React.FC = () => {
             width: 100,
         },
         {
-            title: 'In Punch',
+            title: 'In Time',
             dataIndex: 'firstInTime',
             key: 'firstInTime',
             width: 100,
         },
         {
-            title: 'Out Punch',
+            title: 'Out Time',
             dataIndex: 'lastOutTime',
             key: 'lastOutTime',
             width: 100,
         },
         {
-            title: 'Allocated Machine',
+            title: 'Assigned Machine',
             dataIndex: 'allocatedMachines',
             key: 'allocatedMachines',
             width: 180,
@@ -238,11 +258,17 @@ const WorkValidationReport: React.FC = () => {
             width: 100,
         },
         {
+            title: 'Logged Hrs',
+            dataIndex: 'loggedHours',
+            key: 'loggedHours',
+            width: 100,
+        },
+        {
             title: 'Present / WeekOff',
             dataIndex: 'attendanceStatus',
             key: 'attendanceStatus',
             width: 120,
-            render: (text: string) => <Tag>{text}</Tag>
+            render: (text: string) => <Tag color={getAttendanceStatusColor(text)}>{text}</Tag>
         },
         {
             title: 'Performance',
@@ -287,7 +313,6 @@ const WorkValidationReport: React.FC = () => {
             const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
             const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
             doc.text(`Date: ${dateStr}`, 14, 32);
-            doc.text(`Generated on: ${dayjs().format('YYYY-MM-DD HH:mm')}`, 14, 37);
 
             // Grouping Logic
             const groupedData = data.reduce((acc, curr) => {
@@ -312,14 +337,16 @@ const WorkValidationReport: React.FC = () => {
             let currentY = 45;
 
             const tableColumns = [
+                { header: "S.No", dataKey: "sno" },
                 { header: "Emp ID", dataKey: "empNo" },
                 { header: "Emp Name", dataKey: "empName" },
                 { header: "Date", dataKey: "attendDate" },
                 { header: "Shift", dataKey: "shiftName" },
                 { header: "In", dataKey: "firstInTime" },
                 { header: "Out", dataKey: "lastOutTime" },
-                { header: "Allocated Machine", dataKey: "allocatedMachines" },
+                { header: "Assigned Machine", dataKey: "allocatedMachines" },
                 { header: "Work Hrs", dataKey: "workHours" },
+                { header: "Logged Hrs", dataKey: "loggedHours" },
                 { header: "Attendance", dataKey: "attendanceStatus" },
                 { header: "Performance", dataKey: "performance" },
                 { header: "Validation Status", dataKey: "assignmentStatus" },
@@ -349,9 +376,9 @@ const WorkValidationReport: React.FC = () => {
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
-                    body: groupRecords.map(r => [
-                        r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
-                        r.allocatedMachines, r.workHours, r.attendanceStatus, r.performance, r.assignmentStatus
+                    body: groupRecords.map((r, i) => [
+                        i + 1, r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
+                        r.allocatedMachines, r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
                     styles: { fontSize: 8, cellPadding: 3 },
                     headStyles: { fillColor: [41, 128, 185], textColor: 255 },
@@ -362,6 +389,34 @@ const WorkValidationReport: React.FC = () => {
                     }
                 });
             });
+
+            // Signatures Section
+            if (currentY > pageHeight - 40) {
+                doc.addPage();
+                currentY = 40;
+            } else {
+                currentY += 40;
+            }
+
+            doc.setFontSize(10);
+            doc.setTextColor(24, 43, 73);
+            doc.setFont("helvetica", "bold");
+            
+            const lineY = currentY - 8;
+            doc.setDrawColor(100);
+            doc.setLineWidth(0.5);
+            
+            // Supervisor (Left)
+            doc.text("Supervisor", 40, currentY, { align: "center" });
+            doc.line(20, lineY, 60, lineY);
+            
+            // Manager (Center)
+            doc.text("Manager", pageWidth / 2, currentY, { align: "center" });
+            doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
+            
+            // General Manager (Right)
+            doc.text("General Manager", pageWidth - 40, currentY, { align: "center" });
+            doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
             // Footer
             const pageCount = (doc as any).internal.getNumberOfPages();
@@ -407,9 +462,9 @@ const WorkValidationReport: React.FC = () => {
                         onChange={(value: 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
                         style={{ width: 230 }}
                         options={[
-                            { value: "division_dept", label: "Order by Division and Department" },
-                            { value: "shift", label: "Order by Shift" },
-                            { value: "category", label: "Order by Salary Category" }
+                            { value: "division_dept", label: "Group by Division & Department" },
+                            { value: "shift", label: "Group by Shift" },
+                            { value: "category", label: "Group by Salary Category" }
                         ]}
                     />
                     <Button
@@ -523,6 +578,25 @@ const WorkValidationReport: React.FC = () => {
                     </div>
                     
                     <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Attendance</div>
+                        <Select
+                            placeholder="All Statuses"
+                            allowClear
+                            value={selectedAttendanceStatus}
+                            onChange={setSelectedAttendanceStatus}
+                            style={{ width: "100%", height: 32 }}
+                            options={[
+                                { value: "PRESENT", label: "Present" },
+                                { value: "ABSENT", label: "Absent" },
+                                { value: "HALF_DAY", label: "Half Day" },
+                                { value: "WEEK_OFF", label: "Week Off" },
+                                { value: "HOLIDAY", label: "Holiday" },
+                                { value: "LEAVE", label: "Leave" }
+                            ]}
+                        />
+                    </div>
+                    
+                    <div className="field">
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
                         <Select
                             placeholder="All Statuses"
@@ -533,19 +607,12 @@ const WorkValidationReport: React.FC = () => {
                             options={[
                                 { value: "Worked", label: "Worked" },
                                 { value: "Present - No Assignment", label: "Present - No Assignment" },
-                                { value: "Assigned - Absent", label: "Assigned - Absent" },
-                                { value: "Absent", label: "Absent" }
+                                { value: "Assigned - Absent", label: "Assigned - Absent" }
                             ]}
                         />
                     </div>
-                    
-                    <div className="field" style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
-                        <Checkbox checked={includeAbsent} onChange={(e) => setIncludeAbsent(e.target.checked)}>
-                            Include Absent
-                        </Checkbox>
-                    </div>
 
-                    <div className="actions" style={{ marginTop: 20 }}>
+                    <div className="actions" style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
                         <Button
                             type="primary"
                             icon={<SearchOutlined />}
@@ -559,7 +626,7 @@ const WorkValidationReport: React.FC = () => {
                             icon={<ReloadOutlined />}
                             onClick={() => {
                                 setViewMode("daily");
-                                setSelectedDate(dayjs());
+                                setSelectedDate(dayjs().subtract(1, 'day'));
                                 setDateRange([dayjs().startOf("week"), dayjs()]);
                                 setSelectedBranch(undefined);
                                 setSelectedDivision(undefined);
@@ -567,7 +634,7 @@ const WorkValidationReport: React.FC = () => {
                                 setSelectedShift(undefined);
                                 setSelectedCategory(undefined);
                                 setSelectedStatus(undefined);
-                                setIncludeAbsent(false);
+                                setSelectedAttendanceStatus(undefined);
                             }}
                             style={{ height: 32 }}
                         >

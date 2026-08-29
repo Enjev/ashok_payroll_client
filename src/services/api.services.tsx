@@ -1,6 +1,7 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
 import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
+import type { ManualAttendanceRequest, WorkValidationParams } from "../types";
 
 /**
  * Auth Service (Login, Logout, Register)
@@ -387,21 +388,9 @@ const superAdmin = {
     }
   },
 
-  getWorkValidationData: async (
-    startDate: string,
-    endDate: string,
-    includeAbsent?: boolean,
-    branchId?: number,
-    divisionId?: number,
-    departmentId?: number,
-    shiftId?: number,
-    categoryName?: string,
-    status?: string
-  ) => {
+  getWorkValidationData: async (params: WorkValidationParams) => {
     try {
-      const response = await api.get('dashboard/work-validation/data', {
-        params: { startDate, endDate, includeAbsent, branchId, divisionId, departmentId, shiftId, categoryName, status }
-      });
+      const response = await api.get('dashboard/work-validation/data', { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch work validation data";
@@ -4144,6 +4133,15 @@ const attendanceService = {
     }
   },
 
+  recordManualAttendance: async (data: ManualAttendanceRequest) => {
+    try {
+      const response = await api.post("attendance/summary/manual-entry", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to record manual attendance";
+    }
+  },
+
   deletePunch: async (punchId: number) => {
     try {
       const response = await api.delete(`attendance/punch/${punchId}`);
@@ -4246,7 +4244,7 @@ const attendanceService = {
    * D3a. GET /api/v1/attendance/all/range?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
    * Returns attendance summaries for all employees within the specified date range.
    */
-  getAllAttendanceRange: async (startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null, divisionId?: number | null) => {
+  getAllAttendanceRange: async (startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null, divisionId?: number | null, shiftId?: number | null) => {
     try {
       const params = new URLSearchParams({ startDate, endDate });
       if (departmentId && departmentId !== -1) params.append("departmentId", String(departmentId));
@@ -4254,6 +4252,7 @@ const attendanceService = {
       if (categoryId && categoryId !== -1) params.append("categoryId", String(categoryId));
       if (branchId && branchId !== -1) params.append("branchId", String(branchId));
       if (divisionId && divisionId !== -1) params.append("divisionId", String(divisionId));
+      if (shiftId && shiftId !== -1) params.append("shiftId", String(shiftId));
       const response = await api.get(`attendance/all/range?${params.toString()}`);
       return response.data;
     } catch (error: any) {
@@ -4265,7 +4264,7 @@ const attendanceService = {
    * D3b. GET /api/v1/attendance/reporting/range/{empNo}?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
    * Returns attendance summaries for employees reporting to the specified manager, plus the manager.
    */
-  getReportingAttendanceRange: async (empNo: string, startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null, divisionId?: number | null) => {
+  getReportingAttendanceRange: async (empNo: string, startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null, divisionId?: number | null, shiftId?: number | null) => {
     try {
       const params = new URLSearchParams({ startDate, endDate });
       if (departmentId && departmentId !== -1) params.append("departmentId", String(departmentId));
@@ -4273,6 +4272,7 @@ const attendanceService = {
       if (categoryId && categoryId !== -1) params.append("categoryId", String(categoryId));
       if (branchId && branchId !== -1) params.append("branchId", String(branchId));
       if (divisionId && divisionId !== -1) params.append("divisionId", String(divisionId));
+      if (shiftId && shiftId !== -1) params.append("shiftId", String(shiftId));
       const response = await api.get(`attendance/reporting/range/${empNo}?${params.toString()}`);
       return response.data;
     } catch (error: any) {

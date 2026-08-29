@@ -30,4 +30,6 @@ yarn-error.log*
 # Sonar
 .scannerwork/
 .sonar_token
+SONAR_REPORT.md
+sonar-report*.md
 

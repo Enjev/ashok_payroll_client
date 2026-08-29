@@ -78,15 +78,6 @@ const ReportsOverview: React.FC = () => {
             permission: 'DASHBOARD:VIEW_ALL'
         },
         {
-            title: 'Custom Reports',
-            description: 'Generate, view, and export custom HR overviews and analytics.',
-            icon: <LineChartOutlined />,
-            color: '#eb2f96',
-            bgColor: '#fff0f6',
-            path: '/hr-overview',
-            permission: 'HR_OVERVIEW:VIEW_ALL'
-        },
-        {
             title: 'Work Validation',
             description: 'Cross-check attendance against machine assignment to validate actual work.',
             icon: <FileTextOutlined />,
@@ -94,6 +85,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
             permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL']
+        },
+        {
+            title: 'Custom Reports',
+            description: 'Generate, view, and export custom HR overviews and analytics.',
+            icon: <LineChartOutlined />,
+            color: '#eb2f96',
+            bgColor: '#fff0f6',
+            path: '/hr-overview',
+            permission: 'HR_OVERVIEW:VIEW_ALL'
         }
     ];
 

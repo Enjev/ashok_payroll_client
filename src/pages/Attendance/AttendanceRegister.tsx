@@ -105,10 +105,10 @@ const getDateRange = (
 
 const AttendanceRegister: React.FC = () => {
     const [viewMode, setViewMode] = useState<ViewMode>("daily");
-    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, 'day'));
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([
-        dayjs().subtract(7, "d"),
-        dayjs(),
+        dayjs().subtract(7, "d").subtract(1, 'day'),
+        dayjs().subtract(1, 'day'),
     ]);
     const [filteredStatus, setFilteredStatus] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
@@ -121,11 +121,14 @@ const AttendanceRegister: React.FC = () => {
     const [categories, setCategories] = useState<any[]>([]);
     const [branches, setBranches] = useState<any[]>([]);
     const [divisions, setDivisions] = useState<any[]>([]);
+    const [shifts, setShifts] = useState<any[]>([]);
+    
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
     const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
     const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+    const [selectedShift, setSelectedShift] = useState<number | null>(null);
 
     const [rawData, setRawData] = useState<any[]>([]);
     const [managerMode, setManagerMode] = useState(false);
@@ -156,9 +159,10 @@ const AttendanceRegister: React.FC = () => {
                 superAdmin.getAllCategories(),
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DIV"),
+                superAdmin.getShifts(),
             ]);
 
-            const [deptRes, desigRes, catRes, branchRes, divRes] = results;
+            const [deptRes, desigRes, catRes, branchRes, divRes, shiftRes] = results;
 
             const extractApiData = (response: any) => {
                 if (!response) return [];
@@ -183,9 +187,12 @@ const AttendanceRegister: React.FC = () => {
             if (desigRes.status === "fulfilled" && desigRes.value?.status) {
                 setDesignations(processLookup(desigRes.value));
             }
-            if (catRes.status === "fulfilled" && catRes.value?.status) {
+            if (catRes.status === "fulfilled") {
                 const rawCats = extractApiData(catRes.value);
-                setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
+                setCategories(rawCats.map((c: any) => ({
+                    id: c.id ?? c.lookupId,
+                    name: c.categoryName ?? c.name ?? c.lookupValue,
+                })).filter((c: any) => c.id != null && c.name != null));
             }
             if (branchRes.status === "fulfilled" && branchRes.value?.status) {
                 const rawBranches = extractApiData(branchRes.value);
@@ -193,6 +200,10 @@ const AttendanceRegister: React.FC = () => {
             }
             if (divRes.status === "fulfilled" && divRes.value?.status) {
                 setDivisions(processLookup(divRes.value));
+            }
+            if (shiftRes.status === "fulfilled" && shiftRes.value?.status) {
+                const rawShifts = extractApiData(shiftRes.value);
+                setShifts(rawShifts.map((s: any) => ({ id: s.shiftId, name: s.shiftName })));
             }
         } catch (error) {
             console.error("Error fetching lookups:", error);
@@ -229,11 +240,11 @@ const AttendanceRegister: React.FC = () => {
             // Permission logic
             if (hasPermission("ATTENDANCE:ADMIN")) {
                 // Admin view: fetch ALL attendances in the date range
-                const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision);
+                const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
             } else if (hasPermission("ATTENDANCE:VIEW_ALL")) {
                 // Hierarchy/Manager view: fetch attendance for child employees + self
-                const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision);
+                const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
             } else {
                 // Self view: if they somehow end up here without the above permissions, show empty or their own
@@ -246,7 +257,7 @@ const AttendanceRegister: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [empNo, viewMode, selectedDate, dateRange, hasPermission, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision]);
+    }, [empNo, viewMode, selectedDate, dateRange, hasPermission, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift]);
 
     useEffect(() => {
         if (empNo) fetchData();
@@ -275,20 +286,27 @@ const AttendanceRegister: React.FC = () => {
 
     const handleReset = () => {
         setViewMode("daily");
-        setSelectedDate(dayjs());
-        setDateRange([dayjs().subtract(7, "d"), dayjs()]);
+        setSelectedDate(dayjs().subtract(1, 'day'));
+        setDateRange([dayjs().subtract(7, "d").subtract(1, 'day'), dayjs().subtract(1, 'day')]);
         setSearchTerm("");
         setSelectedBranch(null);
         setSelectedDivision(null);
         setSelectedDept(null);
         setSelectedDesig(null);
         setSelectedCategory(null);
+        setSelectedShift(null);
     };
 
 
 
     // Search filter
     const filteredData = rawData.filter((r) => {
+        if (selectedShift) {
+            const shiftObj = shifts.find(s => s.id === selectedShift);
+            if (shiftObj && r.shiftName !== shiftObj.name && r.shiftId !== selectedShift) {
+                return false;
+            }
+        }
         if (!searchTerm) return true;
         const q = searchTerm.toLowerCase();
         return (
@@ -689,6 +707,35 @@ const AttendanceRegister: React.FC = () => {
             margin: { left: 14, right: 14 },
         });
 
+        let finalY = (doc as any).lastAutoTable.finalY || 40;
+        const currentPageHeight = doc.internal.pageSize.getHeight();
+        if (finalY + 50 > currentPageHeight) {
+            doc.addPage();
+            finalY = 40;
+        } else {
+            finalY += 40;
+        }
+
+        doc.setFontSize(10);
+        doc.setTextColor(24, 43, 73);
+        doc.setFont("helvetica", "bold");
+        
+        const lineY = finalY - 8;
+        doc.setDrawColor(100);
+        doc.setLineWidth(0.5);
+        
+        // Supervisor (Left)
+        doc.text("Supervisor", 40, finalY, { align: "center" });
+        doc.line(20, lineY, 60, lineY);
+        
+        // Manager (Center)
+        doc.text("Manager", pageWidth / 2, finalY, { align: "center" });
+        doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
+        
+        // General Manager (Right)
+        doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
+        doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+
         doc.save(`Attendance_Register_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
     };
 
@@ -734,12 +781,6 @@ const AttendanceRegister: React.FC = () => {
                 <Col span={24}>
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
-                            <span
-                                onClick={() => navigate("/attendance")}
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
                                     Attendance Register
@@ -839,6 +880,20 @@ const AttendanceRegister: React.FC = () => {
                                 setSelectedDept(null);
                             }}
                             options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
+                        <Select
+                            placeholder="All Shifts"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: 160 }}
+                            value={selectedShift}
+                            onChange={(v) => setSelectedShift(v ?? null)}
+                            options={shifts.map((s) => ({ label: s.name, value: s.id }))}
                         />
                     </div>
 
