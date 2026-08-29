@@ -117,6 +117,8 @@ import EntityAndOperation from "../pages/superadmin/EntityAndOperation/EntityAnd
 import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
 import Entity from "../pages/superadmin/Entity/Entity";
 import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
+import CronJobs from "../pages/superadmin/CronJobs/CronJobs";
+
 
 export function AppRoutes() {
   const router = createBrowserRouter([
@@ -908,8 +910,13 @@ export function AppRoutes() {
               path: "superadmin/role-permissions-again",
               element: <RolePermission />,
             },
+            {
+              path: "superadmin/cron-jobs",
+              element: <CronJobs />,
+            },
           ],
         },
+
       ],
     },
     { path: "*", element: <NotFound /> },

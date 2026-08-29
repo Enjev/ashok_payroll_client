@@ -10,6 +10,7 @@ import {
   KeyOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
+  FieldTimeOutlined,
 } from "@ant-design/icons";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./WebsiteSettings.css";
@@ -62,7 +63,17 @@ const modules = [
     icon: <KeyOutlined />,
     description: "Set permissions for each role",
   },
+  {
+    name: "Cron Jobs",
+    title: "Cron Job Runner",
+    path: "/superadmin/cron-jobs",
+    color: "#eb2f96",
+    bgColor: "#fff0f6",
+    icon: <FieldTimeOutlined />,
+    description: "Execute, monitor & view health of background cron jobs",
+  },
 ];
+
 
 const WebsiteSettings: React.FC = () => {
   const navigate = useNavigate();
