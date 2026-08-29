@@ -5139,6 +5139,68 @@ const deviceService = {
   },
 };
 
+const cronJobService = {
+  getJobHealth: async () => {
+    try {
+      const response = await api.get('system/jobs/health');
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch cron health";
+    }
+  },
 
+  getJobHistory: async (params?: {
+    jobType?: string;
+    status?: string;
+    triggerType?: string;
+    period?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    try {
+      const response = await api.get('system/jobs/history', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job history";
+    }
+  },
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };
+  getJobSummaryByDate: async (date: string, jobType?: string) => {
+    try {
+      const response = await api.get('system/jobs/summary-by-date', {
+        params: { date, jobType },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job summary for date";
+    }
+  },
+
+  getJobById: async (id: number) => {
+    try {
+      const response = await api.get(`system/jobs/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job details";
+    }
+  },
+
+  runJob: async (payload: {
+    jobType: string;
+    targetDate?: string;
+    startDate?: string;
+    endDate?: string;
+    year?: number;
+    month?: number;
+  }) => {
+    try {
+      const response = await api.post('system/jobs/run', payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to trigger job run";
+    }
+  },
+};
+
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService };
+
