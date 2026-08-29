@@ -106,6 +106,7 @@ const WorkValidationReport: React.FC = () => {
     const [selectedShift, setSelectedShift] = useState<number | undefined>();
     const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
     const [selectedStatus, setSelectedStatus] = useState<string | undefined>();
+    const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<string | undefined>();
     
     const [exportingPdf, setExportingPdf] = useState(false);
     const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'category' | 'shift'>('division_dept');
@@ -117,17 +118,18 @@ const WorkValidationReport: React.FC = () => {
         setLoading(true);
         try {
             const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
-            const response = await superAdmin.getWorkValidationData(
+            const response = await superAdmin.getWorkValidationData({
                 startDate,
                 endDate,
-                false,
-                selectedBranch,
-                selectedDivision,
-                selectedDepartment,
-                selectedShift,
-                selectedCategory,
-                selectedStatus
-            );
+                includeAbsent: false,
+                branchId: selectedBranch ?? undefined,
+                divisionId: selectedDivision ?? undefined,
+                departmentId: selectedDepartment ?? undefined,
+                shiftId: selectedShift ?? undefined,
+                categoryName: selectedCategory ?? undefined,
+                status: selectedStatus ?? undefined,
+                attendanceStatus: selectedAttendanceStatus ?? undefined,
+            });
             setData(response || []);
         } catch (error) {
             console.error("Error fetching work validation data", error);
@@ -460,9 +462,9 @@ const WorkValidationReport: React.FC = () => {
                         onChange={(value: 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
                         style={{ width: 230 }}
                         options={[
-                            { value: "division_dept", label: "Order by Division and Department" },
-                            { value: "shift", label: "Order by Shift" },
-                            { value: "category", label: "Order by Salary Category" }
+                            { value: "division_dept", label: "Group by Division & Department" },
+                            { value: "shift", label: "Group by Shift" },
+                            { value: "category", label: "Group by Salary Category" }
                         ]}
                     />
                     <Button
@@ -576,6 +578,25 @@ const WorkValidationReport: React.FC = () => {
                     </div>
                     
                     <div className="field">
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Attendance</div>
+                        <Select
+                            placeholder="All Statuses"
+                            allowClear
+                            value={selectedAttendanceStatus}
+                            onChange={setSelectedAttendanceStatus}
+                            style={{ width: "100%", height: 32 }}
+                            options={[
+                                { value: "PRESENT", label: "Present" },
+                                { value: "ABSENT", label: "Absent" },
+                                { value: "HALF_DAY", label: "Half Day" },
+                                { value: "WEEK_OFF", label: "Week Off" },
+                                { value: "HOLIDAY", label: "Holiday" },
+                                { value: "LEAVE", label: "Leave" }
+                            ]}
+                        />
+                    </div>
+                    
+                    <div className="field">
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
                         <Select
                             placeholder="All Statuses"
@@ -613,6 +634,7 @@ const WorkValidationReport: React.FC = () => {
                                 setSelectedShift(undefined);
                                 setSelectedCategory(undefined);
                                 setSelectedStatus(undefined);
+                                setSelectedAttendanceStatus(undefined);
                             }}
                             style={{ height: 32 }}
                         >

@@ -1,6 +1,7 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
 import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
+import type { ManualAttendanceRequest, WorkValidationParams } from "../types";
 
 /**
  * Auth Service (Login, Logout, Register)
@@ -387,21 +388,9 @@ const superAdmin = {
     }
   },
 
-  getWorkValidationData: async (
-    startDate: string,
-    endDate: string,
-    includeAbsent?: boolean,
-    branchId?: number,
-    divisionId?: number,
-    departmentId?: number,
-    shiftId?: number,
-    categoryName?: string,
-    status?: string
-  ) => {
+  getWorkValidationData: async (params: WorkValidationParams) => {
     try {
-      const response = await api.get('dashboard/work-validation/data', {
-        params: { startDate, endDate, includeAbsent, branchId, divisionId, departmentId, shiftId, categoryName, status }
-      });
+      const response = await api.get('dashboard/work-validation/data', { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch work validation data";
@@ -4144,18 +4133,7 @@ const attendanceService = {
     }
   },
 
-  recordManualAttendance: async (data: {
-    empNo: string;
-    attendDate: string; // YYYY-MM-DD
-    status: string;
-    inTime?: string;    // HH:mm:ss
-    outTime?: string;   // HH:mm:ss
-    overtimeMins?: number;
-    permissionMins?: number;
-    onDutyMins?: number;
-    remarks?: string;
-    branchId?: number;
-  }) => {
+  recordManualAttendance: async (data: ManualAttendanceRequest) => {
     try {
       const response = await api.post("attendance/summary/manual-entry", data);
       return response.data;

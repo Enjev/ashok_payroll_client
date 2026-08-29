@@ -20,8 +20,8 @@
 }
 
 .filter-bar .custom-date-field {
-    min-width: 230px;
-    flex: 1.5;
+    min-width: 180px;
+    flex: 1.2;
 }
 
 .filter-bar .actions {

@@ -187,9 +187,12 @@ const AttendanceRegister: React.FC = () => {
             if (desigRes.status === "fulfilled" && desigRes.value?.status) {
                 setDesignations(processLookup(desigRes.value));
             }
-            if (catRes.status === "fulfilled" && catRes.value?.status) {
+            if (catRes.status === "fulfilled") {
                 const rawCats = extractApiData(catRes.value);
-                setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
+                setCategories(rawCats.map((c: any) => ({
+                    id: c.id ?? c.lookupId,
+                    name: c.categoryName ?? c.name ?? c.lookupValue,
+                })).filter((c: any) => c.id != null && c.name != null));
             }
             if (branchRes.status === "fulfilled" && branchRes.value?.status) {
                 const rawBranches = extractApiData(branchRes.value);
