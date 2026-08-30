@@ -55,7 +55,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     // Shift Management
     if (hasAnyPermission(['SHIFT:VIEW_ALL'])) {
       const shiftChildren = [
-        { key: "/payrollsettings/shift", label: "Shift Settings", path: "/payrollsettings/shift" },
+        { key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" },
         { key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" }
       ];
 

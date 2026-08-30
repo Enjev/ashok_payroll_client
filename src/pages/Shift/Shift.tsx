@@ -333,7 +333,7 @@ const Shift: React.FC = () => {
               </Flex>
               <div className="shift-header-center">
                 <Title level={3} className="shift-title">Shift</Title>
-                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Settings" }]} />
+                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />
               </div>
             </Flex>
           ) : (
@@ -341,7 +341,7 @@ const Shift: React.FC = () => {
               <Flex align="center" gap="large">
                 <div>
                   <Title level={2} className="shift-title">Shift</Title>
-                  <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Settings" }]} />
+                  <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />
                 </div>
               </Flex>
               <Flex gap="middle" align="center" wrap="wrap">

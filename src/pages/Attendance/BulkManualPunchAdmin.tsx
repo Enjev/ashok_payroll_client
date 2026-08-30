@@ -391,11 +391,13 @@ const BulkManualPunchAdmin: React.FC = () => {
                                         { value: "PRESENT", label: "Present" },
                                         { value: "ABSENT", label: "Absent" },
                                         { value: "HALF_DAY", label: "Half Day" },
+                                        { value: "HALF_DAY_LEAVE", label: "Half Day \u2014 Leave" },
+                                        { value: "HALF_DAY_ON_DUTY", label: "Half Day \u2014 On Duty" },
                                         { value: "HOLIDAY", label: "Holiday" },
+                                        { value: "HOLIDAY_WORKED", label: "Holiday Worked (2x)" },
                                         { value: "LEAVE", label: "Leave" },
                                         { value: "WEEK_OFF", label: "Week Off" },
                                         { value: "ON_DUTY", label: "On Duty (Full Day)" },
-                                        { value: "OVERTIME", label: "Overtime" },
                                     ]}
                                 />
                             </Form.Item>
