@@ -118,6 +118,38 @@ export interface PoiRecord {
 }
 
 // =============================================================================
+// Attendance Domain Types
+// =============================================================================
+
+/** Payload for manually recording an attendance day (admin override) */
+export interface ManualAttendanceRequest {
+  empNo: string;
+  attendDate: string;       // YYYY-MM-DD
+  status: string;
+  inTime?: string;          // HH:mm:ss
+  outTime?: string;         // HH:mm:ss
+  overtimeMins?: number;
+  permissionMins?: number;
+  onDutyMins?: number;
+  remarks?: string;
+  branchId?: number;
+}
+
+/** Query params for the work-validation report endpoint */
+export interface WorkValidationParams {
+  startDate: string;
+  endDate: string;
+  includeAbsent?: boolean;
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  shiftId?: number;
+  categoryName?: string;
+  status?: string;
+  attendanceStatus?: string;
+}
+
+// =============================================================================
 // Common Utility Types
 // =============================================================================
 

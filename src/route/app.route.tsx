@@ -103,7 +103,7 @@ import PermissionReport from "../pages/Permission/PermissionReport/PermissionRep
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
-
+import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -117,6 +117,8 @@ import EntityAndOperation from "../pages/superadmin/EntityAndOperation/EntityAnd
 import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
 import Entity from "../pages/superadmin/Entity/Entity";
 import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
+import CronJobs from "../pages/superadmin/CronJobs/CronJobs";
+
 
 export function AppRoutes() {
   const router = createBrowserRouter([
@@ -167,6 +169,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <ReportsOverview />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/work-validation",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <WorkValidationReport />
                 </PermissionRoute>
               ),
             },
@@ -900,8 +910,13 @@ export function AppRoutes() {
               path: "superadmin/role-permissions-again",
               element: <RolePermission />,
             },
+            {
+              path: "superadmin/cron-jobs",
+              element: <CronJobs />,
+            },
           ],
         },
+
       ],
     },
     { path: "*", element: <NotFound /> },

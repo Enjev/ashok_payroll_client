@@ -102,7 +102,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     // Attendance Module
     // My Attendance → ATTENDANCE:VIEW_OWN (Employee)
     // Attendance Register → ATTENDANCE:VIEW_ALL (HR/Admin/higher)
-    // Manual Punch → ATTENDANCE:ADMIN (HR/Admin/higher)
+    // Manual Attendance → ATTENDANCE:ADMIN (HR/Admin/higher)
     const attendanceChildren = [];
     if (hasPermission('ATTENDANCE:VIEW_OWN')) {
       attendanceChildren.push({ key: "/attendance", label: "My Attendance", path: "/attendance" });
@@ -111,13 +111,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
       attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
-      // Named "Monthly Report", NOT "Attendance Register" — /attendance/register above already owns
-      // that label and is the day-to-day working screen. This one is the exportable muster roll:
-      // a month (or any range) of days per employee with first-IN / last-OUT times.
-      attendanceChildren.push({ key: "/attendance/register-report", label: "Attendance Monthly Report", path: "/attendance/register-report" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
-      attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Punch", path: "/attendance/manual-punch" });
+      attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Attendance", path: "/attendance/manual-punch" });
     }
 
     if (attendanceChildren.length > 0) {
@@ -253,8 +249,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     const hasSalaryModuleAccess = hasAnyPermission([
       'SALARY_ASSIGNMENT:VIEW_ALL',
       'SALARY_ASSIGNMENT:VIEW_OWN',
-      'LOAN:VIEW_ALL',
-      'LOAN:VIEW_OWN',
       'PAYSLIP:VIEW_ALL',
       'PAYSLIP:VIEW_OWN',
       'ALLOWANCE_DEDUCTION:VIEW_ALL',
@@ -274,25 +268,16 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:CREATE', 'PROCESS_PAYROLL'])) {
       salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
-      salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll Runs", path: "/salary/payroll-runs" });
+      salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll History", path: "/salary/payroll-runs" });
     }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
       salaryChildren.push({ key: "/salary/assignment", label: "Salary Assignment", path: "/salary/assignment" });
     }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:APPROVE', 'SALARY_ASSIGNMENT:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/assignment/approvals", label: "Assignment Approvals", path: "/salary/assignment/approvals" });
-      salaryChildren.push({ key: "/salary/it-declaration-approvals", label: "IT Approvals", path: "/salary/it-declaration-approvals" });
-    }
-    if (hasAnyPermission(['LOAN:VIEW_ALL', 'LOAN:VIEW_OWN'])) {
-      salaryChildren.push({ key: "/salary/loans", label: "Loans", path: "/salary/loans" });
     }
     if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PAYSLIP:VIEW_OWN'])) {
       salaryChildren.push({ key: "/salary/payslips", label: "Payslips", path: "/salary/payslips" });
-    }
-    // Aggregate pay data, so it is gated on VIEW_ALL / payroll authorities rather than VIEW_OWN:
-    // an employee who may see their own payslip must not see the company's whole wage bill.
-    if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PROCESS_PAYROLL', 'APPROVE_PAYROLL'])) {
-      salaryChildren.push({ key: "/salary/abstract", label: "Salary Abstract", path: "/salary/abstract" });
     }
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
