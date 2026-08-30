@@ -76,11 +76,15 @@ const AttendanceCalendar: React.FC = () => {
                 map[item.attendDate] = item;
                 const status = item.status || '';
                 
-                if (['PRESENT', 'ON_DUTY'].includes(status)) present += 1.0;
-                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY', 'HALF_DAY_PERMISSION'].includes(status)) present += 0.5;
+                // HOLIDAY_WORKED is a full present day, paid at twice the day rate by the salary
+                // engine. HALF_DAY_PERMISSION is no longer produced but survives on older rows, and
+                // consolidation counts it as a whole paid day — so it is counted that way here too
+                // rather than as half present and half absent, which disagreed with the server.
+                if (['PRESENT', 'ON_DUTY', 'HOLIDAY_WORKED', 'HALF_DAY_PERMISSION'].includes(status)) present += 1.0;
+                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY'].includes(status)) present += 0.5;
 
                 if (['ABSENT', 'ANOMALY'].includes(status)) absent += 1.0;
-                else if (['HALF_DAY', 'HALF_DAY_PERMISSION'].includes(status)) absent += 0.5;
+                else if (status === 'HALF_DAY') absent += 0.5;
 
                 if (item.isLateEntry) late += 1;
                 

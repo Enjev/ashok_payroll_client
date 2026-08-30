@@ -15,6 +15,10 @@ import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 
+/** Statuses that describe time actually spent at work, and so take an in/out pair. */
+const TIMED_STATUSES = ["PRESENT", "HALF_DAY", "HALF_DAY_LEAVE", "HALF_DAY_ON_DUTY",
+                        "ON_DUTY", "HOLIDAY_WORKED"];
+
 const { Title, Text } = Typography;
 
 // ── Types ──────────────────────────────────────────────────────
@@ -252,8 +256,8 @@ const ManualPunchAdmin: React.FC = () => {
                 empNo: selectedEmployee.empNo,
                 attendDate: punchDate,
                 status: pendingValues.status,
-                inTime: (pendingValues.status === "PRESENT" || pendingValues.status === "HALF_DAY" || pendingValues.status === "ON_DUTY" || pendingValues.status === "OVERTIME") ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
-                outTime: (pendingValues.status === "PRESENT" || pendingValues.status === "HALF_DAY" || pendingValues.status === "ON_DUTY" || pendingValues.status === "OVERTIME") ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
+                inTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
+                outTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
                 overtimeMins: pendingValues.hasOvertime ? parseInt(pendingValues.overtimeMins, 10) : undefined,
                 permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
                 onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
@@ -553,18 +557,20 @@ const ManualPunchAdmin: React.FC = () => {
                                                 { value: "PRESENT", label: "Present" },
                                                 { value: "ABSENT", label: "Absent" },
                                                 { value: "HALF_DAY", label: "Half Day" },
+                                                { value: "HALF_DAY_LEAVE", label: "Half Day \u2014 Leave" },
+                                                { value: "HALF_DAY_ON_DUTY", label: "Half Day \u2014 On Duty" },
                                                 { value: "HOLIDAY", label: "Holiday" },
+                                                { value: "HOLIDAY_WORKED", label: "Holiday Worked (2x)" },
                                                 { value: "LEAVE", label: "Leave" },
                                                 { value: "WEEK_OFF", label: "Week Off" },
                                                 { value: "ON_DUTY", label: "On Duty (Full Day)" },
-                                                { value: "OVERTIME", label: "Overtime" },
                                             ]}
                                         />
                                     </Form.Item>
                                 </Col>
                             </Row>
 
-                            {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY" || attendanceStatus === "OVERTIME") && (
+                            {TIMED_STATUSES.includes(attendanceStatus) && (
                                 <Row gutter={16}>
                                     <Col span={12}>
                                         <Form.Item
@@ -597,7 +603,7 @@ const ManualPunchAdmin: React.FC = () => {
                                 </Row>
                             )}
 
-                            {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY") && (
+                            {TIMED_STATUSES.includes(attendanceStatus) && (
                                 <Row gutter={16}>
                                     <Col span={8}>
                                         <Form.Item name="hasOvertime" valuePropName="checked">
@@ -783,7 +789,7 @@ const ManualPunchAdmin: React.FC = () => {
                             { label: "Employee", value: `${selectedEmployee.empName} (${selectedEmployee.empNo})` },
                             { label: "Status", value: pendingValues.status },
                             { label: "Date", value: pendingValues.punchDate?.format("DD MMMM YYYY") },
-                            ...((pendingValues.status === "PRESENT" || pendingValues.status === "HALF_DAY" || pendingValues.status === "ON_DUTY" || pendingValues.status === "OVERTIME") && pendingValues.inTime && pendingValues.outTime ? [
+                            ...(TIMED_STATUSES.includes(pendingValues.status) && pendingValues.inTime && pendingValues.outTime ? [
                                 { label: "Time", value: `${pendingValues.inTime?.format("hh:mm A")} to ${pendingValues.outTime?.format("hh:mm A")}` }
                             ] : []),
                             ...(pendingValues.hasOvertime ? [{ label: "Overtime", value: `${pendingValues.overtimeMins} mins` }] : []),

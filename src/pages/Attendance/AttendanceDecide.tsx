@@ -873,10 +873,14 @@ export const AttendanceDecide: React.FC = () => {
                     <Select>
                       <Select.Option value="PRESENT">Present</Select.Option>
                       <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                      <Select.Option value="HALF_DAY_LEAVE">Half Day &mdash; Leave</Select.Option>
+                      <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
                       <Select.Option value="ABSENT">Absent</Select.Option>
                       <Select.Option value="LEAVE">Leave</Select.Option>
                       <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                      <Select.Option value="HOLIDAY_WORKED">Holiday Worked (2x)</Select.Option>
                       <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                      <Select.Option value="ON_DUTY">On Duty</Select.Option>
                     </Select>
                   </Form.Item>
                 </Col>
@@ -937,10 +941,14 @@ export const AttendanceDecide: React.FC = () => {
                 <Select allowClear placeholder="Select to override">
                   <Select.Option value="PRESENT">Present</Select.Option>
                   <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                  <Select.Option value="HALF_DAY_LEAVE">Half Day &mdash; Leave</Select.Option>
+                  <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
                   <Select.Option value="ABSENT">Absent</Select.Option>
                   <Select.Option value="LEAVE">Leave</Select.Option>
                   <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                  <Select.Option value="HOLIDAY_WORKED">Holiday Worked (2x)</Select.Option>
                   <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                  <Select.Option value="ON_DUTY">On Duty</Select.Option>
                 </Select>
               </Form.Item>
             </Col>
