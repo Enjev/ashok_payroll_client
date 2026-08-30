@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Row,
@@ -105,10 +105,10 @@ const getDateRange = (
 
 const AttendanceRegister: React.FC = () => {
     const [viewMode, setViewMode] = useState<ViewMode>("daily");
-    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, 'day'));
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([
-        dayjs().subtract(7, "d"),
-        dayjs(),
+        dayjs().subtract(7, "d").subtract(1, 'day'),
+        dayjs().subtract(1, 'day'),
     ]);
     const [filteredStatus, setFilteredStatus] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
@@ -120,10 +120,15 @@ const AttendanceRegister: React.FC = () => {
     const [designations, setDesignations] = useState<any[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
     const [branches, setBranches] = useState<any[]>([]);
+    const [divisions, setDivisions] = useState<any[]>([]);
+    const [shifts, setShifts] = useState<any[]>([]);
+    
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
     const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+    const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+    const [selectedShift, setSelectedShift] = useState<number | null>(null);
 
     const [rawData, setRawData] = useState<any[]>([]);
     const [managerMode, setManagerMode] = useState(false);
@@ -153,9 +158,11 @@ const AttendanceRegister: React.FC = () => {
                 superAdmin.getCommonLookups("DESG"),
                 superAdmin.getAllCategories(),
                 superAdmin.getActiveBranches(),
+                superAdmin.getCommonLookups("DIV"),
+                superAdmin.getShifts(),
             ]);
 
-            const [deptRes, desigRes, catRes, branchRes] = results;
+            const [deptRes, desigRes, catRes, branchRes, divRes, shiftRes] = results;
 
             const extractApiData = (response: any) => {
                 if (!response) return [];
@@ -169,7 +176,8 @@ const AttendanceRegister: React.FC = () => {
                 const raw = extractApiData(res);
                 return raw.map((item: any) => ({
                     id: item.lookupId ?? item.id ?? item.value,
-                    name: item.lookupValue ?? item.name ?? item.label ?? item.value
+                    name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+                    parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
                 })).filter((item: any) => item.id != null && item.name != null);
             };
 
@@ -179,18 +187,33 @@ const AttendanceRegister: React.FC = () => {
             if (desigRes.status === "fulfilled" && desigRes.value?.status) {
                 setDesignations(processLookup(desigRes.value));
             }
-            if (catRes.status === "fulfilled" && catRes.value?.status) {
+            if (catRes.status === "fulfilled") {
                 const rawCats = extractApiData(catRes.value);
-                setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
+                setCategories(rawCats.map((c: any) => ({
+                    id: c.id ?? c.lookupId,
+                    name: c.categoryName ?? c.name ?? c.lookupValue,
+                })).filter((c: any) => c.id != null && c.name != null));
             }
             if (branchRes.status === "fulfilled" && branchRes.value?.status) {
                 const rawBranches = extractApiData(branchRes.value);
                 setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name, companyName: b.companyName })));
             }
+            if (divRes.status === "fulfilled" && divRes.value?.status) {
+                setDivisions(processLookup(divRes.value));
+            }
+            if (shiftRes.status === "fulfilled" && shiftRes.value?.status) {
+                const rawShifts = extractApiData(shiftRes.value);
+                setShifts(rawShifts.map((s: any) => ({ id: s.shiftId, name: s.shiftName })));
+            }
         } catch (error) {
             console.error("Error fetching lookups:", error);
         }
     };
+
+    const filteredDepartments = useMemo(() => {
+        if (!selectedDivision) return departments;
+        return departments.filter((d) => d.parentId === selectedDivision);
+    }, [departments, selectedDivision]);
 
     const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
@@ -217,11 +240,11 @@ const AttendanceRegister: React.FC = () => {
             // Permission logic
             if (hasPermission("ATTENDANCE:ADMIN")) {
                 // Admin view: fetch ALL attendances in the date range
-                const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch);
+                const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
             } else if (hasPermission("ATTENDANCE:VIEW_ALL")) {
                 // Hierarchy/Manager view: fetch attendance for child employees + self
-                const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch);
+                const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
             } else {
                 // Self view: if they somehow end up here without the above permissions, show empty or their own
@@ -234,7 +257,7 @@ const AttendanceRegister: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [empNo, viewMode, selectedDate, dateRange, hasPermission]);
+    }, [empNo, viewMode, selectedDate, dateRange, hasPermission, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift]);
 
     useEffect(() => {
         if (empNo) fetchData();
@@ -263,19 +286,27 @@ const AttendanceRegister: React.FC = () => {
 
     const handleReset = () => {
         setViewMode("daily");
-        setSelectedDate(dayjs());
-        setDateRange([dayjs().subtract(7, "d"), dayjs()]);
+        setSelectedDate(dayjs().subtract(1, 'day'));
+        setDateRange([dayjs().subtract(7, "d").subtract(1, 'day'), dayjs().subtract(1, 'day')]);
         setSearchTerm("");
+        setSelectedBranch(null);
+        setSelectedDivision(null);
         setSelectedDept(null);
         setSelectedDesig(null);
         setSelectedCategory(null);
-        setSelectedBranch(null);
+        setSelectedShift(null);
     };
 
 
 
     // Search filter
     const filteredData = rawData.filter((r) => {
+        if (selectedShift) {
+            const shiftObj = shifts.find(s => s.id === selectedShift);
+            if (shiftObj && r.shiftName !== shiftObj.name && r.shiftId !== selectedShift) {
+                return false;
+            }
+        }
         if (!searchTerm) return true;
         const q = searchTerm.toLowerCase();
         return (
@@ -573,26 +604,65 @@ const AttendanceRegister: React.FC = () => {
 
     const exportToPDF = () => {
         const doc = new jsPDF({ orientation: "landscape" });
-        const selectedBranchObj = branches.find(b => b.id === selectedBranch);
-        const branchText = selectedBranchObj ? selectedBranchObj.name : "--";
-        const companyText = selectedBranchObj?.companyName ? selectedBranchObj.companyName : "--";
-
-        doc.setFontSize(16);
-        doc.text(getTitle(), 14, 15);
-        
         const pageWidth = doc.internal.pageSize.getWidth();
-        doc.setFontSize(10);
-        doc.setTextColor(100);
         
-        const companyStr = `Company: ${companyText}`;
-        const branchStr = `Branch: ${branchText}`;
-        const companyWidth = doc.getTextWidth(companyStr);
-        const branchWidth = doc.getTextWidth(branchStr);
-        const maxWidth = Math.max(companyWidth, branchWidth);
-        const startX = pageWidth - 14 - maxWidth;
+        // Header Banner
+        doc.setFontSize(20);
+        doc.setTextColor(24, 43, 73);
+        doc.setFont("helvetica", "bold");
+        doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
+        
+        doc.setFontSize(14);
+        doc.setTextColor(71, 85, 105);
+        doc.setFont("helvetica", "normal");
+        doc.text(getTitle(), 14, 26);
+        
+        doc.setFontSize(9);
+        doc.setTextColor(100, 116, 139);
+        const isFiltered = (selectedBranch || selectedDivision || selectedDept || selectedDesig || selectedCategory || searchTerm);
+        
+        let filterText = `Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`;
+        if (selectedBranch) {
+            const selectedBranchObj = branches.find(b => b.id === selectedBranch);
+            if (selectedBranchObj) {
+                filterText += ` | Branch: ${selectedBranchObj.name}`;
+            }
+        }
+        
+        doc.text(filterText, 14, 33);
 
-        doc.text(companyStr, startX, 15);
-        doc.text(branchStr, startX, 20);
+        // Summary section
+        const metrics = [
+            { label: 'Total Records', value: filteredData.length, color: [24, 144, 255] },
+            { label: 'Present', value: presentCount, color: [56, 158, 13] },
+            { label: 'Late', value: lateCount, color: [250, 173, 20] },
+            { label: 'Absent', value: absentCount, color: [207, 19, 34] },
+            { label: 'Overtime Hrs', value: `${overtimeHrs}h`, color: [114, 46, 209] }
+        ];
+        if (needsAttentionCount > 0) {
+            metrics.push({ label: 'Needs Attention', value: needsAttentionCount, color: [250, 140, 22] });
+        }
+
+        const boxY = 40;
+        const boxHeight = 16;
+        const gap = 4;
+        const totalGaps = (metrics.length - 1) * gap;
+        const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(6, metrics.length);
+
+        metrics.forEach((m, idx) => {
+            const x = 14 + idx * (boxWidth + gap);
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(226, 232, 240);
+            doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
+
+            doc.setFontSize(7);
+            doc.setTextColor(100, 116, 139);
+            doc.text(m.label, x + 4, boxY + 6);
+
+            doc.setFontSize(11);
+            doc.setTextColor(m.color[0], m.color[1], m.color[2]);
+            doc.text(String(m.value), x + 4, boxY + 13);
+        });
 
         const tableColumn = ["Emp ID", "Date", "Employee Name", "Shift", "In Time", "Out Time", "Work Hours", "Status"];
         const tableRows: any[] = [];
@@ -614,11 +684,57 @@ const AttendanceRegister: React.FC = () => {
         autoTable(doc, {
             head: [tableColumn],
             body: tableRows,
-            startY: 32,
-            styles: { fontSize: 9, cellPadding: 3 },
-            headStyles: { fillColor: [22, 119, 255], textColor: 255, fontStyle: "bold" },
-            alternateRowStyles: { fillColor: [248, 250, 252] },
+            startY: 65,
+            styles: {
+                fontSize: 8,
+                cellPadding: 2.5,
+                textColor: [30, 41, 59],
+                lineColor: [226, 232, 240],
+                lineWidth: 0.2,
+            },
+            headStyles: {
+                fillColor: [24, 43, 73],
+                textColor: [255, 255, 255],
+                fontStyle: "bold",
+                fontSize: 8.5,
+            },
+            bodyStyles: {
+                textColor: [71, 85, 105],
+            },
+            alternateRowStyles: {
+                fillColor: [248, 250, 252],
+            },
+            margin: { left: 14, right: 14 },
         });
+
+        let finalY = (doc as any).lastAutoTable.finalY || 40;
+        const currentPageHeight = doc.internal.pageSize.getHeight();
+        if (finalY + 50 > currentPageHeight) {
+            doc.addPage();
+            finalY = 40;
+        } else {
+            finalY += 40;
+        }
+
+        doc.setFontSize(10);
+        doc.setTextColor(24, 43, 73);
+        doc.setFont("helvetica", "bold");
+        
+        const lineY = finalY - 8;
+        doc.setDrawColor(100);
+        doc.setLineWidth(0.5);
+        
+        // Supervisor (Left)
+        doc.text("Supervisor", 40, finalY, { align: "center" });
+        doc.line(20, lineY, 60, lineY);
+        
+        // Manager (Center)
+        doc.text("Manager", pageWidth / 2, finalY, { align: "center" });
+        doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
+        
+        // General Manager (Right)
+        doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
+        doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
         doc.save(`Attendance_Register_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
     };
@@ -665,12 +781,6 @@ const AttendanceRegister: React.FC = () => {
                 <Col span={24}>
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
-                            <span
-                                onClick={() => navigate("/attendance")}
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
                                     Attendance Register
@@ -684,14 +794,36 @@ const AttendanceRegister: React.FC = () => {
                                 />
                             </div>
                         </Flex>
-                        <Button
-                            type="primary"
-                            icon={<UploadOutlined />}
-                            onClick={() => setImportModalVisible(true)}
-                            style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
-                        >
-                            Import attendance
-                        </Button>
+                        <Flex gap="middle" align="center">
+                            <Button
+                                type="primary"
+                                icon={<UploadOutlined />}
+                                onClick={() => setImportModalVisible(true)}
+                                style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
+                            >
+                                Import attendance
+                            </Button>
+                            <Space align="center">
+                                <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
+                                <Select
+                                    value={exportFormat}
+                                    onChange={(val) => setExportFormat(val)}
+                                    options={[
+                                        { value: "pdf", label: "PDF" },
+                                        { value: "excel", label: "Excel" }
+                                    ]}
+                                    style={{ width: 130 }}
+                                />
+                                <Button
+                                    type="primary"
+                                    icon={<DownloadOutlined />}
+                                    onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
+                                    disabled={dailyDataSource.length === 0}
+                                >
+                                    Download
+                                </Button>
+                            </Space>
+                        </Flex>
                     </Flex>
                 </Col>
             </Row>
@@ -735,6 +867,37 @@ const AttendanceRegister: React.FC = () => {
                     </div>
 
                     <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Division</div>
+                        <Select
+                            placeholder="All Divisions"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: 160 }}
+                            value={selectedDivision}
+                            onChange={(v) => {
+                                setSelectedDivision(v ?? null);
+                                setSelectedDept(null);
+                            }}
+                            options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
+                        <Select
+                            placeholder="All Shifts"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: 160 }}
+                            value={selectedShift}
+                            onChange={(v) => setSelectedShift(v ?? null)}
+                            options={shifts.map((s) => ({ label: s.name, value: s.id }))}
+                        />
+                    </div>
+
+                    <div>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
                         <Select
                             placeholder="All Departments"
@@ -744,7 +907,7 @@ const AttendanceRegister: React.FC = () => {
                             style={{ width: 160 }}
                             value={selectedDept}
                             onChange={(v) => setSelectedDept(v ?? null)}
-                            options={departments.map((d) => ({ label: d.name, value: d.id }))}
+                            options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
                         />
                     </div>
 
@@ -866,28 +1029,6 @@ const AttendanceRegister: React.FC = () => {
             <Card
                 bordered={false}
                 title={getTitle()}
-                extra={
-                    <Space align="center">
-                        <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
-                        <Select
-                            value={exportFormat}
-                            onChange={(val) => setExportFormat(val)}
-                            options={[
-                                { value: "pdf", label: "PDF" },
-                                { value: "excel", label: "Excel" }
-                            ]}
-                            style={{ width: 130 }}
-                        />
-                        <Button
-                            type="primary"
-                            icon={<DownloadOutlined />}
-                            onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
-                            disabled={dailyDataSource.length === 0}
-                        >
-                            Download
-                        </Button>
-                    </Space>
-                }
             >
                 {loading ? (
                     <div style={{ textAlign: "center", padding: 40 }}>

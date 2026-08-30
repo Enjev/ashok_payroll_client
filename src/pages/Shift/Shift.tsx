@@ -9,6 +9,9 @@ import {
   TableOutlined,
   SearchOutlined,
   ReloadOutlined,
+  SyncOutlined,
+  WarningOutlined,
+  CheckCircleOutlined,
 } from "@ant-design/icons";
 import {
   Breadcrumb,
@@ -27,10 +30,14 @@ import {
   Tag,
   Typography,
   Select,
+  Alert,
+  Modal,
+  Tooltip,
+  List,
 } from "antd";
 import { useAuth } from "../../route/AppContext";
 import toastService from "../../utils/toastService";
-import { superAdmin } from "../../services/api.services";
+import { superAdmin, shiftRotationService } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
 import AddEditShiftModal, { ShiftRow } from "./Dialogs/AddEditShiftModal";
 import './Shift.css';
@@ -59,6 +66,84 @@ const Shift: React.FC = () => {
   const [selected, setSelected] = useState<ShiftRow | null>(null);
   const [searchText, setSearchText] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<boolean | null>(null);
+
+  // Rotation loop health. Kept beside the list rather than on a separate page because the thing
+  // that breaks a loop is always a shift row, and this is where those rows are edited.
+  const [rotation, setRotation] = useState<any>(null);
+  const [rotationBusy, setRotationBusy] = useState(false);
+
+  const fetchRotationStatus = async () => {
+    try {
+      const resp = await shiftRotationService.getStatus();
+      setRotation(resp?.data ?? resp ?? null);
+    } catch {
+      setRotation(null); // A missing status must never block the shift list itself.
+    }
+  };
+
+  const handlePreviewRotation = async () => {
+    setRotationBusy(true);
+    try {
+      const resp = await shiftRotationService.preview(undefined, true);
+      const result = resp?.data ?? resp;
+      const moves = result?.moved ?? [];
+
+      Modal.confirm({
+        title: `Rotation preview for ${result?.asOf ?? "today"}`,
+        width: 620,
+        okText: moves.length ? `Run rotation for ${moves.length} employees` : "Close",
+        okButtonProps: { disabled: !moves.length },
+        cancelText: "Cancel",
+        content: (
+          <div>
+            <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+              {result?.message}
+            </Typography.Paragraph>
+            {moves.length > 0 && (
+              <List
+                size="small"
+                bordered
+                style={{ maxHeight: 260, overflowY: "auto" }}
+                dataSource={moves.slice(0, 100)}
+                renderItem={(m: any) => (
+                  <List.Item>
+                    <span style={{ fontSize: 13 }}>
+                      <strong>{m.empName}</strong> ({m.empNo}){" "}
+                      <Tag color="default" style={{ marginInline: 6 }}>{m.fromShiftName}</Tag>
+                      →
+                      <Tag color="blue" style={{ marginLeft: 6 }}>{m.toShiftName}</Tag>
+                    </span>
+                  </List.Item>
+                )}
+              />
+            )}
+            {(result?.skipped ?? []).length > 0 && (
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>
+                Skipped: {result.skipped.map((k: any) => `${k.empName} (${k.reason})`).join("; ")}
+              </Typography.Paragraph>
+            )}
+          </div>
+        ),
+        onOk: async () => {
+          if (!moves.length) return;
+          try {
+            // force=true so an admin can run the handover on a day that isn't the configured
+            // weekday — the confirmation they just read is the authorisation for that.
+            const runResp = await shiftRotationService.run(undefined, true);
+            const runResult = runResp?.data ?? runResp;
+            toastService.success(runResult?.message || "Rotation complete");
+            fetchRotationStatus();
+          } catch (e: any) {
+            toastService.error(typeof e === "string" ? e : e?.message || "Rotation failed");
+          }
+        },
+      });
+    } catch (e: any) {
+      toastService.error(typeof e === "string" ? e : e?.message || "Could not preview the rotation");
+    } finally {
+      setRotationBusy(false);
+    }
+  };
 
   const fetchData = async (page = 1, size = 10, search = "", isActive: boolean | null = null) => {
     setLoading(true);
@@ -103,6 +188,7 @@ const Shift: React.FC = () => {
 
   useEffect(() => {
     fetchData(1, pagination.pageSize, "", null);
+    fetchRotationStatus();
   }, []);
 
   const handleSearchClick = () => {
@@ -171,6 +257,32 @@ const Shift: React.FC = () => {
       render: (mins: number) => mins != null ? `${mins} min` : '-'
     },
     {
+      title: "Rotation",
+      key: "rotation",
+      width: 180,
+      render: (_: any, record: ShiftRow) => {
+        if (!record.isRotational) {
+          return <Tag>Fixed</Tag>;
+        }
+        const day = record.rotationWeekday
+          ? record.rotationWeekday.charAt(0) + record.rotationWeekday.slice(1).toLowerCase()
+          : null;
+        return (
+          <Space direction="vertical" size={2}>
+            <span style={{ fontSize: 12 }}>
+              <SyncOutlined style={{ marginRight: 4 }} />
+              {record.passesOnToShiftName
+                ? <>→ <strong>{record.passesOnToShiftName}</strong></>
+                : <Typography.Text type="warning">no pass-on shift</Typography.Text>}
+            </span>
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              {day ? `every ${day}` : "no rotation day"}
+            </Typography.Text>
+          </Space>
+        );
+      }
+    },
+    {
       title: "Status",
       dataIndex: "isActive",
       render: (isActive: boolean) => (
@@ -221,7 +333,7 @@ const Shift: React.FC = () => {
               </Flex>
               <div className="shift-header-center">
                 <Title level={3} className="shift-title">Shift</Title>
-                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Settings" }]} />
+                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />
               </div>
             </Flex>
           ) : (
@@ -229,7 +341,7 @@ const Shift: React.FC = () => {
               <Flex align="center" gap="large">
                 <div>
                   <Title level={2} className="shift-title">Shift</Title>
-                  <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Settings" }]} />
+                  <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />
                 </div>
               </Flex>
               <Flex gap="middle" align="center" wrap="wrap">
@@ -250,6 +362,55 @@ const Shift: React.FC = () => {
           )}
         </Col>
       </Row>
+
+      {rotation && rotation.state !== "NO_ROTATION" && (
+        <Alert
+          style={{ marginBottom: 16 }}
+          type={rotation.valid ? "success" : "warning"}
+          showIcon
+          icon={rotation.valid ? <CheckCircleOutlined /> : <WarningOutlined />}
+          message={rotation.message}
+          description={
+            rotation.valid ? (
+              <Space wrap size={4} style={{ marginTop: 4 }}>
+                {(rotation.loop ?? []).map((step: any, i: number) => (
+                  <span key={step.shiftId}>
+                    <Tag color="blue" style={{ marginRight: 4 }}>
+                      {step.shiftName}
+                      {typeof step.employeeCount === "number" && (
+                        <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>
+                          {step.employeeCount}
+                        </Typography.Text>
+                      )}
+                    </Tag>
+                    <span style={{ marginRight: 4, opacity: 0.6 }}>→</span>
+                    {i === (rotation.loop.length - 1) && (
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        back to {rotation.loop[0].shiftName}
+                      </Typography.Text>
+                    )}
+                  </span>
+                ))}
+              </Space>
+            ) : (
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                {(rotation.problems ?? []).map((problem: string, i: number) => (
+                  <li key={i} style={{ fontSize: 13 }}>{problem}</li>
+                ))}
+              </ul>
+            )
+          }
+          action={
+            rotation.valid && hasPermission("SHIFT:CREATE") ? (
+              <Tooltip title="Show who would move, before writing anything">
+                <Button size="small" icon={<SyncOutlined />} loading={rotationBusy} onClick={handlePreviewRotation}>
+                  Run rotation
+                </Button>
+              </Tooltip>
+            ) : undefined
+          }
+        />
+      )}
 
       {/* Search bar section mirroring Employee.tsx and ShiftRoster.tsx pattern */}
       <Card variant="borderless" className="shift-search-card" styles={{ body: { padding: "16px 24px" } }}>
@@ -388,7 +549,7 @@ const Shift: React.FC = () => {
         data={selected}
         orgId={orgId}
         onCancel={() => setModalOpen(false)}
-        onSave={() => fetchData(pagination.current, pagination.pageSize, searchText)}
+        onSave={() => { fetchData(pagination.current, pagination.pageSize, searchText); fetchRotationStatus(); }}
       />
     </div>
   );

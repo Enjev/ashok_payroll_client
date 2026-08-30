@@ -30,6 +30,8 @@ import RecordLoan from "../pages/Salary/Loans/RecordLoan";
 import ManageLoanTypes from "../pages/Salary/Loans/ManageLoanTypes";
 import RecordManualPayment from "../pages/Salary/Loans/RecordManualPayment";
 import Payslips from "../pages/Salary/Salary/Payslips";
+import SalaryAbstract from "../pages/Salary/Salary/SalaryAbstract/SalaryAbstract";
+import AttendanceRegisterReport from "../pages/Attendance/AttendanceRegister/AttendanceRegisterReport";
 import AllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AllowanceAndDeduction";
 import AssignAllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AssignAllowanceAndDeduction/AssignAllowanceAndDeduction";
 import AddSalaryAssignment from "../pages/Salary/Salary/CreateSalaryAssignment/AddSalaryAssignment";
@@ -101,7 +103,7 @@ import PermissionReport from "../pages/Permission/PermissionReport/PermissionRep
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
-
+import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -115,6 +117,8 @@ import EntityAndOperation from "../pages/superadmin/EntityAndOperation/EntityAnd
 import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
 import Entity from "../pages/superadmin/Entity/Entity";
 import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
+import CronJobs from "../pages/superadmin/CronJobs/CronJobs";
+
 
 export function AppRoutes() {
   const router = createBrowserRouter([
@@ -163,8 +167,16 @@ export function AppRoutes() {
             {
               path: "reports",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <ReportsOverview />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/work-validation",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <WorkValidationReport />
                 </PermissionRoute>
               ),
             },
@@ -633,6 +645,25 @@ export function AppRoutes() {
               ),
             },
             {
+              // The month's wage bill grouped by department / division / branch / category.
+              // Gated on the same authorities as payslip viewing: it is aggregate pay data.
+              path: "salary/abstract",
+              element: (
+                <PermissionRoute permissionsAny={["PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]}>
+                  <SalaryAbstract />
+                </PermissionRoute>
+              ),
+            },
+            {
+              // Muster roll: every employee, every day, with first-IN / last-OUT punch times.
+              path: "attendance/register-report",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "EMPLOYEE:VIEW_ALL", "PROCESS_PAYROLL"]}>
+                  <AttendanceRegisterReport />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "salary/payslips",
               element: (
                 <PermissionRoute permissionsAny={["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]}>
@@ -879,8 +910,13 @@ export function AppRoutes() {
               path: "superadmin/role-permissions-again",
               element: <RolePermission />,
             },
+            {
+              path: "superadmin/cron-jobs",
+              element: <CronJobs />,
+            },
           ],
         },
+
       ],
     },
     { path: "*", element: <NotFound /> },

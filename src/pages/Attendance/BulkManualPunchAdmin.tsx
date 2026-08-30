@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Input, Breadcrumb, Flex, Space,
-    Modal, Alert, Progress, AutoComplete
+    Modal, Alert, Progress, AutoComplete, Checkbox
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -30,7 +30,10 @@ const BulkManualPunchAdmin: React.FC = () => {
     const navigate = useNavigate();
     const [form] = Form.useForm();
     const [filterForm] = Form.useForm();
-    const punchDirection = Form.useWatch("punchDirection", form);
+    const attendanceStatus = Form.useWatch("status", form);
+    const hasOvertime = Form.useWatch("hasOvertime", form);
+    const hasPermission = Form.useWatch("hasPermission", form);
+    const hasOnDuty = Form.useWatch("hasOnDuty", form);
 
     // Filters data
     const [branches, setBranches] = useState<any[]>([]);
@@ -55,10 +58,13 @@ const BulkManualPunchAdmin: React.FC = () => {
     useEffect(() => {
         form.setFieldsValue({
             punchDate: dayjs(),
-            punchTime: dayjs(),
+            status: "PRESENT",
             inTime: dayjs().hour(9).minute(0),
             outTime: dayjs().hour(18).minute(0),
-            punchDirection: "IN_OUT",
+            hasOvertime: false,
+            hasPermission: false,
+            hasOnDuty: false,
+            remarks: "",
         });
         loadFilters();
     }, []);
@@ -159,9 +165,13 @@ const BulkManualPunchAdmin: React.FC = () => {
 
     const handleFormSubmit = async () => {
         try {
-            await form.validateFields();
+            const values = await form.validateFields();
             if (selectedRowKeys.length === 0) {
                 toastService.error("Please select at least one employee");
+                return;
+            }
+            if (values.hasOvertime && (!values.overtimeMins || values.overtimeMins < 60)) {
+                toastService.error("Overtime must be at least 60 minutes");
                 return;
             }
             setConfirmVisible(true);
@@ -184,38 +194,23 @@ const BulkManualPunchAdmin: React.FC = () => {
         for (const empNo of selectedRowKeys) {
             const emp = employees.find(e => e.empNo === empNo);
             try {
-                if (values.punchDirection === "IN_OUT") {
-                    const inTimeStr = values.inTime.format("HH:mm:ss");
-                    const outTimeStr = values.outTime.format("HH:mm:ss");
-                    
-                    await attendanceService.recordPunch({
-                        empNo: empNo as string,
-                        branchId: emp?.branchId || 1,
-                        punchDirection: "IN",
-                        punchTime: `${punchDate}T${inTimeStr}`,
-                        punchLocation: "Bulk Manual Entry",
-                    });
-                    
-                    await attendanceService.recordPunch({
-                        empNo: empNo as string,
-                        branchId: emp?.branchId || 1,
-                        punchDirection: "OUT",
-                        punchTime: `${punchDate}T${outTimeStr}`,
-                        punchLocation: "Bulk Manual Entry",
-                    });
-                } else {
-                    const punchTime = values.punchTime.format("HH:mm:ss");
-                    await attendanceService.recordPunch({
-                        empNo: empNo as string,
-                        branchId: emp?.branchId || 1,
-                        punchDirection: values.punchDirection,
-                        punchTime: `${punchDate}T${punchTime}`,
-                        punchLocation: "Bulk Manual Entry",
-                    });
-                }
+                const payload = {
+                    empNo: empNo as string,
+                    attendDate: punchDate,
+                    status: values.status,
+                    inTime: (values.status === "PRESENT" || values.status === "HALF_DAY" || values.status === "ON_DUTY") ? values.inTime?.format("HH:mm:ss") : undefined,
+                    outTime: (values.status === "PRESENT" || values.status === "HALF_DAY" || values.status === "ON_DUTY") ? values.outTime?.format("HH:mm:ss") : undefined,
+                    overtimeMins: values.hasOvertime ? parseInt(values.overtimeMins, 10) : undefined,
+                    permissionMins: values.hasPermission ? parseInt(values.permissionMins, 10) : undefined,
+                    onDutyMins: values.hasOnDuty ? parseInt(values.onDutyMins, 10) : undefined,
+                    remarks: values.remarks,
+                    branchId: emp?.branchId || 1
+                };
+
+                await attendanceService.recordManualAttendance(payload);
                 successCount++;
             } catch (err) {
-                console.error(`Failed to punch for ${empNo}`, err);
+                console.error(`Failed to record attendance for ${empNo}`, err);
                 failCount++;
             }
             setProgress(prev => prev + 1);
@@ -225,9 +220,9 @@ const BulkManualPunchAdmin: React.FC = () => {
         setConfirmVisible(false);
 
         if (failCount === 0) {
-            toastService.success(`Successfully recorded punches for all ${successCount} employees.`);
+            toastService.success(`Successfully recorded attendance for all ${successCount} employees.`);
         } else {
-            toastService.warning(`Recorded ${successCount} punches. ${failCount} failed.`);
+            toastService.warning(`Recorded ${successCount} entries. ${failCount} failed.`);
         }
         
         // Optional: reload employees or clear selection
@@ -257,14 +252,14 @@ const BulkManualPunchAdmin: React.FC = () => {
                             </span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
-                                    Bulk Manual Punch
+                                    Bulk Manual Attendance
                                 </Title>
                                 <Breadcrumb
                                     style={{ marginTop: 4 }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                                         { title: "Attendance", onClick: () => navigate("/attendance") },
-                                        { title: "Manual Punch", onClick: () => navigate("/attendance/manual-punch") },
+                                        { title: "Manual Attendance", onClick: () => navigate("/attendance/manual-punch") },
                                         { title: "Bulk" },
                                     ]}
                                 />
@@ -289,13 +284,24 @@ const BulkManualPunchAdmin: React.FC = () => {
                             </Form.Item>
                         </Col>
                         <Col span={3}>
-                            <Form.Item name="searchTerm" label="Search Employee">
-                                <Input 
-                                    placeholder="Emp No or Name" 
-                                    prefix={<SearchOutlined />} 
-                                    onPressEnter={fetchEmployees} 
-                                    allowClear 
-                                    style={{ height: '32px' }}
+                            <Form.Item name="divisionId" label="Division">
+                                <Select
+                                    placeholder="Division"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    options={divisions.map(d => ({ label: d.name, value: d.id }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col span={3}>
+                            <Form.Item name="shiftId" label="Shift">
+                                <Select
+                                    placeholder="Shift"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    options={shifts.map(s => ({ label: s.name, value: s.id }))}
                                 />
                             </Form.Item>
                         </Col>
@@ -322,6 +328,17 @@ const BulkManualPunchAdmin: React.FC = () => {
                             </Form.Item>
                         </Col>
                         <Col span={3}>
+                            <Form.Item name="searchTerm" label="Search Employee">
+                                <Input 
+                                    placeholder="Emp No or Name" 
+                                    prefix={<SearchOutlined />} 
+                                    onPressEnter={fetchEmployees} 
+                                    allowClear 
+                                    style={{ height: '32px' }}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col span={3}>
                             <Form.Item name="categoryId" label="Salary Category">
                                 <Select
                                     placeholder="Salary Category"
@@ -329,28 +346,6 @@ const BulkManualPunchAdmin: React.FC = () => {
                                     showSearch
                                     optionFilterProp="label"
                                     options={categories.map(c => ({ label: c.name, value: c.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="divisionId" label="Division">
-                                <Select
-                                    placeholder="Division"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={divisions.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="shiftId" label="Shift">
-                                <Select
-                                    placeholder="Shift"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={shifts.map(s => ({ label: s.name, value: s.id }))}
                                 />
                             </Form.Item>
                         </Col>
@@ -385,21 +380,28 @@ const BulkManualPunchAdmin: React.FC = () => {
                 </Col>
 
                 <Col xs={24} lg={8}>
-                    <Card title="Bulk Punch Details" style={{ height: "100%" }}>
+                    <Card title="Bulk Attendance Details" style={{ height: "100%" }}>
                         <Form form={form} layout="vertical" size="large">
                             <Form.Item name="punchDate" label="Date" rules={[{ required: true, message: "Select date" }]}>
                                 <DatePicker style={{ width: "100%" }} disabledDate={(d) => d.isAfter(dayjs(), "day")} allowClear={false} />
                             </Form.Item>
-                            <Form.Item name="punchDirection" label="Punch Type" rules={[{ required: true }]}>
+                            <Form.Item name="status" label="Attendance Status" rules={[{ required: true }]}>
                                 <Select
                                     options={[
-                                        { value: "IN_OUT", label: <Space><CheckCircleOutlined style={{ color: "#1890ff" }} /> Punch IN & OUT</Space> },
-                                        { value: "IN", label: <Space><LoginOutlined style={{ color: "#52c41a" }} /> Punch IN</Space> },
-                                        { value: "OUT", label: <Space><LogoutOutlined style={{ color: "#faad14" }} /> Punch OUT</Space> },
+                                        { value: "PRESENT", label: "Present" },
+                                        { value: "ABSENT", label: "Absent" },
+                                        { value: "HALF_DAY", label: "Half Day" },
+                                        { value: "HALF_DAY_LEAVE", label: "Half Day \u2014 Leave" },
+                                        { value: "HALF_DAY_ON_DUTY", label: "Half Day \u2014 On Duty" },
+                                        { value: "HOLIDAY", label: "Holiday" },
+                                        { value: "HOLIDAY_WORKED", label: "Holiday Worked (2x)" },
+                                        { value: "LEAVE", label: "Leave" },
+                                        { value: "WEEK_OFF", label: "Week Off" },
+                                        { value: "ON_DUTY", label: "On Duty (Full Day)" },
                                     ]}
                                 />
                             </Form.Item>
-                            {punchDirection === "IN_OUT" ? (
+                            {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY" || attendanceStatus === "OVERTIME") && (
                                 <Row gutter={16}>
                                     <Col span={12}>
                                         <Form.Item name="inTime" label="IN Time" rules={[{ required: true, message: "Select IN time" }]}>
@@ -412,11 +414,43 @@ const BulkManualPunchAdmin: React.FC = () => {
                                         </Form.Item>
                                     </Col>
                                 </Row>
-                            ) : (
-                                <Form.Item name="punchTime" label="Time" rules={[{ required: true, message: "Select time" }]}>
-                                    <TimePicker style={{ width: "100%" }} format="hh:mm A" use12Hours allowClear={false} />
-                                </Form.Item>
                             )}
+
+                            {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY") && (
+                                <Row gutter={16}>
+                                    <Col span={8}>
+                                        <Form.Item name="hasOvertime" valuePropName="checked">
+                                            <Checkbox>Overtime</Checkbox>
+                                        </Form.Item>
+                                        {hasOvertime && (
+                                            <Form.Item name="overtimeMins" rules={[{ required: true, message: "Required" }]}>
+                                                <Input type="number" min={60} addonAfter="mins" />
+                                            </Form.Item>
+                                        )}
+                                    </Col>
+                                    <Col span={8}>
+                                        <Form.Item name="hasPermission" valuePropName="checked">
+                                            <Checkbox>Permission</Checkbox>
+                                        </Form.Item>
+                                        {hasPermission && (
+                                            <Form.Item name="permissionMins" rules={[{ required: true, message: "Required" }]}>
+                                                <Input type="number" min={1} addonAfter="mins" />
+                                            </Form.Item>
+                                        )}
+                                    </Col>
+                                    <Col span={8}>
+                                        <Form.Item name="hasOnDuty" valuePropName="checked">
+                                            <Checkbox>On Duty</Checkbox>
+                                        </Form.Item>
+                                        {hasOnDuty && (
+                                            <Form.Item name="onDutyMins" rules={[{ required: true, message: "Required" }]}>
+                                                <Input type="number" min={1} addonAfter="mins" />
+                                            </Form.Item>
+                                        )}
+                                    </Col>
+                                </Row>
+                            )}
+
                             <Form.Item name="remarks" label="Remarks (optional)">
                                 <Input.TextArea rows={2} placeholder="Reason for bulk manual entry" />
                             </Form.Item>
@@ -428,7 +462,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 onClick={handleFormSubmit}
                                 disabled={selectedRowKeys.length === 0}
                             >
-                                Record Bulk Punch ({selectedRowKeys.length})
+                                Record Bulk Attendance ({selectedRowKeys.length})
                             </Button>
                         </Form>
                     </Card>
@@ -436,7 +470,7 @@ const BulkManualPunchAdmin: React.FC = () => {
             </Row>
 
             <Modal
-                title={<Flex align="center" gap={8}><WarningOutlined style={{ color: "#faad14" }} /> Confirm Bulk Punch</Flex>}
+                title={<Flex align="center" gap={8}><WarningOutlined style={{ color: "#faad14" }} /> Confirm Bulk Attendance</Flex>}
                 open={confirmVisible}
                 onCancel={() => !submitting && setConfirmVisible(false)}
                 footer={null}
@@ -450,12 +484,12 @@ const BulkManualPunchAdmin: React.FC = () => {
                 ) : (
                     <div>
                         <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
-                            You are about to record a manual punch for <strong>{selectedRowKeys.length}</strong> employees.
+                            You are about to record manual attendance for <strong>{selectedRowKeys.length}</strong> employees.
                         </Text>
                         <Alert type="info" showIcon message="This action cannot be easily undone." style={{ marginBottom: 24 }} />
                         <Flex gap={12} justify="flex-end">
                             <Button onClick={() => setConfirmVisible(false)}>Cancel</Button>
-                            <Button type="primary" onClick={handleConfirm}>Yes, Record Punches</Button>
+                            <Button type="primary" onClick={handleConfirm}>Yes, Record Attendance</Button>
                         </Flex>
                     </div>
                 )}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Row,
   Col,
@@ -20,17 +20,19 @@ import {
   Tooltip,
 } from "antd";
 import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
+  CheckOutlined,
+  CloseOutlined,
   EditOutlined,
   UndoOutlined,
   FilterOutlined,
   SyncOutlined,
   ClockCircleOutlined,
   WarningOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
+import { useAuth } from "../../route/AppContext";
 import "./AttendanceDecide.css";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 
@@ -40,42 +42,45 @@ const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
 const { TextArea } = Input;
 
+type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+const getDateRange = (
+  mode: ViewMode,
+  selectedDate: dayjs.Dayjs,
+  dateRange: [dayjs.Dayjs | null, dayjs.Dayjs | null]
+): { startDate: string; endDate: string } => {
+  const fmt = "YYYY-MM-DD";
+  switch (mode) {
+    case "daily":
+      return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+    case "weekly":
+      return {
+        startDate: selectedDate.startOf("week").format(fmt),
+        endDate: selectedDate.endOf("week").format(fmt),
+      };
+    case "monthly":
+      return {
+        startDate: selectedDate.startOf("month").format(fmt),
+        endDate: selectedDate.endOf("month").format(fmt),
+      };
+    case "quarterly":
+      return {
+        startDate: selectedDate.subtract(2, "month").startOf("month").format(fmt),
+        endDate: selectedDate.endOf("month").format(fmt),
+      };
+    case "custom":
+      if (dateRange[0] && dateRange[1]) {
+        return { startDate: dateRange[0].format(fmt), endDate: dateRange[1].format(fmt) };
+      }
+      return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+    default:
+      return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+  }
+};
+
 export const AttendanceDecide: React.FC = () => {
-  type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
-  
-  const getDateRange = (
-    mode: ViewMode,
-    selectedDate: dayjs.Dayjs,
-    dateRange: [dayjs.Dayjs | null, dayjs.Dayjs | null]
-  ): { startDate: string; endDate: string } => {
-    const fmt = "YYYY-MM-DD";
-    switch (mode) {
-      case "daily":
-        return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
-      case "weekly":
-        return {
-          startDate: selectedDate.startOf("week").format(fmt),
-          endDate: selectedDate.endOf("week").format(fmt),
-        };
-      case "monthly":
-        return {
-          startDate: selectedDate.startOf("month").format(fmt),
-          endDate: selectedDate.endOf("month").format(fmt),
-        };
-      case "quarterly":
-        return {
-          startDate: selectedDate.subtract(2, "month").startOf("month").format(fmt),
-          endDate: selectedDate.endOf("month").format(fmt),
-        };
-      case "custom":
-        if (dateRange[0] && dateRange[1]) {
-          return { startDate: dateRange[0].format(fmt), endDate: dateRange[1].format(fmt) };
-        }
-        return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
-      default:
-        return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
-    }
-  };
+  const { permissions } = useAuth();
+  const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
 
   // State
   const [loading, setLoading] = useState(false);
@@ -84,21 +89,27 @@ export const AttendanceDecide: React.FC = () => {
   
   // Filters
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
-  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
+  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'day'));
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>([
     dayjs().startOf("month"),
-    dayjs().endOf("month"),
+    dayjs().subtract(1, 'day'),
   ]);
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [shifts, setShifts] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
 
   // Modal State
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [modalMode, setModalMode] = useState<"EDIT" | "APPROVE">("EDIT");
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
   const [form] = Form.useForm();
@@ -106,6 +117,7 @@ export const AttendanceDecide: React.FC = () => {
   
   // Quick Actions (Approve/Reject Modal)
   const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
+  const [quickActionLoading, setQuickActionLoading] = useState(false);
   const [quickActionType, setQuickActionType] = useState<"APPROVE" | "REJECT">("APPROVE");
   const [quickActionRecordId, setQuickActionRecordId] = useState<number | null>(null);
   const [quickActionRemarks, setQuickActionRemarks] = useState("");
@@ -113,17 +125,52 @@ export const AttendanceDecide: React.FC = () => {
   useEffect(() => {
     const fetchLookups = async () => {
       try {
-        const [branchesRes, deptsRes] = await Promise.all([
+        const [branchesRes, deptsRes, divsRes, catsRes, shiftsRes] = await Promise.allSettled([
           superAdmin.getActiveBranches(),
-          superAdmin.getDepartments()
+          superAdmin.getCommonLookups("DEPT"),
+          superAdmin.getCommonLookups("DIV"),
+          superAdmin.getAllCategories(),
+          superAdmin.getShifts(),
         ]);
-        if (branchesRes?.status) {
-          const rawBranches = Array.isArray(branchesRes.data) ? branchesRes.data : (branchesRes.data?.data || []);
+
+        const extractApiData = (response: any) => {
+          if (!response) return [];
+          if (Array.isArray(response)) return response;
+          if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+          if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+          return response;
+        };
+
+        const processLookup = (res: any) => {
+          const raw = extractApiData(res);
+          return raw.map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+            parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+          })).filter((item: any) => item.id != null && item.name != null);
+        };
+
+        if (branchesRes.status === "fulfilled" && branchesRes.value?.status) {
+          const rawBranches = extractApiData(branchesRes.value);
           setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
         }
-        if (deptsRes?.status) {
-          const rawDepts = Array.isArray(deptsRes.data) ? deptsRes.data : (deptsRes.data?.data || []);
-          setDepartments(rawDepts.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupName || d.name })));
+        if (deptsRes.status === "fulfilled" && deptsRes.value?.status) {
+          setDepartments(processLookup(deptsRes.value));
+        }
+        if (divsRes.status === "fulfilled" && divsRes.value?.status) {
+          setDivisions(processLookup(divsRes.value));
+        }
+        if (catsRes.status === "fulfilled" && catsRes.value?.status) {
+          const rawCats = extractApiData(catsRes.value);
+          setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
+        }
+        if (shiftsRes.status === "fulfilled") {
+          const rawShifts = extractApiData(shiftsRes.value);
+          const parsedShifts = rawShifts.map((s: any) => ({
+            id: s.shiftId || s.id,
+            name: s.shiftName || s.name || s.shiftCode,
+          })).filter((s: any) => Boolean(s.name));
+          setShifts(parsedShifts);
         }
       } catch (error) {
         console.error("Failed to fetch lookups", error);
@@ -132,13 +179,31 @@ export const AttendanceDecide: React.FC = () => {
     fetchLookups();
   }, []);
 
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
+
+  const shiftOptions = useMemo(() => {
+    const shiftSet = new Set<string>();
+    shifts.forEach((s) => {
+      if (s.name) shiftSet.add(s.name);
+    });
+    records.forEach((r) => {
+      if (r.shiftName) shiftSet.add(r.shiftName);
+    });
+    return Array.from(shiftSet).map((s) => ({ label: s, value: s }));
+  }, [shifts, records]);
+
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
       const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
       const params: any = { startDate, endDate };
       if (selectedBranch) params.branchId = selectedBranch;
+      if (selectedDivision) params.divisionId = selectedDivision;
       if (selectedDepartment) params.departmentId = selectedDepartment;
+      if (selectedCategory) params.categoryId = selectedCategory;
       if (searchTerm) params.search = searchTerm;
       
       let data = [];
@@ -157,7 +222,7 @@ export const AttendanceDecide: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDepartment, searchTerm]);
+  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDivision, selectedDepartment, selectedCategory, searchTerm]);
 
   useEffect(() => {
     fetchRecords();
@@ -171,7 +236,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "weekly":
@@ -181,7 +246,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "monthly":
@@ -191,7 +256,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "quarterly":
@@ -201,7 +266,7 @@ export const AttendanceDecide: React.FC = () => {
             value={selectedDate}
             onChange={(d) => setSelectedDate(d || dayjs())}
             allowClear={false}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
       case "custom":
@@ -213,7 +278,7 @@ export const AttendanceDecide: React.FC = () => {
                 setDateRange([dates[0], dates[1]]);
               }
             }}
-            style={{ width: 220 }}
+            style={{ width: "100%" }}
           />
         );
     }
@@ -281,14 +346,23 @@ export const AttendanceDecide: React.FC = () => {
   };
 
   // Edit Modal Handlers
-  const openEditModal = (record: any) => {
+  const openEditModal = (record: any, mode: "EDIT" | "APPROVE" = "EDIT") => {
     setEditingRecord(record);
+    setModalMode(mode);
+    // Pre-fill with previously decided values if record was already EDITED,
+    // otherwise fall back to the original values
+    const inTime = record.decision === "PENDING" ? record.originalInTime : (record.decidedInTime || record.originalInTime);
+    const outTime = record.decidedOutTime || record.originalOutTime;
+    const otMins = record.decidedOtMins !== null && record.decidedOtMins !== undefined
+      ? record.decidedOtMins
+      : (record.originalOtMins || 0);
+    const status = record.decidedStatus || record.originalStatus || "PRESENT";
     form.setFieldsValue({
-      decidedInTime: record.originalInTime ? dayjs(record.originalInTime, "HH:mm:ss") : null,
-      decidedOutTime: record.originalOutTime ? dayjs(record.originalOutTime, "HH:mm:ss") : null,
-      decidedOtMins: record.originalOtMins || 0,
-      decidedStatus: record.originalStatus || "PRESENT",
-      adminRemarks: "",
+      decidedInTime: inTime ? dayjs(inTime, "HH:mm:ss") : null,
+      decidedOutTime: outTime ? dayjs(outTime, "HH:mm:ss") : null,
+      decidedOtMins: otMins,
+      decidedStatus: status,
+      adminRemarks: record.adminRemarks || "",
     });
     setIsModalVisible(true);
   };
@@ -305,7 +379,14 @@ export const AttendanceDecide: React.FC = () => {
       };
       
       await attendanceService.editDecideRecord(editingRecord.decideId, payload);
-      message.success("Record edited and approved successfully");
+      
+      if (modalMode === "APPROVE") {
+        await attendanceService.approveDecideRecord(editingRecord.decideId, values.adminRemarks);
+        message.success("Record reviewed and approved successfully!");
+      } else {
+        message.success("Edit saved. An admin can now review and approve the record.");
+      }
+      
       setIsModalVisible(false);
       fetchRecords();
     } catch (err: any) {
@@ -349,16 +430,27 @@ export const AttendanceDecide: React.FC = () => {
 
   const submitQuickAction = async () => {
     if (!quickActionRecordId) return;
-    if (quickActionType === "APPROVE") {
-      await handleApprove(quickActionRecordId, quickActionRemarks);
-    } else {
-      await handleReject(quickActionRecordId, quickActionRemarks);
+    setQuickActionLoading(true);
+    try {
+      if (quickActionType === "APPROVE") {
+        await attendanceService.approveDecideRecord(quickActionRecordId, quickActionRemarks);
+        message.success("Record approved successfully");
+      } else {
+        await attendanceService.rejectDecideRecord(quickActionRecordId, quickActionRemarks);
+        message.success("Record rejected successfully");
+      }
+      setIsQuickActionModalVisible(false);
+      fetchRecords();
+    } catch (err: any) {
+      message.error(err || `Failed to ${quickActionType.toLowerCase()} record`);
+    } finally {
+      setQuickActionLoading(false);
     }
-    setIsQuickActionModalVisible(false);
   };
 
   // Helpers
-  const getFlagColor = (flag: string) => {
+  const getFlagColor = (flag: string | undefined | null) => {
+    if (!flag) return "default";
     if (flag.includes("OT")) return "purple";
     if (flag.includes("MISSED")) return "volcano";
     if (flag.includes("LATE") || flag.includes("EARLY")) return "orange";
@@ -366,11 +458,12 @@ export const AttendanceDecide: React.FC = () => {
     return "default";
   };
 
-  const getDecisionColor = (decision: string) => {
+  const getDecisionColor = (decision: string | undefined | null) => {
+    if (!decision) return "default";
     switch (decision) {
+      case "EDITED": return "blue";
       case "PENDING": return "gold";
       case "APPROVED": return "green";
-      case "EDITED": return "blue";
       case "REJECTED": return "red";
       default: return "default";
     }
@@ -431,6 +524,12 @@ export const AttendanceDecide: React.FC = () => {
       }
     },
     {
+      title: "Shift",
+      dataIndex: "shiftName",
+      key: "shiftName",
+      render: (text: string) => text || "—",
+    },
+    {
       title: "Decision",
       dataIndex: "decision",
       key: "decision",
@@ -442,66 +541,89 @@ export const AttendanceDecide: React.FC = () => {
       title: "Actions",
       key: "actions",
       render: (_: any, r: any) => {
-        if (r.decision !== "PENDING") {
+        // Fully decided (APPROVED/REJECTED) — show Decided label + Revert
+        if (r.decision !== "PENDING" && r.decision !== "EDITED") {
           return (
             <Space size="small" className="action-buttons">
               <Tooltip title={r.adminRemarks || "No remarks"}>
-                <Button type="text" icon={<EditOutlined />} disabled>
-                  Decided
-                </Button>
+                <Tag color={getDecisionColor(r.decision)}>{r.decision}</Tag>
               </Tooltip>
-              <Tooltip title="Revert decision">
-                <Button type="text" icon={<UndoOutlined />} onClick={() => handleRevert(r.decideId)}>
-                  Revert
-                </Button>
-              </Tooltip>
+              {hasAdminPermission && (
+                <Tooltip title="Revert decision back to pending">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<UndoOutlined />}
+                    onClick={() => {
+                      Modal.confirm({
+                        title: "Revert this decision?",
+                        content: "This will move the record back to PENDING. If the record was approved with edited values, the original punch times will be restored on the register.",
+                        okText: "Revert",
+                        okType: "danger",
+                        onOk: () => handleRevert(r.decideId),
+                      });
+                    }}
+                  >
+                    Revert
+                  </Button>
+                </Tooltip>
+              )}
             </Space>
           );
         }
+        // PENDING or EDITED — show Edit / Approve / Reject
         const isBroken = r.flagType && r.flagType.includes("MISSED");
+        const isEdited = r.decision === "EDITED";
         return (
           <Space size="small" className="action-buttons">
-            {isBroken ? (
-              <Tooltip title="Cannot quick-approve a missing punch. Please use Edit.">
-                <Button type="primary" size="small" icon={<CheckCircleOutlined />} disabled>
-                  Approve
-                </Button>
-              </Tooltip>
-            ) : (
-              <Button
-                type="primary"
-                size="small"
-                icon={<CheckCircleOutlined />}
-                onClick={() => openQuickAction("APPROVE", r.decideId)}
-              >
-                Approve
-              </Button>
-            )}
             <Button
               size="small"
               icon={<EditOutlined />}
-              onClick={() => openEditModal(r)}
+              onClick={() => openEditModal(r, "EDIT")}
             >
-              Edit
+              {isEdited ? "Re-Edit" : "Edit"}
             </Button>
-            <Button
-              danger
-              size="small"
-              icon={<CloseCircleOutlined />}
-              onClick={() => openQuickAction("REJECT", r.decideId)}
-            >
-              Reject
-            </Button>
+            {hasAdminPermission && (
+              <>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<CheckOutlined />}
+                  onClick={() => openEditModal(r, "APPROVE")}
+                >
+                  Approve
+                </Button>
+                <Button
+                  type="primary"
+                  danger
+                  size="small"
+                  icon={<CloseOutlined />}
+                  onClick={() => openQuickAction("REJECT", r.decideId)}
+                >
+                  Reject
+                </Button>
+              </>
+            )}
           </Space>
         );
       },
     },
   ];
 
-  // Stats
-  const pendingCount = activeTab === "PENDING" ? records.length : 0;
-  const otCount = records.filter(r => (r.originalOtMins || 0) >= 60).length;
-  const anomalyCount = records.filter(r => r.flagType.includes("MISSED")).length;
+  // Apply the shift filter once and share it between the table and the stats cards
+  // so they are always in sync (#10 shift filter consistency, #15 stats sync)
+  const displayedRecords = useMemo(() => {
+    if (!selectedShift) return records;
+    const targetShift = selectedShift.trim().toLowerCase();
+    return records.filter(r => 
+      r.shiftName && r.shiftName.trim().toLowerCase() === targetShift
+    );
+  }, [records, selectedShift]);
+
+  // Stats derived from displayed (filtered) records, not raw records
+  const pendingCount = activeTab === "PENDING" ? displayedRecords.length : 0;
+  const otCount = displayedRecords.filter(r => (r.originalOtMins || 0) >= 60).length;
+  const anomalyCount = displayedRecords.filter(r => r.flagType && r.flagType.includes("MISSED")).length;
 
   return (
     <div className="decide-container">
@@ -515,13 +637,13 @@ export const AttendanceDecide: React.FC = () => {
             <Button.Group>
               <Button 
                 type={activeTab === "PENDING" ? "primary" : "default"}
-                onClick={() => setActiveTab("PENDING")}
+                onClick={() => { setSelectedRowKeys([]); setActiveTab("PENDING"); }}
               >
                 Pending
               </Button>
               <Button 
                 type={activeTab === "HISTORY" ? "primary" : "default"}
-                onClick={() => setActiveTab("HISTORY")}
+                onClick={() => { setSelectedRowKeys([]); setActiveTab("HISTORY"); }}
               >
                 History
               </Button>
@@ -552,13 +674,13 @@ export const AttendanceDecide: React.FC = () => {
       </Row>
 
       <Card className="filter-card">
-        <Space size="large" align="end" wrap>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>View Mode</div>
+        <div className="filter-container">
+          <div className="filter-item-120">
+            <div className="filter-label">View Mode</div>
             <Select
               value={viewMode}
               onChange={(value) => setViewMode(value)}
-              style={{ width: 120 }}
+              className="w-100 h-32"
               options={[
                 { value: "daily", label: "Daily" },
                 { value: "weekly", label: "Weekly" },
@@ -568,62 +690,102 @@ export const AttendanceDecide: React.FC = () => {
               ]}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Select Period</div>
+          <div className="filter-item-220">
+            <div className="filter-label">Select Period</div>
             {getDatePicker()}
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Branch</div>
+          <div className="filter-item-160">
+            <div className="filter-label">Branch</div>
             <Select
               placeholder="All Branches"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 160 }}
+              className="w-100"
               value={selectedBranch}
               onChange={(v) => setSelectedBranch(v ?? null)}
               options={branches.map((b) => ({ label: b.name, value: b.id }))}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
+          <div className="filter-item-160">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDepartment(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Department</div>
             <Select
               placeholder="All Departments"
               allowClear
               showSearch
               optionFilterProp="label"
-              style={{ width: 160 }}
+              className="w-100"
               value={selectedDepartment}
               onChange={(v) => setSelectedDepartment(v ?? null)}
-              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
+          <div className="filter-item-140">
+            <div className="filter-label">Shift</div>
             <Select
               placeholder="All Shifts"
               allowClear
-              style={{ width: 140 }}
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
               value={selectedShift}
               onChange={(v) => setSelectedShift(v ?? null)}
-              options={Array.from(new Set(records.map(r => r.shiftName).filter(Boolean))).map(s => ({ label: s, value: s }))}
+              options={shiftOptions}
             />
           </div>
-          <div>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
-            <Input
-              placeholder="Search Name or ID"
+          <div className="filter-item-160">
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="All Categories"
               allowClear
-              style={{ width: 180 }}
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v ?? null)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+          <div className="filter-item-220">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 600, color: "#737791", letterSpacing: "0.5px" }}>SEARCH</div>
+            <Input
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf", fontSize: 14 }} />}
+              allowClear
+              style={{ borderRadius: 8 }}
+              className="w-100 h-32"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onPressEnter={fetchRecords}
             />
           </div>
-          <Button icon={<FilterOutlined />} type="primary" onClick={fetchRecords} style={{ marginBottom: 2 }}>
-            Filter
-          </Button>
-        </Space>
+          <div className="filter-actions">
+            <Button 
+              icon={<FilterOutlined />} 
+              type="primary" 
+              className="h-32"
+              onClick={fetchRecords}
+            >
+              Filter
+            </Button>
+          </div>
+        </div>
       </Card>
 
       <Card 
@@ -634,7 +796,9 @@ export const AttendanceDecide: React.FC = () => {
           activeTab === "PENDING" && selectedRowKeys.length > 0 && (
             <Space>
               <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
-              <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
+              {hasAdminPermission && (
+                <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
+              )}
               <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
             </Space>
           )
@@ -650,20 +814,20 @@ export const AttendanceDecide: React.FC = () => {
             }),
           } : undefined}
           columns={columns}
-          dataSource={records.filter(r => !selectedShift || r.shiftName === selectedShift)}
+          dataSource={displayedRecords}
           loading={loading}
           pagination={{ pageSize: 20 }}
           scroll={{ x: 1000 }}
         />
       </Card>
 
-      {/* Edit Modal */}
+      {/* Edit / Approve Modal */}
       <Modal
-        title="Edit & Approve Record"
+        title={modalMode === "APPROVE" ? "Review & Approve Record" : (editingRecord?.decision === "EDITED" ? "Re-Edit Attendance" : "Edit Attendance")}
         open={isModalVisible}
         onOk={submitEdit}
         onCancel={() => setIsModalVisible(false)}
-        okText="Save & Approve"
+        okText={modalMode === "APPROVE" ? "Approve" : "Save Edit"}
         width={600}
       >
         {editingRecord && (
@@ -709,10 +873,14 @@ export const AttendanceDecide: React.FC = () => {
                     <Select>
                       <Select.Option value="PRESENT">Present</Select.Option>
                       <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                      <Select.Option value="HALF_DAY_LEAVE">Half Day &mdash; Leave</Select.Option>
+                      <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
                       <Select.Option value="ABSENT">Absent</Select.Option>
                       <Select.Option value="LEAVE">Leave</Select.Option>
                       <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                      <Select.Option value="HOLIDAY_WORKED">Holiday Worked (2x)</Select.Option>
                       <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                      <Select.Option value="ON_DUTY">On Duty</Select.Option>
                     </Select>
                   </Form.Item>
                 </Col>
@@ -732,11 +900,16 @@ export const AttendanceDecide: React.FC = () => {
         onOk={submitQuickAction}
         onCancel={() => setIsQuickActionModalVisible(false)}
         okText={quickActionType === "APPROVE" ? "Approve" : "Reject"}
-        okButtonProps={{ danger: quickActionType === "REJECT" }}
+        okButtonProps={{ danger: quickActionType === "REJECT", loading: quickActionLoading }}
+        cancelButtonProps={{ disabled: quickActionLoading }}
       >
         <p>
           Are you sure you want to {quickActionType.toLowerCase()} this record?
-          {quickActionType === "APPROVE" ? " Original values will be kept." : " It will be hidden from the register."}
+          {quickActionType === "APPROVE"
+            ? (quickActionRecordId && records.find(r => r.decideId === quickActionRecordId)?.decision === "EDITED"
+              ? " The edited values will be applied to the register."
+              : " Original values will be kept.")
+            : " It will be hidden from the register."}
         </p>
         <Input.TextArea
           rows={3}
@@ -768,10 +941,14 @@ export const AttendanceDecide: React.FC = () => {
                 <Select allowClear placeholder="Select to override">
                   <Select.Option value="PRESENT">Present</Select.Option>
                   <Select.Option value="HALF_DAY">Half Day</Select.Option>
+                  <Select.Option value="HALF_DAY_LEAVE">Half Day &mdash; Leave</Select.Option>
+                  <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
                   <Select.Option value="ABSENT">Absent</Select.Option>
                   <Select.Option value="LEAVE">Leave</Select.Option>
                   <Select.Option value="HOLIDAY">Holiday</Select.Option>
+                  <Select.Option value="HOLIDAY_WORKED">Holiday Worked (2x)</Select.Option>
                   <Select.Option value="WEEK_OFF">Week Off</Select.Option>
+                  <Select.Option value="ON_DUTY">On Duty</Select.Option>
                 </Select>
               </Form.Item>
             </Col>

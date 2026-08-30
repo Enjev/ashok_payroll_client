@@ -45,3 +45,38 @@
   font-weight: 700;
   color: #52c41a;
 }
+
+/*
+ * Modal.confirm is a STATIC antd call, so it renders through a portal outside the app's
+ * ConfigProvider and does not inherit the app's typography — antd warns about exactly this
+ * ("Static function can not consume context like dynamic theme"). The dialog therefore came out in
+ * antd's built-in system-sans stack while every other block of text on the page renders in Inter,
+ * which is the mismatch this rule fixes.
+ *
+ * Why the stack is written out literally instead of using a variable or `inherit`:
+ *
+ *   - `inherit` does NOT work. antd sets a font-family on `.ant-modal-root`, which is an ancestor
+ *     of this element, so inheriting just re-adopts antd's own stack.
+ *   - There is no variable to point at. `#root` defines `--font-family: 'Inter', sans-serif`, but
+ *     the modal portals outside `#root`, so the variable is unresolved there.
+ *   - The app's real body font is not the one index.css:64 declares (`"Poppins", serif`, and Poppins
+ *     is never actually loaded). It comes from `src/pages/Auth/Login/Login.css`, whose global
+ *     `body, html` rule wins the cascade app-wide. The stack below is copied from there.
+ *
+ * If the app's body font is ever consolidated into a real token, replace this block with it.
+ *
+ * Scope is deliberate: only the dialog's TEXT is changed. The footer buttons are left on antd's
+ * font so they keep matching the other antd buttons on the screen (Apply / Reset / View Payroll
+ * Runs), which is how the rest of the app already looks.
+ */
+.app-font-modal .ant-modal-confirm-title,
+.app-font-modal .ant-modal-confirm-content,
+.app-font-modal .ant-modal-confirm-content * {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+               sans-serif !important;
+}
+
+/* Employees that could not be calculated — tinted so they stand out from payable rows. */
+.row-skipped > td {
+  background-color: #fff1f0 !important;
+}

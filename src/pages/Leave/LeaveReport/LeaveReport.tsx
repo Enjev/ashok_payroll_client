@@ -409,32 +409,28 @@ const LeaveReport: React.FC = () => {
 
   const handleExportPDF = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF({ orientation: "landscape" });
       const pageWidth = doc.internal.pageSize.getWidth();
       
       // Header Section
-      doc.setFontSize(22);
-      doc.setTextColor(40, 40, 40);
-      doc.text("Leave Management Comprehensive Report", 14, 22);
+      doc.setFontSize(20);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
       
-      doc.setFontSize(10);
-      doc.setTextColor(100);
-      doc.text(`Generated on: ${dayjs().format('MMMM D, YYYY HH:mm')}`, 14, 28);
+      doc.setFontSize(14);
+      doc.setTextColor(71, 85, 105);
+      doc.setFont("helvetica", "normal");
+      doc.text("Leave Management Comprehensive Report", 14, 26);
+      
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
       const isFiltered = (appliedFilters.search || appliedFilters.status || appliedFilters.branchId || appliedFilters.departmentId);
       doc.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
       
-      // Horizontal Line
-      doc.setDrawColor(200, 200, 200);
-      doc.line(14, 37, pageWidth - 14, 37);
-
-      // 1. Summary Section (Horizontal Boxes)
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Executive Summary", 14, 45);
-      
-      const boxWidth = (pageWidth - 28 - 16) / 5; // 5 boxes with 4px gap
-      const boxY = 50;
-      const boxHeight = 25;
+      const boxY = 40;
+      const boxHeight = 16;
+      const gap = 4;
 
       const summaries = [
         { label: "Total", value: summary.total, color: [24, 144, 255] },
@@ -444,52 +440,25 @@ const LeaveReport: React.FC = () => {
         { label: "On Leave", value: summary.onLeaveToday, color: [114, 46, 209] }
       ];
 
-      summaries.forEach((s, i) => {
-        const x = 14 + i * (boxWidth + 4);
-        
-        // Draw box background
-        doc.setFillColor(250, 250, 250);
-        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, 'F');
-        
-        // Label
-        doc.setFontSize(8);
-        doc.setTextColor(120);
-        doc.text(s.label, x + 5, boxY + 10);
-        
-        // Value
-        doc.setFontSize(14);
-        doc.setTextColor(s.color[0], s.color[1], s.color[2]);
-        doc.text(String(s.value), x + 5, boxY + 20);
+      const totalGaps = (summaries.length - 1) * gap;
+      const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(5, summaries.length);
+
+      summaries.forEach((m, idx) => {
+        const x = 14 + idx * (boxWidth + gap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
+
+        doc.setFontSize(7);
+        doc.setTextColor(100, 116, 139);
+        doc.text(m.label, x + 4, boxY + 6);
+
+        doc.setFontSize(11);
+        doc.setTextColor(m.color[0], m.color[1], m.color[2]);
+        doc.text(String(m.value), x + 4, boxY + 13);
       });
 
-      // 2. Charts Section
       let currentY = boxY + boxHeight + 15;
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Visual Analytics", 14, currentY);
-      
-      currentY += 5;
-      
-      // Capture charts as images
-      if (leaveTypeChartRef.current) {
-        try {
-          const imgData = leaveTypeChartRef.current.toDataURL();
-          doc.addImage(imgData, 'PNG', 14, currentY, 80, 60);
-        } catch (e) {
-          console.warn("Could not add leave type chart to PDF", e);
-        }
-      }
-
-      if (statusChartRef.current) {
-        try {
-          const imgData = statusChartRef.current.toDataURL();
-          doc.addImage(imgData, 'PNG', 110, currentY, 80, 60);
-        } catch (e) {
-          console.warn("Could not add status chart to PDF", e);
-        }
-      }
-
-      currentY += 70;
 
       // 3. Detailed Data Table
       doc.setFontSize(12);
@@ -512,9 +481,25 @@ const LeaveReport: React.FC = () => {
         head: headers,
         body: tableData,
         startY: currentY + 5,
-        theme: 'striped',
-        headStyles: { fillColor: [24, 144, 255] },
-        styles: { fontSize: 8, cellPadding: 2 },
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+        },
+        headStyles: {
+          fillColor: [24, 43, 73],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8.5,
+        },
+        bodyStyles: {
+          textColor: [71, 85, 105],
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
         margin: { top: 40 },
         didDrawPage: (data) => {
           doc.setFontSize(8);
@@ -523,6 +508,35 @@ const LeaveReport: React.FC = () => {
           doc.text("Payroll & Leave Management System - Confidential", 14, doc.internal.pageSize.height - 10);
         }
       });
+
+      let finalY = (doc as any).lastAutoTable.finalY || 40;
+      const currentPageHeight = doc.internal.pageSize.getHeight();
+      if (finalY + 50 > currentPageHeight) {
+          doc.addPage();
+          finalY = 40;
+      } else {
+          finalY += 40;
+      }
+
+      doc.setFontSize(10);
+      doc.setTextColor(24, 43, 73);
+      doc.setFont("helvetica", "bold");
+      
+      const lineY = finalY - 8;
+      doc.setDrawColor(100);
+      doc.setLineWidth(0.5);
+      
+      // Supervisor (Left)
+      doc.text("Supervisor", 40, finalY, { align: "center" });
+      doc.line(20, lineY, 60, lineY);
+      
+      // Manager (Center)
+      doc.text("Manager", pageWidth / 2, finalY, { align: "center" });
+      doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
+      
+      // General Manager (Right)
+      doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
+      doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
       doc.save(`Leave_Full_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
       toastService.success("Full PDF report exported successfully");
@@ -611,7 +625,7 @@ const LeaveReport: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <div 
-                onClick={() => navigate(-1)}
+                onClick={() => navigate("/reports")}
                 style={{ 
                   display: 'flex', 
                   alignItems: 'center', 
@@ -632,14 +646,20 @@ const LeaveReport: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: "Leave" },
-                    { title: "Report" },
+                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                    { title: "Leave Report" },
                   ]}
                 />
               </div>
             </Flex>
-            <Flex align="center" gap="middle">
-              <div style={{ color: "#8c8c8c", fontSize: 12 }}>Organization-wide analytics</div>
+            <Flex align="center" gap="small">
+              <Button
+                type="primary"
+                icon={<FilePdfOutlined />}
+                onClick={handleExportPDF}
+              >
+                Export Report
+              </Button>
             </Flex>
           </Flex>
         </Col>
@@ -792,10 +812,6 @@ const LeaveReport: React.FC = () => {
             >
               {!isMobile && <span className="btn-text">Reset</span>}
             </Button>
-          </Tooltip>
-          <div style={{ width: 1, backgroundColor: '#e8e8e8', height: 24, margin: '0 2px' }} />
-          <Tooltip title="Export to PDF">
-            <Button className="export-btn" icon={<FilePdfOutlined style={{ color: '#f40f02' }} />} onClick={handleExportPDF} style={{ minWidth: 'auto' }} />
           </Tooltip>
         </div>
       </div>

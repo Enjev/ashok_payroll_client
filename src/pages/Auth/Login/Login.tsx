@@ -11,13 +11,17 @@ import {
   BarChartOutlined,
   SafetyCertificateOutlined,
   MailOutlined,
-  ArrowLeftOutlined
+  ArrowLeftOutlined,
+  ReloadOutlined,
+  ClockCircleOutlined
 } from "@ant-design/icons";
 import { authService, userService } from "../../../services/api.services";
 import { useAuth } from "../../../route/AppContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
+
+const RESEND_COOLDOWN_SECONDS = 180; // 3 minutes cooldown for Resend button
 
 const LoginScreen: React.FC = () => {
   const { login, setPermissions, isLoadingPermissions } = useAuth();
@@ -33,6 +37,9 @@ const LoginScreen: React.FC = () => {
   const [isOtpStep, setIsOtpStep] = useState(false);
   const [tempToken, setTempToken] = useState("");
   const [otpCode, setOtpCode] = useState("");
+  const [resendTimer, setResendTimer] = useState<number>(RESEND_COOLDOWN_SECONDS);
+  const [canResend, setCanResend] = useState<boolean>(false);
+  const [resending, setResending] = useState<boolean>(false);
   // The submit button had no busy state at all, so a slow or failing login looked
   // like the click had simply not registered.
   const [submitting, setSubmitting] = useState(false);
@@ -49,6 +56,25 @@ const LoginScreen: React.FC = () => {
       window.history.replaceState({}, document.title, "/login");
     }
   }, [location.search]);
+
+  // Resend OTP Countdown Timer (3 minutes cooldown)
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isOtpStep && resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => {
+          if (prev <= 1) {
+            setCanResend(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isOtpStep, resendTimer]);
 
   // Navigate only after permissions have been fully fetched from backend
   useEffect(() => {
@@ -90,6 +116,8 @@ const LoginScreen: React.FC = () => {
       if (requires2Fa && tempAuthToken) {
         setTempToken(tempAuthToken);
         setIsOtpStep(true);
+        setResendTimer(RESEND_COOLDOWN_SECONDS);
+        setCanResend(false);
         toastService.success(response?.message || "OTP sent to your email. Please verify.");
       } else if (accessToken) {
         triggerSuccessAnimation();
@@ -175,23 +203,21 @@ const LoginScreen: React.FC = () => {
       if (error?.response) {
           const status = error.response.status;
           const serverMessage = error.response.data?.message;
-          if (serverMessage) {
-              // The server explains itself — say what it said. Overwriting a real
-              // reason with "Invalid Credentials" is how a misconfigured account
-              // spent an afternoon looking like a forgotten password.
+          
+          if (status === 401) {
+              // Always show Invalid Credentials for 401 to avoid confusing server messages
+              toastService.error("Invalid Credentials. Please try again.");
+          } else if (serverMessage) {
               toastService.error(serverMessage);
-          } else if (status === 401) {
-              toastService.error("Invalid Credentials Try again");
           } else {
               toastService.error(
-                `Login failed (HTTP ${status}). This is not a password problem — please report it.`
+                `Login failed (HTTP ${status}). Please report this issue.`
               );
           }
       } else if (error?.request) {
-          toastService.error("Unable to reach the server. Please check your connection and try again.");
+          toastService.error("Unable to reach the server. Please check your connection or credentials and try again.");
       } else {
-          // If a frontend runtime error occurred (e.g., TypeError in the success block), show the real error
-          toastService.error(error?.message || "An unexpected error occurred in the browser.");
+          toastService.error(error?.message || "An unexpected error occurred. Please try again.");
       }
     } finally {
       setSubmitting(false);
@@ -264,6 +290,37 @@ const LoginScreen: React.FC = () => {
       } else {
         toastService.error("Invalid OTP. Try again.");
       }
+    }
+  };
+
+  const formatTimer = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const handleResendOtp = async () => {
+    if (!canResend || resending || !tempToken) return;
+    setResending(true);
+    try {
+      const response = await authService.resendOtp(tempToken);
+      if (response?.data?.tempAuthToken) {
+        setTempToken(response.data.tempAuthToken);
+      }
+      toastService.success(response?.message || "A new OTP has been sent to your email.");
+      setResendTimer(RESEND_COOLDOWN_SECONDS);
+      setCanResend(false);
+      setOtpCode("");
+    } catch (error: any) {
+      console.error("Resend OTP error:", error);
+      const serverMessage = error?.response?.data?.message;
+      if (serverMessage) {
+        toastService.error(serverMessage);
+      } else {
+        toastService.error("Failed to resend OTP. Please try again.");
+      }
+    } finally {
+      setResending(false);
     }
   };
 
@@ -418,6 +475,33 @@ const LoginScreen: React.FC = () => {
                   >
                     VERIFY OTP
                   </Button>
+
+                  <div className="otp-resend-wrapper" style={{ textAlign: "center", margin: "10px 0 4px" }}>
+                    {canResend ? (
+                      <Button
+                        type="link"
+                        icon={<ReloadOutlined />}
+                        onClick={handleResendOtp}
+                        loading={resending}
+                        className="otp-resend-btn"
+                        style={{
+                          color: "var(--button-bg)",
+                          fontWeight: 600,
+                          fontSize: 14,
+                          padding: 0,
+                          height: "auto"
+                        }}
+                      >
+                        {resending ? "Resending..." : "Resend OTP"}
+                      </Button>
+                    ) : (
+                      <Typography.Text type="secondary" style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <ClockCircleOutlined />
+                        Resend OTP in <strong style={{ color: "var(--text-primary)" }}>{formatTimer(resendTimer)}</strong>
+                      </Typography.Text>
+                    )}
+                  </div>
+
                   <Button
                     type="link"
                     icon={<ArrowLeftOutlined />}
@@ -425,9 +509,11 @@ const LoginScreen: React.FC = () => {
                       setIsOtpStep(false);
                       setOtpCode("");
                       setTempToken("");
+                      setResendTimer(RESEND_COOLDOWN_SECONDS);
+                      setCanResend(false);
                     }}
                     block
-                    style={{ color: "var(--text-secondary)", marginTop: 4 }}
+                    style={{ color: "var(--text-secondary)", marginTop: 2 }}
                   >
                     Back to Login
                   </Button>

@@ -1,6 +1,7 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
 import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
+import type { ManualAttendanceRequest, WorkValidationParams } from "../types";
 
 /**
  * Auth Service (Login, Logout, Register)
@@ -26,6 +27,17 @@ const authService = {
       const response = await api.post("/auth/verify-2fa", {
         tempAuthToken,
         otpCode,
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  resendOtp: async (tempAuthToken: string) => {
+    try {
+      const response = await api.post("/auth/resend-2fa", {
+        tempAuthToken,
       });
       return response.data;
     } catch (error: any) {
@@ -375,6 +387,15 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch performance dashboard data";
     }
   },
+
+  getWorkValidationData: async (params: WorkValidationParams) => {
+    try {
+      const response = await api.get('dashboard/work-validation/data', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch work validation data";
+    }
+  },
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);
@@ -718,12 +739,22 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to delete grade assignment";
     }
   },
-  searchGradeAssignments: async (search: string = "", page: number = 0, size: number = 10) => {
+  searchGradeAssignments: async (search: string = "", status: string = "", page: number = 0, size: number = 10) => {
     try {
-      const response = await api.get("employee/grade-assignment/search", { params: { search, page, size } });
+      const params: any = { search, page, size };
+      if (status) params.status = status;
+      const response = await api.get("employee/grade-assignment/search", { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to search grade assignments";
+    }
+  },
+  bulkUpdateGradeAssignmentsStatus: async (ids: number[], status: string) => {
+    try {
+      const response = await api.put(`employee/grade-assignment/bulk-status?status=${status}`, ids);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk update grade assignments";
     }
   },
   // ==================== Leave Master API's ====================
@@ -1784,6 +1815,15 @@ const superAdmin = {
     } catch (error: any) {
       // Throw the full error object so components can access error.response.data.message
       throw error;
+    }
+  },
+
+  getActiveShiftList: async () => {
+    try {
+      const response = await api.get("master/shift/active-list");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch active shifts";
     }
   },
 
@@ -3967,7 +4007,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -4010,7 +4050,58 @@ const shiftRosterService = {
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to delete shift assignment";
     }
+  },
+
+  /** Pin or release an assignment. A pinned employee is skipped by the rotation job. */
+  setLocked: async (id: number, locked: boolean) => {
+    try {
+      const response = await api.patch(`shifts/roster/${id}/lock`, null, { params: { locked } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update the lock on this assignment";
+    }
   }
+};
+
+/**
+ * Shift Rotation
+ * The rotation rule lives on the shift itself; these endpoints report whether the pass-on
+ * chain closes into a loop, and run the weekly handover.
+ */
+const shiftRotationService = {
+  /** Loop health — drives the banner on the shift list. */
+  getStatus: async () => {
+    try {
+      const response = await api.get("shifts/rotation/status");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch rotation status";
+    }
+  },
+
+  /** Resolve the move list for a date without writing anything. */
+  preview: async (asOf?: string, force: boolean = true) => {
+    try {
+      const response = await api.get("shifts/rotation/preview", {
+        params: { ...(asOf && { asOf }), force },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to preview the rotation";
+    }
+  },
+
+  /** Commit the handover. Safe to re-run — an employee already rotated for the date is skipped. */
+  run: async (asOf?: string, force: boolean = false) => {
+    try {
+      const response = await api.post("shifts/rotation/run", null, {
+        params: { ...(asOf && { asOf }), dryRun: false, force },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to run the rotation";
+    }
+  },
 };
 
 /**
@@ -4099,6 +4190,15 @@ const attendanceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to record punch";
+    }
+  },
+
+  recordManualAttendance: async (data: ManualAttendanceRequest) => {
+    try {
+      const response = await api.post("attendance/summary/manual-entry", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to record manual attendance";
     }
   },
 
@@ -4204,13 +4304,15 @@ const attendanceService = {
    * D3a. GET /api/v1/attendance/all/range?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
    * Returns attendance summaries for all employees within the specified date range.
    */
-  getAllAttendanceRange: async (startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null) => {
+  getAllAttendanceRange: async (startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null, divisionId?: number | null, shiftId?: number | null) => {
     try {
       const params = new URLSearchParams({ startDate, endDate });
       if (departmentId && departmentId !== -1) params.append("departmentId", String(departmentId));
       if (designationId && designationId !== -1) params.append("designationId", String(designationId));
       if (categoryId && categoryId !== -1) params.append("categoryId", String(categoryId));
       if (branchId && branchId !== -1) params.append("branchId", String(branchId));
+      if (divisionId && divisionId !== -1) params.append("divisionId", String(divisionId));
+      if (shiftId && shiftId !== -1) params.append("shiftId", String(shiftId));
       const response = await api.get(`attendance/all/range?${params.toString()}`);
       return response.data;
     } catch (error: any) {
@@ -4222,13 +4324,15 @@ const attendanceService = {
    * D3b. GET /api/v1/attendance/reporting/range/{empNo}?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
    * Returns attendance summaries for employees reporting to the specified manager, plus the manager.
    */
-  getReportingAttendanceRange: async (empNo: string, startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null) => {
+  getReportingAttendanceRange: async (empNo: string, startDate: string, endDate: string, departmentId?: number | null, designationId?: number | null, categoryId?: number | null, branchId?: number | null, divisionId?: number | null, shiftId?: number | null) => {
     try {
       const params = new URLSearchParams({ startDate, endDate });
       if (departmentId && departmentId !== -1) params.append("departmentId", String(departmentId));
       if (designationId && designationId !== -1) params.append("designationId", String(designationId));
       if (categoryId && categoryId !== -1) params.append("categoryId", String(categoryId));
       if (branchId && branchId !== -1) params.append("branchId", String(branchId));
+      if (divisionId && divisionId !== -1) params.append("divisionId", String(divisionId));
+      if (shiftId && shiftId !== -1) params.append("shiftId", String(shiftId));
       const response = await api.get(`attendance/reporting/range/${empNo}?${params.toString()}`);
       return response.data;
     } catch (error: any) {
@@ -4381,6 +4485,7 @@ const attendanceService = {
     endDate: string;
     search?: string;
     branchId?: number;
+    divisionId?: number;
     departmentId?: number;
     designationId?: number;
     categoryId?: number;
@@ -4398,6 +4503,7 @@ const attendanceService = {
     endDate: string;
     search?: string;
     branchId?: number;
+    divisionId?: number;
     departmentId?: number;
     designationId?: number;
     categoryId?: number;
@@ -4557,14 +4663,188 @@ const payrollCalculationService = {
       throw error.response?.data?.message || "Failed to publish payroll run";
     }
   },
-  revertRun: async (id: number) => {
+  /**
+   * Recall a PUBLISHED run.
+   *
+   * Payslips are DEACTIVATED and retained, not deleted, so the figures employees were actually paid
+   * stay inspectable — and the month becomes free for a new attempt.
+   *
+   * @param reason         mandatory; recorded permanently in the audit trail
+   * @param overrideWindow bypass the recall window (default 24h after publish). Privileged and
+   *                       audited — the reason is annotated with [WINDOW OVERRIDE].
+   */
+  revertRun: async (id: number, reason: string, overrideWindow = false) => {
     try {
-      const response = await api.post(`payroll/runs/${id}/revert`);
+      const response = await api.post(`payroll/runs/${id}/revert`, { reason, overrideWindow });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to revert payroll run";
+      throw error.response?.data?.message || "Failed to recall payroll run";
     }
-  }
+  },
+
+  /**
+   * Abandon a DRAFT or COMPUTED run, freeing the month for a new attempt.
+   * Entries are deactivated rather than deleted.
+   */
+  discardRun: async (id: number, reason: string) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/discard`, { reason });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to discard payroll run";
+    }
+  },
+
+  /** Withdraw approval, returning an APPROVED run to COMPUTED so it can be corrected. */
+  unapproveRun: async (id: number, reason: string) => {
+    try {
+      const response = await api.post(`payroll/runs/${id}/unapprove`, { reason });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to withdraw approval";
+    }
+  },
+
+  /** The audit trail for one run: every transition with actor, timestamp, reason and totals. */
+  getRunAudit: async (id: number) => {
+    try {
+      const response = await api.get(`payroll/runs/${id}/audit`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch run audit trail";
+    }
+  },
+
+  /** Every attempt for a month, newest first. Only one attempt is ever active. */
+  getRunAttempts: async (payMonth: string, runType = "FULL_RUN") => {
+    try {
+      const response = await api.get("payroll/runs/attempts", { params: { payMonth, runType } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch payroll run attempts";
+    }
+  },
+
+  /**
+   * Download an employee's statutory wage slip PDF for a pay month.
+   *
+   * Returns a Blob. The payslip only exists once a run is PUBLISHED, so a 404 here means the month
+   * has not been published for that employee — surfaced as a clear message rather than a broken
+   * download.
+   */
+  // ═══════════════════════════════════════════════════════════════════════════════════════════
+  //  Reports — salary abstract and attendance register
+  // ═══════════════════════════════════════════════════════════════════════════════════════════
+  //
+  // Every download here sets an explicit Accept header. The shared axios instance pins
+  // `Accept: application/json` (api.client.ts) while these endpoints are mapped
+  // `produces = application/pdf` / `text/csv`, so without it Spring resolves no acceptable
+  // representation and the call fails before the controller body runs. curl does not reproduce
+  // this, because curl sends no Accept header at all.
+
+  /**
+   * The month's wage bill, grouped. `groupBy` is one of DEPARTMENT | DIVISION | BRANCH | CATEGORY.
+   */
+  getSalaryAbstract: async (payMonth: string, groupBy: string) => {
+    try {
+      const response = await api.get("reports/salary-abstract", { params: { payMonth, groupBy } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load the salary abstract";
+    }
+  },
+
+  /** Salary abstract as a file. `format` is "pdf" or "csv". */
+  downloadSalaryAbstract: async (payMonth: string, groupBy: string, format: "pdf" | "csv") => {
+    try {
+      return await api.get(`reports/salary-abstract/${format}`, {
+        params: { payMonth, groupBy },
+        responseType: "blob",
+        headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
+      });
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to download the salary abstract (${format})`;
+    }
+  },
+
+  /**
+   * Attendance register for a date range.
+   *
+   * `empNos` omitted or empty means every ACTIVE employee. The range is capped server-side at 366
+   * days, which is what stops a mistyped year from requesting a decade-wide scan.
+   */
+  getAttendanceRegister: async (fromDate: string, toDate: string, empNos?: string[]) => {
+    try {
+      const response = await api.get("reports/attendance-register", {
+        params: { fromDate, toDate, ...(empNos && empNos.length ? { empNos } : {}) },
+        // Repeat the key (empNos=a&empNos=b) — the Spring @RequestParam List<String> binding
+        // expects that, not a bracketed or comma-joined form.
+        paramsSerializer: { indexes: null },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load the attendance register";
+    }
+  },
+
+  /** Attendance register as a file. `format` is "pdf" or "csv". */
+  downloadAttendanceRegister: async (
+    fromDate: string,
+    toDate: string,
+    empNos: string[] | undefined,
+    format: "pdf" | "csv",
+  ) => {
+    try {
+      return await api.get(`reports/attendance-register/${format}`, {
+        params: { fromDate, toDate, ...(empNos && empNos.length ? { empNos } : {}) },
+        paramsSerializer: { indexes: null },
+        responseType: "blob",
+        headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
+      });
+    } catch (error: any) {
+      throw error.response?.data?.message
+        || `Failed to download the attendance register (${format})`;
+    }
+  },
+
+  downloadPayslipPdf: async (empNo: string, payMonth: string) => {
+    try {
+      // The FULL response is returned so downloadBlobResponse() can read the server's
+      // content-disposition filename rather than guessing one.
+      //
+      // Accept MUST be overridden. The shared axios instance pins `Accept: application/json`
+      // (api.client.ts), but this endpoint is mapped `produces = application/pdf`, so Spring finds
+      // no acceptable representation and the request fails before the controller body ever runs.
+      // Testing this endpoint with curl hides the problem, because curl sends no Accept header.
+      return await api.get(`salary/payslips/${empNo}/${payMonth}/pdf`, {
+        responseType: "blob",
+        headers: { Accept: "application/pdf" },
+      });
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        throw "No payslip exists yet for this employee and month. A payslip is created when the payroll run is published.";
+      }
+      throw error.response?.data?.message || "Failed to download the payslip";
+    }
+  },
+
+  /**
+   * Can payroll be run for this month, and if not, exactly what needs fixing?
+   *
+   * Drives the disabled Run action. The hard prerequisite is attendance finalization — a production
+   * run refuses to compute on DRAFT attendance, so the UI must not offer the action until this
+   * returns canRun.
+   */
+  checkEligibility: async (payMonth: string, empIds?: string[], runType = "FULL_RUN") => {
+    try {
+      const response = await api.get("payroll/salary-calculation/eligibility", {
+        params: { payMonth, runType, ...(empIds?.length ? { empIds: empIds.join(",") } : {}) },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check payroll eligibility";
+    }
+  },
 };
 
 const dashboardService = {
@@ -4607,7 +4887,7 @@ const employeeTabsService = {
   getSalaryAssignment: async (empNo: string) => {
     try {
       const response = await api.get(`salary/assignment/${empNo}/current`);
-      return response.data;
+      return response.data?.data !== undefined ? response.data.data : response.data;
     } catch (error: any) {
       if (error.response?.status === 404 || error.response?.status === 400) {
         return null; // Return null instead of throwing error when no assignment exists
@@ -4919,6 +5199,67 @@ const deviceService = {
   },
 };
 
+const cronJobService = {
+  getJobHealth: async () => {
+    try {
+      const response = await api.get('system/jobs/health');
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch cron health";
+    }
+  },
 
+  getJobHistory: async (params?: {
+    jobType?: string;
+    status?: string;
+    triggerType?: string;
+    period?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    try {
+      const response = await api.get('system/jobs/history', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job history";
+    }
+  },
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };
+  getJobSummaryByDate: async (date: string, jobType?: string) => {
+    try {
+      const response = await api.get('system/jobs/summary-by-date', {
+        params: { date, jobType },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job summary for date";
+    }
+  },
+
+  getJobById: async (id: number) => {
+    try {
+      const response = await api.get(`system/jobs/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch job details";
+    }
+  },
+
+  runJob: async (payload: {
+    jobType: string;
+    targetDate?: string;
+    startDate?: string;
+    endDate?: string;
+    year?: number;
+    month?: number;
+  }) => {
+    try {
+      const response = await api.post('system/jobs/run', payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to trigger job run";
+    }
+  },
+};
+
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService };

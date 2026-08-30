@@ -159,11 +159,11 @@ const MachineAssignment: React.FC = () => {
 
   const fetchInitialData = async () => {
     try {
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+
       const machRes = await superAdmin.getAllActiveMachines();
       setMachines(machRes.data || []);
-      
-      const dateStr = selectedDate.format('YYYY-MM-DD');
-      
+
       const unassignedRes = await superAdmin.getUnassignedEmployeesForMachine(dateStr);
       setUnassignedEmployees(unassignedRes || []);
 
@@ -172,11 +172,11 @@ const MachineAssignment: React.FC = () => {
 
       const completedRes = await superAdmin.getCompletedAssignmentsForMachine(dateStr);
       setCompletedAssignedEmployees(completedRes || []);
-      
+
       // Fetch total employees in the company
       const allEmpResp = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } });
-      const total = typeof allEmpResp?.totalElements === 'number' 
-        ? allEmpResp.totalElements 
+      const total = typeof allEmpResp?.totalElements === 'number'
+        ? allEmpResp.totalElements
         : (allEmpResp?.data?.totalElements || (Array.isArray(allEmpResp) ? allEmpResp.length : (Array.isArray(allEmpResp?.data) ? allEmpResp.data.length : 0)));
       setTotalCompanyEmployees(total);
 
@@ -209,7 +209,13 @@ const MachineAssignment: React.FC = () => {
   };
 
   const handleAssignClick = async (record: MachineAssignmentData) => {
+    if (!record.shiftId) {
+      toastService.error("Cannot assign machine: employee has no shift assigned for today.");
+      return;
+    }
+
     setSelectedEmp(record);
+    setMachines([]); // clear stale machines before fetching fresh available list
     assignForm.resetFields();
     if (record.workCapacityIds || record.jobDetailIds) {
       assignForm.setFieldsValue({
@@ -221,12 +227,11 @@ const MachineAssignment: React.FC = () => {
 
     try {
       const dateStr = selectedDate.format('YYYY-MM-DD');
-      if (record.shiftId) {
-        const availableMachines = await superAdmin.getAvailableMachinesForShift(dateStr, record.shiftId);
-        setMachines(availableMachines || []);
-      }
+      const availableMachines = await superAdmin.getAvailableMachinesForShift(dateStr, record.shiftId);
+      setMachines(availableMachines || []);
     } catch (e) {
       console.error("Failed to fetch available machines", e);
+      toastService.error("Failed to load available machines for this shift.");
     }
   };
 

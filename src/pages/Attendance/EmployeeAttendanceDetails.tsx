@@ -157,13 +157,16 @@ const EmployeeAttendanceDetails: React.FC = () => {
             rawList.forEach((r) => {
                 const status = r.status || '';
                 
-                // Present Days
-                if (['PRESENT', 'ON_DUTY'].includes(status)) present += 1.0;
-                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY', 'HALF_DAY_PERMISSION'].includes(status)) present += 0.5;
+                // Present Days. HOLIDAY_WORKED is a full present day, paid at twice the day rate.
+                // HALF_DAY_PERMISSION is no longer produced but survives on older rows, and
+                // consolidation counts it as a whole paid day — matched here so the screen and the
+                // payslip agree.
+                if (['PRESENT', 'ON_DUTY', 'HOLIDAY_WORKED', 'HALF_DAY_PERMISSION'].includes(status)) present += 1.0;
+                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY'].includes(status)) present += 0.5;
 
                 // Absent Days
                 if (['ABSENT', 'ANOMALY'].includes(status)) absent += 1.0;
-                else if (['HALF_DAY', 'HALF_DAY_PERMISSION'].includes(status)) absent += 0.5;
+                else if (status === 'HALF_DAY') absent += 0.5;
 
                 // Late entries
                 if (r.isLateEntry) late += 1;

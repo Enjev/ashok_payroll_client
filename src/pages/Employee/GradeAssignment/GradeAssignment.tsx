@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic } from 'antd';
-import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined } from '@ant-design/icons';
+import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
 import './GradeAssignment.css';
+import { usePermissions } from '../../../hooks/usePermission';
 
 const { Title } = Typography;
 
@@ -26,19 +27,27 @@ interface GradeAssignmentData {
 
 const GradeAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
   const [assignments, setAssignments] = useState<GradeAssignmentData[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
   const [unassignedEmployees, setUnassignedEmployees] = useState<any[]>([]);
   const [unassignedPagination, setUnassignedPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  
+  const [pendingAssignments, setPendingAssignments] = useState<GradeAssignmentData[]>([]);
+  const [pendingPagination, setPendingPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [selectedPendingRowKeys, setSelectedPendingRowKeys] = useState<React.Key[]>([]);
+
   const [totalCount, setTotalCount] = useState(0);
   const [assignedCount, setAssignedCount] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
   const [activeTab, setActiveTab] = useState("assigned");
 
   // Dialog state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editData, setEditData] = useState<GradeAssignmentData | null>(null);
+  const [modalMode, setModalMode] = useState<'assign' | 'edit' | 'approve'>('assign');
   const [form] = Form.useForm();
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
@@ -73,33 +82,46 @@ const GradeAssignment: React.FC = () => {
     return base + inc;
   };
 
-  const fetchAssignments = async (page = 1, size = pagination.pageSize, search = searchText) => {
+  const fetchAssignments = async (status: string, page = 1, size = status === 'ACTIVE' ? pagination.pageSize : pendingPagination.pageSize, search = searchText) => {
     setLoading(true);
     try {
-      // Pass all filter params to the backend (backend may ignore them until updated)
       const queryParams: any = { search, page: page - 1, size };
       if (selectedBranch) queryParams.branchId = selectedBranch;
       if (selectedDept) queryParams.departmentId = selectedDept;
       if (selectedDiv) queryParams.divisionId = selectedDiv;
       if (selectedStatus) queryParams.status = selectedStatus;
 
-      // Note: we need to update searchGradeAssignments in api.services to pass these queryParams if we want them to work
-      const response = await superAdmin.searchGradeAssignments(search, page - 1, size);
+      const response = await superAdmin.searchGradeAssignments(search, status, page - 1, size);
       if (response && response.data && response.data.content) {
-        setAssignments(response.data.content);
-        setPagination({
-          current: (response.data.page ?? 0) + 1,
-          pageSize: response.data.size ?? size,
-          total: response.data.totalElements ?? 0,
-        });
+        if (status === 'ACTIVE') {
+          setAssignments(response.data.content);
+          setPagination({
+            current: (response.data.page ?? 0) + 1,
+            pageSize: response.data.size ?? size,
+            total: response.data.totalElements ?? 0,
+          });
+        } else {
+          setPendingAssignments(response.data.content);
+          setPendingPagination({
+            current: (response.data.page ?? 0) + 1,
+            pageSize: response.data.size ?? size,
+            total: response.data.totalElements ?? 0,
+          });
+        }
       } else {
-        setAssignments([]);
-        setPagination({ current: 1, pageSize: 10, total: 0 });
+        if (status === 'ACTIVE') {
+          setAssignments([]);
+          setPagination({ current: 1, pageSize: 10, total: 0 });
+        } else {
+          setPendingAssignments([]);
+          setPendingPagination({ current: 1, pageSize: 10, total: 0 });
+        }
       }
     } catch (error) {
       console.error('Failed to fetch grade assignments:', error);
       toastService.error('Failed to load grade assignments');
-      setAssignments([]);
+      if (status === 'ACTIVE') setAssignments([]);
+      else setPendingAssignments([]);
     } finally {
       setLoading(false);
     }
@@ -139,13 +161,14 @@ const GradeAssignment: React.FC = () => {
   const fetchLookups = async () => {
     setLoadingLookups(true);
     try {
-      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes] = await Promise.allSettled([
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } }), // Just to get totalElements
+      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes] = await Promise.allSettled([
+        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, unassignedGradeOnly: true }), // Get unassigned count
         superAdmin.searchWorkGrade("", 0, 1000),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getDivisions(),
-        superAdmin.searchGradeAssignments("", 0, 1) // Just to get totalElements
+        superAdmin.searchGradeAssignments("", "ACTIVE", 0, 1),
+        superAdmin.searchGradeAssignments("", "PENDING_APPROVAL", 0, 1)
       ]);
 
       if (empRes.status === "fulfilled" && empRes.value) {
@@ -179,6 +202,9 @@ const GradeAssignment: React.FC = () => {
       if (assignmentsRes.status === "fulfilled" && assignmentsRes.value?.data) {
          setAssignedCount(assignmentsRes.value.data.totalElements || 0);
       }
+      if (pendingRes.status === "fulfilled" && pendingRes.value?.data) {
+         setPendingCount(pendingRes.value.data.totalElements || 0);
+      }
     } catch (error) {
       console.error("Failed to load lookups", error);
     } finally {
@@ -188,7 +214,9 @@ const GradeAssignment: React.FC = () => {
 
   useEffect(() => {
     if (activeTab === 'assigned') {
-      fetchAssignments();
+      fetchAssignments('ACTIVE');
+    } else if (activeTab === 'pending') {
+      fetchAssignments('PENDING_APPROVAL');
     } else {
       fetchUnassignedEmployees();
     }
@@ -196,11 +224,9 @@ const GradeAssignment: React.FC = () => {
   }, [activeTab]);
 
   const handleSearch = () => {
-    if (activeTab === 'assigned') {
-      fetchAssignments(1, pagination.pageSize, searchText);
-    } else {
-      fetchUnassignedEmployees(1, unassignedPagination.pageSize, searchText);
-    }
+    if (activeTab === 'assigned') fetchAssignments('ACTIVE', 1, pagination.pageSize, searchText);
+    else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', 1, pendingPagination.pageSize, searchText);
+    else fetchUnassignedEmployees(1, unassignedPagination.pageSize, searchText);
   };
 
   const handleReset = () => {
@@ -209,15 +235,17 @@ const GradeAssignment: React.FC = () => {
     setSelectedDept(null);
     setSelectedDiv(null);
     setSelectedStatus(null);
-    if (activeTab === 'assigned') {
-      fetchAssignments(1, pagination.pageSize, "");
-    } else {
-      fetchUnassignedEmployees(1, unassignedPagination.pageSize, "");
-    }
+    if (activeTab === 'assigned') fetchAssignments('ACTIVE', 1, pagination.pageSize, "");
+    else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', 1, pendingPagination.pageSize, "");
+    else fetchUnassignedEmployees(1, unassignedPagination.pageSize, "");
   };
 
   const handleTableChange = (page: number, pageSize: number) => {
-    fetchAssignments(page, pageSize, searchText);
+    fetchAssignments('ACTIVE', page, pageSize, searchText);
+  };
+
+  const handlePendingTableChange = (page: number, pageSize: number) => {
+    fetchAssignments('PENDING_APPROVAL', page, pageSize, searchText);
   };
 
   const handleUnassignedTableChange = (page: number, pageSize: number) => {
@@ -226,6 +254,7 @@ const GradeAssignment: React.FC = () => {
 
   const handleAdd = (preselectedEmpNo?: string) => {
     setEditData(null);
+    setModalMode('assign');
     form.resetFields();
     form.setFieldsValue({ 
        status: 'ACTIVE', 
@@ -235,8 +264,9 @@ const GradeAssignment: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleEdit = (record: GradeAssignmentData) => {
+  const handleEdit = (record: GradeAssignmentData, mode: 'edit' | 'approve' = 'edit') => {
     setEditData(record);
+    setModalMode(mode);
     form.setFieldsValue({
       empNo: [record.empNo],
       workGradeId: record.additionalWorkGradeId ? [record.workGradeId, record.additionalWorkGradeId] : [record.workGradeId],
@@ -258,7 +288,8 @@ const GradeAssignment: React.FC = () => {
         try {
           await superAdmin.deleteGradeAssignment(id);
           toastService.success('Assignment deleted successfully');
-          if (activeTab === 'assigned') fetchAssignments(pagination.current);
+          if (activeTab === 'assigned') fetchAssignments('ACTIVE', pagination.current);
+          else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', pendingPagination.current);
           else fetchUnassignedEmployees(unassignedPagination.current);
           fetchLookups();
         } catch (error: any) {
@@ -268,45 +299,75 @@ const GradeAssignment: React.FC = () => {
     });
   };
 
+  const handleBulkStatusUpdate = (status: 'ACTIVE' | 'REJECTED') => {
+    if (selectedPendingRowKeys.length === 0) return;
+    Modal.confirm({
+      title: `Are you sure you want to ${status === 'ACTIVE' ? 'approve' : 'reject'} the selected assignments?`,
+      okText: 'Yes',
+      okType: status === 'ACTIVE' ? 'primary' : 'danger',
+      cancelText: 'No',
+      onOk: async () => {
+        try {
+          await superAdmin.bulkUpdateGradeAssignmentsStatus(selectedPendingRowKeys as number[], status);
+          toastService.success(`Assignments ${status === 'ACTIVE' ? 'approved' : 'rejected'} successfully`);
+          setSelectedPendingRowKeys([]);
+          fetchAssignments('PENDING_APPROVAL', pendingPagination.current);
+          fetchLookups();
+        } catch (error: any) {
+          toastService.error(error.message || 'Failed to update assignments');
+        }
+      },
+    });
+  };
+
+  const handleSingleStatusUpdate = (id: number, status: 'ACTIVE' | 'REJECTED') => {
+    Modal.confirm({
+      title: `Are you sure you want to ${status === 'ACTIVE' ? 'approve' : 'reject'} this assignment?`,
+      okText: 'Yes',
+      okType: status === 'ACTIVE' ? 'primary' : 'danger',
+      cancelText: 'No',
+      onOk: async () => {
+        try {
+          await superAdmin.bulkUpdateGradeAssignmentsStatus([id], status);
+          toastService.success(`Assignment ${status === 'ACTIVE' ? 'approved' : 'rejected'} successfully`);
+          fetchAssignments('PENDING_APPROVAL', pendingPagination.current);
+          fetchLookups();
+        } catch (error: any) {
+          toastService.error(error.message || 'Failed to update assignment');
+        }
+      },
+    });
+  };
+
   const handleModalSubmit = async (values: any) => {
     setSubmitting(true);
     try {
+      const singleEmpNo = Array.isArray(values.empNo) ? values.empNo[0] : values.empNo;
+      const gradeIds = Array.isArray(values.workGradeId) ? values.workGradeId : [values.workGradeId];
+      
+      const payload = {
+        empNo: singleEmpNo,
+        workGradeId: gradeIds[0],
+        additionalWorkGradeId: gradeIds.length > 1 ? gradeIds[1] : null,
+        incrementSalary: values.incrementSalary,
+        effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
+        status: editData && activeTab === 'pending' ? 'ACTIVE' : (editData ? values.status : 'PENDING_APPROVAL'), // Auto-approve if editing in pending tab
+        skill: values.skill,
+      };
+
       if (editData && editData.id) {
-        const singleEmpNo = Array.isArray(values.empNo) ? values.empNo[0] : values.empNo;
-        const gradeIds = Array.isArray(values.workGradeId) ? values.workGradeId : [values.workGradeId];
-        const payload = {
-          empNo: singleEmpNo,
-          workGradeId: gradeIds[0],
-          additionalWorkGradeId: gradeIds.length > 1 ? gradeIds[1] : null,
-          incrementSalary: values.incrementSalary,
-          effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
-          status: values.status,
-          skill: values.skill,
-        };
         await superAdmin.updateGradeAssignment(editData.id, payload);
-        toastService.success('Assignment updated successfully');
+        toastService.success(activeTab === 'pending' ? 'Assignment edited and approved' : 'Assignment updated successfully');
       } else {
-        const empNos = Array.isArray(values.empNo) ? values.empNo : [values.empNo];
-        const gradeIds = Array.isArray(values.workGradeId) ? values.workGradeId : [values.workGradeId];
-        
-        const promises: Promise<any>[] = [];
-        empNos.forEach((empNo: string) => {
-            promises.push(superAdmin.createGradeAssignment({
-              empNo: empNo,
-              workGradeId: gradeIds[0],
-              additionalWorkGradeId: gradeIds.length > 1 ? gradeIds[1] : null,
-              incrementSalary: values.incrementSalary,
-              effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
-              status: values.status,
-              skill: values.skill,
-            }));
-        });
-        await Promise.all(promises);
-        toastService.success(`Assignments created for ${empNos.length} employee(s)`);
+        await superAdmin.createGradeAssignment(payload);
+        toastService.success('Assignment submitted for approval');
       }
+
       setIsModalOpen(false);
-      if (activeTab === 'assigned') fetchAssignments(pagination.current);
+      if (activeTab === 'assigned') fetchAssignments('ACTIVE', pagination.current);
+      else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', pendingPagination.current);
       else fetchUnassignedEmployees(unassignedPagination.current);
+      
       fetchLookups(); // Refresh metrics after save
     } catch (error: any) {
       toastService.error(typeof error === 'string' ? error : 'Failed to save assignment');
@@ -411,11 +472,53 @@ const GradeAssignment: React.FC = () => {
         <Button 
           type="primary" 
           className="assign-grade-table-btn"
-          icon={<CheckOutlined />}
+          icon={<PlusOutlined />}
           onClick={() => handleAdd(record.empNo)}
         >
           Assign Grade
         </Button>
+      ),
+    },
+  ];
+
+  const pendingColumns = [
+    { title: 'Employee No', dataIndex: 'empNo', key: 'empNo' },
+    { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
+    { title: 'Work Grade', dataIndex: 'gradeName', key: 'gradeName', render: (text: string) => <Tag color="blue">{text}</Tag> },
+    {
+      title: 'Skill', dataIndex: 'skill', key: 'skill', render: (text: string) => {
+        if (!text) return '-';
+        const colorMap: Record<string, string> = { 'Skilled': 'cyan', 'Semiskilled': 'orange', 'Multiskill': 'magenta' };
+        return <Tag color={colorMap[text] || 'purple'}>{text}</Tag>;
+      }
+    },
+    { title: 'Total Salary', dataIndex: 'totalSalary', key: 'totalSalary', render: (text: number) => text != null ? `₹${text}` : '-' },
+    { title: 'Effective Date', dataIndex: 'effectiveDate', key: 'effectiveDate', render: (date: string) => dayjs(date).format('DD-MMM-YYYY') },
+    {
+      title: 'Action',
+      key: 'action',
+      render: (_: any, record: GradeAssignmentData) => (
+        <Flex gap="small">
+          <Button 
+            type="text" 
+            icon={<EditOutlined style={{ color: '#1890ff' }} />} 
+            onClick={() => handleEdit(record)} 
+            title="Edit & Approve"
+          />
+          <Button 
+            type="text" 
+            icon={<CheckOutlined style={{ color: '#52c41a' }} />} 
+            onClick={() => handleEdit(record, 'approve')} 
+            title="Approve"
+          />
+          <Button 
+            type="text" 
+            danger 
+            icon={<CloseOutlined />} 
+            onClick={() => handleSingleStatusUpdate(record.id, 'REJECTED')} 
+            title="Reject"
+          />
+        </Flex>
       ),
     },
   ];
@@ -626,12 +729,56 @@ const GradeAssignment: React.FC = () => {
                   }}
                 />
               )
-            }
+            },
+            ...(hasPermission('EMPLOYEE:APPROVE') ? [{
+              key: 'pending',
+              label: `Pending Approvals (${pendingCount})`,
+              children: (
+                <div>
+                  <Flex gap="small" justify="flex-end" style={{ marginTop: 16, marginBottom: 16 }}>
+                    <Button 
+                      type="primary" 
+                      disabled={selectedPendingRowKeys.length === 0}
+                      onClick={() => handleBulkStatusUpdate('ACTIVE')}
+                    >
+                      Approve
+                    </Button>
+                    <Button 
+                      danger 
+                      disabled={selectedPendingRowKeys.length === 0}
+                      onClick={() => handleBulkStatusUpdate('REJECTED')}
+                    >
+                      Reject
+                    </Button>
+                  </Flex>
+                  <Table
+                    rowKey="id"
+                    rowSelection={{
+                      selectedRowKeys: selectedPendingRowKeys,
+                      onChange: (newSelectedRowKeys: React.Key[]) => {
+                        setSelectedPendingRowKeys(newSelectedRowKeys);
+                      }
+                    }}
+                    columns={pendingColumns}
+                    dataSource={pendingAssignments}
+                    loading={loading}
+                    pagination={{
+                      current: pendingPagination.current,
+                      pageSize: pendingPagination.pageSize,
+                      total: pendingPagination.total,
+                      showSizeChanger: true,
+                      onChange: handlePendingTableChange,
+                      onShowSizeChange: handlePendingTableChange,
+                    }}
+                  />
+                </div>
+              )
+            }] : [])
           ]}
         />
 
       <Modal
-        title={editData ? "Edit Grade Assignment" : "Assign Grade"}
+        title={modalMode === 'approve' ? "Approve Assignment" : (editData ? "Edit Grade Assignment" : "Assign Grade")}
         open={isModalOpen}
         onCancel={() => setIsModalOpen(false)}
         footer={null}
@@ -644,9 +791,8 @@ const GradeAssignment: React.FC = () => {
             rules={[{ required: true, message: 'Please select an employee' }]}
           >
             <Select 
-              mode="multiple"
               showSearch
-              placeholder="Select Employee(s)" 
+              placeholder="Select Employee" 
               loading={loadingLookups}
               disabled={!!editData}
               optionFilterProp="children"
@@ -745,7 +891,7 @@ const GradeAssignment: React.FC = () => {
               Cancel
             </Button>
             <Button type="primary" htmlType="submit" loading={submitting}>
-              {editData ? 'Update' : 'Save'}
+              {modalMode === 'approve' ? 'Approve' : (editData ? 'Update' : 'Save')}
             </Button>
           </Form.Item>
         </Form>
