@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Modal, Form, Input, TimePicker, InputNumber, Switch, Button, Space, Row, Col, Typography } from "antd";
+import { Modal, Form, Input, TimePicker, InputNumber, Switch, Button, Space, Row, Col, Typography, Select, Alert, Divider } from "antd";
 import { SaveOutlined } from "@ant-design/icons";
 import { useAuth } from "../../../route/AppContext";
-import { superAdmin } from "../../../services/api.services";
+import { superAdmin, shiftRotationService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
@@ -22,6 +22,11 @@ export interface ShiftRow {
   earlyInMins?: number; // Minutes before shift start that punch-in is allowed
   lateOutMins?: number; // Minutes after shift end that punch-out is allowed
   isNextDay?: boolean; // True if shift ends on next calendar day
+  isRotational?: boolean; // True if employees on this shift move on the rotation weekday
+  rotationWeekday?: string; // MONDAY..SUNDAY - shared by every rotational shift
+  passesOnToShiftId?: number; // The shift employees move to on the rotation weekday
+  passesOnToShiftCode?: string;
+  passesOnToShiftName?: string;
   isActive: boolean; // Active/Inactive flag - primary status field
   createdBy?: string;
   createdDateTime?: string;
@@ -48,6 +53,41 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
 
   const isNextDay = Form.useWatch('isNextDay', form);
   const breakDurationMins = Form.useWatch('breakDurationMins', form);
+  const isRotational = Form.useWatch('isRotational', form);
+
+  // Other shifts are needed for two reasons: they populate the "Passes on to" picker, and their
+  // count decides whether Rotational can be switched on at all — rotation moves an employee from
+  // one shift to another, so a second shift has to exist first.
+  const [otherShifts, setOtherShifts] = useState<ShiftRow[]>([]);
+  const [establishedWeekday, setEstablishedWeekday] = useState<string | null>(null);
+  const [shiftsLoading, setShiftsLoading] = useState(false);
+  // Set when the rotation endpoints aren't reachable — usually a UI pointed at an API build that
+  // predates rotation, which otherwise looks identical to "you only have one shift".
+  const [rotationUnavailable, setRotationUnavailable] = useState(false);
+
+  const WEEKDAYS = [
+    { value: 'MONDAY', label: 'Monday' },
+    { value: 'TUESDAY', label: 'Tuesday' },
+    { value: 'WEDNESDAY', label: 'Wednesday' },
+    { value: 'THURSDAY', label: 'Thursday' },
+    { value: 'FRIDAY', label: 'Friday' },
+    { value: 'SATURDAY', label: 'Saturday' },
+    { value: 'SUNDAY', label: 'Sunday' },
+  ];
+
+  // Every rotational shift has to hand over on the same day, so once one is set the rest inherit
+  // it and the picker is read-only. Changing it means changing it on all of them together.
+  const weekdayLocked = !!establishedWeekday;
+  const canEnableRotation = otherShifts.length > 0;
+
+  // When the rotation day is inherited, put it in the form so the disabled picker shows the real
+  // day. Without this, toggling a fixed shift to Rotational leaves the field reading "Select a
+  // day" while disabled — which looks like a required field you are not allowed to fill.
+  useEffect(() => {
+    if (isRotational && establishedWeekday && !form.getFieldValue('rotationWeekday')) {
+      form.setFieldsValue({ rotationWeekday: establishedWeekday });
+    }
+  }, [isRotational, establishedWeekday, form]);
 
   // Live preview for UI only (Backend recalculates autoritatively)
   useEffect(() => {
@@ -69,6 +109,46 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
       form.setFieldsValue({ workDurationMins: null });
     }
   }, [startTime, endTime, isNextDay, breakDurationMins, form]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+
+    const loadRotationContext = async () => {
+      setShiftsLoading(true);
+      try {
+        const [shiftsRes, statusRes] = await Promise.all([
+          superAdmin.getActiveShiftList().catch(() => null),
+          shiftRotationService.getStatus().catch(() => null),
+        ]);
+        if (cancelled) return;
+
+        // A missing status means the API has no rotation support (or is unreachable). Say so
+        // rather than leaving the reader to guess why the toggle won't move.
+        setRotationUnavailable(statusRes == null);
+
+        const list: ShiftRow[] = (shiftsRes?.data ?? shiftsRes ?? []) as ShiftRow[];
+        // A shift can never pass on to itself, so it is not offered as a target.
+        setOtherShifts(
+          (Array.isArray(list) ? list : []).filter(
+            (sh) => !(mode === "edit" && data && sh.shiftId === data.shiftId)
+          )
+        );
+
+        const status = statusRes?.data ?? statusRes ?? null;
+        const weekdayFromOthers =
+          status?.rotationWeekday && !(mode === "edit" && data?.rotationWeekday && status.rotationalShiftCount === 1)
+            ? status.rotationWeekday
+            : null;
+        setEstablishedWeekday(weekdayFromOthers);
+      } finally {
+        if (!cancelled) setShiftsLoading(false);
+      }
+    };
+
+    loadRotationContext();
+    return () => { cancelled = true; };
+  }, [open, mode, data]);
 
   useEffect(() => {
     if (open) {
@@ -94,6 +174,9 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
           lateOutMins: data.lateOutMins ?? null,
           isActive: data.isActive,
           isNextDay: data.isNextDay ?? false,
+          isRotational: data.isRotational ?? false,
+          rotationWeekday: data.rotationWeekday ?? null,
+          passesOnToShiftId: data.passesOnToShiftId ?? null,
         });
       } else {
         // For add mode, reset all fields
@@ -102,6 +185,9 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
           isActive: true, // Set default to active
           isNextDay: false, // Default same day
           breakDurationMins: 0, // Default break duration
+          isRotational: false, // A new shift is fixed until somebody opts it into the rotation
+          rotationWeekday: null,
+          passesOnToShiftId: null,
         });
       }
     }
@@ -129,6 +215,11 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
         status: values.isActive !== undefined ? (values.isActive ? 1 : 0) : 1,
         isActive: values.isActive !== undefined ? values.isActive : true,
         isNextDay: values.isNextDay !== undefined ? values.isNextDay : false,
+        isRotational: values.isRotational === true,
+        // Left blank when the day is inherited — the API resolves it from the other rotational
+        // shifts, so the form never has to guess and the two can't drift apart.
+        rotationWeekday: values.isRotational === true ? (values.rotationWeekday || null) : null,
+        passesOnToShiftId: values.isRotational === true ? (values.passesOnToShiftId ?? null) : null,
       };
 
       let response;
@@ -319,6 +410,121 @@ const AddEditShiftModal: React.FC<ShiftModalProps> = ({ open, mode, data, onCanc
           </Col>
         </Row>
 
+        <Divider orientation="left" plain style={{ marginTop: 4, marginBottom: 16 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12, letterSpacing: '0.06em' }}>
+            ROTATION
+          </Typography.Text>
+        </Divider>
+
+        <Row gutter={16}>
+          <Col span={8}>
+            <Form.Item
+              label="Rotational"
+              name="isRotational"
+              valuePropName="checked"
+              initialValue={false}
+              tooltip={
+                canEnableRotation
+                  ? "Employees on this shift move to the shift below on the rotation day. Leave off for a fixed shift such as General."
+                  : "Rotation needs a second shift to move employees to. Create another shift first."
+              }
+            >
+              <Switch
+                checkedChildren="Rotational"
+                unCheckedChildren="Fixed"
+                disabled={!canEnableRotation || shiftsLoading || rotationUnavailable}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={8}>
+            <Form.Item
+              label="Rotation Day"
+              name="rotationWeekday"
+              rules={[
+                {
+                  // Only the shift that starts the rotation has to choose the day; the rest inherit it.
+                  required: isRotational === true && !weekdayLocked,
+                  message: "Pick the weekday the rotation happens on",
+                },
+              ]}
+              tooltip={
+                weekdayLocked
+                  ? "Already set by the other rotational shifts. To change it, change it on all of them together."
+                  : "The weekday every rotating employee moves to their next shift. This applies to the whole rotation."
+              }
+              extra={
+                weekdayLocked && isRotational
+                  ? <Typography.Text type="secondary" style={{ fontSize: 11 }}>Inherited from the rotation</Typography.Text>
+                  : undefined
+              }
+            >
+              <Select
+                placeholder={isRotational ? "Select a day" : "—"}
+                options={WEEKDAYS}
+                allowClear
+                disabled={!isRotational || weekdayLocked}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={8}>
+            <Form.Item
+              label="Passes On To"
+              name="passesOnToShiftId"
+              tooltip="The shift an employee on this shift moves to on the rotation day."
+            >
+              <Select
+                placeholder={isRotational ? "Select a shift" : "—"}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                loading={shiftsLoading}
+                disabled={!isRotational}
+                options={otherShifts.map((sh) => ({
+                  value: sh.shiftId,
+                  label: `${sh.shiftName} (${sh.shiftCode})`,
+                }))}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        {isRotational && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 8 }}
+            message="The rotation runs once the loop closes"
+            description={
+              "Following “Passes on to” from every rotational shift has to come back to where it "
+              + "started. Until it does, the rotation stays off and the shift list shows what is "
+              + "still missing — so you can set this up across several saves safely."
+            }
+          />
+        )}
+
+        {rotationUnavailable && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 8 }}
+            message="This API build does not support shift rotation"
+            description={
+              "The rotation fields are shown but cannot be saved — the server did not answer "
+              + "/shifts/rotation/status. This usually means the UI is pointed at an older API. "
+              + "Check REACT_APP_API_BASE_URL and restart the API on that port."
+            }
+          />
+        )}
+
+        {!canEnableRotation && !rotationUnavailable && !shiftsLoading && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 8 }}
+            message="This is your only shift, so it has to be a fixed shift"
+            description="Rotation moves an employee from one shift to another. Create a second shift, then come back and mark both rotational."
+          />
+        )}
 
       </Form>
     </Modal>

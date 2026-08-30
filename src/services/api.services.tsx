@@ -1808,6 +1808,15 @@ const superAdmin = {
     }
   },
 
+  getActiveShiftList: async () => {
+    try {
+      const response = await api.get("master/shift/active-list");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch active shifts";
+    }
+  },
+
   searchShifts: async (searchTerm: string = "", page: number = 0, size: number = 10, isActive: boolean | null = null) => {
     try {
       const response = await api.get("master/shift/search", {
@@ -3988,7 +3997,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -4031,7 +4040,58 @@ const shiftRosterService = {
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to delete shift assignment";
     }
+  },
+
+  /** Pin or release an assignment. A pinned employee is skipped by the rotation job. */
+  setLocked: async (id: number, locked: boolean) => {
+    try {
+      const response = await api.patch(`shifts/roster/${id}/lock`, null, { params: { locked } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update the lock on this assignment";
+    }
   }
+};
+
+/**
+ * Shift Rotation
+ * The rotation rule lives on the shift itself; these endpoints report whether the pass-on
+ * chain closes into a loop, and run the weekly handover.
+ */
+const shiftRotationService = {
+  /** Loop health — drives the banner on the shift list. */
+  getStatus: async () => {
+    try {
+      const response = await api.get("shifts/rotation/status");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch rotation status";
+    }
+  },
+
+  /** Resolve the move list for a date without writing anything. */
+  preview: async (asOf?: string, force: boolean = true) => {
+    try {
+      const response = await api.get("shifts/rotation/preview", {
+        params: { ...(asOf && { asOf }), force },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to preview the rotation";
+    }
+  },
+
+  /** Commit the handover. Safe to re-run — an employee already rotated for the date is skipped. */
+  run: async (asOf?: string, force: boolean = false) => {
+    try {
+      const response = await api.post("shifts/rotation/run", null, {
+        params: { ...(asOf && { asOf }), dryRun: false, force },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to run the rotation";
+    }
+  },
 };
 
 /**
@@ -5120,4 +5180,4 @@ const deviceService = {
 
 
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService };
