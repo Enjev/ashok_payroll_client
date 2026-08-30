@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, AutoComplete } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
+import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, AutoComplete, Tooltip } from "antd";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
@@ -33,6 +33,8 @@ const ShiftRoster: React.FC = () => {
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [designations, setDesignations] = useState<any[]>([]);
     const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
+    const [shifts, setShifts] = useState<any[]>([]);
+    const [selectedShift, setSelectedShift] = useState<number | null>(null);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
     // Live search timeout
@@ -41,6 +43,7 @@ const ShiftRoster: React.FC = () => {
     // Applied values for fetching
     const [appliedFilters, setAppliedFilters] = useState({
         branchId: null as number | null,
+        shiftId: null as number | null,
         deptId: null as number | null,
         designationId: null as number | null,
         searchTerm: ""
@@ -56,19 +59,28 @@ const ShiftRoster: React.FC = () => {
 
     const fetchDropdowns = async () => {
         try {
-            const [branchRes, deptRes, desgRes] = await Promise.all([
+            const [branchRes, deptRes, desgRes, shiftRes] = await Promise.all([
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DEPT"),
-                superAdmin.getCommonLookups("DESG")
+                superAdmin.getCommonLookups("DESG"),
+                // Active shifts only — filtering by a retired shift would return rows nobody can act on.
+                superAdmin.getActiveShiftList()
             ]);
 
             const branchList = branchRes.data?.result || branchRes.data || branchRes || [];
             const deptList = deptRes.data?.result || deptRes.data || deptRes || [];
             const desgList = desgRes.data?.result || desgRes.data || desgRes || [];
+            const shiftList = shiftRes?.data?.result || shiftRes?.data || shiftRes || [];
 
             setBranches(Array.isArray(branchList) ? branchList.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })) : []);
             setDepartments(Array.isArray(deptList) ? deptList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
             setDesignations(Array.isArray(desgList) ? desgList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
+            setShifts(Array.isArray(shiftList) ? shiftList.map((sh: any) => ({
+                id: sh.shiftId ?? sh.id,
+                name: sh.shiftName ?? sh.name,
+                code: sh.shiftCode,
+                isRotational: sh.isRotational
+            })).filter((sh: any) => sh.id != null) : []);
         } catch (_error) {
             // Silently fail - filters will be empty
         }
@@ -80,6 +92,7 @@ const ShiftRoster: React.FC = () => {
             const response = await shiftRosterService.searchRosters({
                 searchTerm: appliedFilters.searchTerm,
                 branchId: appliedFilters.branchId || undefined,
+                shiftId: appliedFilters.shiftId || undefined,
                 deptId: appliedFilters.deptId || undefined,
                 designationId: appliedFilters.designationId || undefined,
                 page: page - 1,
@@ -129,6 +142,7 @@ const ShiftRoster: React.FC = () => {
         setAppliedFilters(prev => ({
             ...prev,
             branchId: selectedBranch,
+            shiftId: selectedShift,
             deptId: selectedDept,
             designationId: selectedDesignation,
             searchTerm: searchText // Sync search as well just in case
@@ -139,10 +153,12 @@ const ShiftRoster: React.FC = () => {
     const handleResetClick = () => {
         setSearchText("");
         setSelectedBranch(null);
+        setSelectedShift(null);
         setSelectedDept(null);
         setSelectedDesignation(null);
         setAppliedFilters({
             branchId: null,
+            shiftId: null,
             deptId: null,
             designationId: null,
             searchTerm: ""
@@ -157,6 +173,21 @@ const ShiftRoster: React.FC = () => {
             fetchData();
         } catch (error: any) {
             toastService.error(error.message || "Failed to delete assignment");
+        }
+    };
+
+    /**
+     * Pin or release an employee. A pinned assignment is skipped by the rotation job, which is
+     * how a supervisor stays on days while the rest of their team keeps rotating.
+     */
+    const handleToggleLock = async (record: any) => {
+        const next = !record.isLocked;
+        try {
+            const resp = await shiftRosterService.setLocked(record.rosterId, next);
+            toastService.success(resp?.message || (next ? "Employee pinned to this shift" : "Employee released"));
+            fetchData(pagination.current, pagination.pageSize);
+        } catch (e: any) {
+            toastService.error(typeof e === "string" ? e : e?.message || "Could not update the lock");
         }
     };
 
@@ -178,9 +209,33 @@ const ShiftRoster: React.FC = () => {
             key: 'shiftName',
             render: (text: string, record: any) => (
                 <div>
-                    <div>{text}</div>
+                    <div>
+                        {text}
+                        {record.shiftIsRotational && (
+                            <Tooltip title="This shift is part of the rotation loop">
+                                <SyncOutlined style={{ marginLeft: 6, opacity: 0.65 }} />
+                            </Tooltip>
+                        )}
+                    </div>
                     <Tag>{record.shiftStartTime} - {record.shiftEndTime}</Tag>
                 </div>
+            )
+        },
+        {
+            title: 'Assigned By',
+            key: 'source',
+            width: 150,
+            render: (_: any, record: any) => (
+                <Space direction="vertical" size={2}>
+                    {record.source === 'ROTATION'
+                        ? <Tag color="blue" icon={<SyncOutlined />}>Rotation</Tag>
+                        : <Tag>Manual</Tag>}
+                    {record.isLocked && (
+                        <Tooltip title="Pinned — the rotation job skips this employee">
+                            <Tag color="gold" icon={<LockOutlined />}>Pinned</Tag>
+                        </Tooltip>
+                    )}
+                </Space>
             )
         },
         {
@@ -213,6 +268,17 @@ const ShiftRoster: React.FC = () => {
                             setModalOpen(true);
                         }}
                     />
+                    {record.shiftIsRotational && (
+                        <Tooltip title={record.isLocked
+                            ? "Release — the rotation will move this employee again"
+                            : "Pin to this shift — the rotation will skip this employee"}>
+                            <Button
+                                type="text"
+                                icon={record.isLocked ? <LockOutlined style={{ color: '#d48806' }} /> : <UnlockOutlined />}
+                                onClick={() => handleToggleLock(record)}
+                            />
+                        </Tooltip>
+                    )}
                     <Popconfirm
                         title="Delete Assignment"
                         description="Are you sure you want to remove this shift assignment?"
@@ -307,6 +373,39 @@ const ShiftRoster: React.FC = () => {
                         >
                             {branches.map(b => <Option key={b.id} value={b.id}>{b.name}</Option>)}
                         </Select>
+                    </div>
+
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                        <div className="shift-filter-label">Shift</div>
+                        <Select
+                            placeholder="Select Shift"
+                            className="shift-filter-select"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            value={selectedShift}
+                            onChange={(val) => setSelectedShift(val ?? null)}
+                            options={shifts.map(sh => ({
+                                value: sh.id,
+                                // label drives the type-ahead, so it carries the code too
+                                label: sh.code ? `${sh.name} (${sh.code})` : sh.name,
+                                title: sh.name
+                            }))}
+                            optionRender={(opt) => {
+                                const sh = shifts.find(x => x.id === opt.value);
+                                return (
+                                    <Space size={6}>
+                                        <span>{sh?.name}</span>
+                                        {sh?.code && <Tag style={{ marginInlineEnd: 0 }}>{sh.code}</Tag>}
+                                        {sh?.isRotational && (
+                                            <Tooltip title="Part of the rotation loop">
+                                                <SyncOutlined style={{ opacity: 0.55 }} />
+                                            </Tooltip>
+                                        )}
+                                    </Space>
+                                );
+                            }}
+                        />
                     </div>
 
                     <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
