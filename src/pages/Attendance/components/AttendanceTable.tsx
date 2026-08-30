@@ -96,6 +96,10 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                 else if (status === "LATE" || record.isLate) color = "gold";
                 else if (status === "ON_DUTY") color = "blue";
                 else if (status === "HALF_DAY") color = "orange";
+                else if (status === "HALF_DAY_LEAVE" || status === "HALF_DAY_ON_DUTY") color = "orange";
+                else if (status === "ANOMALY") color = "volcano";
+                else if (status === "HOLIDAY_WORKED") color = "purple";
+                else if (status === "HOLIDAY" || status === "WEEK_OFF") color = "default";
 
                 const label = record.isLate && status !== "ABSENT" ? "LATE" : status;
                 
