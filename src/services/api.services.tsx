@@ -4755,10 +4755,10 @@ const payrollCalculationService = {
   },
 
   /** Salary abstract as a file. `format` is "pdf" or "csv". */
-  downloadSalaryAbstract: async (payMonth: string, groupBy: string, format: "pdf" | "csv") => {
+  downloadSalaryAbstract: async (payMonth: string, groupBy: string, format: "pdf" | "csv", filters?: any) => {
     try {
       return await api.get(`reports/salary-abstract/${format}`, {
-        params: { payMonth, groupBy },
+        params: { payMonth, groupBy, ...filters },
         responseType: "blob",
         headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
       });
