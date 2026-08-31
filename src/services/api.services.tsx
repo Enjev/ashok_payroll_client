@@ -4745,9 +4745,9 @@ const payrollCalculationService = {
   /**
    * The month's wage bill, grouped. `groupBy` is one of DEPARTMENT | DIVISION | BRANCH | CATEGORY.
    */
-  getSalaryAbstract: async (payMonth: string, groupBy: string) => {
+  getSalaryAbstract: async (payMonth: string, groupBy: string, filters?: any) => {
     try {
-      const response = await api.get("reports/salary-abstract", { params: { payMonth, groupBy } });
+      const response = await api.get("reports/salary-abstract", { params: { payMonth, groupBy, ...filters } });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to load the salary abstract";

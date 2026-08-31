@@ -22,6 +22,8 @@ import {
   Divider,
   Progress,
   Popconfirm,
+  Flex,
+  Statistic,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -437,34 +439,29 @@ const CronJobs: React.FC = () => {
     <div className="cron-jobs-container">
       {/* Header & Breadcrumbs */}
       <div className="cron-header-section">
-        <div>
-          <div className="cron-header-title">
-            <button
-              className="cron-back-btn"
-              onClick={() => navigate("/superadmin/website-settings")}
-              title="Back to Website Settings"
-            >
-              <ArrowLeftOutlined />
-            </button>
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                <FieldTimeOutlined style={{ color: "#eb2f96", marginRight: 10 }} />
-                Cron Job Runner & Health Dashboard
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: 6 }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  {
-                    title: "Website Settings",
-                    onClick: () => navigate("/superadmin/website-settings"),
-                  },
-                  { title: "Cron Job Runner" },
-                ]}
-              />
-            </div>
+        <Flex align="center" gap="large">
+          <span 
+            onClick={() => navigate("/superadmin/website-settings")} 
+            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+            title="Back to Website Settings"
+          >
+            <ArrowLeftOutlined /> Back
+          </span>
+          <div>
+            <Title level={2} style={{ margin: 0 }}>
+              <FieldTimeOutlined style={{ color: "#eb2f96", marginRight: 10 }} />
+              Cron Job Runner & Health Dashboard
+            </Title>
+            <Breadcrumb
+              style={{ marginTop: "4px" }}
+              items={[
+                { title: <HomeOutlined />, onClick: () => navigate("/") },
+                { title: "Website Settings" },
+                { title: "Cron Job Runner" },
+              ]}
+            />
           </div>
-        </div>
+        </Flex>
 
         <Space size={12}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -495,22 +492,12 @@ const CronJobs: React.FC = () => {
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         {/* Overall Health Status Card */}
         <Col xs={24} sm={12} lg={6}>
-          <Card className="cron-stat-card" styles={{ body: { padding: 20 } }}>
-            <div className="cron-stat-header">
-              <span className="cron-stat-label">SYSTEM SCHEDULER STATUS</span>
-              <span
-                className={`cron-badge-pulse ${
-                  healthData?.status === "RUNNING"
-                    ? "running"
-                    : healthData?.status === "DEGRADED"
-                    ? "degraded"
-                    : ""
-                }`}
-              />
-            </div>
-            <div className="cron-stat-value" style={{ color: "#52c41a" }}>
-              {healthData?.status || "HEALTHY"}
-            </div>
+          <Card size="small">
+            <Statistic 
+              title="SYSTEM SCHEDULER STATUS" 
+              value={healthData?.status || "HEALTHY"} 
+              valueStyle={{ color: healthData?.status === "RUNNING" ? "#1890ff" : healthData?.status === "DEGRADED" ? "#faad14" : "#52c41a" }}
+            />
             <Text type="secondary" style={{ fontSize: 12 }}>
               Server Time: {healthData?.serverTime ? dayjs(healthData.serverTime).format("HH:mm:ss") : dayjs().format("HH:mm:ss")}
             </Text>
@@ -519,14 +506,11 @@ const CronJobs: React.FC = () => {
 
         {/* Total Runs Today */}
         <Col xs={24} sm={12} lg={6}>
-          <Card className="cron-stat-card" styles={{ body: { padding: 20 } }}>
-            <div className="cron-stat-header">
-              <span className="cron-stat-label">TOTAL RUNS TODAY</span>
-              <div className="cron-stat-icon" style={{ background: "#e6f7ff", color: "#1890ff" }}>
-                <ThunderboltOutlined />
-              </div>
-            </div>
-            <div className="cron-stat-value">{healthData?.totalRunsToday ?? 0}</div>
+          <Card size="small">
+            <Statistic 
+              title="TOTAL RUNS TODAY" 
+              value={healthData?.totalRunsToday ?? 0}
+            />
             <Text type="secondary" style={{ fontSize: 12 }}>
               Successful: <strong>{healthData?.successRunsToday ?? 0}</strong>
             </Text>
@@ -535,16 +519,13 @@ const CronJobs: React.FC = () => {
 
         {/* Success Rate */}
         <Col xs={24} sm={12} lg={6}>
-          <Card className="cron-stat-card" styles={{ body: { padding: 20 } }}>
-            <div className="cron-stat-header">
-              <span className="cron-stat-label">TODAY'S SUCCESS RATE</span>
-              <div className="cron-stat-icon" style={{ background: "#f6ffed", color: "#52c41a" }}>
-                <CheckCircleOutlined />
-              </div>
-            </div>
-            <div className="cron-stat-value" style={{ color: "#52c41a" }}>
-              {healthData?.successRatePercent ?? 100}%
-            </div>
+          <Card size="small">
+            <Statistic 
+              title="TODAY'S SUCCESS RATE" 
+              value={healthData?.successRatePercent ?? 100} 
+              suffix="%"
+              valueStyle={{ color: "#52c41a" }}
+            />
             <Progress
               percent={healthData?.successRatePercent ?? 100}
               showInfo={false}
@@ -556,26 +537,12 @@ const CronJobs: React.FC = () => {
 
         {/* Active Running / Failed */}
         <Col xs={24} sm={12} lg={6}>
-          <Card className="cron-stat-card" styles={{ body: { padding: 20 } }}>
-            <div className="cron-stat-header">
-              <span className="cron-stat-label">ACTIVE / FAILED</span>
-              <div
-                className="cron-stat-icon"
-                style={{
-                  background: (healthData?.failedRunsToday || 0) > 0 ? "#fff1f0" : "#f0f5ff",
-                  color: (healthData?.failedRunsToday || 0) > 0 ? "#ff4d4f" : "#2f54eb",
-                }}
-              >
-                <SyncOutlined spin={(healthData?.runningJobsCount || 0) > 0} />
-              </div>
-            </div>
-            <div className="cron-stat-value">
-              <span style={{ color: "#1890ff" }}>{healthData?.runningJobsCount ?? 0}</span>
-              <span style={{ color: "#d9d9d9", margin: "0 6px" }}>/</span>
-              <span style={{ color: (healthData?.failedRunsToday || 0) > 0 ? "#ff4d4f" : "#8c8c8c" }}>
-                {healthData?.failedRunsToday ?? 0}
-              </span>
-            </div>
+          <Card size="small">
+            <Statistic 
+              title="ACTIVE / FAILED" 
+              value={`${healthData?.runningJobsCount ?? 0} / ${healthData?.failedRunsToday ?? 0}`} 
+              valueStyle={{ color: (healthData?.failedRunsToday || 0) > 0 ? "#ff4d4f" : "#1890ff" }}
+            />
             <Text type="secondary" style={{ fontSize: 12 }}>
               {healthData?.runningJobsCount ? "Background job in progress..." : "No active jobs running"}
             </Text>
@@ -597,7 +564,19 @@ const CronJobs: React.FC = () => {
         <Row gutter={[16, 16]}>
           {healthData?.schedulers?.map((scheduler, index) => (
             <Col xs={24} md={8} key={index}>
-              <div className="scheduler-item-card">
+              <Card
+                hoverable
+                style={{ height: "100%", borderRadius: "8px", border: "1px solid #f0f0f0" }}
+                styles={{
+                  body: {
+                    padding: "16px",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    height: "100%",
+                  },
+                }}
+              >
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                     <Text strong style={{ fontSize: 15 }}>
@@ -630,7 +609,7 @@ const CronJobs: React.FC = () => {
                     )}
                   </div>
                 </div>
-              </div>
+              </Card>
             </Col>
           ))}
         </Row>

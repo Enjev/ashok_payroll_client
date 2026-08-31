@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Card, Table, Button, DatePicker, Select, Row, Col, Typography, Space, Flex,
-  Breadcrumb, message, Alert, Statistic, Tooltip, Segmented,
+  Breadcrumb, message, Alert, Statistic, Tooltip, Segmented, Form, Input, Empty,
 } from "antd";
 import {
   ArrowLeftOutlined, HomeOutlined, DownloadOutlined, FilePdfOutlined,
@@ -9,7 +9,7 @@ import {
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import { payrollCalculationService } from "../../../../services/api.services";
+import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
@@ -47,19 +47,91 @@ const SalaryAbstract: React.FC = () => {
   const navigate = useNavigate();
 
   const [payMonth, setPayMonth] = useState<any>(dayjs());
-  const [groupBy, setGroupBy] = useState<string>("DEPARTMENT");
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloadFormat, setDownloadFormat] = useState<"pdf" | "csv">("pdf");
   const [data, setData] = useState<any>(null);
+  const [searchText, setSearchText] = useState("");
   /** Set once a search has run, so the empty state can say "no data" rather than "not searched". */
   const [searched, setSearched] = useState(false);
 
+  const [filterForm] = Form.useForm();
+  
+  const [branchOptions, setBranchOptions] = useState<any[]>([]);
+  const [divisionOptions, setDivisionOptions] = useState<any[]>([]);
+  const [designationOptions, setDesignationOptions] = useState<any[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    const fetchLookups = async () => {
+      try {
+        const extractData = (res: any) => {
+          if (res.status && res.data) {
+            return Array.isArray(res.data) ? res.data : (res.data.content || []);
+          }
+          return [];
+        };
+
+        const [branchRes, divRes, desigRes, catRes] = await Promise.all([
+          superAdmin.getActiveBranches(),
+          superAdmin.getCommonLookups("DIV"),
+          superAdmin.getCommonLookups("DESG"),
+          superAdmin.getAllCategories(),
+        ]);
+
+        setBranchOptions(
+          extractData(branchRes).map((b: any) => ({
+            label: b.branchName || b.name,
+            value: String(b.branchId ?? b.id ?? ""),
+          }))
+        );
+        setDivisionOptions(
+          extractData(divRes).map((item: any) => ({
+            label: item.lookupValue || item.name,
+            value: item.lookupId || item.id,
+          }))
+        );
+        setDesignationOptions(
+          extractData(desigRes).map((item: any) => ({
+            label: item.lookupValue || item.name,
+            value: item.lookupId || item.id,
+          }))
+        );
+        setCategoryOptions(
+          extractData(catRes).map((cat: any) => ({
+            label: cat.categoryName || cat.name,
+            value: cat.id,
+          }))
+        );
+      } catch (error: any) {
+        message.warning("Failed to load some filter options");
+      }
+    };
+    fetchLookups();
+  }, []);
+
   const monthStr = () => (payMonth ? payMonth.format("YYYY-MM") : dayjs().format("YYYY-MM"));
+
+  const filteredRows = React.useMemo(() => {
+    if (!data?.rows) return [];
+    if (!searchText.trim()) return data.rows;
+    const lower = searchText.trim().toLowerCase();
+    return data.rows.filter((r: any) => String(r.groupName).toLowerCase().includes(lower));
+  }, [data?.rows, searchText]);
+
+  const handleReset = () => {
+    setPayMonth(dayjs());
+    setSearchText("");
+    filterForm.resetFields();
+    setData(null);
+    setSearched(false);
+  };
 
   const load = async () => {
     setLoading(true);
     try {
-      const res = await payrollCalculationService.getSalaryAbstract(monthStr(), groupBy);
+      const filters = filterForm.getFieldsValue();
+      const res = await payrollCalculationService.getSalaryAbstract(monthStr(), "DEPARTMENT", filters);
       setData(res?.data ?? res);
       setSearched(true);
     } catch (err: any) {
@@ -74,10 +146,11 @@ const SalaryAbstract: React.FC = () => {
   const download = async (format: "pdf" | "csv") => {
     setDownloading(format);
     try {
+      const filters = filterForm.getFieldsValue();
       const response = await payrollCalculationService.downloadSalaryAbstract(
-        monthStr(), groupBy, format,
+        monthStr(), "DEPARTMENT", format, filters
       );
-      downloadBlobResponse(response, `Salary-Abstract_${groupBy}_${monthStr()}.${format}`);
+      downloadBlobResponse(response, `Salary-Abstract_DEPARTMENT_${monthStr()}.${format}`);
       message.success(`Salary abstract downloaded (${format.toUpperCase()})`);
     } catch (err: any) {
       message.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
@@ -98,9 +171,7 @@ const SalaryAbstract: React.FC = () => {
     if (!data) return [];
     const cols: any[] = [
       {
-        title: groupBy === "DEPARTMENT" ? "Department"
-          : groupBy === "DIVISION" ? "Division"
-          : groupBy === "BRANCH" ? "Branch" : "Category",
+        title: "Department",
         dataIndex: "groupName",
         fixed: "left" as const,
         width: 170,
@@ -175,7 +246,7 @@ const SalaryAbstract: React.FC = () => {
       },
     );
     return cols;
-  }, [data, groupBy]);
+  }, [data]);
 
   /**
    * Explicit pixel width for the horizontal scroll area.
@@ -194,66 +265,98 @@ const SalaryAbstract: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Flex align="center" gap={8} style={{ marginBottom: 4 }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>Back</Button>
-        <Title level={2} style={{ margin: 0 }}>Salary Abstract</Title>
-      </Flex>
-      <Breadcrumb
-        style={{ marginBottom: 16 }}
-        items={[{ href: "/", title: <HomeOutlined /> }, { title: "Salary" }, { title: "Salary Abstract" }]}
-      />
-
-      <Card style={{ marginBottom: 16 }}>
-        <Row gutter={[16, 16]} align="bottom">
-          <Col xs={24} sm={8} md={5}>
-            <Text type="secondary">Pay Month</Text>
-            <DatePicker
-              picker="month"
-              value={payMonth}
-              onChange={setPayMonth}
-              style={{ width: "100%" }}
-              format="MMMM YYYY"
-              allowClear={false}
-            />
-          </Col>
-          <Col xs={24} sm={16} md={11}>
-            <Text type="secondary">Group by</Text>
-            <br />
-            <Segmented
-              value={groupBy}
-              onChange={(v) => setGroupBy(String(v))}
-              options={[
-                { label: "Department", value: "DEPARTMENT" },
-                { label: "Division", value: "DIVISION" },
-                { label: "Branch", value: "BRANCH" },
-                { label: "Category", value: "CATEGORY" },
+      <Flex justify="space-between" align="center" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
+        <Flex align="center" gap="large">
+          <span 
+            onClick={() => navigate(-1)} 
+            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+          >
+            <ArrowLeftOutlined /> Back
+          </span>
+          <div>
+            <Title level={2} style={{ margin: 0 }}>
+              Salary Abstract
+            </Title>
+            <Breadcrumb
+              style={{ marginTop: "4px" }}
+              items={[
+                { title: <HomeOutlined />, onClick: () => navigate("/") },
+                { title: "Salary" },
+                { title: "Salary Abstract" }
               ]}
             />
-          </Col>
-          <Col xs={24} md={8}>
-            <Space wrap>
-              <Button type="primary" icon={<SearchOutlined />} loading={loading} onClick={load}>
-                Generate
+          </div>
+        </Flex>
+        <Space align="center" size="small">
+          <Text>Format:</Text>
+          <Select
+            value={downloadFormat}
+            onChange={setDownloadFormat}
+            options={[
+              { label: "PDF", value: "pdf" },
+              { label: "Excel", value: "csv" },
+            ]}
+            style={{ width: 120 }}
+          />
+          <Button
+            icon={<DownloadOutlined />}
+            loading={downloading !== null}
+            disabled={!data?.rows?.length}
+            onClick={() => download(downloadFormat)}
+          >
+            Download
+          </Button>
+        </Space>
+      </Flex>
+
+      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: "16px" } }}>
+        <Form form={filterForm} layout="vertical">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+            <Form.Item label="Pay Month" style={{ marginBottom: 0 }}>
+              <DatePicker
+                picker="month"
+                value={payMonth}
+                onChange={setPayMonth}
+                style={{ width: "100%" }}
+                format="MMMM YYYY"
+                allowClear={false}
+              />
+            </Form.Item>
+            <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+              <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+              <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+              <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item label="Search" style={{ marginBottom: 0 }}>
+              <Input
+                placeholder="Search..."
+                prefix={<SearchOutlined />}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                onPressEnter={load}
+                allowClear
+                style={{ width: "100%", height: "32px" }}
+              />
+            </Form.Item>
+            <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+              <Select placeholder="Category" allowClear showSearch optionFilterProp="label" options={categoryOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+              <Button type="primary" icon={<SearchOutlined />} loading={loading} onClick={load} block>
+                Apply
               </Button>
-              <Button
-                icon={<FilePdfOutlined />}
-                loading={downloading === "pdf"}
-                disabled={!data?.rows?.length}
-                onClick={() => download("pdf")}
-              >
-                PDF
+            </Form.Item>
+            <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+              <Button icon={<ReloadOutlined />} onClick={handleReset} block>
+                Reset
               </Button>
-              <Button
-                icon={<FileExcelOutlined />}
-                loading={downloading === "csv"}
-                disabled={!data?.rows?.length}
-                onClick={() => download("csv")}
-              >
-                Excel (CSV)
-              </Button>
-            </Space>
-          </Col>
-        </Row>
+            </Form.Item>
+          </div>
+        </Form>
       </Card>
 
       {/* Only shown when the gap is bigger than component rounding can explain. Small paise-level
@@ -314,15 +417,22 @@ const SalaryAbstract: React.FC = () => {
         <Table
           rowKey="groupName"
           loading={loading}
+          showHeader={filteredRows.length > 0}
           columns={columns}
-          dataSource={data?.rows || []}
+          dataSource={filteredRows}
           scroll={{ x: scrollX }}
           pagination={false}
           size="small"
           locale={{
-            emptyText: searched
-              ? "No published payslips for this month. An abstract can only be built from a payroll run that has been published."
-              : "Choose a month and press Generate.",
+            emptyText: (
+              <Empty
+                description={
+                  searched
+                    ? "No published payslips for this month. An abstract can only be built from a payroll run that has been published."
+                    : "Choose a month and press Apply."
+                }
+              />
+            ),
           }}
           summary={() =>
             total ? (
@@ -372,15 +482,6 @@ const SalaryAbstract: React.FC = () => {
           }
         />
 
-        {data && (
-          <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 12 }}>
-            Cost to Company = Gross + employer PF + employer ESI + EDLI + PF admin. Employee PF and
-            ESI are already contained within Gross and are not added again. All figures are summed
-            from published payslip snapshots — nothing on this screen is recalculated. Net Paid is
-            rounded to whole rupees once at the end of each employee's calculation, so it will not
-            exactly equal Gross minus Total Deductions; that is by design, not an error.
-          </Text>
-        )}
       </Card>
     </div>
   );
