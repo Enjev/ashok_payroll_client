@@ -24,9 +24,8 @@ const SalaryDashboard: React.FC = () => {
     },
     {
       key: "assignment",
-      title: "Salary Apply",
-      description: "Create contract salary, revisions, and one-off adjustments.",
-      path: "/salary/assignment",
+      title: "Salary Assignment",      description: "Create contract salary, revisions, and one-off adjustments.",
+      path: "/salary/assignment/add" ,
       icon: <CalculatorOutlined />,
       color: "#1890ff",
       bgColor: "#e6f7ff",

@@ -419,6 +419,12 @@ const SalaryAssignment: React.FC = () => {
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
+              <span 
+                onClick={() => navigate("/salary")} 
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
                   Salary Apply
@@ -427,7 +433,7 @@ const SalaryAssignment: React.FC = () => {
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
+                    { title: <a onClick={() => navigate("/salary")}>Salary</a> },
                     { title: "Salary Apply" },
                   ]}
                 />

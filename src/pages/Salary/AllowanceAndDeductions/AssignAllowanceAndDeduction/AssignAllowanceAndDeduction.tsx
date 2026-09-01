@@ -126,7 +126,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DIV"),
-        superAdmin.getCommonLookups("CATEGORY"),
+        superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
@@ -184,7 +184,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const fetchEmployees = async (page = 1, pageSize = 10) => {
     // Validate that at least one employee filter is selected
     if (!hasAnyEmployeeFilterSelected) {
-      toastService.error("Please select at least one employee filter (Branch, Department, Designation, Division, Category, Gender, Accommodation, or Search)");
+      toastService.error("Please select at least one employee filter (Branch, Department, Designation, Division, Salary Category, Gender, Accommodation, or Search)");
       return;
     }
 
@@ -332,9 +332,9 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     value: d.lookupId || d.id,
   }));
 
-  const salaryCategoryOptions = categories.map((c) => ({
-    label: c.lookupValue || c.name,
-    value: c.lookupId || c.id,
+  const salaryCategoryOptions = categories.map((c: any) => ({
+    label: c.categoryName || c.lookupValue || c.name,
+    value: c.id || c.lookupId,
   }));
 
   const genderOptions = genders.map((g) => ({
@@ -453,7 +453,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Assign Employees" },
+                    { title: "Assign Allowance & Deductions" },
                   ]}
                 />
               </div>
@@ -520,9 +520,9 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   style={{ width: "100%" }}
                 />
               </Form.Item>
-              <Form.Item name="salaryCategoryId" label="Category" style={{ marginBottom: 0 }}>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
                 <Select
-                  placeholder="Category"
+                  placeholder="Salary Category"
                   allowClear
                   showSearch
                   optionFilterProp="label"

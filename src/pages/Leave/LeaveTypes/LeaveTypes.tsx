@@ -205,7 +205,7 @@ const LeaveTypes: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span 
-                onClick={() => navigate("/leave/apply")} 
+                onClick={() => navigate("/payrollsettings")} 
                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
               >
                 <ArrowLeftOutlined /> Back
@@ -218,8 +218,8 @@ const LeaveTypes: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave" },
-                    { title: "Settings" },
+                    { title: "Master Setting" },
+                    { title: "Leave Settings" },
                   ]}
                 />
               </div>
