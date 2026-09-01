@@ -281,7 +281,7 @@ const SalaryAbstract: React.FC = () => {
               style={{ marginTop: "4px" }}
               items={[
                 { title: <HomeOutlined />, onClick: () => navigate("/") },
-                { title: "Salary" },
+                { title: <a onClick={() => navigate("/salary")}>Salary</a> },
                 { title: "Salary Abstract" }
               ]}
             />

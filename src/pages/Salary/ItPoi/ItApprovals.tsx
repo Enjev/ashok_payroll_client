@@ -306,7 +306,7 @@ const ItApprovals: React.FC = () => {
                 onClick={() => navigate("/salary")} 
                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
               >
-                <ArrowLeftOutlined /> Back to Salary
+                <ArrowLeftOutlined /> Back
               </span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
@@ -316,7 +316,7 @@ const ItApprovals: React.FC = () => {
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary" },
+                    { title: <a onClick={() => navigate("/salary")}>Salary</a> },
                     { title: "IT & POI Approvals" },
                   ]}
                 />
