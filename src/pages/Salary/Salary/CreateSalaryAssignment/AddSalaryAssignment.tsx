@@ -17,7 +17,7 @@ import {
   Tooltip,
   Switch,
 } from "antd";
-import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
+import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined, UnorderedListOutlined, PlusOutlined } from "@ant-design/icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import dayjs from "dayjs";
 
@@ -756,7 +756,7 @@ const AddSalaryAssignment: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span 
-                onClick={() => navigate("/salary/assignment")} 
+                onClick={() => navigate("/salary")} 
                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
               >
                 <ArrowLeftOutlined /> Back
@@ -771,10 +771,24 @@ const AddSalaryAssignment: React.FC = () => {
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Salary", onClick: () => navigate("/salary") },
                     { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
-                    { title: "New Assignment" },
+                    
                   ]}
                 />
               </div>
+            </Flex>
+            <Flex gap="small">
+              <Button
+                icon={<PlusOutlined />}
+                onClick={() => navigate("/salary/assignment/increment")}
+              >
+                Salary Revision
+              </Button>
+              <Button
+                icon={<UnorderedListOutlined />}
+                onClick={() => navigate("/salary/assignment")}
+              >
+                View Assigned Employees
+              </Button>
             </Flex>
           </Flex>
         </Col>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid } from 'antd';
-import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined } from '@ant-design/icons';
+import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -445,17 +445,33 @@ const WorkValidationReport: React.FC = () => {
     return (
         <div className="reports-overview-container">
             <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-                <div>
-                    <Title level={2} style={{ margin: 0 }}>Work Validation Report</Title>
-                    <Breadcrumb
-                        style={{ marginTop: 8 }}
-                        items={[
-                            { title: <HomeOutlined />, onClick: () => navigate('/') },
-                            { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate('/reports')}>Reports</span> },
-                            { title: 'Work Validation' },
-                        ]}
-                    />
-                </div>
+                <Flex align="center" gap="large">
+                    <span
+                        onClick={() => navigate("/reports")}
+                        style={{
+                            cursor: "pointer",
+                            color: "black",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            fontSize: "16px",
+                            fontWeight: 500,
+                        }}
+                    >
+                        <ArrowLeftOutlined /> Back
+                    </span>
+                    <div>
+                        <Title level={2} style={{ margin: 0 }}>Work Validation Report</Title>
+                        <Breadcrumb
+                            style={{ marginTop: 8 }}
+                            items={[
+                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate('/reports')}>Reports</span> },
+                                { title: 'Work Validation' },
+                            ]}
+                        />
+                    </div>
+                </Flex>
                 <Flex gap="small" align="center">
                     <Select
                         value={selectedReportType}

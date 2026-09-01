@@ -456,7 +456,7 @@ const CronJobs: React.FC = () => {
               style={{ marginTop: "4px" }}
               items={[
                 { title: <HomeOutlined />, onClick: () => navigate("/") },
-                { title: "Website Settings" },
+                { title: <a onClick={() => navigate("/superadmin/website-settings")}>Website Settings</a> },
                 { title: "Cron Job Runner" },
               ]}
             />
