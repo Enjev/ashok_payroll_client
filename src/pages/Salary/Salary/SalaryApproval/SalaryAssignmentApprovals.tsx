@@ -517,10 +517,14 @@ const SalaryAssignmentApprovals: React.FC = () => {
                 },
               ]}
               summary={(pageData) => {
-                let total = detailsRecord.basicSalary || 0;
-                pageData.forEach(({ amount }) => {
-                  total += Number(amount) || 0;
-                });
+                let total = 0;
+                  if (pageData && pageData.length > 0) {
+                    pageData.forEach(({ amount }) => {
+                      total += Number(amount) || 0;
+                    });
+                  } else {
+                    total = detailsRecord.basicSalary || 0;
+                  }
                 return (
                   <Table.Summary.Row>
                     <Table.Summary.Cell index={0}>
@@ -541,3 +545,4 @@ const SalaryAssignmentApprovals: React.FC = () => {
 };
 
 export default SalaryAssignmentApprovals;
+

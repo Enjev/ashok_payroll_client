@@ -184,7 +184,7 @@ const PermissionSettings: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate("/permission")}
+                onClick={() => navigate("/payrollsettings")}
                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
               >
                 <ArrowLeftOutlined /> Back
@@ -197,11 +197,8 @@ const PermissionSettings: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    {
-                      title: "Permission and On-Duty",
-                      onClick: () => navigate("/permission"),
-                    },
-                    { title: "Settings" },
+                    { title: "Master Setting" },
+                    { title: "Permission Settings" },
                   ]}
                 />
               </div>

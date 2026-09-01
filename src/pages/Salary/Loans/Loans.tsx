@@ -317,7 +317,7 @@ const Loans: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span 
-                onClick={() => navigate("/salary/assignment")} 
+                onClick={() => navigate("/salary")} 
                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
               >
                 <ArrowLeftOutlined /> Back
@@ -330,7 +330,7 @@ const Loans: React.FC = () => {
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary Assignment" },
+                    { title: <a onClick={(e) => { e.preventDefault(); navigate("/salary/assignment"); }}>Salary Assignment</a> },
                     { title: "Loans" },
                   ]}
                 />

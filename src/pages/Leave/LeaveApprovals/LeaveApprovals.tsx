@@ -765,7 +765,7 @@ const LeaveApprovals: React.FC = () => {
               />
             </div>
             <div>
-              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: '#595959' }}>SelectPeriod</div>
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: '#595959' }}>Select Period</div>
               {renderPeriodPicker()}
             </div>
             <div>
@@ -863,8 +863,8 @@ const LeaveApprovals: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 180, flex: '0 0 auto' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Period</div>
+            <div style={{ width: 260, flex: '0 0 auto' }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Select Period</div>
               {renderPeriodPicker()}
             </div>
 

@@ -1148,7 +1148,7 @@ const PerformanceDashboard: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate(-1)}
+                onClick={() => navigate("/reports")}
                 style={{
                   cursor: "pointer",
                   color: "black",
