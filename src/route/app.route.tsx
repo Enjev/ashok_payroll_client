@@ -50,6 +50,7 @@ import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/S
 import RateMultiplierPage from "../pages/PayrollSettings/Salary/RateMultiplier/RateMultiplier";
 import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceReward/AttendanceReward";
 import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
+import TravelDeductionPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeduction";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
 import LanguagePage from "../pages/PayrollSettings/General/Language/Language";
 import SkillsPage from "../pages/PayrollSettings/General/Skills/Skills";
@@ -409,6 +410,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <FoodDeductionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/travel-deduction",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <TravelDeductionPage />
                 </PermissionRoute>
               ),
             },

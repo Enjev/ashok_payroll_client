@@ -2064,6 +2064,56 @@ const superAdmin = {
     }
   },
 
+  // Travel Deduction
+  searchTravelDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
+    try {
+      const params: any = { searchTerm, page, size };
+      if (categoryId) params.categoryId = categoryId;
+      const response = await api.get("master/travel-deduction/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel deductions";
+    }
+  },
+  createTravelDeduction: async (data: any) => {
+    try {
+      const response = await api.post("master/travel-deduction", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to save Travel Deduction" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Travel Deduction" };
+    }
+  },
+  updateTravelDeduction: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/travel-deduction/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update Travel Deduction" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Travel Deduction" };
+    }
+  },
+  getTravelDeductionById: async (id: number) => {
+    try {
+      const response = await api.get(`master/travel-deduction/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel deduction";
+    }
+  },
+  deleteTravelDeduction: async (id: number) => {
+    try {
+      const response = await api.delete(`master/travel-deduction/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to delete travel deduction";
+    }
+  },
+
   // Roles (RESTful, aligns with backend /api/v1/roles)
   getRoles: async () => {
     try {
