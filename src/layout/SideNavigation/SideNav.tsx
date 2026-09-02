@@ -81,6 +81,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
     }
 
+    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+      employeeChildren.push({ key: "/employee/log-performance", label: "Log Performance", path: "/employee/log-performance" });
+    }
+
     if (employeeChildren.length > 0) {
       if (employeeChildren.length === 1 && employeeChildren[0].key === '/employee') {
         baseItems.push({

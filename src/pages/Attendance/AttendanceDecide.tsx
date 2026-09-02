@@ -16,6 +16,7 @@ import {
   Typography,
   Space,
   Statistic,
+  Spin,
   message,
   Tooltip,
 } from "antd";
@@ -112,6 +113,7 @@ export const AttendanceDecide: React.FC = () => {
   const [modalMode, setModalMode] = useState<"EDIT" | "APPROVE">("EDIT");
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
   const [form] = Form.useForm();
   const [bulkForm] = Form.useForm();
   
@@ -370,6 +372,7 @@ export const AttendanceDecide: React.FC = () => {
   const submitEdit = async () => {
     try {
       const values = await form.validateFields();
+      setModalLoading(true);
       const payload = {
         decidedInTime: values.decidedInTime ? values.decidedInTime.format("HH:mm:ss") : null,
         decidedOutTime: values.decidedOutTime ? values.decidedOutTime.format("HH:mm:ss") : null,
@@ -392,6 +395,8 @@ export const AttendanceDecide: React.FC = () => {
     } catch (err: any) {
       if (err.errorFields) return; // validation error
       message.error(err || "Failed to edit record");
+    } finally {
+      setModalLoading(false);
     }
   };
 
@@ -827,9 +832,11 @@ export const AttendanceDecide: React.FC = () => {
         open={isModalVisible}
         onOk={submitEdit}
         onCancel={() => setIsModalVisible(false)}
-        okText={modalMode === "APPROVE" ? "Approve" : "Save Edit"}
+        okText={modalLoading ? "Editing" : (modalMode === "APPROVE" ? "Approve" : "Save Edit")}
+        confirmLoading={modalLoading}
         width={600}
       >
+        <Spin spinning={modalLoading} tip="Processing...">
         {editingRecord && (
           <>
             <div className="original-time-box">
@@ -891,6 +898,7 @@ export const AttendanceDecide: React.FC = () => {
             </Form>
           </>
         )}
+        </Spin>
       </Modal>
 
       {/* Quick Action Modal (Approve/Reject) */}

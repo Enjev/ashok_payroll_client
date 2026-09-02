@@ -1040,7 +1040,7 @@ const AttendanceRegister: React.FC = () => {
                     <Table
                         columns={dailyColumns as any}
                         dataSource={dailyDataSource}
-                        pagination={{ pageSize: 20 }}
+                        pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ["10", "20", "50", "100"] }}
                         onChange={(pagination, filters) => {
                             if (filters.status) {
                                 const newStatus = filters.status.slice(0, 3);

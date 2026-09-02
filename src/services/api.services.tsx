@@ -5262,4 +5262,39 @@ const cronJobService = {
   },
 };
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService };
+const performanceLogService = {
+  createLog: async (data: any) => {
+    try {
+      const response = await api.post('performance-logs', data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to create performance log";
+    }
+  },
+  getLogs: async (params?: { search?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get('performance-logs', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to fetch performance logs";
+    }
+  },
+  updateLog: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`performance-logs/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to update performance log";
+    }
+  },
+  deleteLog: async (id: number) => {
+    try {
+      const response = await api.delete(`performance-logs/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to delete performance log";
+    }
+  }
+};
+
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService, performanceLogService };

@@ -14,6 +14,7 @@ import Profile from "../pages/Profile/Profile";
 import ChangePassword from "../pages/Auth/ChangePassword/ChangePassword";
 import Employee from "../pages/Employee/Employee";
 import AddEmployeeModal from "../pages/Employee/AddEmployee/AddEmployee";
+import LogPerformance from "../pages/Employee/LogPerformance/LogPerformance";
 import ViewEmployee from "../pages/Employee/ViewEditEmployee/ViewEmployee";
 import { ExitProcess } from "../pages/Employee/ExitProcess/ExitProcess";
 import ApplyResignation from "../pages/Employee/ExitProcess/ApplyResignation/ApplyResignation";
@@ -194,6 +195,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="EMPLOYEE:CREATE">
                   <AddEmployeeModal />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/log-performance",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <LogPerformance />
                 </PermissionRoute>
               ),
             },
