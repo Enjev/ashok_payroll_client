@@ -18,6 +18,7 @@ import ViewEmployee from "../pages/Employee/ViewEditEmployee/ViewEmployee";
 import { ExitProcess } from "../pages/Employee/ExitProcess/ExitProcess";
 import ApplyResignation from "../pages/Employee/ExitProcess/ApplyResignation/ApplyResignation";
 import ResignationApprovals from "../pages/Employee/ExitProcess/ResignationApprovals/ResignationApprovals";
+import { Settlement } from "../pages/Employee/ExitProcess/Settlement/Settlement";
 import Promotion from "../pages/Employee/Promotion/Promotion";
 import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
 import MachineAssignment from "../pages/Employee/MachineAssignment/MachineAssignment";
@@ -209,6 +210,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
                   <ExitProcess />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/:employeeId/exit-process/:exitId/settlement",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <Settlement />
                 </PermissionRoute>
               ),
             },
