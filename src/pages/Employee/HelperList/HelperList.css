@@ -1,0 +1,31 @@
+/* Helper List Styles - Matching Employee Page Aesthetic */
+
+.helper-table .ant-table-thead > tr > th {
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #595959;
+  background: #fafafa;
+  border-bottom: 1px solid #f0f0f0;
+  white-space: nowrap;
+}
+
+.helper-table .ant-table-tbody > tr > td {
+  font-size: 13px;
+  color: #262626;
+  border-bottom: 1px solid #f0f0f0;
+  vertical-align: middle;
+  white-space: normal !important;
+  word-break: break-word !important;
+  padding: 12px 16px !important;
+}
+
+.helper-table .ant-table-tbody > tr:hover > td {
+  background-color: #fafafa !important;
+}
+
+.helper-table .ant-tag {
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}

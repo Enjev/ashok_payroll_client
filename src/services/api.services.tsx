@@ -603,6 +603,52 @@ const superAdmin = {
     }
   },
 
+  // Helper Module (Minor Employees < 18 & Work Certificates)
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; certificateStatus?: string | null }) => {
+    try {
+      const query = new URLSearchParams();
+      if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
+      if (params?.departmentId) query.set('departmentId', String(params.departmentId));
+      if (params?.branchId) query.set('branchId', String(params.branchId));
+      if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
+      const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
+      const response = await api.get(url);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to fetch helper employees';
+    }
+  },
+
+  getHelperByEmpNo: async (empNo: string) => {
+    try {
+      const response = await api.get(`helpers/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to fetch helper details';
+    }
+  },
+
+  saveHelperCertificate: async (empNo: string, certData: any) => {
+    try {
+      const response = await api.post(`helpers/${empNo}/certificate`, certData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to save certificate';
+    }
+  },
+
+  uploadHelperCertificateFile: async (file: File) => {
+    try {
+      const formData = new FormData();
+      const actualFile = (file as any).originFileObj || file;
+      formData.append('file', actualFile);
+      const response = await api.post('helpers/certificate/upload', formData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to upload certificate file';
+    }
+  },
+
   getActiveRoles: async () => {
     try {
       const response = await api.get('roles');
