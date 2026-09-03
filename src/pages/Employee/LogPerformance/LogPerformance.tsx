@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined } from '@ant-design/icons';
+import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions, Switch, Pagination, Empty, Spin } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined, TableOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { performanceLogService, superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import AddLogModal from './AddLogModal';
 import RefreshableImg from '../../../components/RefreshableImg';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
+import WarningDialog from '../../../components/WarningDialog';
 import './LogPerformance.css';
 
 const { Title } = Typography;
@@ -53,6 +54,8 @@ const LogPerformance: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const [tableCardMode, setTableCardMode] = useState<"table" | "card">("table");
+  const currentViewMode = isMobile ? "card" : tableCardMode;
 
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -84,6 +87,8 @@ const LogPerformance: React.FC = () => {
   const [editData, setEditData] = useState<any>(null);
   const [isViewModalVisible, setIsViewModalVisible] = useState(false);
   const [viewingLog, setViewingLog] = useState<any>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [logToDelete, setLogToDelete] = useState<number | null>(null);
 
   // Fetch lookups (branches, divisions, depts, desigs, categories) on mount
   useEffect(() => {
@@ -232,6 +237,15 @@ const LogPerformance: React.FC = () => {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (logToDelete !== null) {
+      const id = logToDelete;
+      setDeleteConfirmOpen(false);
+      setLogToDelete(null);
+      await handleDelete(id);
+    }
+  };
+
   const getDatePicker = () => {
     switch (viewMode) {
       case "daily":
@@ -366,9 +380,8 @@ const LogPerformance: React.FC = () => {
               danger
               icon={<DeleteOutlined />}
               onClick={() => {
-                if(window.confirm('Are you sure you want to delete this log?')) {
-                  handleDelete(record.id);
-                }
+                setLogToDelete(record.id);
+                setDeleteConfirmOpen(true);
               }}
             />
           </Tooltip>
@@ -404,6 +417,20 @@ const LogPerformance: React.FC = () => {
               </div>
             </Flex>
             <Flex gap="middle" align="center">
+              {!isMobile && (
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={tableCardMode === "table"}
+                    onChange={(checked) =>
+                      setTableCardMode(checked ? "table" : "card")
+                    }
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              )}
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -532,24 +559,140 @@ const LogPerformance: React.FC = () => {
         </div>
       </Card>
 
-      <Table
-        columns={columns}
-        dataSource={logs}
-        rowKey="id"
-        pagination={{
-          current: page,
-          pageSize: pageSize,
-          total: totalElements,
-          showSizeChanger: true,
-          pageSizeOptions: ['10', '20', '50', '100'],
-          showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
-          onChange: (p, s) => {
-            setPage(p);
-            setPageSize(s);
-          }
-        }}
-        loading={loading}
-      />
+      {currentViewMode === "table" ? (
+        <Table
+          columns={columns}
+          dataSource={logs}
+          rowKey="id"
+          pagination={{
+            current: page,
+            pageSize: pageSize,
+            total: totalElements,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50', '100'],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: (p, s) => {
+              setPage(p);
+              setPageSize(s);
+            }
+          }}
+          loading={loading}
+        />
+      ) : loading ? (
+        <div style={{ textAlign: "center", padding: "50px" }}>
+          <Spin size="large" />
+        </div>
+      ) : logs.length === 0 ? (
+        <Empty description="No performance logs found" style={{ padding: '40px 0' }} />
+      ) : (
+        <>
+          <Row gutter={[16, 16]}>
+            {logs.map((item) => (
+              <Col xs={24} sm={12} md={8} lg={6} key={item.id}>
+                <Card
+                  title={
+                    <Tooltip title={item.title || "Performance Log"}>
+                      <span style={{ fontWeight: 600, fontSize: '14px' }}>
+                        {item.title || "Performance Log"}
+                      </span>
+                    </Tooltip>
+                  }
+                  size={isMobile ? "default" : "small"}
+                  extra={
+                    <Space size="small">
+                      <Tooltip title="View">
+                        <Button
+                          type="text"
+                          icon={<EyeOutlined style={{ color: '#1890ff' }} />}
+                          onClick={() => {
+                            setViewingLog(item);
+                            setIsViewModalVisible(true);
+                          }}
+                        />
+                      </Tooltip>
+                      <Tooltip title="Edit">
+                        <Button
+                          type="text"
+                          icon={<EditOutlined style={{ color: '#1890ff' }} />}
+                          onClick={() => {
+                            setEditData(item);
+                            setIsModalVisible(true);
+                          }}
+                        />
+                      </Tooltip>
+                      <Tooltip title="Delete">
+                        <Button
+                          type="text"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={() => {
+                            setLogToDelete(item.id);
+                            setDeleteConfirmOpen(true);
+                          }}
+                        />
+                      </Tooltip>
+                    </Space>
+                  }
+                >
+                  <Flex vertical gap="small">
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Date</span>
+                      <span>{item.logDate ? dayjs(item.logDate).format('DD MMM YYYY') : '-'}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Emp ID</span>
+                      <span>{item.empNo || '-'}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Name</span>
+                      <span style={{ fontWeight: 500 }}>{item.empName || '-'}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Type</span>
+                      <Tag color={item.logType === 'MERIT' ? 'success' : 'error'}>
+                        {item.logType}
+                      </Tag>
+                    </Flex>
+                    {item.description && (
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          color: '#595959',
+                          marginTop: 4,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.description}
+                      </div>
+                    )}
+                  </Flex>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+          <Flex justify="center" style={{ marginTop: "24px" }}>
+            <Pagination
+              current={page}
+              pageSize={pageSize}
+              total={totalElements}
+              showSizeChanger={!isMobile}
+              pageSizeOptions={['10', '20', '50', '100']}
+              showTotal={(total, range) =>
+                `${range[0]}-${range[1]} of ${total} logs`
+              }
+              onChange={(p, s) => {
+                setPage(p);
+                setPageSize(s);
+              }}
+              size={isMobile ? "small" : "default"}
+            />
+          </Flex>
+        </>
+      )}
 
       <AddLogModal
         visible={isModalVisible}
@@ -650,6 +793,20 @@ const LogPerformance: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <WarningDialog
+        open={deleteConfirmOpen}
+        title="Confirm Delete"
+        content="Are you sure you want to delete this performance log?"
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Delete"
+        onCancel={() => {
+          setDeleteConfirmOpen(false);
+          setLogToDelete(null);
+        }}
+        onProceed={handleConfirmDelete}
+      />
     </div>
   );
 };
