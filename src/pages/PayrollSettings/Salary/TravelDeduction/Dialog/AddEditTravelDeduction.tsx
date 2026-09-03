@@ -194,20 +194,6 @@ const AddEditTravelDeduction: React.FC<AddEditTravelDeductionProps> = ({
                     </Col>
                     <Col span={12}>
                         <Form.Item
-                            name="variableType"
-                            label="Variable Type"
-                            rules={[{ required: true, message: "Required" }]}
-                        >
-                            <Select disabled>
-                                <Option value={2}>Deduction</Option>
-                            </Select>
-                        </Form.Item>
-                    </Col>
-                </Row>
-
-                <Row gutter={16}>
-                    <Col span={12}>
-                        <Form.Item
                             name="variableId"
                             label="Variable Name"
                             rules={[{ required: true, message: "Please select a variable" }]}
@@ -223,6 +209,9 @@ const AddEditTravelDeduction: React.FC<AddEditTravelDeductionProps> = ({
                             </Select>
                         </Form.Item>
                     </Col>
+                </Row>
+
+                <Row gutter={16}>
                     <Col span={12}>
                         <Form.Item
                             name="accommodationProvided"
@@ -235,6 +224,18 @@ const AddEditTravelDeduction: React.FC<AddEditTravelDeductionProps> = ({
                                         {acc.lookupValue || acc.name}
                                     </Option>
                                 ))}
+                            </Select>
+                        </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                        <Form.Item
+                            name="distanceType"
+                            label="Distance"
+                            rules={[{ required: true, message: "Please select distance type" }]}
+                        >
+                            <Select placeholder="Select Distance">
+                                <Option value="Long Distance">Long Distance</Option>
+                                <Option value="Short Distance">Short Distance</Option>
                             </Select>
                         </Form.Item>
                     </Col>
@@ -302,21 +303,6 @@ const AddEditTravelDeduction: React.FC<AddEditTravelDeductionProps> = ({
                     </Col>
                     <Col span={12}>
                         <Form.Item
-                            name="distanceType"
-                            label="Distance"
-                            rules={[{ required: true, message: "Please select distance type" }]}
-                        >
-                            <Select placeholder="Select Distance">
-                                <Option value="Long Distance">Long Distance</Option>
-                                <Option value="Short Distance">Short Distance</Option>
-                            </Select>
-                        </Form.Item>
-                    </Col>
-                </Row>
-
-                <Row gutter={16}>
-                    <Col span={12}>
-                        <Form.Item
                             name="deductionAmountPerDay"
                             label="Deduction Amount Per Day (₹)"
                             rules={[{ required: true, message: "Required" }]}
@@ -328,6 +314,9 @@ const AddEditTravelDeduction: React.FC<AddEditTravelDeductionProps> = ({
                             />
                         </Form.Item>
                     </Col>
+                </Row>
+
+                <Row gutter={16}>
                     <Col span={12}>
                         <Form.Item
                             name="status"
