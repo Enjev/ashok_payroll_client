@@ -3351,14 +3351,14 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan",
+    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan" | "performance" | "resignation" | string,
     metadata?: Record<string, string>
   ) => {
     try {
       const formData = new FormData();
-      // Ant Design Upload often wraps the file, actual file is in originFileObj
       const actualFile = (photoFile as any).originFileObj || photoFile;
-      formData.append("file", actualFile);
+      const fileName = (actualFile as any).name || (photoFile as any).name || "upload.jpg";
+      formData.append("file", actualFile, fileName);
       formData.append("type", type);
 
       // Add metadata if provided
@@ -5321,7 +5321,7 @@ const performanceLogService = {
       throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to create performance log";
     }
   },
-  getLogs: async (params?: { search?: string; page?: number; size?: number }) => {
+  getLogs: async (params?: { search?: string; startDate?: string; endDate?: string; branchId?: number; divisionId?: number; departmentId?: number; designationId?: number; categoryId?: number; page?: number; size?: number }) => {
     try {
       const response = await api.get('performance-logs', { params });
       return response.data;

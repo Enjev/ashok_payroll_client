@@ -22,6 +22,7 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
   const [form] = Form.useForm();
   const [subordinates, setSubordinates] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
   const [fetchingEmployees, setFetchingEmployees] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -61,14 +62,18 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
   };
 
   const handlePhotoUpload = (file: File) => {
-    const isImage = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/jpg';
+    const isImage = file.type.startsWith('image/') || 
+                    file.type === 'image/jpeg' || 
+                    file.type === 'image/png' || 
+                    file.type === 'image/webp' || 
+                    file.type === 'image/jpg';
     if (!isImage) {
       toastService.error('You can only upload image files (JPEG, PNG, WEBP)!');
       return false;
     }
-    const isLt2M = file.size / 1024 / 1024 < 2;
-    if (!isLt2M) {
-      toastService.error('Image must be smaller than 2MB!');
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      toastService.error('Image must be smaller than 5MB!');
       return false;
     }
 
@@ -85,13 +90,23 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
   const onFinish = async (values: any) => {
     try {
       setLoading(true);
-      let uploadedImageUrl = editData?.imageUrl || null;
+      let uploadedImageUrl: string | null = null;
 
       if (photoFile) {
+        setPhotoUploading(true);
         const uploadResponse = await fileUploadService.uploadPhoto(photoFile, 'performance');
         if (uploadResponse?.data?.key) {
           uploadedImageUrl = uploadResponse.data.key;
+        } else if (uploadResponse?.key) {
+          uploadedImageUrl = uploadResponse.key;
         }
+        setPhotoUploading(false);
+      } else if (photoPreview) {
+        // Preserved existing image from editData
+        uploadedImageUrl = editData?.imageUrl || null;
+      } else {
+        // Photo was explicitly cleared
+        uploadedImageUrl = null;
       }
 
       const payload = {
@@ -112,8 +127,10 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
       }
       onSuccess();
     } catch (error: any) {
-      toastService.error(error.toString() || 'Failed to save performance log');
+      const errMsg = error?.errmessage || error?.message || error?.response?.data?.errmessage || error?.response?.data?.message || (typeof error === 'string' ? error : 'Failed to save performance log');
+      toastService.error(errMsg);
     } finally {
+      setPhotoUploading(false);
       setLoading(false);
     }
   };
@@ -143,10 +160,13 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                   filterOption={(input, option) =>
                     (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
                   }
-                  options={subordinates.map(emp => ({
-                    value: emp.empNo,
-                    label: `${emp.empNo} - ${emp.firstName} ${emp.lastName || ''}`
-                  }))}
+                  options={subordinates.map(emp => {
+                    const name = emp.empName || (emp.firstName ? `${emp.firstName} ${emp.lastName || ''}`.trim() : '') || emp.name || '';
+                    return {
+                      value: emp.empNo,
+                      label: `${emp.empNo} - ${name}`,
+                    };
+                  })}
                 />
               </Form.Item>
             </Col>
@@ -204,13 +224,14 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                   accept="image/png, image/jpeg, image/webp"
                   beforeUpload={handlePhotoUpload}
                   showUploadList={false}
+                  disabled={loading || photoUploading}
                 >
-                  <Button icon={<UploadOutlined />}>Upload Photo</Button>
+                  <Button icon={<UploadOutlined />} loading={photoUploading}>Upload Photo</Button>
                 </Upload>
                 
                 {photoPreview && (
                   <div style={{ marginTop: '16px', position: 'relative', width: 'fit-content' }}>
-                    <img
+                    <RefreshableImg
                       src={photoPreview}
                       alt="Proof"
                       style={{ maxWidth: '100%', maxHeight: '200px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '8px' }}
@@ -225,15 +246,6 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                       X
                     </Button>
                   </div>
-                )}
-                {editData?.imageUrl && !photoPreview && (
-                   <div style={{ marginTop: '16px', position: 'relative', width: 'fit-content' }}>
-                   <RefreshableImg
-                     src={editData.imageUrl}
-                     alt="Proof"
-                     style={{ maxWidth: '100%', maxHeight: '200px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '8px' }}
-                   />
-                 </div>
                 )}
               </Form.Item>
             </Col>

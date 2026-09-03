@@ -1,40 +1,182 @@
-import React, { useState, useEffect } from 'react';
-import { Card, Table, Button, Input, Tag, Space, Tooltip, Pagination, Row, Col, Typography, Breadcrumb, Image, Flex } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
-import { performanceLogService, fileUploadService } from '../../../services/api.services';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined } from '@ant-design/icons';
+import { performanceLogService, superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import AddLogModal from './AddLogModal';
+import RefreshableImg from '../../../components/RefreshableImg';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import './LogPerformance.css';
 
 const { Title } = Typography;
+const { useBreakpoint } = Grid;
+const { RangePicker } = DatePicker;
+
+type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+const getDateRange = (
+  mode: ViewMode,
+  selectedDate: dayjs.Dayjs,
+  dateRange: [dayjs.Dayjs | null, dayjs.Dayjs | null]
+): { startDate: string; endDate: string } => {
+  const fmt = "YYYY-MM-DD";
+  switch (mode) {
+    case "daily":
+      return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
+    case "weekly":
+      return {
+        startDate: selectedDate.startOf("week").format(fmt),
+        endDate: selectedDate.endOf("week").format(fmt),
+      };
+    case "monthly":
+      return {
+        startDate: selectedDate.startOf("month").format(fmt),
+        endDate: selectedDate.endOf("month").format(fmt),
+      };
+    case "quarterly":
+      return {
+        startDate: selectedDate.subtract(2, "month").startOf("month").format(fmt),
+        endDate: selectedDate.endOf("month").format(fmt),
+      };
+    case "custom":
+      if (dateRange[0] && dateRange[1]) {
+        return { startDate: dateRange[0].format(fmt), endDate: dateRange[1].format(fmt) };
+      }
+      return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+    default:
+      return { startDate: dayjs().format(fmt), endDate: dayjs().format(fmt) };
+  }
+};
 
 const LogPerformance: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalElements, setTotalElements] = useState(0);
+
+  // Filter States (mirroring AttendanceDecide.tsx)
+  const [viewMode, setViewMode] = useState<ViewMode>("monthly");
+  const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs());
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>([
+    dayjs().startOf("month"),
+    dayjs().endOf("month"),
+  ]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editData, setEditData] = useState<any>(null);
+  const [isViewModalVisible, setIsViewModalVisible] = useState(false);
+  const [viewingLog, setViewingLog] = useState<any>(null);
 
-  const navigate = useNavigate();
+  // Fetch lookups (branches, divisions, depts, desigs, categories) on mount
+  useEffect(() => {
+    const fetchLookups = async () => {
+      try {
+        const [branchesRes, divsRes, deptsRes, desigsRes, catsRes] = await Promise.allSettled([
+          superAdmin.getActiveBranches(),
+          superAdmin.getCommonLookups("DIV"),
+          superAdmin.getCommonLookups("DEPT"),
+          superAdmin.getCommonLookups("DESG"),
+          superAdmin.getAllCategories(),
+        ]);
+
+        const extractApiData = (response: any) => {
+          if (!response) return [];
+          if (Array.isArray(response)) return response;
+          if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+          if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+          return response;
+        };
+
+        const processLookup = (res: any) => {
+          const raw = extractApiData(res);
+          return raw.map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+            parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+          })).filter((item: any) => item.id != null && item.name != null);
+        };
+
+        if (branchesRes.status === "fulfilled" && branchesRes.value?.status) {
+          const rawBranches = extractApiData(branchesRes.value);
+          setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+        }
+        if (divsRes.status === "fulfilled" && divsRes.value?.status) {
+          setDivisions(processLookup(divsRes.value));
+        }
+        if (deptsRes.status === "fulfilled" && deptsRes.value?.status) {
+          setDepartments(processLookup(deptsRes.value));
+        }
+        if (desigsRes.status === "fulfilled" && desigsRes.value?.status) {
+          setDesignations(processLookup(desigsRes.value));
+        }
+        if (catsRes.status === "fulfilled" && catsRes.value?.status) {
+          const rawCats = extractApiData(catsRes.value);
+          setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
+        }
+      } catch (error) {
+        console.error("Failed to fetch lookups", error);
+      }
+    };
+    fetchLookups();
+  }, []);
+
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
 
   useEffect(() => {
-    fetchLogs(page, pageSize, searchText);
+    fetchLogs(page, pageSize);
   }, [page, pageSize]);
 
-  const fetchLogs = async (currentPage: number, size: number, search: string = '') => {
+  const fetchLogs = async (
+    currentPage: number, 
+    size: number, 
+    search: string = searchText,
+    mode: ViewMode = viewMode,
+    date: dayjs.Dayjs = selectedDate,
+    range: [dayjs.Dayjs | null, dayjs.Dayjs | null] = dateRange,
+    branch: number | null = selectedBranch,
+    division: number | null = selectedDivision,
+    department: number | null = selectedDepartment,
+    designation: number | null = selectedDesignation,
+    category: number | null = selectedCategory
+  ) => {
     try {
       setLoading(true);
-      const res = await performanceLogService.getLogs({
+      const { startDate, endDate } = getDateRange(mode, date, range);
+      const params: any = {
         page: currentPage - 1,
         size,
-        search,
-      });
+        startDate,
+        endDate,
+      };
+      if (search) params.search = search;
+      if (branch) params.branchId = branch;
+      if (division) params.divisionId = division;
+      if (department) params.departmentId = department;
+      if (designation) params.designationId = designation;
+      if (category) params.categoryId = category;
+
+      const res = await performanceLogService.getLogs(params);
       if (res?.data) {
         setLogs(res.data.content);
         setTotalElements(res.data.totalElements);
@@ -49,13 +191,33 @@ const LogPerformance: React.FC = () => {
 
   const handleSearch = () => {
     setPage(1);
-    fetchLogs(1, pageSize, searchText);
+    fetchLogs(1, pageSize);
   };
 
   const handleReset = () => {
     setSearchText('');
+    setViewMode('monthly');
+    setSelectedDate(dayjs());
+    setDateRange([dayjs().startOf('month'), dayjs().endOf('month')]);
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDepartment(null);
+    setSelectedDesignation(null);
+    setSelectedCategory(null);
     setPage(1);
-    fetchLogs(1, pageSize, '');
+    fetchLogs(
+      1, 
+      pageSize, 
+      '', 
+      'monthly', 
+      dayjs(), 
+      [dayjs().startOf('month'), dayjs().endOf('month')], 
+      null, 
+      null,
+      null,
+      null,
+      null
+    );
   };
 
   const handleDelete = async (id: number) => {
@@ -63,31 +225,109 @@ const LogPerformance: React.FC = () => {
       setLoading(true);
       await performanceLogService.deleteLog(id);
       toastService.success('Log deleted successfully');
-      fetchLogs(page, pageSize, searchText);
+      fetchLogs(page, pageSize);
     } catch (error: any) {
       toastService.error(error.toString() || 'Failed to delete log');
       setLoading(false);
     }
   };
 
+  const getDatePicker = () => {
+    switch (viewMode) {
+      case "daily":
+        return (
+          <DatePicker
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: "100%" }}
+            className="h-32"
+          />
+        );
+      case "weekly":
+        return (
+          <DatePicker
+            picker="week"
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: "100%" }}
+            className="h-32"
+          />
+        );
+      case "monthly":
+        return (
+          <DatePicker
+            picker="month"
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: "100%" }}
+            className="h-32"
+          />
+        );
+      case "quarterly":
+        return (
+          <DatePicker
+            picker="quarter"
+            value={selectedDate}
+            onChange={(d) => setSelectedDate(d || dayjs())}
+            allowClear={false}
+            style={{ width: "100%" }}
+            className="h-32"
+          />
+        );
+      case "custom":
+        return (
+          <RangePicker
+            value={dateRange as any}
+            onChange={(dates) => {
+              if (dates && dates[0] && dates[1]) {
+                setDateRange([dates[0], dates[1]]);
+              }
+            }}
+            style={{ width: "100%" }}
+            className="h-32"
+          />
+        );
+    }
+  };
+
+  const renderColumnTitle = (title: string) => (
+    <span style={{ fontWeight: 600, color: '#262626' }}>{title}</span>
+  );
+
   const columns = [
     {
-      title: 'DATE',
+      title: renderColumnTitle('DATE'),
       dataIndex: 'logDate',
       key: 'logDate',
       render: (text: string) => text ? dayjs(text).format('DD MMM YYYY') : '-',
     },
     {
-      title: 'EMPLOYEE',
-      key: 'employee',
-      render: (record: any) => (
-        <span>
-          {record.empNo} - {record.empName}
+      title: renderColumnTitle('EMP ID'),
+      dataIndex: 'empNo',
+      key: 'empNo',
+      render: (text: string) => text || '-',
+    },
+    {
+      title: renderColumnTitle('NAME'),
+      dataIndex: 'empName',
+      key: 'empName',
+      render: (text: string) => (
+        <span style={{ fontWeight: 500 }}>
+          {text || '-'}
         </span>
       ),
     },
     {
-      title: 'TYPE',
+      title: renderColumnTitle('TITLE'),
+      dataIndex: 'title',
+      key: 'title',
+      render: (text: string) => text || '-',
+    },
+    {
+      title: renderColumnTitle('TYPE'),
       dataIndex: 'logType',
       key: 'logType',
       render: (type: string) => {
@@ -96,10 +336,20 @@ const LogPerformance: React.FC = () => {
       },
     },
     {
-      title: 'ACTION',
+      title: renderColumnTitle('ACTION'),
       key: 'action',
       render: (record: any) => (
         <Space size="middle">
+          <Tooltip title="View">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: '#1890ff' }} />}
+              onClick={() => {
+                setViewingLog(record);
+                setIsViewModalVisible(true);
+              }}
+            />
+          </Tooltip>
           <Tooltip title="Edit">
             <Button
               type="text"
@@ -128,7 +378,7 @@ const LogPerformance: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: 24, backgroundColor: '#f4f5fa', minHeight: '100vh' }}>
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
@@ -146,8 +396,8 @@ const LogPerformance: React.FC = () => {
                 <Breadcrumb
                   style={{ marginTop: '4px' }}
                   items={[
-                    { title: <a onClick={() => navigate('/')}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate('/employee')}>Employee</a> },
+                    { title: <HomeOutlined />, onClick: () => navigate('/') },
+                    { title: 'Employee', onClick: () => navigate('/employee') },
                     { title: 'Log Performance' },
                   ]}
                 />
@@ -169,50 +419,137 @@ const LogPerformance: React.FC = () => {
         </Col>
       </Row>
 
-      <Card bordered={false} className="table-card">
-        <Flex gap="small" style={{ marginBottom: 16 }}>
-          <Input
-            placeholder="Search by Employee ID or Name"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            onPressEnter={handleSearch}
-            allowClear
-            style={{ height: '32px', width: '300px' }}
-            prefix={<SearchOutlined />}
-          />
-          <Button
-            type="primary"
-            onClick={handleSearch}
-            style={{ height: '32px' }}
-          >
-            Apply
-          </Button>
-          <Button icon={<ReloadOutlined />} onClick={handleReset} style={{ height: '32px' }}>
-            Reset
-          </Button>
-        </Flex>
-
-        <Table
-          columns={columns}
-          dataSource={logs}
-          rowKey="id"
-          pagination={{
-            current: page,
-            pageSize: pageSize,
-            total: totalElements,
-            showSizeChanger: true,
-            pageSizeOptions: ['10', '20', '50', '100'],
-            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
-            onChange: (p, s) => {
-              setPage(p);
-              setPageSize(s);
-            }
-          }}
-          loading={loading}
-          bordered={false}
-          size="middle"
-        />
+      {/* Filter Card (styles & placement matching AttendanceDecide.tsx) */}
+      <Card className="filter-card">
+        <div className="filter-container">
+          <div className="filter-item-120">
+            <div className="filter-label">View Mode</div>
+            <Select
+              value={viewMode}
+              onChange={(value) => setViewMode(value)}
+              className="w-100 h-32"
+              options={[
+                { value: "daily", label: "Daily" },
+                { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+                { value: "quarterly", label: "3 Months" },
+                { value: "custom", label: "Custom" },
+              ]}
+            />
+          </div>
+          <div className="filter-item-220">
+            <div className="filter-label">Select Period</div>
+            {getDatePicker()}
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? null)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDepartment(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedDepartment}
+              onChange={(v) => setSelectedDepartment(v ?? null)}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedDesignation}
+              onChange={(v) => setSelectedDesignation(v ?? null)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v ?? null)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+          <div className="filter-item-flex">
+            <div className="filter-label">Search</div>
+            <Input
+              placeholder="Search by Employee ID or Name"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              prefix={<SearchOutlined />}
+              className="h-32"
+            />
+          </div>
+          <div className="filter-actions">
+            <Button type="primary" onClick={handleSearch} className="h-32">
+              Apply
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={handleReset} className="h-32">
+              Reset
+            </Button>
+          </div>
+        </div>
       </Card>
+
+      <Table
+        columns={columns}
+        dataSource={logs}
+        rowKey="id"
+        pagination={{
+          current: page,
+          pageSize: pageSize,
+          total: totalElements,
+          showSizeChanger: true,
+          pageSizeOptions: ['10', '20', '50', '100'],
+          showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+          onChange: (p, s) => {
+            setPage(p);
+            setPageSize(s);
+          }
+        }}
+        loading={loading}
+      />
 
       <AddLogModal
         visible={isModalVisible}
@@ -220,9 +557,99 @@ const LogPerformance: React.FC = () => {
         editData={editData}
         onSuccess={() => {
           setIsModalVisible(false);
-          fetchLogs(page, pageSize, searchText);
+          fetchLogs(page, pageSize);
         }}
       />
+
+      {/* View Performance Log Modal */}
+      <Modal
+        title={
+          <Space>
+            <EyeOutlined style={{ color: '#1890ff' }} />
+            <span>Performance Log Details</span>
+          </Space>
+        }
+        open={isViewModalVisible}
+        onCancel={() => {
+          setIsViewModalVisible(false);
+          setViewingLog(null);
+        }}
+        footer={[
+          <Button
+            key="employeeProfile"
+            icon={<UserOutlined />}
+            onClick={() => {
+              if (viewingLog?.empNo) {
+                navigate(`/employee/view/${viewingLog.empNo}`);
+              }
+            }}
+          >
+            View Employee Profile
+          </Button>,
+          <Button
+            key="close"
+            onClick={() => {
+              setIsViewModalVisible(false);
+              setViewingLog(null);
+            }}
+          >
+            Close
+          </Button>,
+          <Button
+            key="edit"
+            type="primary"
+            icon={<EditOutlined />}
+            onClick={() => {
+              const currentLog = viewingLog;
+              setIsViewModalVisible(false);
+              setViewingLog(null);
+              setEditData(currentLog);
+              setIsModalVisible(true);
+            }}
+          >
+            Edit
+          </Button>,
+        ]}
+        width={650}
+        destroyOnClose
+      >
+        {viewingLog && (
+          <div style={{ marginTop: 16 }}>
+            <Descriptions bordered column={1} size="small">
+              <Descriptions.Item label="Employee">
+                <strong>{viewingLog.empNo}</strong> - {viewingLog.empName || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Date of Incident">
+                {viewingLog.logDate ? dayjs(viewingLog.logDate).format('DD MMM YYYY') : '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Log Type">
+                <Tag color={viewingLog.logType === 'MERIT' ? 'success' : 'error'}>
+                  {viewingLog.logType}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Title">
+                {viewingLog.title || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Description">
+                <div style={{ whiteSpace: 'pre-wrap', maxHeight: 200, overflowY: 'auto' }}>
+                  {viewingLog.description || '-'}
+                </div>
+              </Descriptions.Item>
+              {viewingLog.imageUrl && (
+                <Descriptions.Item label="Attached Proof">
+                  <div style={{ marginTop: 8 }}>
+                    <RefreshableImg
+                      src={viewingLog.imageUrl}
+                      alt="Performance Proof"
+                      style={{ maxWidth: '100%', maxHeight: '220px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '8px' }}
+                    />
+                  </div>
+                </Descriptions.Item>
+              )}
+            </Descriptions>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

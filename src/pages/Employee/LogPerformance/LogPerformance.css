@@ -1,17 +1,75 @@
-.table-card {
+/* Log Performance page styles */
+
+.filter-card {
+  margin-bottom: 24px;
   border-radius: 8px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.table-card .ant-table-thead > tr > th {
-  background-color: #fafafa;
-  font-weight: 600;
-  text-transform: uppercase;
-  font-size: 13px;
-  color: #1f1f1f;
+.filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+.filter-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filter-item-120 {
+  width: 120px;
+}
+
+.filter-item-140 {
+  width: 140px;
+}
+
+.filter-item-160 {
+  width: 160px;
+}
+
+.filter-item-200 {
+  width: 200px;
+}
+
+.filter-item-220 {
+  width: 220px;
+}
+
+.filter-item-flex {
+  flex: 1;
+  min-width: 200px;
+}
+
+.filter-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}
+
+.w-100 {
+  width: 100%;
+}
+
+.h-32 {
+  height: 32px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .add-log-modal .ant-modal-content {
   border-radius: 8px;
   padding: 24px;
 }
+
+.ant-table-thead > tr > th {
+  font-weight: 600 !important;
+  color: #262626 !important;
+}
+
+
