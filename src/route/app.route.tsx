@@ -97,6 +97,7 @@ import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
 import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
 import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
 import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+import UnregisteredPunches from "../pages/Attendance/UnregisteredPunches/UnregisteredPunches";
 import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 
 // Permission/On-Duty
@@ -841,6 +842,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="ATTENDANCE:ADMIN">
                   <BulkManualPunchAdmin />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/unregistered-punches",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE_DEVICE:VIEW"]}>
+                  <UnregisteredPunches />
                 </PermissionRoute>
               ),
             },
