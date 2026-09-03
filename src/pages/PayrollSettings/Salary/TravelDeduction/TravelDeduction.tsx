@@ -15,6 +15,7 @@ import {
   Grid,
   Switch,
   Select,
+  Tooltip,
 } from "antd";
 import {
   EditOutlined,
@@ -25,6 +26,7 @@ import {
   TableOutlined,
   AppstoreOutlined,
   ArrowLeftOutlined,
+  TeamOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import toastService from "../../../../utils/toastService";
@@ -219,12 +221,31 @@ const TravelDeductionPage: React.FC = () => {
     {
       title: "Action",
       key: "action",
+      width: 110,
       render: (_, record) => (
-        <Button
-          type="text"
-          icon={<EditOutlined />}
-          onClick={() => handleEdit(record)}
-        />
+        <Space size="middle">
+          <Tooltip title="Edit Rule">
+            <Button
+              type="text"
+              icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => handleEdit(record)}
+            />
+          </Tooltip>
+          <Tooltip title="Assign Employees">
+            <Button
+              type="text"
+              icon={<TeamOutlined style={{ color: "#0284c7", fontSize: 17 }} />}
+              onClick={() =>
+                navigate(`/payrollsettings/travel-deduction/${record.id}/employees`, {
+                  state: {
+                    ruleTitle: `${record.salaryCategoryName || "Travel Deduction"} - ${record.variableName || "Rule"}`,
+                    record,
+                  },
+                })
+              }
+            />
+          </Tooltip>
+        </Space>
       ),
     },
   ];

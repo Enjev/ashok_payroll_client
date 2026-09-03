@@ -67,7 +67,7 @@ export const HelperList: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
-  usePageTitle("Helper List - Under 18 Certificates");
+  usePageTitle("Adolescent List - Under 18 Certificates");
 
   const [loading, setLoading] = useState(false);
   const [helpers, setHelpers] = useState<HelperEmployeeRecord[]>([]);
@@ -156,7 +156,7 @@ export const HelperList: React.FC = () => {
       }
     } catch (error: any) {
       console.error("Error fetching helpers from backend:", error);
-      toastService.error(error?.message || "Failed to load helper list from backend");
+      toastService.error(error?.message || "Failed to load adolescent list from backend");
       setHelpers([]);
     } finally {
       setLoading(false);
@@ -190,6 +190,16 @@ export const HelperList: React.FC = () => {
       .finally(() => setLoading(false));
   };
 
+  // Calculate renewal days count (difference between expiry date and current date).
+  // In case of negative value (expired) or if document is not uploaded, returns 0.
+  const calculateRenewalDays = (expiryDate?: string, certNumber?: string): number => {
+    if (!expiryDate || !certNumber) return 0;
+    const today = dayjs().startOf("day");
+    const exp = dayjs(expiryDate).startOf("day");
+    const diff = exp.diff(today, "day");
+    return diff > 0 ? diff : 0;
+  };
+
   // Clean status tag rendering matching Employee page
   const renderExpiryStatus = (status?: string) => {
     if (status === "Active") {
@@ -199,19 +209,6 @@ export const HelperList: React.FC = () => {
       return <Tag color="error">Inactive</Tag>;
     }
     return <Tag color="default">Not Issued</Tag>;
-  };
-
-  const renderRenewalStatus = (status?: string) => {
-    if (!status || status === "Pending") {
-      return <Tag color="default">Pending Upload</Tag>;
-    }
-    if (status === "Renewal Overdue") {
-      return <Tag color="error">{status}</Tag>;
-    }
-    if (status.includes("Due")) {
-      return <Tag color="warning">{status}</Tag>;
-    }
-    return <Tag color="success">{status}</Tag>;
   };
 
   // Table Columns matching Employee design perfectly
@@ -246,18 +243,11 @@ export const HelperList: React.FC = () => {
       title: "DATE OF BIRTH",
       dataIndex: "dob",
       key: "dob",
-      width: 160,
-      render: (dob: string, record: HelperEmployeeRecord) => (
-        <div style={{ display: "flex", flexDirection: "column", gap: 3, paddingLeft: 4 }}>
-          <span style={{ color: "#334155", fontWeight: 500 }}>
-            {dob ? dayjs(dob).format("DD/MM/YYYY") : "-"}
-          </span>
-          {record.age != null && (
-            <Tag color="geekblue" style={{ fontSize: 11, width: "fit-content", margin: 0, padding: "0 6px", lineHeight: "18px" }}>
-              {record.age} yrs (Minor)
-            </Tag>
-          )}
-        </div>
+      width: 150,
+      render: (dob: string) => (
+        <span style={{ color: "#334155", fontWeight: 500 }}>
+          {dob ? dayjs(dob).format("DD/MM/YYYY") : "-"}
+        </span>
       ),
     },
     {
@@ -281,10 +271,23 @@ export const HelperList: React.FC = () => {
       render: (_, record: HelperEmployeeRecord) => renderExpiryStatus(record.certificateStatus),
     },
     {
-      title: "CERTIFICATE RENEWAL STATUS",
-      key: "certificateRenewalStatus",
-      width: 190,
-      render: (_, record: HelperEmployeeRecord) => renderRenewalStatus(record.certificateRenewalStatus),
+      title: "RENEWAL DAYS",
+      key: "renewalDays",
+      width: 150,
+      align: "center",
+      render: (_, record: HelperEmployeeRecord) => {
+        const days = calculateRenewalDays(record.certificateExpiryDate, record.certificateNumber);
+        return (
+          <span
+            style={{
+              fontWeight: 600,
+              color: days > 30 ? "#16a34a" : days > 0 ? "#d97706" : "#64748b",
+            }}
+          >
+            {days}
+          </span>
+        );
+      },
     },
     {
       title: "ACTIONS",
@@ -320,14 +323,14 @@ export const HelperList: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <div>
               <Title level={2} style={{ margin: 0 }}>
-                Helper List
+                Adolescent List
               </Title>
               <Breadcrumb
                 style={{ marginTop: 4 }}
                 items={[
                   { title: <HomeOutlined />, onClick: () => navigate("/") },
                   { title: "Employees", onClick: () => navigate("/employee") },
-                  { title: "Helper List" },
+                  { title: "Adolescent List" },
                 ]}
               />
             </div>
@@ -447,7 +450,7 @@ export const HelperList: React.FC = () => {
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No under-18 helper employees found in the database matching the criteria."
+                description="No adolescent employees (< 18 years) found in the database matching the criteria."
               />
             ),
           }}

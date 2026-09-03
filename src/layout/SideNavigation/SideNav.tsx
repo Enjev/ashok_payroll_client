@@ -71,7 +71,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     const employeeChildren = [];
     if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
       employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
-      employeeChildren.push({ key: "/employee/helper-list", label: "Helper List", path: "/employee/helper-list" });
+      employeeChildren.push({ key: "/employee/helper-list", label: "Adolescent List", path: "/employee/helper-list" });
     }
 
     if (hasAnyPermission(['EMPLOYEE:APPROVE'])) {

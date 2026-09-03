@@ -2160,6 +2160,39 @@ const superAdmin = {
     }
   },
 
+  getTravelDeductionAssignments: async (id: number, params?: any) => {
+    try {
+      const response = await api.get(`master/travel-deduction/${id}/assignments`, { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel deduction assignments";
+    }
+  },
+  assignEmployeesToTravelDeduction: async (id: number, data: { empNos: string[]; effectiveFrom?: string; effectiveTo?: string; status?: string }) => {
+    try {
+      const response = await api.post(`master/travel-deduction/${id}/assignments`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to assign employees to travel deduction";
+    }
+  },
+  removeEmployeeFromTravelDeduction: async (id: number, assignmentId: number) => {
+    try {
+      const response = await api.delete(`master/travel-deduction/${id}/assignments/${assignmentId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to remove employee assignment";
+    }
+  },
+  getAssignedEmpNosForTravelDeduction: async (id: number) => {
+    try {
+      const response = await api.get(`master/travel-deduction/${id}/assigned-emp-nos`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch assigned employee numbers";
+    }
+  },
+
   // Roles (RESTful, aligns with backend /api/v1/roles)
   getRoles: async () => {
     try {

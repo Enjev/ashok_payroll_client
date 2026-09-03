@@ -73,6 +73,16 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
     return { label: "Up to date", color: "success" as const };
   };
 
+  const calculateRenewalDays = (expiryDate?: string, certNumber?: string): number => {
+    if (!expiryDate || !certNumber) return 0;
+    const today = dayjs().startOf("day");
+    const exp = dayjs(expiryDate).startOf("day");
+    const diff = exp.diff(today, "day");
+    return diff > 0 ? diff : 0;
+  };
+
+  const renewalDays = calculateRenewalDays(employee.certificateExpiryDate, employee.certificateNumber);
+
   const expiryInfo = getExpiryStatusTag(employee.certificateStatus);
   const renewalInfo = getRenewalStatusTag(employee.certificateRenewalStatus);
 
@@ -132,7 +142,7 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
               <Tag color="blue">{employee.empNo}</Tag>
               {age !== null && (
                 <Tag color="cyan" style={{ fontWeight: 600 }}>
-                  {age} Years Old (Helper)
+                  {age} Years Old (Adolescent)
                 </Tag>
               )}
             </div>
@@ -169,7 +179,9 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
             title={
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>Fitness / Work Certificate Record</span>
-                <Tag color={renewalInfo.color}>Renewal: {renewalInfo.label}</Tag>
+                <Tag color={renewalDays > 30 ? "success" : renewalDays > 0 ? "warning" : "default"}>
+                  Renewal Days: {renewalDays}
+                </Tag>
               </div>
             }
           >
@@ -209,6 +221,17 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
               >
                 {(employee.certificateStatus || "Inactive").toUpperCase()}
               </Tag>
+            </Descriptions.Item>
+
+            <Descriptions.Item label="Renewal Days" span={2}>
+              <span
+                style={{
+                  fontWeight: 600,
+                  color: renewalDays > 30 ? "#16a34a" : renewalDays > 0 ? "#d97706" : "#64748b",
+                }}
+              >
+                {renewalDays} {renewalDays === 1 ? "Day" : "Days"}
+              </span>
             </Descriptions.Item>
 
             {employee.notes && (
