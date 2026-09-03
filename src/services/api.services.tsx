@@ -5444,6 +5444,14 @@ const performanceLogService = {
       throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to fetch performance logs";
     }
   },
+  getLogsByEmployee: async (empNo: string, page = 0, size = 10) => {
+    try {
+      const response = await api.get(`performance-logs/employee/${empNo}`, { params: { page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to fetch employee performance logs";
+    }
+  },
   updateLog: async (id: number, data: any) => {
     try {
       const response = await api.put(`performance-logs/${id}`, data);
