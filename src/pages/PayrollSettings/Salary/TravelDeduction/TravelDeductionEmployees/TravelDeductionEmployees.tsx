@@ -177,7 +177,7 @@ const TravelDeductionEmployees: React.FC = () => {
           });
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   };
 
@@ -293,7 +293,7 @@ const TravelDeductionEmployees: React.FC = () => {
               </span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
-                  {ruleTitle} Branches
+                  {ruleTitle} - Assigned Employees
                 </Title>
                 <Breadcrumb
                   style={{ marginTop: "4px" }}
@@ -322,7 +322,7 @@ const TravelDeductionEmployees: React.FC = () => {
                 icon={<PlusOutlined />}
                 onClick={() => setAddModalOpen(true)}
               >
-                + Add Employee
+                Add Employee
               </Button>
             </Flex>
           </Flex>

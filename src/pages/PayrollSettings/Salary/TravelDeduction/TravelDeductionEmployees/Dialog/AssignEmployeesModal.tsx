@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -14,8 +14,13 @@ import {
   Tag,
   Typography,
   Divider,
+  Tooltip,
 } from "antd";
-import { SearchOutlined, UserAddOutlined } from "@ant-design/icons";
+import {
+  SearchOutlined,
+  UserAddOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { Dayjs } from "dayjs";
 import { superAdmin } from "../../../../../../services/api.services";
@@ -49,7 +54,6 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
   ruleTitle,
   salaryCategoryId,
 }) => {
-  const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -62,7 +66,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
   const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
   const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
 
-  // Employee Selection Table
+  // Employee Selection Table (Always excluding already assigned employees)
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [alreadyAssignedEmpNos, setAlreadyAssignedEmpNos] = useState<string[]>([]);
@@ -79,13 +83,13 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
   useEffect(() => {
     if (open) {
       loadLookups();
-      loadAssignedEmpNos();
       setSelectedRowKeys([]);
       setSearchTerm("");
       setSelectedBranch(undefined);
       setSelectedDepartment(undefined);
       setEffectiveFrom(dayjs());
       setIsActive(true);
+      fetchEligibleEmployees(1, pagination.pageSize);
     }
   }, [open, ruleId]);
 
@@ -112,31 +116,28 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
     }
   };
 
-  const loadAssignedEmpNos = async () => {
-    try {
-      const res = await superAdmin.getAssignedEmpNosForTravelDeduction(ruleId);
-      if (res?.status && Array.isArray(res.data)) {
-        setAlreadyAssignedEmpNos(res.data);
-      }
-    } catch (err) {
-      console.error("Error loading assigned emp nos:", err);
-    }
-  };
-
-  useEffect(() => {
-    if (open) {
-      fetchEligibleEmployees(1, pagination.pageSize);
-    }
-  }, [open, selectedBranch, selectedDepartment]);
-
   const fetchEligibleEmployees = async (page: number = 1, pageSize: number = 8) => {
     setLoading(true);
     try {
+      // 1. Fetch already assigned employee numbers for this specific rule
+      let assignedNos: string[] = [];
+      try {
+        const res = await superAdmin.getAssignedEmpNosForTravelDeduction(ruleId);
+        if (res?.status && Array.isArray(res.data)) {
+          assignedNos = res.data.map((x: any) => String(x));
+          setAlreadyAssignedEmpNos(assignedNos);
+        }
+      } catch (err) {
+        console.error("Error loading assigned emp nos:", err);
+      }
+
+      // 2. Fetch employees from backend with unassigned filter
       const request: any = {
         gridProperties: { pageNumber: page, pageSize },
         search: { searchTerm: searchTerm.trim() },
         branchId: selectedBranch,
         departmentId: selectedDepartment,
+        unassignedTravelDeductionRuleId: ruleId,
       };
       if (salaryCategoryId) {
         request.categoryId = salaryCategoryId;
@@ -145,8 +146,15 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       const response = await superAdmin.getAllEmployees(request);
       if (response?.status && response.data) {
         const list: any[] = response.data.content || [];
-        const mapped: EmployeeRow[] = list.map((item: any) => ({
-          empNo: item.empNo || item.employeeNo,
+        
+        // Exclude any employees who are already assigned to this travel deduction rule
+        const unassignedList = list.filter((item: any) => {
+          const empNo = String(item.empNo || item.employeeNo || "");
+          return !assignedNos.includes(empNo);
+        });
+
+        const mapped: EmployeeRow[] = unassignedList.map((item: any) => ({
+          empNo: String(item.empNo || item.employeeNo),
           empName: item.empName || item.employeeName || `${item.firstName || ""} ${item.lastName || ""}`.trim(),
           department: item.departmentName || item.department || item.deptName || "-",
           designation: item.designationName || item.designation || "-",
@@ -157,7 +165,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         setPagination({
           current: (response.data.currentPage || 0) + 1,
           pageSize: response.data.pageSize || pageSize,
-          total: response.data.totalElements || mapped.length,
+          total: Math.max(0, (response.data.totalElements || mapped.length) - assignedNos.length),
         });
       } else {
         setEmployees([]);
@@ -217,41 +225,57 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       title: "EMP ID",
       dataIndex: "empNo",
       key: "empNo",
-      width: 110,
-      render: (text) => <Text strong style={{ color: "#0369a1" }}>{text}</Text>,
+      width: 100,
+      render: (text) => (
+        <span style={{ fontWeight: 600, color: "#0284c7" }}>
+          {text}
+        </span>
+      ),
     },
     {
       title: "EMPLOYEE NAME",
       dataIndex: "empName",
       key: "empName",
-      render: (name, record) => (
-        <div>
-          <span style={{ fontWeight: 500, color: "#0f172a" }}>{name}</span>
-          {alreadyAssignedEmpNos.includes(record.empNo) && (
-            <Tag color="orange" style={{ marginLeft: 8, fontSize: 11 }}>
-              Already Assigned
-            </Tag>
-          )}
-        </div>
+      width: 220,
+      render: (name: string) => (
+        <span
+          style={{
+            fontWeight: 500,
+            color: "#0f172a",
+            wordBreak: "break-word",
+            lineHeight: 1.4,
+          }}
+        >
+          {name}
+        </span>
       ),
     },
     {
       title: "DEPARTMENT",
       dataIndex: "department",
       key: "department",
-      render: (dept) => dept || "-",
+      width: 160,
+      render: (dept: string) => (
+        <span style={{ color: "#334155", wordBreak: "break-word" }}>{dept || "-"}</span>
+      ),
     },
     {
       title: "DESIGNATION",
       dataIndex: "designation",
       key: "designation",
-      render: (desig) => desig || "-",
+      width: 160,
+      render: (desig: string) => (
+        <span style={{ color: "#475569", wordBreak: "break-word" }}>{desig || "-"}</span>
+      ),
     },
     {
       title: "BRANCH",
       dataIndex: "branchName",
       key: "branchName",
-      render: (branch) => branch || "-",
+      width: 120,
+      render: (branch: string) => (
+        <span style={{ color: "#64748b" }}>{branch || "-"}</span>
+      ),
     },
   ];
 
@@ -260,19 +284,29 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
     onChange: (keys: React.Key[]) => {
       setSelectedRowKeys(keys);
     },
+    getCheckboxProps: (record: EmployeeRow) => ({
+      disabled: alreadyAssignedEmpNos.includes(record.empNo),
+    }),
   };
 
   return (
     <Modal
       title={
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <UserAddOutlined style={{ color: "#1677ff", fontSize: 20 }} />
-          <span>Assign Employees to Travel Deduction</span>
+          <span style={{ fontSize: 16, fontWeight: 600, color: "#0f172a" }}>
+            Assign Employees to Travel Deduction
+          </span>
+          {ruleTitle && (
+            <Tag color="blue" style={{ fontSize: 12, fontWeight: 500, margin: 0, borderRadius: 12 }}>
+              {ruleTitle}
+            </Tag>
+          )}
         </div>
       }
       open={open}
       onCancel={onCancel}
-      width={780}
+      width={900}
       centered
       destroyOnClose
       footer={[
@@ -306,68 +340,87 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         </div>
       )}
 
-      {/* Filter Options for Employee List */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={10}>
-          <Input
-            placeholder="Search by Employee ID or Name"
-            prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onPressEnter={handleSearch}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={7}>
-          <Select
-            placeholder="Select Branch"
-            value={selectedBranch}
-            onChange={setSelectedBranch}
-            allowClear
-            style={{ width: "100%" }}
-          >
-            {branches.map((b) => (
-              <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                {b.branchName || b.name}
-              </Option>
-            ))}
-          </Select>
-        </Col>
-        <Col xs={12} sm={7}>
-          <Select
-            placeholder="Select Department"
-            value={selectedDepartment}
-            onChange={setSelectedDepartment}
-            allowClear
-            style={{ width: "100%" }}
-          >
-            {departments.map((d) => (
-              <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
-                {d.lookupValue || d.name}
-              </Option>
-            ))}
-          </Select>
-        </Col>
-      </Row>
+      {/* Clean Filter Options */}
+      <div
+        style={{
+          background: "#f8fafc",
+          border: "1px solid #e2e8f0",
+          borderRadius: 8,
+          padding: 14,
+          marginBottom: 16,
+        }}
+      >
+        <Row gutter={[12, 12]} align="middle">
+          <Col xs={24} sm={10}>
+            <Input
+              placeholder="Search by Employee ID or Name"
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={6}>
+            <Select
+              placeholder="All Branches"
+              value={selectedBranch}
+              onChange={setSelectedBranch}
+              allowClear
+              style={{ width: "100%" }}
+            >
+              {branches.map((b) => (
+                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
+                  {b.branchName || b.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+          <Col xs={12} sm={6}>
+            <Select
+              placeholder="All Departments"
+              value={selectedDepartment}
+              onChange={setSelectedDepartment}
+              allowClear
+              style={{ width: "100%" }}
+            >
+              {departments.map((d) => (
+                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
+                  {d.lookupValue || d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+          <Col xs={24} sm={2} style={{ textAlign: "right" }}>
+            <Tooltip title="Reset Filters">
+              <Button icon={<ReloadOutlined />} onClick={handleResetFilters} />
+            </Tooltip>
+          </Col>
+        </Row>
+      </div>
 
-      {/* Selection Status Banner */}
+      {/* Sub-bar: Selection Status */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: 8,
+          marginBottom: 10,
+          padding: "0 2px",
         }}
       >
-        <Text type="secondary" style={{ fontSize: 13 }}>
-          Select employees to assign to this travel deduction:
-        </Text>
-        <Tag color={selectedRowKeys.length > 0 ? "processing" : "default"}>
-          {selectedRowKeys.length} employee(s) selected
+        <span style={{ fontSize: 13, color: "#64748b" }}>
+          Select unassigned employees to assign to this rule:
+        </span>
+        <Tag
+          color={selectedRowKeys.length > 0 ? "processing" : "default"}
+          style={{ fontSize: 12, padding: "2px 10px", borderRadius: 12 }}
+        >
+          <strong>{selectedRowKeys.length}</strong> employee(s) selected
         </Tag>
       </div>
 
-      {/* Multi-Select Table */}
+      {/* Multi-Select Table with ample widths */}
       <Table
         size="small"
         rowKey="empNo"
@@ -382,13 +435,13 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
           showSizeChanger: false,
           onChange: (page, pageSize) => fetchEligibleEmployees(page, pageSize),
         }}
-        scroll={{ y: 240 }}
+        scroll={{ x: 780, y: 260 }}
       />
 
-      <Divider style={{ margin: "16px 0 12px" }} />
+      <Divider style={{ margin: "16px 0 14px" }} />
 
-      {/* Assignment Date & Status Settings */}
-      <Row gutter={16} align="middle">
+      {/* Assignment Configurations */}
+      <Row gutter={[20, 16]} align="middle">
         <Col xs={24} sm={12}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ fontWeight: 500, fontSize: 13, color: "#334155" }}>
@@ -399,12 +452,12 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
               onChange={(date) => setEffectiveFrom(date || dayjs())}
               format="DD/MM/YYYY"
               allowClear={false}
-              style={{ flex: 1 }}
+              style={{ width: 170 }}
             />
           </div>
         </Col>
-        <Col xs={24} sm={12}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "flex-end" }}>
+        <Col xs={24} sm={12} style={{ display: "flex", justifyContent: "flex-end" }}>
+          <Space align="center" size="middle">
             <span style={{ fontWeight: 500, fontSize: 13, color: "#334155" }}>
               Status:
             </span>
@@ -414,7 +467,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
               checkedChildren="Active"
               unCheckedChildren="Inactive"
             />
-          </div>
+          </Space>
         </Col>
       </Row>
     </Modal>
