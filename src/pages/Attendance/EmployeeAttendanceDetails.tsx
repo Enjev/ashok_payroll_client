@@ -60,14 +60,22 @@ const statusBadge = (status: string, isLate: boolean): 'success' | 'error' | 'wa
     return 'default';
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
+interface EmployeeAttendanceDetailsProps {
+    empNo?: string;
+    empName?: string;
+    isTab?: boolean;
+}
 
-const EmployeeAttendanceDetails: React.FC = () => {
+const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
+    empNo: propEmpNo,
+    empName: propEmpName,
+    isTab = false,
+}) => {
     const { empId } = useParams<{ empId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
 
-    const [currentEmpNo, setCurrentEmpNo] = useState<string>(empId || '');
+    const [currentEmpNo, setCurrentEmpNo] = useState<string>(propEmpNo || empId || '');
     const [showCalendar, setShowCalendar] = useState(true);
     const [activeTab, setActiveTab] = useState('attendance');
     const { hasAnyPermission } = usePermissions();
@@ -93,9 +101,11 @@ const EmployeeAttendanceDetails: React.FC = () => {
     const [actionModalData, setActionModalData] = useState<any>(null);
     const [selectedPunchesToDelete, setSelectedPunchesToDelete] = useState<number[]>([]);
 
-    // ── Resolve empNo from localStorage if not passed via URL ─────────────────
+    // ── Resolve empNo from prop, URL, or localStorage ─────────────────
     useEffect(() => {
-        if (!empId) {
+        if (propEmpNo) {
+            setCurrentEmpNo(propEmpNo);
+        } else if (!empId) {
             const userData = localStorage.getItem('user');
             if (userData) {
                 const user = JSON.parse(userData);
@@ -104,7 +114,7 @@ const EmployeeAttendanceDetails: React.FC = () => {
         } else {
             setCurrentEmpNo(empId);
         }
-    }, [empId]);
+    }, [propEmpNo, empId]);
 
     // ── Fetch current roster + history ───────────────────────────────────────
     const fetchRoster = useCallback(async () => {
@@ -439,80 +449,95 @@ const EmployeeAttendanceDetails: React.FC = () => {
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (
-        <div style={{ padding: '24px' }}>
-            {/* Page Header */}
-            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-                <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/attendance/register')}>
-                                Back
-                            </Button>
-                            <div>
-                                <Title level={2} style={{ margin: 0 }}>Attendance Details</Title>
-                                <Breadcrumb
-                                    style={{ marginTop: '4px' }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
-                                        { title: 'Employee Details' },
-                                    ]}
-                                />
-                            </div>
+        <div style={{ padding: isTab ? '12px 0' : '24px' }}>
+            {/* Page Header - only when not embedded in tab */}
+            {!isTab && (
+                <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+                    <Col span={24}>
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/attendance/register')}>
+                                    Back
+                                </Button>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>Attendance Details</Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: '4px' }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
+                                            { title: 'Employee Details' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
                         </Flex>
-                    </Flex>
-                </Col>
-            </Row>
+                    </Col>
+                </Row>
+            )}
 
             <Row gutter={[24, 24]}>
                 {/* Sidebar */}
                 <Col xs={24} lg={6}>
-                    <Card variant="borderless" style={{ textAlign: 'center' }}>
+                    <Card
+                        variant="borderless"
+                        title={isTab ? "Shift Details" : undefined}
+                        style={{ textAlign: isTab ? 'left' : 'center' }}
+                    >
                         {rosterLoading ? (
-                            <Spin />
+                            <div style={{ textAlign: 'center', padding: '20px 0' }}><Spin /></div>
                         ) : (
-                            <div style={{ padding: '24px 0' }}>
-                                <div style={{
-                                    width: 80, height: 80, borderRadius: '50%',
-                                    background: '#1890ff', display: 'flex', alignItems: 'center',
-                                    justifyContent: 'center', margin: '0 auto 16px', color: 'white', fontSize: 32,
-                                }}>
-                                    <UserOutlined />
-                                </div>
-                                <Title level={4} style={{ margin: 0 }}>
-                                    {currentRoster?.empName || currentEmpNo}
-                                </Title>
-                                <Text type="secondary">{currentEmpNo}</Text>
-                                {currentRoster && (
-                                    <div style={{ marginTop: 8 }}>
-                                        <Tag color="blue">{currentRoster.shiftName || 'No Shift'}</Tag>
-                                    </div>
+                            <>
+                                {!isTab && (
+                                    <>
+                                        <div style={{ padding: '24px 0' }}>
+                                            <div style={{
+                                                width: 80, height: 80, borderRadius: '50%',
+                                                background: '#1890ff', display: 'flex', alignItems: 'center',
+                                                justifyContent: 'center', margin: '0 auto 16px', color: 'white', fontSize: 32,
+                                                boxShadow: '0 4px 10px rgba(24, 144, 255, 0.3)',
+                                            }}>
+                                                <UserOutlined />
+                                            </div>
+                                            <Title level={4} style={{ margin: 0 }}>
+                                                {currentRoster?.empName || propEmpName || currentEmpNo}
+                                            </Title>
+                                            <Text type="secondary">{currentEmpNo}</Text>
+                                            {currentRoster && (
+                                                <div style={{ marginTop: 8 }}>
+                                                    <Tag color="blue">{currentRoster.shiftName || 'No Shift'}</Tag>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <Divider style={{ margin: '12px 0' }} />
+                                    </>
                                 )}
-                            </div>
+                                <div style={{ textAlign: 'left', padding: isTab ? '4px 0' : '0 12px' }}>
+                                    {currentRoster ? (
+                                        <>
+                                            <div style={{ marginBottom: 12 }}>
+                                                <Text type="secondary" style={{ fontSize: 12 }}>Current Shift</Text>
+                                                <div style={{ fontWeight: 500 }}>
+                                                    {currentRoster.shiftName} ({currentRoster.shiftCode})
+                                                </div>
+                                            </div>
+                                            <div style={{ marginBottom: 12 }}>
+                                                <Text type="secondary" style={{ fontSize: 12 }}>Shift Hours</Text>
+                                                <div style={{ fontWeight: 500 }}>
+                                                    {fmt12(currentRoster.shiftStartTime)} – {fmt12(currentRoster.shiftEndTime)}
+                                                </div>
+                                            </div>
+                                            <div style={{ marginBottom: 12 }}>
+                                                <Text type="secondary" style={{ fontSize: 12 }}>Branch</Text>
+                                                <div style={{ fontWeight: 500 }}>{currentRoster.branchName || '—'}</div>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <Text type="secondary">No shift assigned</Text>
+                                    )}
+                                </div>
+                            </>
                         )}
-                        <Divider style={{ margin: '12px 0' }} />
-                        <div style={{ textAlign: 'left', padding: '0 12px' }}>
-                            {currentRoster && (
-                                <>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Current Shift</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {currentRoster.shiftName} ({currentRoster.shiftCode})
-                                        </div>
-                                    </div>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Shift Hours</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {fmt12(currentRoster.shiftStartTime)} – {fmt12(currentRoster.shiftEndTime)}
-                                        </div>
-                                    </div>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Branch</Text>
-                                        <div style={{ fontWeight: 500 }}>{currentRoster.branchName || '—'}</div>
-                                    </div>
-                                </>
-                            )}
-                        </div>
                     </Card>
 
                     {/* Monthly Stats */}
