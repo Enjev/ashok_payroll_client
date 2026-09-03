@@ -4633,6 +4633,75 @@ const attendanceService = {
     }
   },
 
+  // ── Section G: Unregistered Punches (Biometric Staging & Matching) ───────
+
+  getUnregisteredPunches: async (params?: { status?: string; employeeCode?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("attendance/unregistered-punches", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unregistered punches";
+    }
+  },
+
+  getUnregisteredSummary: async () => {
+    try {
+      const response = await api.get("attendance/unregistered-punches/summary");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unregistered employees summary";
+    }
+  },
+
+  reconcileAllUnregistered: async () => {
+    try {
+      const response = await api.post("attendance/unregistered-punches/reconcile");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reconcile punches";
+    }
+  },
+
+  reconcileEmployeeUnregistered: async (empNo: string) => {
+    try {
+      const response = await api.post(`attendance/unregistered-punches/reconcile/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reconcile punches for employee";
+    }
+  },
+
+  mapUnregisteredCode: async (sourceCode: string, targetEmpNo: string, notes?: string) => {
+    try {
+      const response = await api.post(
+        "attendance/unregistered-punches/map-code",
+        { targetEmpNo, notes },
+        { params: { sourceCode } }
+      );
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to map unregistered code";
+    }
+  },
+
+  mapSingleUnregisteredPunch: async (id: number, targetEmpNo: string, notes?: string) => {
+    try {
+      const response = await api.post(`attendance/unregistered-punches/${id}/map`, { targetEmpNo, notes });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to map single punch";
+    }
+  },
+
+  ignoreUnregisteredPunch: async (id: number, reason?: string) => {
+    try {
+      const response = await api.post(`attendance/unregistered-punches/${id}/ignore`, null, { params: { reason } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to ignore punch";
+    }
+  },
+
 };
 
 // ── Section F: Salary Calculation Management ───────────────────────────────
