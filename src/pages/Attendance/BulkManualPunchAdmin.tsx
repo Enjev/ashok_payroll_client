@@ -9,7 +9,7 @@ import type { ColumnsType } from "antd/es/table";
 import {
     LoginOutlined, LogoutOutlined, SearchOutlined,
     CheckCircleOutlined, WarningOutlined, HomeOutlined,
-    ArrowLeftOutlined, TeamOutlined
+    ArrowLeftOutlined, TeamOutlined, ReloadOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
@@ -351,9 +351,14 @@ const BulkManualPunchAdmin: React.FC = () => {
                         </Col>
                         <Col span={3}>
                             <Form.Item>
-                                <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} block loading={loading}>
-                                    Filter
-                                </Button>
+                                <Flex gap="small">
+                                    <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} loading={loading} style={{ flex: 1, padding: 0 }}>
+                                        Filter
+                                    </Button>
+                                    <Button onClick={() => { filterForm.resetFields(); fetchEmployees(); }} icon={<ReloadOutlined />} style={{ flex: 1, padding: 0 }}>
+                                        Reset
+                                    </Button>
+                                </Flex>
                             </Form.Item>
                         </Col>
                     </Row>
@@ -373,7 +378,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                             rowKey="empNo"
                             size="small"
                             loading={loading}
-                            pagination={{ pageSize: 10 }}
+                            pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ["10", "20", "50", "100"] }}
                             scroll={{ x: 'max-content', y: 400 }}
                         />
                     </Card>

@@ -344,13 +344,12 @@ const LeaveBalance: React.FC = () => {
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
-              <Button
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                onClick={() => navigate("/leave/apply")}
+              <span 
+                onClick={() => navigate("/leave/apply")} 
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
               >
-                Back
-              </Button>
+                <ArrowLeftOutlined /> Back
+              </span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
                   Leave Balances
@@ -359,7 +358,7 @@ const LeaveBalance: React.FC = () => {
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave" },
+                    { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
                     { title: "Balances" },
                   ]}
                 />

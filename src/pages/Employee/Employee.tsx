@@ -92,8 +92,12 @@ const Employee: React.FC = () => {
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
@@ -127,14 +131,14 @@ const Employee: React.FC = () => {
     if (trimmedSearch.length >= 3) {
       const timer = setTimeout(() => {
         // Quick search resets to page 1
-        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
       }, 500); // Debounce 500ms
 
       return () => clearTimeout(timer);
     } else if (trimmedSearch.length === 0) {
       // If search is cleared, reset to initial state
       const timer = setTimeout(() => {
-        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
       }, 500);
 
       return () => clearTimeout(timer);
@@ -146,9 +150,11 @@ const Employee: React.FC = () => {
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getActiveBranches(),
+        superAdmin.getDivisions(),
+        superAdmin.getAllCategories(),
       ]);
 
-      const [deptResSettled, desigResSettled, branchResSettled] = results;
+      const [deptResSettled, desigResSettled, branchResSettled, divisionResSettled, salaryCatResSettled] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -198,6 +204,36 @@ const Employee: React.FC = () => {
       } else {
         toastService.error("Unable to reach branches endpoint");
       }
+
+      // Handle Division Response
+      if (divisionResSettled.status === "fulfilled") {
+        const res = divisionResSettled.value;
+        if (res.status) {
+          setDivisions(extractApiData(res).map((d: any) => ({
+            id: d.divisionId || d.id || d.lookupId,
+            name: d.divisionName || d.name || d.lookupValue
+          })));
+        } else {
+          toastService.error(res.errmessage || "Failed to fetch divisions");
+        }
+      } else {
+        toastService.error("Unable to reach divisions endpoint");
+      }
+
+      // Handle Salary Category Response
+      if (salaryCatResSettled.status === "fulfilled") {
+        const res = salaryCatResSettled.value;
+        if (res.status) {
+          setSalaryCategories(extractApiData(res).map((c: any) => ({
+            id: c.categoryId || c.id,
+            name: c.categoryName || c.name
+          })));
+        } else {
+          toastService.error(res.errmessage || "Failed to fetch salary categories");
+        }
+      } else {
+        toastService.error("Unable to reach salary categories endpoint");
+      }
     } catch (error) {
       console.error("Error fetching lookups:", error);
       toastService.error("An unexpected error occurred while fetching lookups");
@@ -212,6 +248,8 @@ const Employee: React.FC = () => {
     deptId: number | null = null,
     desigId: number | null = null,
     branchId: number | null = null,
+    divisionId: number | null = null,
+    categoryId: number | null = null,
     status: string | null = null
   ) => {
     if (!hasPermission("EMPLOYEE:VIEW_ALL")) return;
@@ -231,6 +269,8 @@ const Employee: React.FC = () => {
         departmentId: deptId !== null ? (deptId === -1 ? undefined : deptId) : (selectedDept || undefined),
         designationId: desigId !== null ? (desigId === -1 ? undefined : desigId) : (selectedDesig || undefined),
         branchId: branchId !== null ? (branchId === -1 ? undefined : branchId) : (selectedBranch || undefined),
+        divisionId: divisionId !== null ? (divisionId === -1 ? undefined : divisionId) : (selectedDivision || undefined),
+        categoryId: categoryId !== null ? (categoryId === -1 ? undefined : categoryId) : (selectedSalaryCategory || undefined),
         status: status !== null ? (status === "" ? undefined : status) : (selectedStatus || undefined),
       };
 
@@ -270,6 +310,8 @@ const Employee: React.FC = () => {
         departmentId: selectedDept || undefined,
         designationId: selectedDesig || undefined,
         branchId: selectedBranch || undefined,
+        divisionId: selectedDivision || undefined,
+        categoryId: selectedSalaryCategory || undefined,
         status: selectedStatus || undefined,
       };
 
@@ -307,12 +349,12 @@ const Employee: React.FC = () => {
 
   const handleSearchClick = () => {
     // Apply button triggers search with current filters + search text
-    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
   };
 
   // Pagination
   const handleTableChange = (page: number, pageSize?: number) => {
-    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
   };
 
   const handleResetClick = () => {
@@ -321,8 +363,10 @@ const Employee: React.FC = () => {
     setSelectedDept(null);
     setSelectedDesig(null);
     setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedSalaryCategory(null);
     setSelectedStatus(null);
-    fetchEmployees(1, pagination.pageSize, null, null, null, null);
+    fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null);
   };
 
   const openViewModal = (record: EmployeeRecord) => {
@@ -772,6 +816,22 @@ const Employee: React.FC = () => {
               />
             </div>
 
+            <div style={{ width: 220 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
+              <Select
+                placeholder="Select Division"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedDivision}
+                onChange={(val) => {
+                  setSelectedDivision(val ?? null);
+                }}
+                options={divisions.map(d => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
             <div style={{ flex: 1, minWidth: '200px' }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
               <Input
@@ -814,6 +874,22 @@ const Employee: React.FC = () => {
                   setSelectedDesig(val ?? null);
                 }}
                 options={designations.map(d => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
+            <div style={{ width: 220 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+              <Select
+                placeholder="Select Salary Category"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedSalaryCategory}
+                onChange={(val) => {
+                  setSelectedSalaryCategory(val ?? null);
+                }}
+                options={salaryCategories.map(c => ({ label: c.name, value: c.id }))}
               />
             </div>
 

@@ -263,7 +263,7 @@ const Holidays: React.FC = () => {
                   style={{ marginTop: 8 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave" },
+                    { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
                     { title: "Holidays" },
                   ]}
                 />

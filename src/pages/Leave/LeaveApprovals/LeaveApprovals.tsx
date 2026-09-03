@@ -713,7 +713,7 @@ const LeaveApprovals: React.FC = () => {
                   style={{ marginTop: 4, cursor: "pointer" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave" },
+                    { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
                     { title: "Approvals" },
                   ]}
                 />

@@ -1,0 +1,479 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Button,
+  Card,
+  Col,
+  Breadcrumb,
+  Flex,
+  Grid,
+  Input,
+  Row,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  Select,
+  Tooltip,
+  Empty,
+  Spin,
+} from "antd";
+import {
+  EyeOutlined,
+  EditOutlined,
+  SearchOutlined,
+  HomeOutlined,
+} from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
+import dayjs from "dayjs";
+import "./HelperList.css";
+import { superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
+import { usePermissions } from "../../../hooks/usePermission";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+import { ViewCertificateModal } from "./Dialog/ViewCertificateModal";
+import { EditCertificateModal } from "./Dialog/EditCertificateModal";
+
+const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
+
+export interface HelperEmployeeRecord {
+  empNo: string;
+  empName: string;
+  email?: string;
+  mobileNo?: string;
+  dob?: string;
+  department?: string;
+  departmentId?: number;
+  accommodation?: string;
+  accommodationId?: number;
+  branchName?: string;
+  branchId?: number;
+  designation?: string;
+  status?: string;
+  age?: number | null;
+  certificateNumber?: string;
+  certificateUploadUrl?: string;
+  certificateDate?: string;
+  certificateValidityDays?: number;
+  certificateExpiryDate?: string;
+  certificateStatus?: string; // "Active" | "Inactive" | "Not Uploaded"
+  certificateRenewalStatus?: string; // "Up to date" | "Renewal Due" | "Renewal Overdue" | "Pending"
+  notes?: string;
+}
+
+export const HelperList: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  usePageTitle("Adolescent List - Under 18 Certificates");
+
+  const [loading, setLoading] = useState(false);
+  const [helpers, setHelpers] = useState<HelperEmployeeRecord[]>([]);
+
+  // Filter States
+  const [searchText, setSearchText] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedCertStatus, setSelectedCertStatus] = useState<string | null>(null);
+
+  // Dropdown Lookups
+  const [branches, setBranches] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+
+  // Modal States
+  const [selectedEmployee, setSelectedEmployee] = useState<HelperEmployeeRecord | null>(null);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  // Initial Load
+  useEffect(() => {
+    if (!permissionsLoading && hasPermission("EMPLOYEE:VIEW_ALL")) {
+      fetchLookups();
+      fetchHelpers();
+    }
+  }, [permissionsLoading]);
+
+  const fetchLookups = async () => {
+    try {
+      const results = await Promise.allSettled([
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getActiveBranches(),
+      ]);
+
+      const [deptResSettled, branchResSettled] = results;
+
+      const extractApiData = (response: any) => {
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+        if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content))
+          return response.data.content;
+        return response;
+      };
+
+      if (deptResSettled.status === "fulfilled" && deptResSettled.value?.status) {
+        const raw = extractApiData(deptResSettled.value);
+        setDepartments(
+          raw.map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          }))
+        );
+      }
+
+      if (branchResSettled.status === "fulfilled" && branchResSettled.value?.status) {
+        const raw = extractApiData(branchResSettled.value);
+        setBranches(
+          raw.map((b: any) => ({
+            id: b.branchId || b.id,
+            name: b.branchName || b.name,
+          }))
+        );
+      }
+    } catch (err) {
+      console.error("Error fetching lookups for Helper List:", err);
+    }
+  };
+
+  // Fetch helpers directly from the backend API: GET /api/v1/helpers
+  const fetchHelpers = async () => {
+    setLoading(true);
+    try {
+      const params: any = {};
+      if (searchText.trim()) params.searchTerm = searchText.trim();
+      if (selectedDept !== null) params.departmentId = selectedDept;
+      if (selectedBranch !== null) params.branchId = selectedBranch;
+      if (selectedCertStatus !== null) params.certificateStatus = selectedCertStatus;
+
+      const response = await superAdmin.getUnder18Helpers(params);
+
+      if (response?.status && Array.isArray(response.data)) {
+        setHelpers(response.data);
+      } else {
+        setHelpers([]);
+      }
+    } catch (error: any) {
+      console.error("Error fetching helpers from backend:", error);
+      toastService.error(error?.message || "Failed to load adolescent list from backend");
+      setHelpers([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOpenView = (record: HelperEmployeeRecord) => {
+    setSelectedEmployee(record);
+    setIsViewModalOpen(true);
+  };
+
+  const handleOpenEdit = (record: HelperEmployeeRecord) => {
+    setSelectedEmployee(record);
+    setIsEditModalOpen(true);
+  };
+
+  const handleResetFilters = () => {
+    setSearchText("");
+    setSelectedDept(null);
+    setSelectedBranch(null);
+    setSelectedCertStatus(null);
+    setLoading(true);
+    superAdmin
+      .getUnder18Helpers({})
+      .then((res: any) => {
+        if (res?.status && Array.isArray(res.data)) {
+          setHelpers(res.data);
+        }
+      })
+      .catch(() => { })
+      .finally(() => setLoading(false));
+  };
+
+  // Calculate renewal days count (difference between expiry date and current date).
+  // In case of negative value (expired) or if document is not uploaded, returns 0.
+  const calculateRenewalDays = (expiryDate?: string, certNumber?: string): number => {
+    if (!expiryDate || !certNumber) return 0;
+    const today = dayjs().startOf("day");
+    const exp = dayjs(expiryDate).startOf("day");
+    const diff = exp.diff(today, "day");
+    return diff > 0 ? diff : 0;
+  };
+
+  // Clean status tag rendering matching Employee page
+  const renderExpiryStatus = (status?: string) => {
+    if (status === "Active") {
+      return <Tag color="success">Active</Tag>;
+    }
+    if (status === "Inactive") {
+      return <Tag color="error">Inactive</Tag>;
+    }
+    return <Tag color="default">Not Issued</Tag>;
+  };
+
+  // Table Columns matching Employee design perfectly
+  const columns: ColumnsType<HelperEmployeeRecord> = [
+    {
+      title: "EMP ID",
+      dataIndex: "empNo",
+      key: "empNo",
+      width: 110,
+      render: (text: string) => <span style={{ fontWeight: 500, color: "#1e293b" }}>{text}</span>,
+    },
+    {
+      title: "EMPLOYEE NAME",
+      dataIndex: "empName",
+      key: "empName",
+      width: 260,
+      render: (name: string) => (
+        <div
+          style={{
+            fontWeight: 500,
+            color: "#0f172a",
+            wordBreak: "break-word",
+            whiteSpace: "normal",
+            lineHeight: 1.4,
+          }}
+        >
+          {name}
+        </div>
+      ),
+    },
+    {
+      title: "DATE OF BIRTH",
+      dataIndex: "dob",
+      key: "dob",
+      width: 150,
+      render: (dob: string) => (
+        <span style={{ color: "#334155", fontWeight: 500 }}>
+          {dob ? dayjs(dob).format("DD/MM/YYYY") : "-"}
+        </span>
+      ),
+    },
+    {
+      title: "ACCOMMODATION",
+      dataIndex: "accommodation",
+      key: "accommodation",
+      width: 160,
+      render: (acc: string) => acc || "-",
+    },
+    {
+      title: "DEPARTMENT",
+      dataIndex: "department",
+      key: "department",
+      width: 170,
+      render: (dept: string) => dept || "-",
+    },
+    {
+      title: "CERTIFICATE EXPIRY STATUS",
+      key: "certificateExpiryStatus",
+      width: 190,
+      render: (_, record: HelperEmployeeRecord) => renderExpiryStatus(record.certificateStatus),
+    },
+    {
+      title: "RENEWAL DAYS",
+      key: "renewalDays",
+      width: 150,
+      align: "center",
+      render: (_, record: HelperEmployeeRecord) => {
+        const days = calculateRenewalDays(record.certificateExpiryDate, record.certificateNumber);
+        return (
+          <span
+            style={{
+              fontWeight: 600,
+              color: days > 30 ? "#16a34a" : days > 0 ? "#d97706" : "#64748b",
+            }}
+          >
+            {days}
+          </span>
+        );
+      },
+    },
+    {
+      title: "ACTIONS",
+      key: "actions",
+      width: 110,
+      align: "center",
+      render: (_, record: HelperEmployeeRecord) => (
+        <Space size="middle">
+          <Tooltip title="View Certificate Details">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => handleOpenView(record)}
+            />
+          </Tooltip>
+          <Tooltip title="Edit Certificate">
+            <Button
+              type="text"
+              icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
+              onClick={() => handleOpenEdit(record)}
+            />
+          </Tooltip>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div style={{ padding: isMobile ? 16 : 24 }}>
+      {/* Top Header & Breadcrumb matching Employee page */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col xs={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <div>
+              <Title level={2} style={{ margin: 0 }}>
+                Adolescent List
+              </Title>
+              <Breadcrumb
+                style={{ marginTop: 4 }}
+                items={[
+                  { title: <HomeOutlined />, onClick: () => navigate("/") },
+                  { title: "Employees", onClick: () => navigate("/employee") },
+                  { title: "Adolescent List" },
+                ]}
+              />
+            </div>
+          </Flex>
+        </Col>
+      </Row>
+
+      {/* Filter Card matching Employee page exactly */}
+      <Card
+        style={{ marginBottom: 24, boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)" }}
+        styles={{ body: { padding: isMobile ? 16 : 20 } }}
+      >
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end" }}>
+          {/* Branch Filter */}
+          <div style={{ width: 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="Select Branch"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedBranch}
+              onChange={(val) => setSelectedBranch(val ?? null)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+
+          {/* Search */}
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
+              Search Employee
+            </div>
+            <Input
+              placeholder="Search employee name or number..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={fetchHelpers}
+              allowClear
+              style={{ width: "100%", height: 32 }}
+            />
+          </div>
+
+          {/* Department Filter */}
+          <div style={{ width: 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="Select Department"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDept}
+              onChange={(val) => setSelectedDept(val ?? null)}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Certificate Expiry Status Filter */}
+          <div style={{ width: 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
+              Certificate Status
+            </div>
+            <Select
+              placeholder="All Statuses"
+              style={{ width: "100%" }}
+              allowClear
+              value={selectedCertStatus}
+              onChange={(val) => setSelectedCertStatus(val ?? null)}
+              options={[
+                { label: "Active", value: "Active" },
+                { label: "Inactive / Expired", value: "Inactive" },
+                { label: "Not Issued", value: "Not Uploaded" },
+              ]}
+            />
+          </div>
+
+          {/* Action buttons */}
+          <Space>
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={fetchHelpers}
+              loading={loading}
+              style={{ height: 32 }}
+            >
+              Apply
+            </Button>
+            <Button onClick={handleResetFilters} style={{ height: 32 }}>
+              Reset
+            </Button>
+          </Space>
+        </div>
+      </Card>
+
+      {/* Helpers Table matching Employee page layout */}
+      {loading ? (
+        <div style={{ textAlign: "center", padding: 50 }}>
+          <Spin size="large" />
+        </div>
+      ) : (
+        <Table<HelperEmployeeRecord>
+          className="helper-table"
+          rowKey="empNo"
+          columns={columns}
+          dataSource={helpers}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50"],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+          }}
+          size="middle"
+          scroll={{ x: "max-content" }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No adolescent employees (< 18 years) found in the database matching the criteria."
+              />
+            ),
+          }}
+        />
+      )}
+
+      {/* View Certificate Modal */}
+      <ViewCertificateModal
+        open={isViewModalOpen}
+        onCancel={() => setIsViewModalOpen(false)}
+        onOpenEdit={() => setIsEditModalOpen(true)}
+        employee={selectedEmployee}
+      />
+
+      {/* Edit Certificate Modal */}
+      <EditCertificateModal
+        open={isEditModalOpen}
+        onCancel={() => setIsEditModalOpen(false)}
+        onSuccess={fetchHelpers}
+        employee={selectedEmployee}
+      />
+    </div>
+  );
+};
+
+export default HelperList;

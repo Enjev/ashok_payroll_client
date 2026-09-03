@@ -1,0 +1,438 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
+import {
+  Table,
+  Button,
+  Card,
+  Spin,
+  Row,
+  Col,
+  Typography,
+  Breadcrumb,
+  Flex,
+  Grid,
+  Tag,
+  Input,
+  Select,
+  Space,
+  Popconfirm,
+  Tooltip,
+} from "antd";
+import {
+  ArrowLeftOutlined,
+  HomeOutlined,
+  PlusOutlined,
+  DeleteOutlined,
+  SearchOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
+import { superAdmin } from "../../../../../services/api.services";
+import toastService from "../../../../../utils/toastService";
+import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import AssignEmployeesModal from "./Dialog/AssignEmployeesModal";
+import "./TravelDeductionEmployees.css";
+
+const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
+const { Option } = Select;
+
+export interface AssignedEmployeeRecord {
+  id: number;
+  travelDeductionId: number;
+  empNo: string;
+  empName: string;
+  department?: string;
+  departmentId?: number;
+  designation?: string;
+  branchName?: string;
+  branchId?: number;
+  accommodation?: string;
+  effectiveFrom?: string;
+  effectiveTo?: string;
+  status: string;
+}
+
+const TravelDeductionEmployees: React.FC = () => {
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+
+  const ruleTitle = (location.state as any)?.ruleTitle || "Travel Deduction";
+  const ruleRecord = (location.state as any)?.record || null;
+  usePageTitle(`${ruleTitle} - Assigned Employees`);
+
+  const [assignments, setAssignments] = useState<AssignedEmployeeRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Filters
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
+  const [selectedDept, setSelectedDept] = useState<number | undefined>(undefined);
+  const [selectedStatus, setSelectedStatus] = useState<string | undefined>(undefined);
+
+  // Lookups
+  const [branches, setBranches] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+
+  // Pagination
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+
+  const [addModalOpen, setAddModalOpen] = useState(false);
+
+  useEffect(() => {
+    loadLookups();
+  }, []);
+
+  useEffect(() => {
+    if (id) {
+      fetchAssignments(1, pagination.pageSize);
+    }
+  }, [id]);
+
+  const loadLookups = async () => {
+    try {
+      const [branchRes, deptRes] = await Promise.all([
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DEPT"),
+      ]);
+
+      if (branchRes?.data && Array.isArray(branchRes.data)) {
+        setBranches(branchRes.data);
+      } else if (Array.isArray(branchRes)) {
+        setBranches(branchRes);
+      }
+
+      if (deptRes?.data && Array.isArray(deptRes.data)) {
+        setDepartments(deptRes.data);
+      } else if (Array.isArray(deptRes)) {
+        setDepartments(deptRes);
+      }
+    } catch (err) {
+      console.error("Error fetching lookups:", err);
+    }
+  };
+
+  const fetchAssignments = async (page: number = 1, size: number = 10) => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const params: any = {
+        page: page - 1,
+        size,
+        searchTerm: searchTerm.trim() || undefined,
+        branchId: selectedBranch,
+        departmentId: selectedDept,
+        status: selectedStatus,
+      };
+
+      const response = await superAdmin.getTravelDeductionAssignments(Number(id), params);
+
+      if (response?.status && response.data) {
+        const list = response.data.content || [];
+        setAssignments(list);
+        setPagination({
+          current: (response.data.currentPage || 0) + 1,
+          pageSize: response.data.pageSize || size,
+          total: response.data.totalElements || 0,
+        });
+      } else {
+        setAssignments([]);
+        setPagination({ current: 1, pageSize: size, total: 0 });
+      }
+    } catch (error: any) {
+      toastService.error(error?.message || "Failed to fetch assigned employees");
+      setAssignments([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearch = () => {
+    fetchAssignments(1, pagination.pageSize);
+  };
+
+  const handleReset = () => {
+    setSearchTerm("");
+    setSelectedBranch(undefined);
+    setSelectedDept(undefined);
+    setSelectedStatus(undefined);
+    if (!id) return;
+    setLoading(true);
+    superAdmin
+      .getTravelDeductionAssignments(Number(id), { page: 0, size: pagination.pageSize })
+      .then((response: any) => {
+        if (response?.status && response.data) {
+          setAssignments(response.data.content || []);
+          setPagination({
+            current: 1,
+            pageSize: response.data.pageSize || pagination.pageSize,
+            total: response.data.totalElements || 0,
+          });
+        }
+      })
+      .catch(() => { })
+      .finally(() => setLoading(false));
+  };
+
+  const handleRemove = async (assignmentId: number) => {
+    if (!id) return;
+    try {
+      await superAdmin.removeEmployeeFromTravelDeduction(Number(id), assignmentId);
+      toastService.success("Employee removed from travel deduction successfully");
+      fetchAssignments(pagination.current, pagination.pageSize);
+    } catch (error: any) {
+      toastService.error(error?.response?.data?.message || error?.message || "Failed to remove employee");
+    }
+  };
+
+  const columns: ColumnsType<AssignedEmployeeRecord> = [
+    {
+      title: "EMP ID",
+      dataIndex: "empNo",
+      key: "empNo",
+      width: 120,
+      render: (empNo: string) => (
+        <Text strong style={{ color: "#0284c7" }}>
+          {empNo}
+        </Text>
+      ),
+    },
+    {
+      title: "EMPLOYEE NAME",
+      dataIndex: "empName",
+      key: "empName",
+      render: (name: string) => (
+        <span style={{ fontWeight: 500, color: "#0f172a" }}>{name}</span>
+      ),
+    },
+    {
+      title: "DEPARTMENT",
+      dataIndex: "department",
+      key: "department",
+      render: (dept: string) => dept || "—",
+    },
+    {
+      title: "DESIGNATION",
+      dataIndex: "designation",
+      key: "designation",
+      render: (desig: string) => desig || "—",
+    },
+    {
+      title: "BRANCH",
+      dataIndex: "branchName",
+      key: "branchName",
+      render: (branch: string) => branch || "—",
+    },
+    {
+      title: "STATUS",
+      dataIndex: "status",
+      key: "status",
+      width: 110,
+      render: (status: string) => {
+        const isActive = status?.toUpperCase() === "ACTIVE";
+        return (
+          <Tag color={isActive ? "success" : "error"} style={{ fontWeight: 500 }}>
+            {isActive ? "Active" : "Inactive"}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: "ACTION",
+      key: "action",
+      width: 90,
+      align: "center",
+      render: (_, record) => (
+        <Popconfirm
+          title="Unassign Employee"
+          description={`Are you sure you want to remove ${record.empName} (${record.empNo}) from this travel deduction rule?`}
+          onConfirm={() => handleRemove(record.id)}
+          okText="Yes, Remove"
+          cancelText="Cancel"
+          okButtonProps={{ danger: true }}
+        >
+          <Tooltip title="Remove Employee">
+            <Button
+              type="text"
+              danger
+              icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+            />
+          </Tooltip>
+        </Popconfirm>
+      ),
+    },
+  ];
+
+  return (
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      {/* Top Header & Breadcrumb - Matching Image 2 */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/payrollsettings/travel-deduction")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  {ruleTitle} - Assigned Employees
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: "4px" }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    {
+                      title: "Payroll Settings",
+                      onClick: () => navigate("/payrollsettings"),
+                    },
+                    {
+                      title: "Salary",
+                      onClick: () => navigate("/payrollsettings"),
+                    },
+                    {
+                      title: "Travel Deduction",
+                      onClick: () => navigate("/payrollsettings/travel-deduction"),
+                    },
+                    { title: "Assigned Employees" },
+                  ]}
+                />
+              </div>
+            </Flex>
+            <Flex align="center" gap="middle">
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setAddModalOpen(true)}
+              >
+                Add Employee
+              </Button>
+            </Flex>
+          </Flex>
+        </Col>
+      </Row>
+
+      {/* Filter Card */}
+      <Card style={{ marginBottom: 20, boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)" }}>
+        <Row gutter={[16, 16]} align="middle">
+          <Col xs={24} sm={12} md={7}>
+            <Input
+              placeholder="Search by Employee ID or Name"
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={6} md={5}>
+            <Select
+              placeholder="All Branches"
+              value={selectedBranch}
+              onChange={setSelectedBranch}
+              allowClear
+              style={{ width: "100%" }}
+            >
+              {branches.map((b) => (
+                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
+                  {b.branchName || b.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+          <Col xs={12} sm={6} md={5}>
+            <Select
+              placeholder="All Departments"
+              value={selectedDept}
+              onChange={setSelectedDept}
+              allowClear
+              style={{ width: "100%" }}
+            >
+              {departments.map((d) => (
+                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
+                  {d.lookupValue || d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+          <Col xs={12} sm={6} md={3}>
+            <Select
+              placeholder="Status"
+              value={selectedStatus}
+              onChange={setSelectedStatus}
+              allowClear
+              style={{ width: "100%" }}
+            >
+              <Option value="ACTIVE">Active</Option>
+              <Option value="INACTIVE">Inactive</Option>
+            </Select>
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Space>
+              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+                Search
+              </Button>
+              <Button icon={<ReloadOutlined />} onClick={handleReset}>
+                Reset
+              </Button>
+            </Space>
+          </Col>
+        </Row>
+      </Card>
+
+      {/* Main Table - Matching Image 2 */}
+      {loading ? (
+        <div style={{ textAlign: "center", padding: "50px" }}>
+          <Spin size="large" />
+        </div>
+      ) : (
+        <Card style={{ boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)" }}>
+          <Table
+            rowKey="id"
+            columns={columns}
+            dataSource={assignments}
+            pagination={{
+              current: pagination.current,
+              pageSize: pagination.pageSize,
+              total: pagination.total,
+              showSizeChanger: true,
+              pageSizeOptions: ["10", "20", "50"],
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+              onChange: (page, pageSize) => fetchAssignments(page, pageSize),
+            }}
+            scroll={{ x: "max-content" }}
+          />
+        </Card>
+      )}
+
+      {/* Assign Employees Modal - Matching Image 3 */}
+      <AssignEmployeesModal
+        open={addModalOpen}
+        ruleId={Number(id)}
+        ruleTitle={ruleTitle}
+        salaryCategoryId={ruleRecord?.salaryCategoryId}
+        onSuccess={() => fetchAssignments(pagination.current, pagination.pageSize)}
+        onCancel={() => setAddModalOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default TravelDeductionEmployees;
