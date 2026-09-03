@@ -13,6 +13,7 @@ import PerformanceDashboard from "../pages/Dashboard/PerformanceDashboard/Perfor
 import Profile from "../pages/Profile/Profile";
 import ChangePassword from "../pages/Auth/ChangePassword/ChangePassword";
 import Employee from "../pages/Employee/Employee";
+import HelperList from "../pages/Employee/HelperList/HelperList";
 import AddEmployeeModal from "../pages/Employee/AddEmployee/AddEmployee";
 import LogPerformance from "../pages/Employee/LogPerformance/LogPerformance";
 import ViewEmployee from "../pages/Employee/ViewEditEmployee/ViewEmployee";
@@ -189,6 +190,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
                   <Employee />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/helper-list",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <HelperList />
                 </PermissionRoute>
               ),
             },
