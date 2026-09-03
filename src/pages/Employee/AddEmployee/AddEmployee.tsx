@@ -3357,16 +3357,11 @@ export const AddEmployeeModal: React.FC = () => {
         form.resetFields();
         navigate('/Employee');
       } else {
-        toastService.error(response?.message || "Failed to save employee");
+        toastService.error(response?.errmessage || response?.message || "Failed to save employee");
       }
     } catch (error: any) {
-      if (error?.status === "error") {
-        toastService.error(error.message || "Failed to save employee");
-      } else if (error?.response?.data?.message) {
-        toastService.error(error.response.data.message);
-      } else {
-        toastService.error(error?.message || "Failed to save employee");
-      }
+      const errMsg = error?.errmessage || error?.message || error?.response?.data?.errmessage || error?.response?.data?.message || (typeof error === 'string' ? error : "Failed to save employee");
+      toastService.error(errMsg);
     } finally {
       setPhotoUploading(false);
       setSaving(false);
@@ -4830,6 +4825,7 @@ export const AddEmployeeModal: React.FC = () => {
                   <Form.Item
                     name="permanentAddress"
                     label="Street Name / House No"
+                    required
                     rules={[{
                       validator: (_, value) => {
                         if (form.getFieldValue('permanentSameAsCurrent') || value) return Promise.resolve();
@@ -4845,6 +4841,7 @@ export const AddEmployeeModal: React.FC = () => {
                       <Form.Item
                         name="permanentNation"
                         label="Country"
+                        required
                         rules={[{
                           validator: (_, value) => {
                             if (form.getFieldValue('permanentSameAsCurrent') || value) return Promise.resolve();
@@ -4890,6 +4887,7 @@ export const AddEmployeeModal: React.FC = () => {
                       <Form.Item
                         name="permanentState"
                         label="State"
+                        required
                         rules={[{
                           validator: (_, value) => {
                             if (form.getFieldValue('permanentSameAsCurrent') || value) return Promise.resolve();

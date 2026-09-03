@@ -633,7 +633,7 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={allotmentColumns}
                   dataSource={filteredUnassigned}
-                  pagination={{ pageSize: 10 }}
+                  pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -646,7 +646,7 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={performanceColumns}
                   dataSource={pendingPerformance}
-                  pagination={{ pageSize: 10 }}
+                  pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -659,7 +659,7 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={completedColumns}
                   dataSource={completedPerformance}
-                  pagination={{ pageSize: 10 }}
+                  pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
                   scroll={{ x: 'max-content' }}
                 />
               )

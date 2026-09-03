@@ -427,7 +427,7 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly
+        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId
       } = request;
       const params = new URLSearchParams({
         page: String((gridProperties?.pageNumber || 1) - 1), // Backend uses 0-based pagination
@@ -450,6 +450,7 @@ const superAdmin = {
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
         ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
+          ...(unassignedTravelDeductionRuleId && { unassignedTravelDeductionRuleId: String(unassignedTravelDeductionRuleId) }),
       });
       const response = await api.get(`employees?${params.toString()}`);
       return response.data;
@@ -600,6 +601,52 @@ const superAdmin = {
         throw { ...error.response.data, httpStatus: error.response.status };
       }
       throw error.response || error;
+    }
+  },
+
+  // Helper Module (Minor Employees < 18 & Work Certificates)
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; certificateStatus?: string | null }) => {
+    try {
+      const query = new URLSearchParams();
+      if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
+      if (params?.departmentId) query.set('departmentId', String(params.departmentId));
+      if (params?.branchId) query.set('branchId', String(params.branchId));
+      if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
+      const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
+      const response = await api.get(url);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to fetch helper employees';
+    }
+  },
+
+  getHelperByEmpNo: async (empNo: string) => {
+    try {
+      const response = await api.get(`helpers/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to fetch helper details';
+    }
+  },
+
+  saveHelperCertificate: async (empNo: string, certData: any) => {
+    try {
+      const response = await api.post(`helpers/${empNo}/certificate`, certData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to save certificate';
+    }
+  },
+
+  uploadHelperCertificateFile: async (file: File) => {
+    try {
+      const formData = new FormData();
+      const actualFile = (file as any).originFileObj || file;
+      formData.append('file', actualFile);
+      const response = await api.post('helpers/certificate/upload', formData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || 'Failed to upload certificate file';
     }
   },
 
@@ -2064,6 +2111,89 @@ const superAdmin = {
     }
   },
 
+  // Travel Deduction
+  searchTravelDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
+    try {
+      const params: any = { searchTerm, page, size };
+      if (categoryId) params.categoryId = categoryId;
+      const response = await api.get("master/travel-deduction/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel deductions";
+    }
+  },
+  createTravelDeduction: async (data: any) => {
+    try {
+      const response = await api.post("master/travel-deduction", data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to save Travel Deduction" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to save Travel Deduction" };
+    }
+  },
+  updateTravelDeduction: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/travel-deduction/${id}`, data);
+      if (response.data?.status) {
+        return { status: true, message: response.data.message };
+      }
+      return { status: false, errmessage: response.data?.message || "Failed to update Travel Deduction" };
+    } catch (error: any) {
+      return { status: false, errmessage: error.response?.data?.message || error.message || "Failed to update Travel Deduction" };
+    }
+  },
+  getTravelDeductionById: async (id: number) => {
+    try {
+      const response = await api.get(`master/travel-deduction/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel deduction";
+    }
+  },
+  deleteTravelDeduction: async (id: number) => {
+    try {
+      const response = await api.delete(`master/travel-deduction/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to delete travel deduction";
+    }
+  },
+
+  getTravelDeductionAssignments: async (id: number, params?: any) => {
+    try {
+      const response = await api.get(`master/travel-deduction/${id}/assignments`, { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel deduction assignments";
+    }
+  },
+  assignEmployeesToTravelDeduction: async (id: number, data: { empNos: string[]; effectiveFrom?: string; effectiveTo?: string; status?: string }) => {
+    try {
+      const response = await api.post(`master/travel-deduction/${id}/assignments`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to assign employees to travel deduction";
+    }
+  },
+  removeEmployeeFromTravelDeduction: async (id: number, assignmentId: number) => {
+    try {
+      const response = await api.delete(`master/travel-deduction/${id}/assignments/${assignmentId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to remove employee assignment";
+    }
+  },
+  getAssignedEmpNosForTravelDeduction: async (id: number) => {
+    try {
+      const response = await api.get(`master/travel-deduction/${id}/assigned-emp-nos`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch assigned employee numbers";
+    }
+  },
+
   // Roles (RESTful, aligns with backend /api/v1/roles)
   getRoles: async () => {
     try {
@@ -3301,14 +3431,14 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan",
+    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan" | "performance" | "resignation" | string,
     metadata?: Record<string, string>
   ) => {
     try {
       const formData = new FormData();
-      // Ant Design Upload often wraps the file, actual file is in originFileObj
       const actualFile = (photoFile as any).originFileObj || photoFile;
-      formData.append("file", actualFile);
+      const fileName = (actualFile as any).name || (photoFile as any).name || "upload.jpg";
+      formData.append("file", actualFile, fileName);
       formData.append("type", type);
 
       // Add metadata if provided
@@ -4583,6 +4713,75 @@ const attendanceService = {
     }
   },
 
+  // ── Section G: Unregistered Punches (Biometric Staging & Matching) ───────
+
+  getUnregisteredPunches: async (params?: { status?: string; employeeCode?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("attendance/unregistered-punches", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unregistered punches";
+    }
+  },
+
+  getUnregisteredSummary: async () => {
+    try {
+      const response = await api.get("attendance/unregistered-punches/summary");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unregistered employees summary";
+    }
+  },
+
+  reconcileAllUnregistered: async () => {
+    try {
+      const response = await api.post("attendance/unregistered-punches/reconcile");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reconcile punches";
+    }
+  },
+
+  reconcileEmployeeUnregistered: async (empNo: string) => {
+    try {
+      const response = await api.post(`attendance/unregistered-punches/reconcile/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reconcile punches for employee";
+    }
+  },
+
+  mapUnregisteredCode: async (sourceCode: string, targetEmpNo: string, notes?: string) => {
+    try {
+      const response = await api.post(
+        "attendance/unregistered-punches/map-code",
+        { targetEmpNo, notes },
+        { params: { sourceCode } }
+      );
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to map unregistered code";
+    }
+  },
+
+  mapSingleUnregisteredPunch: async (id: number, targetEmpNo: string, notes?: string) => {
+    try {
+      const response = await api.post(`attendance/unregistered-punches/${id}/map`, { targetEmpNo, notes });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to map single punch";
+    }
+  },
+
+  ignoreUnregisteredPunch: async (id: number, reason?: string) => {
+    try {
+      const response = await api.post(`attendance/unregistered-punches/${id}/ignore`, null, { params: { reason } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to ignore punch";
+    }
+  },
+
 };
 
 // ── Section F: Salary Calculation Management ───────────────────────────────
@@ -5262,4 +5461,47 @@ const cronJobService = {
   },
 };
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService };
+const performanceLogService = {
+  createLog: async (data: any) => {
+    try {
+      const response = await api.post('performance-logs', data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to create performance log";
+    }
+  },
+  getLogs: async (params?: { search?: string; startDate?: string; endDate?: string; branchId?: number; divisionId?: number; departmentId?: number; designationId?: number; categoryId?: number; page?: number; size?: number }) => {
+    try {
+      const response = await api.get('performance-logs', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to fetch performance logs";
+    }
+  },
+  getLogsByEmployee: async (empNo: string, page = 0, size = 10) => {
+    try {
+      const response = await api.get(`performance-logs/employee/${empNo}`, { params: { page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to fetch employee performance logs";
+    }
+  },
+  updateLog: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`performance-logs/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to update performance log";
+    }
+  },
+  deleteLog: async (id: number) => {
+    try {
+      const response = await api.delete(`performance-logs/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to delete performance log";
+    }
+  }
+};
+
+export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService, performanceLogService };

@@ -42,6 +42,7 @@ const categories = [
       { name: "Rate Multiplier", path: "/payrollsettings/rate-multiplier" },
       { name: "Attendance Reward", path: "/payrollsettings/attendance-reward" },
       { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
+      { name: "Travel Deduction", path: "/payrollsettings/travel-deduction" },
     ],
   },
   {

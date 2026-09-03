@@ -55,6 +55,8 @@ import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
 import PayslipsTab from "./Dialog/Tabs/PayslipsTab";
 import LoansTab from "./Dialog/Tabs/LoansTab";
+import LogPerformanceTab from "./Dialog/Tabs/LogPerformanceTab";
+import AttendanceTab from "./Dialog/Tabs/AttendanceTab";
 import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
@@ -2134,6 +2136,31 @@ export default function ViewEmployee() {
           },
           {
             key: "3",
+            label: "Log Performance",
+            children: (
+              <div className="tab-content-wrapper">
+                <LogPerformanceTab empNo={empNo || ""} />
+              </div>
+            ),
+          },
+          {
+            key: "4",
+            label: "Attendance Details",
+            children: (
+              <div className="tab-content-wrapper">
+                <AttendanceTab
+                  empNo={empNo || ""}
+                  empName={
+                    data?.employee?.empName ||
+                    (data?.employee?.firstName ? `${data.employee.firstName} ${data.employee.lastName || ""}`.trim() : "")
+                  }
+                />
+              </div>
+            ),
+          },
+          /*
+          {
+            key: "investments",
             label: "Investments",
             children: (
               <div className="tab-content-wrapper">
@@ -2141,8 +2168,9 @@ export default function ViewEmployee() {
               </div>
             ),
           },
+          */
           {
-            key: "4",
+            key: "5",
             label: "Payslips & Forms",
             children: (
               <div className="tab-content-wrapper">
@@ -2151,7 +2179,7 @@ export default function ViewEmployee() {
             ),
           },
           {
-            key: "5",
+            key: "6",
             label: "Loans",
             children: (
               <div className="tab-content-wrapper">

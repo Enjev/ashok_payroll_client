@@ -330,7 +330,7 @@ const Loans: React.FC = () => {
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: <a onClick={(e) => { e.preventDefault(); navigate("/salary/assignment"); }}>Salary Assignment</a> },
+                    { title: <a onClick={(e) => { e.preventDefault(); navigate("/salary"); }}>Salary</a> },
                     { title: "Loans" },
                   ]}
                 />
