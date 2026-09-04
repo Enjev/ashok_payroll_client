@@ -164,8 +164,8 @@ const UnregisteredPunches: React.FC = () => {
           label: `${emp.empNo} - ${emp.firstName} ${emp.lastName || ""}`.trim(),
         }))
       );
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      toastService.error(e?.message || "Failed to search employees");
     } finally {
       setSearchEmpLoading(false);
     }
