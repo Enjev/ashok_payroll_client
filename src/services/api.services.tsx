@@ -3431,7 +3431,7 @@ const fileUploadService = {
    */
   uploadPhoto: async (
     photoFile: File,
-    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan" | "performance" | "resignation" | string,
+    type: "employee" | "idProof" | "bank" | "epfForm2" | "esicPehchan" | "performance" | "resignation",
     metadata?: Record<string, string>
   ) => {
     try {

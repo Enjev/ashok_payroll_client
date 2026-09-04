@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Card, Row, Col, Typography, Divider, Form, InputNumber, Button, Spin, Input, Modal, Space, Tag } from 'antd';
+import { Card, Row, Col, Typography, Divider, Form, InputNumber, Button, Spin, Input, Modal, Space, Tag, Tooltip } from 'antd';
 import { ArrowLeftOutlined, CheckCircleOutlined, InfoCircleOutlined, DollarOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../../../services/api.client';
 import toastService from '../../../../utils/toastService';
+import { usePermissions } from '../../../../hooks/usePermission';
 import './Settlement.css';
 
 const { Title, Text } = Typography;
@@ -27,12 +28,19 @@ interface SettlementPreview {
     otherDeductions: number;
     netSettlementAmount: number;
     calculationNotes: string;
+    // Persisted settlement metadata
+    settlementId?: number;
+    status?: string;
+    noticePeriodRequiredDays?: number;
+    noticePeriodServedDays?: number;
+    remarks?: string;
 }
 
 export const Settlement: React.FC = () => {
     const { employeeId, exitId } = useParams<{ employeeId: string, exitId: string }>();
     const navigate = useNavigate();
     const [form] = Form.useForm();
+    const { hasPermission } = usePermissions();
     
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -40,11 +48,14 @@ export const Settlement: React.FC = () => {
     const [preview, setPreview] = useState<SettlementPreview | null>(null);
     const [netAmount, setNetAmount] = useState<number>(0);
 
+    const isApprovedOrPaid = preview?.status === 'APPROVED' || preview?.status === 'PAID';
+    const canApprove = preview?.status === 'PENDING_APPROVAL' && hasPermission('EMPLOYEE:APPROVE');
+    const canSave = !isApprovedOrPaid && (hasPermission('EMPLOYEE:UPDATE') || hasPermission('EMPLOYEE:CREATE'));
+
     const fetchPreview = async () => {
         if (!employeeId || !exitId) return;
         setLoading(true);
         try {
-            // Note: Use global api client to get base URL and token headers automatically
             const res = await api.get(`employees/${employeeId}/exit-process/${exitId}/settlement/preview`);
             const data = res.data;
             
@@ -53,21 +64,20 @@ export const Settlement: React.FC = () => {
                 setPreview(p);
                 setNetAmount(p.netSettlementAmount);
                 form.setFieldsValue({
-                    noticePeriodRequiredDays: 0,
-                    noticePeriodServedDays: 0,
-                    noticePeriodPayout: p.noticePeriodPayout,
-                    noticePeriodRecovery: p.noticePeriodRecovery,
-                    assetRecovery: p.assetRecovery,
-                    otherEarnings: p.otherEarnings,
-                    otherDeductions: p.otherDeductions,
-                    remarks: ''
+                    noticePeriodRequiredDays: p.noticePeriodRequiredDays ?? 0,
+                    noticePeriodServedDays: p.noticePeriodServedDays ?? 0,
+                    noticePeriodPayout: p.noticePeriodPayout ?? 0,
+                    noticePeriodRecovery: p.noticePeriodRecovery ?? 0,
+                    assetRecovery: p.assetRecovery ?? 0,
+                    otherEarnings: p.otherEarnings ?? 0,
+                    otherDeductions: p.otherDeductions ?? 0,
+                    remarks: p.remarks ?? ''
                 });
             } else {
                 toastService.error(data.message || 'Failed to fetch preview');
             }
         } catch (error: any) {
-            toastService.error('Error fetching settlement preview');
-            console.error(error);
+            toastService.error(error?.response?.data?.message || 'Error fetching settlement preview');
         } finally {
             setLoading(false);
         }
@@ -100,12 +110,12 @@ export const Settlement: React.FC = () => {
             const data = res.data;
             if (data.status === 'success' || data.success) {
                 toastService.success('Settlement saved successfully');
-                // Could change UI state here to show it's pending approval
+                await fetchPreview();
             } else {
                 toastService.error(data.message || 'Failed to save settlement');
             }
-        } catch (error) {
-            toastService.error('Error saving settlement');
+        } catch (error: any) {
+            toastService.error(error?.response?.data?.message || 'Error saving settlement');
         } finally {
             setSubmitting(false);
         }
@@ -126,13 +136,22 @@ export const Settlement: React.FC = () => {
                     } else {
                         toastService.error(data.message || 'Failed to approve settlement');
                     }
-                } catch (error) {
-                    toastService.error('Error approving settlement');
+                } catch (error: any) {
+                    toastService.error(error?.response?.data?.message || 'Error approving settlement');
                 } finally {
                     setApproving(false);
                 }
             }
         });
+    };
+
+    const getStatusTagColor = (status?: string) => {
+        switch (status) {
+            case 'APPROVED': return 'green';
+            case 'PAID': return 'blue';
+            case 'PENDING_APPROVAL': return 'orange';
+            default: return 'default';
+        }
     };
 
     if (loading) {
@@ -145,15 +164,20 @@ export const Settlement: React.FC = () => {
 
     return (
         <div className="settlement-container">
-            <div className="settlement-header" style={{ display: 'flex', alignItems: 'center', marginBottom: 24 }}>
-                <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)} style={{ marginRight: 16 }} />
-                <Title level={4} style={{ margin: 0 }}>Full & Final Settlement: {preview.employeeName} ({preview.empNo})</Title>
+            <div className="settlement-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)} style={{ marginRight: 16 }} />
+                    <Title level={4} style={{ margin: 0 }}>Full & Final Settlement: {preview.employeeName} ({preview.empNo})</Title>
+                </div>
+                <Tag color={getStatusTagColor(preview.status)} style={{ fontSize: 13, padding: '4px 10px' }}>
+                    {preview.status || 'DRAFT'}
+                </Tag>
             </div>
 
             <Row gutter={24}>
                 <Col xs={24} lg={16}>
                     <Card title={<><DollarOutlined /> Earnings & Deductions</>} className="mb-4">
-                        <Form form={form} layout="vertical" onFinish={handleSave} onValuesChange={handleValuesChange}>
+                        <Form form={form} layout="vertical" disabled={isApprovedOrPaid} onFinish={handleSave} onValuesChange={handleValuesChange}>
                             <Row gutter={16}>
                                 <Col span={12}>
                                     <div className="summary-box earning-box">
@@ -185,12 +209,12 @@ export const Settlement: React.FC = () => {
                             <Divider orientation="left">Notice Period & Assets</Divider>
                             <Row gutter={16}>
                                 <Col span={12}>
-                                    <Form.Item label="Notice Period Required (Days)" name="noticePeriodRequiredDays" rules={[{ required: true }]}>
+                                    <Form.Item label="Notice Period Required (Days)" name="noticePeriodRequiredDays" rules={[{ required: true, message: 'Notice period required days must be provided' }]}>
                                         <InputNumber style={{ width: '100%' }} min={0} />
                                     </Form.Item>
                                 </Col>
                                 <Col span={12}>
-                                    <Form.Item label="Notice Period Served (Days)" name="noticePeriodServedDays" rules={[{ required: true }]}>
+                                    <Form.Item label="Notice Period Served (Days)" name="noticePeriodServedDays" rules={[{ required: true, message: 'Notice period served days must be provided' }]}>
                                         <InputNumber style={{ width: '100%' }} min={0} />
                                     </Form.Item>
                                 </Col>
@@ -222,10 +246,12 @@ export const Settlement: React.FC = () => {
                                 </Col>
                             </Row>
 
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 24 }}>
-                                <Button onClick={() => form.resetFields()}>Reset Defaults</Button>
-                                <Button type="primary" htmlType="submit" loading={submitting}>Save Settlement Draft</Button>
-                            </div>
+                            {canSave && (
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 24 }}>
+                                    <Button onClick={() => form.resetFields()}>Reset Defaults</Button>
+                                    <Button type="primary" htmlType="submit" loading={submitting}>Save Settlement Draft</Button>
+                                </div>
+                            )}
                         </Form>
                     </Card>
                 </Col>
@@ -241,9 +267,28 @@ export const Settlement: React.FC = () => {
                         </div>
                         <Divider />
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                            <Button type="primary" size="large" icon={<CheckCircleOutlined />} onClick={handleApprove} loading={approving} style={{ backgroundColor: '#52c41a' }} block>
-                                Approve & Finalize Settlement
-                            </Button>
+                            {hasPermission('EMPLOYEE:APPROVE') && (
+                                <Tooltip title={
+                                    preview.status !== 'PENDING_APPROVAL'
+                                        ? (isApprovedOrPaid ? `Settlement is already ${preview.status?.toLowerCase()}` : "Save draft first to submit for approval")
+                                        : undefined
+                                }>
+                                    <span>
+                                        <Button
+                                            type="primary"
+                                            size="large"
+                                            icon={<CheckCircleOutlined />}
+                                            onClick={handleApprove}
+                                            loading={approving}
+                                            disabled={!canApprove}
+                                            style={{ backgroundColor: canApprove ? '#52c41a' : undefined }}
+                                            block
+                                        >
+                                            {preview.status === 'APPROVED' ? 'Settlement Approved' : 'Approve & Finalize Settlement'}
+                                        </Button>
+                                    </span>
+                                </Tooltip>
+                            )}
                             
                             <Card size="small" title={<><InfoCircleOutlined /> Engine Log</>} style={{ marginTop: 16, backgroundColor: '#fafafa' }}>
                                 <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11, margin: 0, color: '#595959' }}>

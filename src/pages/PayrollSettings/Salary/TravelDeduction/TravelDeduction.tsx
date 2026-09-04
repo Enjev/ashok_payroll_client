@@ -75,7 +75,7 @@ const TravelDeductionPage: React.FC = () => {
         setCategories(response.data);
       }
     } catch (error) {
-      console.error("Failed to fetch salary categories:", error);
+      toastService.error("Failed to fetch salary categories");
     }
   };
 
@@ -88,7 +88,7 @@ const TravelDeductionPage: React.FC = () => {
         setAccommodations(response);
       }
     } catch (error) {
-      console.error("Failed to fetch accommodations");
+      toastService.error("Failed to fetch accommodations");
     }
   };
 
