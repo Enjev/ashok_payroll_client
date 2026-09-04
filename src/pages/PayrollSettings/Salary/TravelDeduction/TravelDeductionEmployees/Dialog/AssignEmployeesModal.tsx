@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -112,7 +112,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         setDepartments(deptRes);
       }
     } catch (err) {
-      console.error("Error loading filters for assign modal:", err);
+      toastService.error("Error loading filters for assign modal");
     }
   };
 
@@ -128,7 +128,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
           setAlreadyAssignedEmpNos(assignedNos);
         }
       } catch (err) {
-        console.error("Error loading assigned emp nos:", err);
+        // Fallback gracefully if assigned nos cannot be fetched
       }
 
       // 2. Fetch employees from backend with unassigned filter
@@ -171,7 +171,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         setEmployees([]);
       }
     } catch (error) {
-      console.error("Failed to load eligible employees:", error);
+      toastService.error("Failed to load eligible employees");
       setEmployees([]);
     } finally {
       setLoading(false);

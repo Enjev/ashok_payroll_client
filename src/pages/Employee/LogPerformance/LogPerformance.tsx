@@ -137,7 +137,7 @@ const LogPerformance: React.FC = () => {
           setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
         }
       } catch (error) {
-        console.error("Failed to fetch lookups", error);
+        toastService.error("Failed to fetch lookups");
       }
     };
     fetchLookups();

@@ -133,7 +133,7 @@ export const HelperList: React.FC = () => {
         );
       }
     } catch (err) {
-      console.error("Error fetching lookups for Helper List:", err);
+      toastService.error("Error fetching lookups for Helper List");
     }
   };
 
@@ -155,7 +155,6 @@ export const HelperList: React.FC = () => {
         setHelpers([]);
       }
     } catch (error: any) {
-      console.error("Error fetching helpers from backend:", error);
       toastService.error(error?.message || "Failed to load adolescent list from backend");
       setHelpers([]);
     } finally {

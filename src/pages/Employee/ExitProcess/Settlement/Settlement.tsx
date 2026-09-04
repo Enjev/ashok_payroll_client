@@ -66,8 +66,7 @@ export const Settlement: React.FC = () => {
                 toastService.error(data.message || 'Failed to fetch preview');
             }
         } catch (error: any) {
-            toastService.error('Error fetching settlement preview');
-            console.error(error);
+            toastService.error(error?.response?.data?.message || 'Error fetching settlement preview');
         } finally {
             setLoading(false);
         }
