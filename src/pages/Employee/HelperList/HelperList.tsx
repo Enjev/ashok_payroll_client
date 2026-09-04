@@ -302,13 +302,15 @@ export const HelperList: React.FC = () => {
               onClick={() => handleOpenView(record)}
             />
           </Tooltip>
-          <Tooltip title="Edit Certificate">
-            <Button
-              type="text"
-              icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
-              onClick={() => handleOpenEdit(record)}
-            />
-          </Tooltip>
+          {(hasPermission("EMPLOYEE:UPDATE") || hasPermission("EMPLOYEE:CREATE")) && (
+            <Tooltip title="Edit Certificate">
+              <Button
+                type="text"
+                icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
+                onClick={() => handleOpenEdit(record)}
+              />
+            </Tooltip>
+          )}
         </Space>
       ),
     },
