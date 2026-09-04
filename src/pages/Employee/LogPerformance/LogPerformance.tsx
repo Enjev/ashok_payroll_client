@@ -8,6 +8,7 @@ import RefreshableImg from '../../../components/RefreshableImg';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import WarningDialog from '../../../components/WarningDialog';
+import { usePermissions } from '../../../hooks/usePermission';
 import './LogPerformance.css';
 
 const { Title } = Typography;
@@ -54,6 +55,10 @@ const LogPerformance: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission('EMPLOYEE:CREATE') || hasPermission('EMPLOYEE:UPDATE');
+  const canUpdate = hasPermission('EMPLOYEE:UPDATE');
+  const canDelete = hasPermission('EMPLOYEE:DELETE');
   const [tableCardMode, setTableCardMode] = useState<"table" | "card">("table");
   const currentViewMode = isMobile ? "card" : tableCardMode;
 
@@ -137,7 +142,7 @@ const LogPerformance: React.FC = () => {
           setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
         }
       } catch (error) {
-        console.error("Failed to fetch lookups", error);
+        toastService.error("Failed to fetch lookups");
       }
     };
     fetchLookups();
@@ -364,27 +369,31 @@ const LogPerformance: React.FC = () => {
               }}
             />
           </Tooltip>
-          <Tooltip title="Edit">
-            <Button
-              type="text"
-              icon={<EditOutlined style={{ color: '#1890ff' }} />}
-              onClick={() => {
-                setEditData(record);
-                setIsModalVisible(true);
-              }}
-            />
-          </Tooltip>
-          <Tooltip title="Delete">
-            <Button
-              type="text"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={() => {
-                setLogToDelete(record.id);
-                setDeleteConfirmOpen(true);
-              }}
-            />
-          </Tooltip>
+          {canUpdate && (
+            <Tooltip title="Edit">
+              <Button
+                type="text"
+                icon={<EditOutlined style={{ color: '#1890ff' }} />}
+                onClick={() => {
+                  setEditData(record);
+                  setIsModalVisible(true);
+                }}
+              />
+            </Tooltip>
+          )}
+          {canDelete && (
+            <Tooltip title="Delete">
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => {
+                  setLogToDelete(record.id);
+                  setDeleteConfirmOpen(true);
+                }}
+              />
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -431,16 +440,18 @@ const LogPerformance: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setEditData(null);
-                  setIsModalVisible(true);
-                }}
-              >
-                Add Log
-              </Button>
+              {canCreate && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    setEditData(null);
+                    setIsModalVisible(true);
+                  }}
+                >
+                  Add Log
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -610,27 +621,31 @@ const LogPerformance: React.FC = () => {
                           }}
                         />
                       </Tooltip>
-                      <Tooltip title="Edit">
-                        <Button
-                          type="text"
-                          icon={<EditOutlined style={{ color: '#1890ff' }} />}
-                          onClick={() => {
-                            setEditData(item);
-                            setIsModalVisible(true);
-                          }}
-                        />
-                      </Tooltip>
-                      <Tooltip title="Delete">
-                        <Button
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() => {
-                            setLogToDelete(item.id);
-                            setDeleteConfirmOpen(true);
-                          }}
-                        />
-                      </Tooltip>
+                      {canUpdate && (
+                        <Tooltip title="Edit">
+                          <Button
+                            type="text"
+                            icon={<EditOutlined style={{ color: '#1890ff' }} />}
+                            onClick={() => {
+                              setEditData(item);
+                              setIsModalVisible(true);
+                            }}
+                          />
+                        </Tooltip>
+                      )}
+                      {canDelete && (
+                        <Tooltip title="Delete">
+                          <Button
+                            type="text"
+                            danger
+                            icon={<DeleteOutlined />}
+                            onClick={() => {
+                              setLogToDelete(item.id);
+                              setDeleteConfirmOpen(true);
+                            }}
+                          />
+                        </Tooltip>
+                      )}
                     </Space>
                   }
                 >
@@ -738,20 +753,22 @@ const LogPerformance: React.FC = () => {
           >
             Close
           </Button>,
-          <Button
-            key="edit"
-            type="primary"
-            icon={<EditOutlined />}
-            onClick={() => {
-              const currentLog = viewingLog;
-              setIsViewModalVisible(false);
-              setViewingLog(null);
-              setEditData(currentLog);
-              setIsModalVisible(true);
-            }}
-          >
-            Edit
-          </Button>,
+          ...(canUpdate ? [
+            <Button
+              key="edit"
+              type="primary"
+              icon={<EditOutlined />}
+              onClick={() => {
+                const currentLog = viewingLog;
+                setIsViewModalVisible(false);
+                setViewingLog(null);
+                setEditData(currentLog);
+                setIsModalVisible(true);
+              }}
+            >
+              Edit
+            </Button>
+          ] : []),
         ]}
         width={650}
         destroyOnClose

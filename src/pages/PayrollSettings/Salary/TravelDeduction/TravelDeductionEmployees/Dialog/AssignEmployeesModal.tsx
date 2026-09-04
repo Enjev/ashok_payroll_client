@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Modal,
   Form,
@@ -112,7 +112,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         setDepartments(deptRes);
       }
     } catch (err) {
-      console.error("Error loading filters for assign modal:", err);
+      toastService.error("Error loading filters for assign modal");
     }
   };
 
@@ -128,7 +128,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
           setAlreadyAssignedEmpNos(assignedNos);
         }
       } catch (err) {
-        console.error("Error loading assigned emp nos:", err);
+        // Fallback gracefully if assigned nos cannot be fetched
       }
 
       // 2. Fetch employees from backend with unassigned filter
@@ -147,13 +147,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       if (response?.status && response.data) {
         const list: any[] = response.data.content || [];
         
-        // Exclude any employees who are already assigned to this travel deduction rule
-        const unassignedList = list.filter((item: any) => {
-          const empNo = String(item.empNo || item.employeeNo || "");
-          return !assignedNos.includes(empNo);
-        });
-
-        const mapped: EmployeeRow[] = unassignedList.map((item: any) => ({
+        const mapped: EmployeeRow[] = list.map((item: any) => ({
           empNo: String(item.empNo || item.employeeNo),
           empName: item.empName || item.employeeName || `${item.firstName || ""} ${item.lastName || ""}`.trim(),
           department: item.departmentName || item.department || item.deptName || "-",
@@ -163,15 +157,15 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
 
         setEmployees(mapped);
         setPagination({
-          current: (response.data.currentPage || 0) + 1,
-          pageSize: response.data.pageSize || pageSize,
-          total: Math.max(0, (response.data.totalElements || mapped.length) - assignedNos.length),
+          current: (response.data.currentPage ?? 0) + 1,
+          pageSize: response.data.pageSize ?? pageSize,
+          total: response.data.totalElements ?? mapped.length,
         });
       } else {
         setEmployees([]);
       }
     } catch (error) {
-      console.error("Failed to load eligible employees:", error);
+      toastService.error("Failed to load eligible employees");
       setEmployees([]);
     } finally {
       setLoading(false);

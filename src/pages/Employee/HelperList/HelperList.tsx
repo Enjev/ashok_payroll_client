@@ -133,7 +133,7 @@ export const HelperList: React.FC = () => {
         );
       }
     } catch (err) {
-      console.error("Error fetching lookups for Helper List:", err);
+      toastService.error("Error fetching lookups for Helper List");
     }
   };
 
@@ -155,7 +155,6 @@ export const HelperList: React.FC = () => {
         setHelpers([]);
       }
     } catch (error: any) {
-      console.error("Error fetching helpers from backend:", error);
       toastService.error(error?.message || "Failed to load adolescent list from backend");
       setHelpers([]);
     } finally {
@@ -303,13 +302,15 @@ export const HelperList: React.FC = () => {
               onClick={() => handleOpenView(record)}
             />
           </Tooltip>
-          <Tooltip title="Edit Certificate">
-            <Button
-              type="text"
-              icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
-              onClick={() => handleOpenEdit(record)}
-            />
-          </Tooltip>
+          {(hasPermission("EMPLOYEE:UPDATE") || hasPermission("EMPLOYEE:CREATE")) && (
+            <Tooltip title="Edit Certificate">
+              <Button
+                type="text"
+                icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
+                onClick={() => handleOpenEdit(record)}
+              />
+            </Tooltip>
+          )}
         </Space>
       ),
     },

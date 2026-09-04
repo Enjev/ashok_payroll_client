@@ -115,7 +115,7 @@ const TravelDeductionEmployees: React.FC = () => {
         setDepartments(deptRes);
       }
     } catch (err) {
-      console.error("Error fetching lookups:", err);
+      toastService.error("Error fetching lookups");
     }
   };
 
