@@ -3794,6 +3794,55 @@ const leaveService = {
     }
   },
 
+  // Earned Leave (EL) Calculation Module
+  getEarnedLeaves: async (params?: {
+    year?: number;
+    searchTerm?: string;
+    branchId?: number;
+    departmentId?: number;
+    categoryId?: number;
+    eligibilityStatus?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    try {
+      const response = await api.get("leave/earned-leave", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Earned Leave records";
+    }
+  },
+
+  syncEarnedLeaves: async (year?: number) => {
+    try {
+      const response = await api.post("leave/earned-leave/sync", null, {
+        params: { year },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to sync Earned Leave calculations";
+    }
+  },
+
+  getEarnedLeaveHistory: async (empNo: string, year?: number) => {
+    try {
+      const response = await api.get("leave/earned-leave/history", {
+        params: { empNo, year },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Earned Leave history";
+    }
+  },
+
+  updateEarnedLeave: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`leave/earned-leave/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update Earned Leave record";
+    }
+  },
 };
 
 /**

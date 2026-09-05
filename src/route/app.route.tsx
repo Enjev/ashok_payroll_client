@@ -89,6 +89,7 @@ import LeaveBalances from "../pages/Leave/LeaveBalance/LeaveBalance";
 import LeaveCalendar from "../pages/Leave/LeaveCalendar/LeaveCalendar";
 import HolidayCalendar from "../pages/Leave/Holiday/Holidays";
 import LeaveSettings from "../pages/Leave/LeaveTypes/LeaveTypes";
+import EarnedLeave from "../pages/Leave/EarnedLeave/EarnedLeave";
 import Attendance from "../pages/Attendance/Attendance";
 import AttendanceRegister from "../pages/Attendance/AttendanceRegister";
 import { AttendanceDecide } from "../pages/Attendance/AttendanceDecide";
@@ -796,6 +797,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="HOLIDAY:VIEW_ALL">
                   <HolidayCalendar />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/earned-leave",
+              element: (
+                <PermissionRoute permissionsAny={["LEAVE:VIEW_ALL", "LEAVE:VIEW_OWN", "LEAVE:APPLY", "PAYROLL:VIEW_ALL"]}>
+                  <EarnedLeave />
                 </PermissionRoute>
               ),
             },
