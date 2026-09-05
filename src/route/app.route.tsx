@@ -13,11 +13,14 @@ import PerformanceDashboard from "../pages/Dashboard/PerformanceDashboard/Perfor
 import Profile from "../pages/Profile/Profile";
 import ChangePassword from "../pages/Auth/ChangePassword/ChangePassword";
 import Employee from "../pages/Employee/Employee";
+import HelperList from "../pages/Employee/HelperList/HelperList";
 import AddEmployeeModal from "../pages/Employee/AddEmployee/AddEmployee";
+import LogPerformance from "../pages/Employee/LogPerformance/LogPerformance";
 import ViewEmployee from "../pages/Employee/ViewEditEmployee/ViewEmployee";
 import { ExitProcess } from "../pages/Employee/ExitProcess/ExitProcess";
 import ApplyResignation from "../pages/Employee/ExitProcess/ApplyResignation/ApplyResignation";
 import ResignationApprovals from "../pages/Employee/ExitProcess/ResignationApprovals/ResignationApprovals";
+import { Settlement } from "../pages/Employee/ExitProcess/Settlement/Settlement";
 import Promotion from "../pages/Employee/Promotion/Promotion";
 import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
 import MachineAssignment from "../pages/Employee/MachineAssignment/MachineAssignment";
@@ -50,6 +53,8 @@ import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/S
 import RateMultiplierPage from "../pages/PayrollSettings/Salary/RateMultiplier/RateMultiplier";
 import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceReward/AttendanceReward";
 import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
+import TravelDeductionPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeduction";
+import TravelDeductionEmployeesPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeductionEmployees/TravelDeductionEmployees";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
 import LanguagePage from "../pages/PayrollSettings/General/Language/Language";
 import SkillsPage from "../pages/PayrollSettings/General/Skills/Skills";
@@ -94,6 +99,7 @@ import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
 import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
 import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
 import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+import UnregisteredPunches from "../pages/Attendance/UnregisteredPunches/UnregisteredPunches";
 import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 
 // Permission/On-Duty
@@ -189,10 +195,26 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "employee/helper-list",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <HelperList />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "employee/add",
               element: (
                 <PermissionRoute permission="EMPLOYEE:CREATE">
                   <AddEmployeeModal />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/log-performance",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <LogPerformance />
                 </PermissionRoute>
               ),
             },
@@ -209,6 +231,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
                   <ExitProcess />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/:employeeId/exit-process/:exitId/settlement",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <Settlement />
                 </PermissionRoute>
               ),
             },
@@ -409,6 +439,22 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <FoodDeductionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/travel-deduction",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <TravelDeductionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/travel-deduction/:id/employees",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <TravelDeductionEmployeesPage />
                 </PermissionRoute>
               ),
             },
@@ -814,6 +860,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="ATTENDANCE:ADMIN">
                   <BulkManualPunchAdmin />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/unregistered-punches",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE_DEVICE:VIEW"]}>
+                  <UnregisteredPunches />
                 </PermissionRoute>
               ),
             },

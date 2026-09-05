@@ -39,9 +39,13 @@ const { Title, Text } = Typography;
  *
  * COST TO COMPANY
  * ---------------
- * Gross + employer PF + employer ESI + EDLI + PF admin. Employee PF/ESI are NOT added: they are
- * already inside gross — the company paid them, it just routed them to EPFO/ESIC rather than to
- * the employee's bank. Adding them again would double-count.
+ * Gross + employer PF + employer ESI. Employee PF/ESI are NOT added: they are already inside gross
+ * — the company paid them, it just routed them to EPFO/ESIC rather than to the employee's bank.
+ *
+ * EDLI and PF admin are NOT added either. The server's pfEmployer already includes them (it is the
+ * engine's pfEmployerCost, ~13% of the PF base, not the bare 12%), so the EDLI and PF Admin columns
+ * are a breakdown of that figure rather than extra costs. Adding them was a real defect that
+ * overstated the wage bill.
  */
 const SalaryAbstract: React.FC = () => {
   const navigate = useNavigate();
@@ -231,7 +235,7 @@ const SalaryAbstract: React.FC = () => {
       { title: "PF Admin", width: 110, align: "right" as const, render: (r: any) => money(r.pfAdmin) },
       {
         title: (
-          <Tooltip title="Gross + employer PF + employer ESI + EDLI + PF admin. Employee PF/ESI are already inside gross and are not added twice.">
+          <Tooltip title="Gross + Employer PF + Employer ESI. The Employer PF column already includes EDLI and PF admin, so those columns are a breakdown of it, not extra costs. Employee PF/ESI are already inside Gross.">
             <span>Cost To Company</span>
           </Tooltip>
         ),

@@ -410,7 +410,7 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
                                     style={{ marginTop: 4 }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                        { title: "Leave" },
+                                        { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
                                         { title: "Calendar" },
                                     ]}
                                 />

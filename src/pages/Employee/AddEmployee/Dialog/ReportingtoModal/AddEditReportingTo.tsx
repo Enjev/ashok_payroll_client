@@ -9,8 +9,9 @@ import {
   Empty,
   Pagination,
   Button,
+  Spin,
 } from "antd";
-import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined, LoadingOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import "./AddEditReportingTo.css";
@@ -184,7 +185,25 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
         <Input
           placeholder="Search by Emp ID or Name (min 3 characters)"
           value={managerSearchTerm}
-          onChange={(e) => setManagerSearchTerm(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setManagerSearchTerm(val);
+            if (val.trim().length >= 3) {
+              setSearchLoading(true);
+            } else {
+              setSearchLoading(false);
+              setApiEmployees([]);
+            }
+          }}
+          suffix={
+            searchLoading ? (
+              <Spin
+                indicator={
+                  <LoadingOutlined style={{ fontSize: 16, color: "#2563eb" }} spin />
+                }
+              />
+            ) : null
+          }
           allowClear
           style={{ flex: 1 }}
         />
@@ -199,7 +218,20 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
           </div>
 
           <div className="manager-picker-scroll">
-            {apiEmployees.length === 0 ? (
+            {searchLoading ? (
+              <div className="manager-picker-loading-container">
+                <Spin
+                  indicator={
+                    <LoadingOutlined style={{ fontSize: 28, color: "#2563eb" }} spin />
+                  }
+                />
+                <div className="manager-picker-loading-text">
+                  Searching employees<span className="global-pulse-dot">.</span>
+                  <span className="global-pulse-dot">.</span>
+                  <span className="global-pulse-dot">.</span>
+                </div>
+              </div>
+            ) : apiEmployees.length === 0 ? (
               <div className="manager-picker-empty">
                 <Empty
                   description={
@@ -211,7 +243,6 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
               </div>
             ) : (
               <List
-                loading={searchLoading}
                 dataSource={apiEmployees}
                 renderItem={(emp: any) => {
                   const empNo = emp.empNo;
@@ -260,8 +291,10 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
                 total={managerTotal}
                 pageSize={20}
                 showSizeChanger={false}
+                disabled={searchLoading}
                 onChange={(page: number) => {
                   setManagerPage(page);
+                  setSearchLoading(true);
                   fetchManagerOptions(managerSearchTerm, page);
                 }}
                 size="small"

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Card,
   Form,
@@ -162,13 +162,21 @@ export const ExitProcess: React.FC = () => {
       };
 
       // Make API call to backend
-      await superAdmin.initiateExitProcess(employeeId, exitData);
+      const res = await superAdmin.initiateExitProcess(employeeId, exitData);
       console.log("Exit Process Data:", exitData);
+      
+      const payload = res?.data || res?.result || res;
+      const exitId = payload?.id;
 
       toastService.success("Exit process initiated successfully");
 
       // Navigate to Final Settlement Payroll page
-      navigate(`/employee/${employeeId}/exit-process/settlement`);
+      if (exitId) {
+          navigate(`/employee/${employeeId}/exit-process/${exitId}/settlement`);
+      } else {
+          // Fallback if ID is not immediately available
+          navigate(`/employee/${employeeId}/exit-process`);
+      }
     } catch (error: any) {
       console.error("Error:", error);
       toastService.error(error?.message || "Failed to initiate exit process");

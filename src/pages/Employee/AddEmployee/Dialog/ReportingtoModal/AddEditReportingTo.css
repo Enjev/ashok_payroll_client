@@ -74,6 +74,50 @@
 
 /* ====== List Items & Layout ====== */
 
+/* Loading state */
+.manager-picker-loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+  background: rgba(248, 250, 252, 0.6);
+  border-radius: 8px;
+  border: 1px dashed #e2e8f0;
+  margin: 8px 0;
+  min-height: 180px;
+}
+
+.manager-picker-loading-text {
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.global-pulse-dot {
+  display: inline-block;
+  animation: pulseDot 1.4s infinite ease-in-out both;
+}
+
+.global-pulse-dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+.global-pulse-dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes pulseDot {
+  0%, 80%, 100% {
+    transform: scale(0);
+    opacity: 0.3;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 /* Empty state */
 .manager-picker-empty {
   padding: 32px 12px;
