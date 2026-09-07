@@ -177,10 +177,13 @@ const FoodDeductionPage: React.FC = () => {
       render: (val: number) => `₹${val.toFixed(2)}`,
     },
     {
-      title: "On Leave",
-      dataIndex: "deductOnLeave",
-      key: "deductOnLeave",
-      render: (val: number) => (val === 1 ? "Deduct" : "Skip"),
+      title: "On Present",
+      dataIndex: "deductOnPresent",
+      key: "deductOnPresent",
+      render: (val: number, record: FoodDeductionData) => {
+        const effectiveVal = val ?? record.deductOnLeave;
+        return effectiveVal === 1 ? "Deduct" : "Skip";
+      },
     },
     {
       title: "On Absent",

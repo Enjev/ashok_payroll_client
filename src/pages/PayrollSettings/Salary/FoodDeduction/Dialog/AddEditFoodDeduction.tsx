@@ -26,7 +26,8 @@ export interface FoodDeductionData {
     variableName?: string;
     accommodationProvided: 0 | 1;
     deductionAmountPerDay: number;
-    deductOnLeave: 0 | 1;
+    deductOnPresent?: 0 | 1;
+    deductOnLeave?: 0 | 1;
     deductOnAbsent: 0 | 1;
     status: 0 | 1;
 }
@@ -87,7 +88,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                     variableId: initialData.variableId,
                     accommodationProvided: initialData.accommodationProvided,
                     deductionAmountPerDay: initialData.deductionAmountPerDay,
-                    deductOnLeave: initialData.deductOnLeave === 1,
+                    deductOnPresent: (initialData.deductOnPresent ?? initialData.deductOnLeave) === 1,
                     deductOnAbsent: initialData.deductOnAbsent === 1,
                     status: initialData.status === 1 ? "Active" : "Inactive",
                 });
@@ -96,8 +97,8 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                 form.setFieldsValue({
                     variableType: 2,
                     accommodationProvided: 0,
-                    deductOnLeave: false,
-                    deductOnAbsent: true, // Default as per user request
+                    deductOnPresent: true, // Default as per user request (Yes)
+                    deductOnAbsent: false,
                     status: "Active",
                 });
             }
@@ -120,7 +121,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                 variableId: values.variableId,
                 accommodationProvided: values.accommodationProvided,
                 deductionAmountPerDay: values.deductionAmountPerDay,
-                deductOnLeave: values.deductOnLeave ? 1 : 0,
+                deductOnPresent: values.deductOnPresent ? 1 : 0,
                 deductOnAbsent: values.deductOnAbsent ? 1 : 0,
                 status: values.status === "Active" ? 1 : 0,
             };
@@ -255,10 +256,10 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                 <Row gutter={16}>
                     <Col span={12}>
                         <Form.Item
-                            name="deductOnLeave"
-                            label="Deduct on Leave?"
+                            name="deductOnPresent"
+                            label="Deduct on Present?"
                             valuePropName="checked"
-                            tooltip="If Yes, we will deduct the food amount even if the employee takes a leave."
+                            tooltip="If Yes, we will deduct the food amount for days the employee is present."
                         >
                             <Switch 
                                 checkedChildren="Yes" 
@@ -283,7 +284,7 @@ const AddEditFoodDeduction: React.FC<AddEditFoodDeductionProps> = ({
                                 unCheckedChildren="No" 
                                 onChange={(checked) => {
                                     if (checked) {
-                                        form.setFieldsValue({ deductOnLeave: false });
+                                        form.setFieldsValue({ deductOnPresent: false });
                                     }
                                 }} 
                             />
