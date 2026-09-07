@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, AutoComplete, Tooltip } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined } from "@ant-design/icons";
+import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, AutoComplete, Tooltip, Alert, Modal, List } from "antd";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
-import { shiftRosterService, superAdmin } from "../../services/api.services";
+import { shiftRosterService, superAdmin, shiftRotationService } from "../../services/api.services";
+import { usePermissions } from "../../hooks/usePermission";
 import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
@@ -18,6 +19,7 @@ const ShiftRoster: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasPermission } = usePermissions();
 
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<any[]>([]);
@@ -25,6 +27,82 @@ const ShiftRoster: React.FC = () => {
     const [editData, setEditData] = useState<any>(null);
     const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
     const [searchText, setSearchText] = useState("");
+
+    // Rotation loop health and manual trigger
+    const [rotation, setRotation] = useState<any>(null);
+    const [rotationBusy, setRotationBusy] = useState(false);
+
+    const fetchRotationStatus = async () => {
+        try {
+            const resp = await shiftRotationService.getStatus();
+            setRotation(resp?.data ?? resp ?? null);
+        } catch {
+            setRotation(null); // A missing status must never block the roster page itself.
+        }
+    };
+
+    const handlePreviewRotation = async () => {
+        setRotationBusy(true);
+        try {
+            const resp = await shiftRotationService.preview(undefined, true);
+            const result = resp?.data ?? resp;
+            const moves = result?.moved ?? [];
+
+            Modal.confirm({
+                title: `Rotation preview for ${result?.asOf ?? "today"}`,
+                width: 620,
+                okText: moves.length ? `Run rotation for ${moves.length} employees` : "Close",
+                okButtonProps: { disabled: !moves.length },
+                cancelText: "Cancel",
+                content: (
+                    <div>
+                        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+                            {result?.message}
+                        </Typography.Paragraph>
+                        {moves.length > 0 && (
+                            <List
+                                size="small"
+                                bordered
+                                style={{ maxHeight: 260, overflowY: "auto" }}
+                                dataSource={moves.slice(0, 100)}
+                                renderItem={(m: any) => (
+                                    <List.Item>
+                                        <span style={{ fontSize: 13 }}>
+                                            <strong>{m.empName}</strong> ({m.empNo}){" "}
+                                            <Tag color="default" style={{ marginInline: 6 }}>{m.fromShiftName}</Tag>
+                                            →
+                                            <Tag color="blue" style={{ marginLeft: 6 }}>{m.toShiftName}</Tag>
+                                        </span>
+                                    </List.Item>
+                                )}
+                            />
+                        )}
+                        {(result?.skipped ?? []).length > 0 && (
+                            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>
+                                Skipped: {result.skipped.map((k: any) => `${k.empName} (${k.reason})`).join("; ")}
+                            </Typography.Paragraph>
+                        )}
+                    </div>
+                ),
+                onOk: async () => {
+                    if (!moves.length) return;
+                    try {
+                        const runResp = await shiftRotationService.run(undefined, true);
+                        const runResult = runResp?.data ?? runResp;
+                        toastService.success(runResult?.message || "Rotation complete");
+                        fetchRotationStatus();
+                        fetchData();
+                    } catch (e: any) {
+                        toastService.error(typeof e === "string" ? e : e?.message || "Rotation failed");
+                    }
+                },
+            });
+        } catch (e: any) {
+            toastService.error(typeof e === "string" ? e : e?.message || "Could not preview the rotation");
+        } finally {
+            setRotationBusy(false);
+        }
+    };
 
     // Filters
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
@@ -51,6 +129,7 @@ const ShiftRoster: React.FC = () => {
 
     useEffect(() => {
         fetchDropdowns();
+        fetchRotationStatus();
     }, []);
 
     useEffect(() => {
@@ -171,6 +250,7 @@ const ShiftRoster: React.FC = () => {
             await shiftRosterService.deleteRoster(id);
             toastService.success("Shift assignment deleted");
             fetchData();
+            fetchRotationStatus();
         } catch (error: any) {
             toastService.error(error.message || "Failed to delete assignment");
         }
@@ -357,6 +437,55 @@ const ShiftRoster: React.FC = () => {
                 </Col>
             </Row>
 
+            {rotation && rotation.state !== "NO_ROTATION" && (
+                <Alert
+                    style={{ marginBottom: 16 }}
+                    type={rotation.valid ? "success" : "warning"}
+                    showIcon
+                    icon={rotation.valid ? <CheckCircleOutlined /> : <WarningOutlined />}
+                    message={rotation.message}
+                    description={
+                        rotation.valid ? (
+                            <Space wrap size={4} style={{ marginTop: 4 }}>
+                                {(rotation.loop ?? []).map((step: any, i: number) => (
+                                    <span key={step.shiftId}>
+                                        <Tag color="blue" style={{ marginRight: 4 }}>
+                                            {step.shiftName}
+                                            {typeof step.employeeCount === "number" && (
+                                                <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>
+                                                    {step.employeeCount}
+                                                </Typography.Text>
+                                            )}
+                                        </Tag>
+                                        <span style={{ marginRight: 4, opacity: 0.6 }}>→</span>
+                                        {i === (rotation.loop.length - 1) && (
+                                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                                back to {rotation.loop[0].shiftName}
+                                            </Typography.Text>
+                                        )}
+                                    </span>
+                                ))}
+                            </Space>
+                        ) : (
+                            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                                {(rotation.problems ?? []).map((problem: string, i: number) => (
+                                    <li key={i} style={{ fontSize: 13 }}>{problem}</li>
+                                ))}
+                            </ul>
+                        )
+                    }
+                    action={
+                        rotation.valid && (hasPermission("SHIFT:CREATE") || hasPermission("SHIFT_ROSTER:CREATE")) ? (
+                            <Tooltip title="Show who would move, before writing anything">
+                                <Button size="small" icon={<SyncOutlined />} loading={rotationBusy} onClick={handlePreviewRotation}>
+                                    Run rotation
+                                </Button>
+                            </Tooltip>
+                        ) : undefined
+                    }
+                />
+            )}
+
             {/* Search bar section mirroring Employee.tsx pattern */}
             <Card variant="borderless" className="shift-search-card" styles={{ body: { padding: "16px 24px" } }}>
                 <div className="shift-filter-row">
@@ -522,7 +651,10 @@ const ShiftRoster: React.FC = () => {
                 mode={editData ? "edit" : "add"}
                 data={editData}
                 onCancel={() => setModalOpen(false)}
-                onSave={() => fetchData()}
+                onSave={() => {
+                    fetchData();
+                    fetchRotationStatus();
+                }}
             />
         </div>
     );

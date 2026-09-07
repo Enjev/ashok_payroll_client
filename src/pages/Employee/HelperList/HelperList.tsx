@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
@@ -45,11 +45,16 @@ export interface HelperEmployeeRecord {
   dob?: string;
   department?: string;
   departmentId?: number;
+  division?: string;
+  divisionId?: number;
   accommodation?: string;
   accommodationId?: number;
   branchName?: string;
   branchId?: number;
   designation?: string;
+  designationId?: number;
+  salaryCategory?: string;
+  salaryCategoryId?: number;
   status?: string;
   age?: number | null;
   certificateNumber?: string;
@@ -75,12 +80,18 @@ export const HelperList: React.FC = () => {
   // Filter States
   const [searchText, setSearchText] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
   const [selectedCertStatus, setSelectedCertStatus] = useState<string | null>(null);
 
   // Dropdown Lookups
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
+  const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
 
   // Modal States
   const [selectedEmployee, setSelectedEmployee] = useState<HelperEmployeeRecord | null>(null);
@@ -100,9 +111,12 @@ export const HelperList: React.FC = () => {
       const results = await Promise.allSettled([
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getAllCategories(),
       ]);
 
-      const [deptResSettled, branchResSettled] = results;
+      const [deptResSettled, branchResSettled, divResSettled, desigResSettled, salaryCatResSettled] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -119,6 +133,7 @@ export const HelperList: React.FC = () => {
           raw.map((item: any) => ({
             id: item.lookupId ?? item.id ?? item.value,
             name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+            parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
           }))
         );
       }
@@ -132,10 +147,46 @@ export const HelperList: React.FC = () => {
           }))
         );
       }
+
+      if (divResSettled.status === "fulfilled" && divResSettled.value?.status) {
+        const raw = extractApiData(divResSettled.value);
+        setDivisions(
+          raw.map((d: any) => ({
+            id: d.lookupId ?? d.id ?? d.value,
+            name: d.lookupValue ?? d.name ?? d.label ?? d.value,
+          }))
+        );
+      }
+
+      if (desigResSettled.status === "fulfilled" && desigResSettled.value?.status) {
+        const raw = extractApiData(desigResSettled.value);
+        setDesignations(
+          raw.map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          }))
+        );
+      }
+
+      if (salaryCatResSettled.status === "fulfilled" && salaryCatResSettled.value?.status) {
+        const raw = extractApiData(salaryCatResSettled.value);
+        setSalaryCategories(
+          raw.map((c: any) => ({
+            id: c.categoryId ?? c.id,
+            name: c.categoryName ?? c.name,
+          }))
+        );
+      }
     } catch (err) {
       toastService.error("Error fetching lookups for Helper List");
     }
   };
+
+  // Filter departments based on selected division
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
 
   // Fetch helpers directly from the backend API: GET /api/v1/helpers
   const fetchHelpers = async () => {
@@ -145,6 +196,9 @@ export const HelperList: React.FC = () => {
       if (searchText.trim()) params.searchTerm = searchText.trim();
       if (selectedDept !== null) params.departmentId = selectedDept;
       if (selectedBranch !== null) params.branchId = selectedBranch;
+      if (selectedDivision !== null) params.divisionId = selectedDivision;
+      if (selectedDesig !== null) params.designationId = selectedDesig;
+      if (selectedSalaryCategory !== null) params.salaryCategoryId = selectedSalaryCategory;
       if (selectedCertStatus !== null) params.certificateStatus = selectedCertStatus;
 
       const response = await superAdmin.getUnder18Helpers(params);
@@ -176,6 +230,9 @@ export const HelperList: React.FC = () => {
     setSearchText("");
     setSelectedDept(null);
     setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDesig(null);
+    setSelectedSalaryCategory(null);
     setSelectedCertStatus(null);
     setLoading(true);
     superAdmin
@@ -360,6 +417,29 @@ export const HelperList: React.FC = () => {
             />
           </div>
 
+          {/* Division Filter */}
+          <div style={{ width: 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="Select Division"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDivision}
+              onChange={(val) => {
+                setSelectedDivision(val ?? null);
+                if (val && selectedDept) {
+                  const dept = departments.find((d) => d.id === selectedDept);
+                  if (dept && dept.parentId && dept.parentId !== val) {
+                    setSelectedDept(null);
+                  }
+                }
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
           {/* Search */}
           <div style={{ flex: 1, minWidth: 220 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
@@ -387,7 +467,37 @@ export const HelperList: React.FC = () => {
               optionFilterProp="label"
               value={selectedDept}
               onChange={(val) => setSelectedDept(val ?? null)}
-              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Designation Filter */}
+          <div style={{ width: 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="Select Designation"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDesig}
+              onChange={(val) => setSelectedDesig(val ?? null)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Salary Category Filter */}
+          <div style={{ width: 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="Select Salary Category"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedSalaryCategory}
+              onChange={(val) => setSelectedSalaryCategory(val ?? null)}
+              options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
             />
           </div>
 

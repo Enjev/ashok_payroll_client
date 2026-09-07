@@ -605,12 +605,15 @@ const superAdmin = {
   },
 
   // Helper Module (Minor Employees < 18 & Work Certificates)
-  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; certificateStatus?: string | null }) => {
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null }) => {
     try {
       const query = new URLSearchParams();
       if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
       if (params?.departmentId) query.set('departmentId', String(params.departmentId));
       if (params?.branchId) query.set('branchId', String(params.branchId));
+      if (params?.divisionId) query.set('divisionId', String(params.divisionId));
+      if (params?.designationId) query.set('designationId', String(params.designationId));
+      if (params?.salaryCategoryId) query.set('salaryCategoryId', String(params.salaryCategoryId));
       if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
       const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
       const response = await api.get(url);

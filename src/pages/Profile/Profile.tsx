@@ -12,7 +12,7 @@ import toastService from "../../utils/toastService";
 import "./Profile.css";
 
 import SalaryDetailsTab from "../Employee/ViewEditEmployee/Dialog/Tabs/SalaryDetailsTab";
-import InvestmentsTab from "../Employee/ViewEditEmployee/Dialog/Tabs/InvestmentsTab";
+// import InvestmentsTab from "../Employee/ViewEditEmployee/Dialog/Tabs/InvestmentsTab";
 import PayslipsTab from "../Employee/ViewEditEmployee/Dialog/Tabs/PayslipsTab";
 import LoansTab from "../Employee/ViewEditEmployee/Dialog/Tabs/LoansTab";
 
@@ -345,7 +345,7 @@ const Profile: React.FC = () => {
   const items = [
     { key: "1", label: "Overview", children: overviewContent },
     { key: "2", label: "Salary Details", children: <div style={{ marginTop: 16 }}><SalaryDetailsTab empNo={empId} isProfileView={true} /></div> },
-    { key: "3", label: "Investments", children: <div style={{ marginTop: 16 }}><InvestmentsTab empNo={empId} /></div> },
+    // { key: "3", label: "Investments", children: <div style={{ marginTop: 16 }}><InvestmentsTab empNo={empId} /></div> },
     { key: "4", label: "Payslips & Forms", children: <div style={{ marginTop: 16 }}><PayslipsTab empNo={empId} /></div> },
     { key: "5", label: "Loans", children: <div style={{ marginTop: 16 }}><LoansTab empNo={empId} /></div> },
   ];

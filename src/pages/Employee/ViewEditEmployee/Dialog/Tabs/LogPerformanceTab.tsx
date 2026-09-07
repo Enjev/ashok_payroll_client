@@ -143,7 +143,7 @@ const LogPerformanceTab: React.FC<LogPerformanceTabProps> = ({ empNo }) => {
       >
         <Flex align="center" gap="large" wrap="wrap">
           <Title level={4} style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-            <FileTextOutlined style={{ color: "#1890ff" }} />
+            <FileTextOutlined style={{ color: "#000000" }} />
             <span>Log Performance</span>
           </Title>
           <Space size="middle">
@@ -214,7 +214,7 @@ const LogPerformanceTab: React.FC<LogPerformanceTabProps> = ({ empNo }) => {
                   <Tooltip title="Edit">
                     <Button
                       type="text"
-                      icon={<EditOutlined style={{ color: "#1890ff" }} />}
+                      icon={<EditOutlined style={{ color: "#000000" }} />}
                       onClick={() => handleEdit(item)}
                     />
                   </Tooltip>
