@@ -43,16 +43,66 @@
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   background: #ffffff;
+  overflow: hidden;
+}
+
+.el-table-card .ant-card-body {
+  padding: 0;
+}
+
+.el-table-card-toolbar {
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+}
+
+.el-table {
+  width: 100%;
+}
+
+.el-table .ant-table {
+  width: 100%;
+}
+
+.el-table .ant-table-container {
+  width: 100%;
+}
+
+.el-table .ant-table-content table {
+  width: 100% !important;
+  min-width: 100% !important;
 }
 
 .el-table .ant-table-thead > tr > th {
-  background-color: #f1f5f9;
+  background-color: #f1f5f9 !important;
   color: #334155;
   font-weight: 600;
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.025em;
   padding: 12px 10px;
+}
+
+.el-table .ant-table-cell-scrollbar {
+  background-color: #f1f5f9 !important;
+}
+
+.el-table .ant-table-cell-fix-left,
+.el-table .ant-table-cell-fix-right {
+  background-color: #ffffff;
+}
+
+.el-table .ant-table-thead .ant-table-cell-fix-left,
+.el-table .ant-table-thead .ant-table-cell-fix-right {
+  background-color: #f1f5f9 !important;
+}
+
+.el-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+.el-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right {
+  background-color: #f8fafc !important;
 }
 
 .el-table .ant-table-tbody > tr > td {
