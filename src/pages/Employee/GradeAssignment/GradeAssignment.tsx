@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
@@ -50,6 +50,7 @@ const GradeAssignment: React.FC = () => {
   const [modalMode, setModalMode] = useState<'assign' | 'edit' | 'approve'>('assign');
   const [form] = Form.useForm();
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
@@ -82,16 +83,27 @@ const GradeAssignment: React.FC = () => {
     return base + inc;
   };
 
-  const fetchAssignments = async (status: string, page = 1, size = status === 'ACTIVE' ? pagination.pageSize : pendingPagination.pageSize, search = searchText) => {
+  const fetchAssignments = async (
+    status: string,
+    page = 1,
+    size = status === 'ACTIVE' ? pagination.pageSize : pendingPagination.pageSize,
+    search = searchText,
+    filtersOverride?: { branchId?: number | null; departmentId?: number | null; divisionId?: number | null; workGradeId?: number | null }
+  ) => {
     setLoading(true);
     try {
-      const queryParams: any = { search, page: page - 1, size };
-      if (selectedBranch) queryParams.branchId = selectedBranch;
-      if (selectedDept) queryParams.departmentId = selectedDept;
-      if (selectedDiv) queryParams.divisionId = selectedDiv;
-      if (selectedStatus) queryParams.status = selectedStatus;
+      const branchId = filtersOverride && 'branchId' in filtersOverride ? filtersOverride.branchId : selectedBranch;
+      const departmentId = filtersOverride && 'departmentId' in filtersOverride ? filtersOverride.departmentId : selectedDept;
+      const divisionId = filtersOverride && 'divisionId' in filtersOverride ? filtersOverride.divisionId : selectedDiv;
+      const workGradeId = filtersOverride && 'workGradeId' in filtersOverride ? filtersOverride.workGradeId : selectedGrade;
 
-      const response = await superAdmin.searchGradeAssignments(search, status, page - 1, size);
+      const filters: any = {};
+      if (branchId) filters.branchId = branchId;
+      if (departmentId) filters.departmentId = departmentId;
+      if (divisionId) filters.divisionId = divisionId;
+      if (workGradeId) filters.workGradeId = workGradeId;
+
+      const response = await superAdmin.searchGradeAssignments(search, status, page - 1, size, filters);
       if (response && response.data && response.data.content) {
         if (status === 'ACTIVE') {
           setAssignments(response.data.content);
@@ -127,13 +139,22 @@ const GradeAssignment: React.FC = () => {
     }
   };
 
-  const fetchUnassignedEmployees = async (page = 1, size = unassignedPagination.pageSize, search = searchText) => {
+  const fetchUnassignedEmployees = async (
+    page = 1,
+    size = unassignedPagination.pageSize,
+    search = searchText,
+    filtersOverride?: { branchId?: number | null; departmentId?: number | null; divisionId?: number | null }
+  ) => {
     setLoading(true);
     try {
+      const branchId = filtersOverride && 'branchId' in filtersOverride ? filtersOverride.branchId : selectedBranch;
+      const departmentId = filtersOverride && 'departmentId' in filtersOverride ? filtersOverride.departmentId : selectedDept;
+      const divisionId = filtersOverride && 'divisionId' in filtersOverride ? filtersOverride.divisionId : selectedDiv;
+
       const queryParams: any = { search: { searchTerm: search }, gridProperties: { pageNumber: page, pageSize: size }, unassignedGradeOnly: true };
-      if (selectedBranch) queryParams.branchId = selectedBranch;
-      if (selectedDept) queryParams.departmentId = selectedDept;
-      if (selectedDiv) queryParams.divisionId = selectedDiv;
+      if (branchId) queryParams.branchId = branchId;
+      if (departmentId) queryParams.departmentId = departmentId;
+      if (divisionId) queryParams.divisionId = divisionId;
       if (selectedStatus) queryParams.status = selectedStatus;
 
       const response = await superAdmin.getAllEmployees(queryParams);
@@ -178,10 +199,6 @@ const GradeAssignment: React.FC = () => {
         setTotalCount(empRes.value.totalElements || empRes.value.data?.totalElements || 0);
       }
       
-      if (gradeRes.status === "fulfilled" && gradeRes.value?.data?.content) {
-        setWorkGrades(gradeRes.value.data.content);
-      }
-
       const extractApiData = (res: any) => {
         if (!res) return [];
         if (Array.isArray(res)) return res;
@@ -189,6 +206,10 @@ const GradeAssignment: React.FC = () => {
         if (res.data !== undefined && res.data.content !== undefined && Array.isArray(res.data.content)) return res.data.content;
         return res;
       };
+
+      if (gradeRes.status === "fulfilled") {
+        setWorkGrades(extractApiData(gradeRes.value));
+      }
 
       if (branchRes.status === "fulfilled") {
          setBranches(extractApiData(branchRes.value).map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
@@ -223,6 +244,68 @@ const GradeAssignment: React.FC = () => {
     fetchLookups();
   }, [activeTab]);
 
+  const handleGradeChange = (val: number | null) => {
+    setSelectedGrade(val ?? null);
+    if (val != null) {
+      const grade = workGrades.find((g: any) => (g.workGradeId || g.id) === val);
+      if (grade) {
+        const deptId = grade.departmentId ?? grade.department?.lookupId ?? grade.department?.id;
+        const deptName = grade.departmentName ?? grade.department?.lookupValue ?? grade.department?.name;
+        const divId = grade.divisionId ?? grade.division?.lookupId ?? grade.division?.id;
+        const divName = grade.divisionName ?? grade.division?.lookupValue ?? grade.division?.name;
+
+        if (deptId != null) {
+          const numDeptId = Number(deptId);
+          if (deptName && !departments.some(d => Number(d.id) === numDeptId)) {
+            setDepartments(prev => [...prev, { id: numDeptId, name: deptName }]);
+          }
+          setSelectedDept(numDeptId);
+        } else {
+          setSelectedDept(null);
+        }
+
+        if (divId != null) {
+          const numDivId = Number(divId);
+          if (divName && !divisions.some(d => Number(d.id) === numDivId)) {
+            setDivisions(prev => [...prev, { id: numDivId, name: divName }]);
+          }
+          setSelectedDiv(numDivId);
+        } else {
+          setSelectedDiv(null);
+        }
+      }
+    } else {
+      setSelectedDept(null);
+      setSelectedDiv(null);
+    }
+  };
+
+  const departmentOptions = useMemo(() => {
+    if (!selectedGrade) return departments;
+    const grade = workGrades.find((g: any) => (g.workGradeId || g.id) === selectedGrade);
+    const deptId = grade?.departmentId ?? grade?.department?.lookupId ?? grade?.department?.id;
+    const deptName = grade?.departmentName ?? grade?.department?.lookupValue ?? grade?.department?.name;
+    if (deptId != null) {
+      const matching = departments.filter(d => Number(d.id) === Number(deptId));
+      if (matching.length > 0) return matching;
+      if (deptName) return [{ id: Number(deptId), name: deptName }];
+    }
+    return departments;
+  }, [selectedGrade, workGrades, departments]);
+
+  const divisionOptions = useMemo(() => {
+    if (!selectedGrade) return divisions;
+    const grade = workGrades.find((g: any) => (g.workGradeId || g.id) === selectedGrade);
+    const divId = grade?.divisionId ?? grade?.division?.lookupId ?? grade?.division?.id;
+    const divName = grade?.divisionName ?? grade?.division?.lookupValue ?? grade?.division?.name;
+    if (divId != null) {
+      const matching = divisions.filter(d => Number(d.id) === Number(divId));
+      if (matching.length > 0) return matching;
+      if (divName) return [{ id: Number(divId), name: divName }];
+    }
+    return divisions;
+  }, [selectedGrade, workGrades, divisions]);
+
   const handleSearch = () => {
     if (activeTab === 'assigned') fetchAssignments('ACTIVE', 1, pagination.pageSize, searchText);
     else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', 1, pendingPagination.pageSize, searchText);
@@ -232,12 +315,14 @@ const GradeAssignment: React.FC = () => {
   const handleReset = () => {
     setSearchText("");
     setSelectedBranch(null);
+    setSelectedGrade(null);
     setSelectedDept(null);
     setSelectedDiv(null);
     setSelectedStatus(null);
-    if (activeTab === 'assigned') fetchAssignments('ACTIVE', 1, pagination.pageSize, "");
-    else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', 1, pendingPagination.pageSize, "");
-    else fetchUnassignedEmployees(1, unassignedPagination.pageSize, "");
+    const resetFilters = { branchId: null, departmentId: null, divisionId: null, workGradeId: null };
+    if (activeTab === 'assigned') fetchAssignments('ACTIVE', 1, pagination.pageSize, "", resetFilters);
+    else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', 1, pendingPagination.pageSize, "", resetFilters);
+    else fetchUnassignedEmployees(1, unassignedPagination.pageSize, "", resetFilters);
   };
 
   const handleTableChange = (page: number, pageSize: number) => {
@@ -609,6 +694,23 @@ const GradeAssignment: React.FC = () => {
           </div>
 
           <div className="filter-item-200">
+            <div className="filter-label">Grade</div>
+            <Select
+              placeholder="Select Grade"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedGrade}
+              onChange={handleGradeChange}
+              options={workGrades.map((g: any) => ({
+                label: g.grade || g.gradeName,
+                value: g.workGradeId || g.id,
+              }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
             <div className="filter-label">Department</div>
             <Select
               placeholder="Select Department"
@@ -618,7 +720,7 @@ const GradeAssignment: React.FC = () => {
               optionFilterProp="label"
               value={selectedDept}
               onChange={(val) => setSelectedDept(val ?? null)}
-              options={departments.map(d => ({ label: d.name, value: d.id }))}
+              options={departmentOptions.map(d => ({ label: d.name, value: d.id }))}
             />
           </div>
 
@@ -632,7 +734,7 @@ const GradeAssignment: React.FC = () => {
               optionFilterProp="label"
               value={selectedDiv}
               onChange={(val) => setSelectedDiv(val ?? null)}
-              options={divisions.map(d => ({ label: d.name, value: d.id }))}
+              options={divisionOptions.map(d => ({ label: d.name, value: d.id }))}
             />
           </div>
 

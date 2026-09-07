@@ -789,10 +789,25 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to delete grade assignment";
     }
   },
-  searchGradeAssignments: async (search: string = "", status: string = "", page: number = 0, size: number = 10) => {
+  searchGradeAssignments: async (
+    search: string = "",
+    status: string = "",
+    page: number = 0,
+    size: number = 10,
+    filters?: {
+      branchId?: number | null;
+      departmentId?: number | null;
+      divisionId?: number | null;
+      workGradeId?: number | null;
+    }
+  ) => {
     try {
       const params: any = { search, page, size };
       if (status) params.status = status;
+      if (filters?.branchId) params.branchId = filters.branchId;
+      if (filters?.departmentId) params.departmentId = filters.departmentId;
+      if (filters?.divisionId) params.divisionId = filters.divisionId;
+      if (filters?.workGradeId) params.workGradeId = filters.workGradeId;
       const response = await api.get("employee/grade-assignment/search", { params });
       return response.data;
     } catch (error: any) {
