@@ -180,7 +180,7 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
       return "Monthly salary: pay = salary / month days x paid days. Week-offs, holidays and paid leave are all paid.";
     }
     if (normalizedSalaryType === "WEEKLY") {
-      return "Weekly salary type is not yet supported by the salary engine.";
+      return "Weekly salary: pay = weekly salary / week days (7/6/5) x paid days. Standard 7-day week pays rest days; 6/5 days treat rest days as unpaid.";
     }
     return null;
   };

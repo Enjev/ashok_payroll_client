@@ -362,7 +362,7 @@ const LogPerformance: React.FC = () => {
           <Tooltip title="View">
             <Button
               type="text"
-              icon={<EyeOutlined style={{ color: '#1890ff' }} />}
+              icon={<EyeOutlined style={{ color: '#000000' }} />}
               onClick={() => {
                 setViewingLog(record);
                 setIsViewModalVisible(true);
@@ -373,7 +373,7 @@ const LogPerformance: React.FC = () => {
             <Tooltip title="Edit">
               <Button
                 type="text"
-                icon={<EditOutlined style={{ color: '#1890ff' }} />}
+                icon={<EditOutlined style={{ color: '#000000' }} />}
                 onClick={() => {
                   setEditData(record);
                   setIsModalVisible(true);
@@ -614,7 +614,7 @@ const LogPerformance: React.FC = () => {
                       <Tooltip title="View">
                         <Button
                           type="text"
-                          icon={<EyeOutlined style={{ color: '#1890ff' }} />}
+                          icon={<EyeOutlined style={{ color: '#000000' }} />}
                           onClick={() => {
                             setViewingLog(item);
                             setIsViewModalVisible(true);
@@ -625,7 +625,7 @@ const LogPerformance: React.FC = () => {
                         <Tooltip title="Edit">
                           <Button
                             type="text"
-                            icon={<EditOutlined style={{ color: '#1890ff' }} />}
+                            icon={<EditOutlined style={{ color: '#000000' }} />}
                             onClick={() => {
                               setEditData(item);
                               setIsModalVisible(true);
@@ -723,7 +723,7 @@ const LogPerformance: React.FC = () => {
       <Modal
         title={
           <Space>
-            <EyeOutlined style={{ color: '#1890ff' }} />
+            <EyeOutlined style={{ color: '#000000' }} />
             <span>Performance Log Details</span>
           </Space>
         }

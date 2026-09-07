@@ -605,12 +605,15 @@ const superAdmin = {
   },
 
   // Helper Module (Minor Employees < 18 & Work Certificates)
-  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; certificateStatus?: string | null }) => {
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null }) => {
     try {
       const query = new URLSearchParams();
       if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
       if (params?.departmentId) query.set('departmentId', String(params.departmentId));
       if (params?.branchId) query.set('branchId', String(params.branchId));
+      if (params?.divisionId) query.set('divisionId', String(params.divisionId));
+      if (params?.designationId) query.set('designationId', String(params.designationId));
+      if (params?.salaryCategoryId) query.set('salaryCategoryId', String(params.salaryCategoryId));
       if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
       const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
       const response = await api.get(url);
@@ -786,10 +789,25 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to delete grade assignment";
     }
   },
-  searchGradeAssignments: async (search: string = "", status: string = "", page: number = 0, size: number = 10) => {
+  searchGradeAssignments: async (
+    search: string = "",
+    status: string = "",
+    page: number = 0,
+    size: number = 10,
+    filters?: {
+      branchId?: number | null;
+      departmentId?: number | null;
+      divisionId?: number | null;
+      workGradeId?: number | null;
+    }
+  ) => {
     try {
       const params: any = { search, page, size };
       if (status) params.status = status;
+      if (filters?.branchId) params.branchId = filters.branchId;
+      if (filters?.departmentId) params.departmentId = filters.departmentId;
+      if (filters?.divisionId) params.divisionId = filters.divisionId;
+      if (filters?.workGradeId) params.workGradeId = filters.workGradeId;
       const response = await api.get("employee/grade-assignment/search", { params });
       return response.data;
     } catch (error: any) {
@@ -3794,6 +3812,81 @@ const leaveService = {
     }
   },
 
+  // Earned Leave (EL) Calculation Module
+  getEarnedLeaves: async (params?: {
+    year?: number;
+    searchTerm?: string;
+    branchId?: number;
+    departmentId?: number;
+    categoryId?: number;
+    eligibilityStatus?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    try {
+      const response = await api.get("leave/earned-leave", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Earned Leave records";
+    }
+  },
+
+  syncEarnedLeaves: async (year?: number) => {
+    try {
+      const response = await api.post("leave/earned-leave/sync", null, {
+        params: { year },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to sync Earned Leave calculations";
+    }
+  },
+
+  getEarnedLeaveHistory: async (empNo: string, year?: number) => {
+    try {
+      const response = await api.get("leave/earned-leave/history", {
+        params: { empNo, year },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Earned Leave history";
+    }
+  },
+
+  updateEarnedLeave: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`leave/earned-leave/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update Earned Leave record";
+    }
+  },
+
+  calculateEarnedLeavePayout: async (data: {
+    calculationYear: number;
+    empNos?: string[];
+    selectAll?: boolean;
+  }) => {
+    try {
+      const response = await api.post("leave/earned-leave/calculate", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to calculate Earned Leave payout";
+    }
+  },
+
+  resetEarnedLeavePayout: async (data: {
+    calculationYear: number;
+    empNos?: string[];
+    selectAll?: boolean;
+  }) => {
+    try {
+      const response = await api.post("leave/earned-leave/reset", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reset Earned Leave payout";
+    }
+  },
 };
 
 /**

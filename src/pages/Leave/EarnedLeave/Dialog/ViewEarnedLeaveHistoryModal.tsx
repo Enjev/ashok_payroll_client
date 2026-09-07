@@ -1,0 +1,302 @@
+import React, { useEffect, useState } from "react";
+import {
+  Modal,
+  Spin,
+  Row,
+  Col,
+  Card,
+  Typography,
+  Tag,
+  Select,
+  Divider,
+  Descriptions,
+  Badge,
+  Table,
+} from "antd";
+import {
+  CalendarOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  DollarOutlined,
+  FieldTimeOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
+import { leaveService } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
+
+const { Title, Text } = Typography;
+const { Option } = Select;
+
+interface ViewEarnedLeaveHistoryModalProps {
+  open: boolean;
+  onCancel: () => void;
+  empNo: string | null;
+  initialYear: number;
+}
+
+const ViewEarnedLeaveHistoryModal: React.FC<ViewEarnedLeaveHistoryModalProps> = ({
+  open,
+  onCancel,
+  empNo,
+  initialYear,
+}) => {
+  const [loading, setLoading] = useState(false);
+  const [selectedYear, setSelectedYear] = useState<number>(initialYear);
+  const [historyData, setHistoryData] = useState<any>(null);
+
+  useEffect(() => {
+    if (open && empNo) {
+      setSelectedYear(initialYear);
+      fetchHistory(empNo, initialYear);
+    }
+  }, [open, empNo, initialYear]);
+
+  const fetchHistory = async (employeeNo: string, year: number) => {
+    setLoading(true);
+    try {
+      const res = await leaveService.getEarnedLeaveHistory(employeeNo, year);
+      if (res?.status && res.data) {
+        setHistoryData(res.data);
+      } else {
+        setHistoryData(null);
+      }
+    } catch (err: any) {
+      toastService.error(err?.message || "Failed to load Earned Leave history");
+      setHistoryData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleYearChange = (year: number) => {
+    setSelectedYear(year);
+    if (empNo) {
+      fetchHistory(empNo, year);
+    }
+  };
+
+  const summary = historyData?.summary;
+  const monthlyDetails = historyData?.monthlyDetails || [];
+
+  const monthColumns = [
+    {
+      title: "Month",
+      dataIndex: "monthName",
+      key: "monthName",
+      render: (val: string) => <strong>{val}</strong>,
+    },
+    {
+      title: "Present Days",
+      dataIndex: "presentDays",
+      key: "presentDays",
+      render: (val: number) => (
+        <span style={{ fontWeight: 600, color: val >= 19 ? "#059669" : "#dc2626" }}>
+          {Number(val).toFixed(1)}
+        </span>
+      ),
+    },
+    {
+      title: "Total Working Days",
+      dataIndex: "totalWorkingDays",
+      key: "totalWorkingDays",
+      render: (val: number) => val || 0,
+    },
+    {
+      title: "Absent Days",
+      dataIndex: "absentDays",
+      key: "absentDays",
+      render: (val: number) => Number(val || 0).toFixed(1),
+    },
+    {
+      title: "Eligibility (≥19 Days)",
+      dataIndex: "isEligible",
+      key: "isEligible",
+      render: (eligible: boolean) =>
+        eligible ? (
+          <Tag color="success" icon={<CheckCircleOutlined />}>
+            Eligible
+          </Tag>
+        ) : (
+          <Tag color="default" icon={<CloseCircleOutlined />}>
+            Not Eligible
+          </Tag>
+        ),
+    },
+  ];
+
+  return (
+    <Modal
+      title={
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 24 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <CalendarOutlined style={{ color: "#1677ff", fontSize: 20 }} />
+            <span style={{ fontSize: 16, fontWeight: 600 }}>
+              Earned Leave History & Month-wise Details
+            </span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Text type="secondary" style={{ fontSize: 13 }}>Calculation Year:</Text>
+            <Select
+              value={selectedYear}
+              onChange={handleYearChange}
+              style={{ width: 110 }}
+              size="middle"
+            >
+              {[2024, 2025, 2026, 2027, 2028].map((y) => (
+                <Option key={y} value={y}>
+                  {y}
+                </Option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      }
+      open={open}
+      onCancel={onCancel}
+      footer={null}
+      width={1050}
+      centered
+      destroyOnClose
+    >
+      <Spin spinning={loading}>
+        {summary && (
+          <Card
+            size="small"
+            style={{ marginBottom: 16, background: "#f8fafc", borderRadius: 8, borderColor: "#e2e8f0" }}
+          >
+            <Descriptions size="small" column={{ xs: 1, sm: 2, md: 4 }}>
+              <Descriptions.Item label="Emp ID">
+                <Text strong style={{ color: "#0284c7" }}>{summary.empNo}</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Employee Name">
+                <Text strong>{summary.empName}</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Department">
+                {summary.department || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Designation">
+                {summary.designation || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Branch">
+                {summary.branch || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Category">
+                <Tag color={summary.category?.toUpperCase()?.includes("STAFF") ? "purple" : "green"}>
+                  {summary.category || "Worker"}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Date of Joining">
+                {summary.dateOfJoining || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Threshold Status">
+                {summary.isEligible ? (
+                  <Tag color="success">Eligible (≥ 240 Days)</Tag>
+                ) : (
+                  <Tag color="warning">Less than 240 Days</Tag>
+                )}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+        )}
+
+        {/* 12 Months Visual Breakdown */}
+        <div style={{ marginBottom: 12 }}>
+          <Text strong style={{ fontSize: 14 }}>
+            Monthly Attendance Breakdown ({selectedYear})
+          </Text>
+        </div>
+
+        <div className="month-grid">
+          {monthlyDetails.map((m: any) => (
+            <div
+              key={m.monthNumber}
+              className={`month-cell ${m.isEligible ? "eligible" : ""}`}
+            >
+              <div className="month-cell-title">{m.monthName}</div>
+              <div className="month-cell-present">
+                {Number(m.presentDays).toFixed(1)}{" "}
+                <span style={{ fontSize: 11, fontWeight: 400, color: "#64748b" }}>days</span>
+              </div>
+              <div className="month-cell-badge">
+                {m.isEligible ? (
+                  <Tag color="success" style={{ margin: 0 }}>
+                    Eligible (≥19)
+                  </Tag>
+                ) : (
+                  <Tag color="default" style={{ margin: 0 }}>
+                    &lt; 19 Days
+                  </Tag>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Calculation Summary Highlights */}
+        {summary && (
+          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+            <Col xs={12} sm={8} md={4}>
+              <Card size="small" style={{ textAlign: "center", background: "#f0f9ff" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>Total Working Days</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#0284c7" }}>
+                  {summary.totalWorkingDays}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={8} md={4}>
+              <Card size="small" style={{ textAlign: "center", background: "#fefce8" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>Remaining Days</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#ca8a04" }}>
+                  {summary.remainingDays}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={8} md={4}>
+              <Card size="small" style={{ textAlign: "center", background: "#f0fdf4" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>Cal. Working Days</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#16a34a" }}>
+                  {summary.calendarYearWorkingDays}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={8} md={4}>
+              <Card size="small" style={{ textAlign: "center", background: "#faf5ff" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>EL Days Earned</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#9333ea" }}>
+                  {summary.elDays}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={8} md={4}>
+              <Card size="small" style={{ textAlign: "center", background: "#ecfdf5" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>EL Available / Bal</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#059669" }}>
+                  {summary.elBalanceDays}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={8} md={4}>
+              <Card size="small" style={{ textAlign: "center", background: "#fff7ed" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>EL Paid Amount</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#ea580c" }}>
+                  ₹{Number(summary.elPaidAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </Title>
+              </Card>
+            </Col>
+          </Row>
+        )}
+
+        <Table
+          size="small"
+          columns={monthColumns}
+          dataSource={monthlyDetails}
+          rowKey="monthNumber"
+          pagination={false}
+          style={{ marginTop: 8 }}
+        />
+      </Spin>
+    </Modal>
+  );
+};
+
+export default ViewEarnedLeaveHistoryModal;

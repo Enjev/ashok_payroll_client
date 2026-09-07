@@ -188,6 +188,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasPermission('HOLIDAY:VIEW_ALL')) {
       leaveChildren.push({ key: "/leave/holidays", label: "Holiday Calendar", path: "/leave/holidays" });
     }
+    if (hasAnyPermission(['LEAVE:VIEW_ALL', 'LEAVE:VIEW_OWN', 'LEAVE:APPLY', 'LEAVE:APPROVE', 'PAYROLL:VIEW_ALL'])) {
+      leaveChildren.push({ key: "/leave/earned-leave", label: "Earned Leave", path: "/leave/earned-leave" });
+    }
     // Leave Settings moved to PayrollSettings (Configuration Settings)
 
     if (leaveChildren.length > 0) {

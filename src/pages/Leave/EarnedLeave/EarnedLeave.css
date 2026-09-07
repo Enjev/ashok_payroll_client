@@ -1,0 +1,182 @@
+.earned-leave-container {
+  padding: 24px;
+  background-color: #ffffff;
+  min-height: 100vh;
+}
+
+.earned-leave-header {
+  margin-bottom: 24px;
+}
+
+.earned-leave-metrics-card {
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.earned-leave-metrics-card:hover {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.metric-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.metric-label {
+  font-size: 13px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.filter-card {
+  margin-bottom: 20px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.el-table-card {
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.el-table-card .ant-card-body {
+  padding: 0;
+}
+
+.el-table-card-toolbar {
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+}
+
+.el-table {
+  width: 100%;
+}
+
+.el-table .ant-table {
+  width: 100%;
+}
+
+.el-table .ant-table-container {
+  width: 100%;
+}
+
+.el-table .ant-table-content table {
+  width: 100% !important;
+  min-width: 100% !important;
+}
+
+.el-table .ant-table-thead > tr > th {
+  background-color: #f1f5f9 !important;
+  color: #334155;
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  padding: 12px 10px;
+}
+
+.el-table .ant-table-cell-scrollbar {
+  background-color: #f1f5f9 !important;
+}
+
+.el-table .ant-table-cell-fix-left,
+.el-table .ant-table-cell-fix-right {
+  background-color: #ffffff;
+}
+
+.el-table .ant-table-thead .ant-table-cell-fix-left,
+.el-table .ant-table-thead .ant-table-cell-fix-right {
+  background-color: #f1f5f9 !important;
+}
+
+.el-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+.el-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right {
+  background-color: #f8fafc !important;
+}
+
+.el-table .ant-table-tbody > tr > td {
+  padding: 10px;
+  font-size: 13px;
+}
+
+.badge-eligible {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.badge-ineligible {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+/* History Modal Month Grid */
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 992px) {
+  .month-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .month-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.month-cell {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  position: relative;
+  transition: transform 0.15s ease;
+}
+
+.month-cell.eligible {
+  border-color: #10b981;
+  background-color: #f0fdf4;
+}
+
+.month-cell-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.month-cell-present {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0284c7;
+}
+
+.month-cell-badge {
+  font-size: 10px;
+  margin-top: 4px;
+}
