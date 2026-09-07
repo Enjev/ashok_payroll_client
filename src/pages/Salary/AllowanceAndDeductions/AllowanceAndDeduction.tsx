@@ -183,7 +183,7 @@ const AllowanceAndDeduction: React.FC = () => {
         department: emp.department || emp.departmentName || "N/A",
         variableType: emp.variableType === "INCENTIVE" ? "Incentive" :
           emp.variableType === "DEDUCTION" ? "Deduction" : emp.variableType || "Salary",
-        variableName: variableMap.get(emp.variableId) || emp.variableName || "Unknown",
+        variableName: variableMap.get(emp.variableId) || (isNaN(Number(emp.variableName)) ? emp.variableName : variableMap.get(Number(emp.variableName))) || emp.variableName || "Unknown",
         amount: emp.amount,
         effectiveFromDate: emp.effectiveFromDate || emp.effectiveDate || "-",
         payMonth: emp.payMonth || "-",
@@ -323,6 +323,11 @@ const AllowanceAndDeduction: React.FC = () => {
       dataIndex: "variableName",
       key: "variableName",
       width: "15%",
+      render: (name: any, record: any) => {
+        if (name && isNaN(Number(name))) return name;
+        const v = allVariables.find((item: any) => item.id === Number(name) || item.id === record.variableId);
+        return v?.variableName || name || "-";
+      },
     },
     {
       title: "AMOUNT",
