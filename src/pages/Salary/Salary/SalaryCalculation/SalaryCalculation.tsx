@@ -339,27 +339,13 @@ const SalaryCalculation: React.FC = () => {
   }, []);
 
   /**
-   * Re-check the finalization gate whenever the pay month changes.
-   *
-   * Deliberately non-blocking: if the check itself fails we leave the action enabled and let the
-   * API's 409 be authoritative, rather than locking the user out because of a transient error.
+   * Clear eligibility state when the user changes the selected employees or month.
+   * Eligibility is only checked on-demand when clicking "Calculate Selected", so
+   * changing the selection invalidates the current check.
    */
   React.useEffect(() => {
-    const payMonth = payrollMonth?.format("YYYY-MM");
-    if (!payMonth) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await payrollCalculationService.checkEligibility(payMonth);
-        if (!cancelled) setEligibility(res?.data ?? null);
-      } catch {
-        if (!cancelled) setEligibility(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [payrollMonth]);
+    setEligibility(null);
+  }, [payrollMonth, selectedRowKeys]);
 
   const fetchLookups = async () => {
     try {
@@ -513,11 +499,24 @@ const SalaryCalculation: React.FC = () => {
    * wrong month or a stale filter is the easiest mistake to make and the hardest to notice
    * afterwards.
    */
-  const handleCalculateWithConfirm = () => {
+  const handleCalculateWithConfirm = async () => {
     const monthLabel = payrollMonth ? payrollMonth.format("MMMM YYYY") : "—";
     const branchLabel = branches.find((b) => b.id === selectedBranch)?.name ?? "All branches";
     const deptLabel = departments.find((d) => d.id === selectedDept)?.name ?? "All departments";
     const catLabel = categories.find((c) => c.id === selectedCategory)?.name ?? "All categories";
+
+    setCalculating(true);
+    let currentEligibility = eligibility;
+    try {
+      const monthStr = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
+      const res = await payrollCalculationService.checkEligibility(monthStr, selectedRowKeys as string[]);
+      currentEligibility = res?.data ?? null;
+      setEligibility(currentEligibility);
+    } catch {
+      currentEligibility = null;
+      setEligibility(null);
+    }
+    setCalculating(false);
 
     const row = (label: string, value: React.ReactNode) => (
       <tr>
@@ -552,7 +551,7 @@ const SalaryCalculation: React.FC = () => {
               {row("Salary category", catLabel)}
             </tbody>
           </table>
-          {eligibility && !eligibility.canRun && (
+          {currentEligibility && !currentEligibility.canRun && (
             <Alert
               type="warning"
               showIcon
