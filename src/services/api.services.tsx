@@ -3846,6 +3846,32 @@ const leaveService = {
       throw error.response?.data?.message || "Failed to update Earned Leave record";
     }
   },
+
+  calculateEarnedLeavePayout: async (data: {
+    calculationYear: number;
+    empNos?: string[];
+    selectAll?: boolean;
+  }) => {
+    try {
+      const response = await api.post("leave/earned-leave/calculate", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to calculate Earned Leave payout";
+    }
+  },
+
+  resetEarnedLeavePayout: async (data: {
+    calculationYear: number;
+    empNos?: string[];
+    selectAll?: boolean;
+  }) => {
+    try {
+      const response = await api.post("leave/earned-leave/reset", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reset Earned Leave payout";
+    }
+  },
 };
 
 /**
