@@ -273,12 +273,12 @@ const Operation: React.FC = () => {
                 )}
               </Flex>
 
-              <div style={{ textAlign: "center" }}>
-                <Title level={3} style={{ margin: 0 }}>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
                   Operations
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: "4px", justifyContent: "center" }}
+                  style={{ marginTop: "4px" }}
                   items={[
                     {
                       title: <HomeOutlined />,

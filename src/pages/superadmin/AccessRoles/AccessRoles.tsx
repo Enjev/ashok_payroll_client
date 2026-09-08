@@ -299,12 +299,12 @@ const AccessRoles: React.FC = () => {
                   </Button>
                 )}
               </Flex>
-              <div style={{ textAlign: "center" }}>
-                <Title level={3} style={{ margin: 0 }}>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
                   Access Roles
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: 4, justifyContent: "center" }}
+                  style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {

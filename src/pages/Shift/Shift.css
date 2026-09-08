@@ -31,9 +31,12 @@
   cursor: pointer;
 }
 
-.shift-back-link {
+.shift-back-link,
+.shift-back-link:hover,
+.shift-back-link:focus,
+.shift-back-link:active {
   cursor: pointer;
-  color: black;
+  color: black !important;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -41,9 +44,12 @@
   font-weight: 500;
 }
 
-.shift-back-link-desktop {
+.shift-back-link-desktop,
+.shift-back-link-desktop:hover,
+.shift-back-link-desktop:focus,
+.shift-back-link-desktop:active {
   cursor: pointer;
-  color: black;
+  color: black !important;
   display: flex;
   align-items: center;
   gap: 8px;

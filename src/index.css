@@ -919,3 +919,30 @@ th.compact-filter-column .ant-table-column-title {
     grid-column: span 1 !important;
   }
 }
+
+/* Global Back Link matching ShiftRoster.tsx */
+.shift-back-link,
+.shift-back-link:hover,
+.shift-back-link:focus,
+.shift-back-link:active {
+  cursor: pointer;
+  color: black !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.shift-back-link-desktop,
+.shift-back-link-desktop:hover,
+.shift-back-link-desktop:focus,
+.shift-back-link-desktop:active {
+  cursor: pointer;
+  color: black !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 500;
+}

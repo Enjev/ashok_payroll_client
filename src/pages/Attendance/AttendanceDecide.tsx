@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Row,
   Col,
@@ -20,6 +21,9 @@ import {
   message,
   Tooltip,
   Checkbox,
+  Grid,
+  Flex,
+  Breadcrumb,
 } from "antd";
 import {
   CheckOutlined,
@@ -31,6 +35,8 @@ import {
   ClockCircleOutlined,
   WarningOutlined,
   SearchOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
@@ -43,6 +49,7 @@ dayjs.extend(customParseFormat);
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
@@ -81,6 +88,9 @@ const getDateRange = (
 };
 
 export const AttendanceDecide: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { permissions } = useAuth();
   const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
 
@@ -759,31 +769,93 @@ export const AttendanceDecide: React.FC = () => {
 
   return (
     <div className="decide-container">
-      <Row className="decide-header-row" align="middle" justify="space-between">
-        <Col>
-          <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
-          <Text type="secondary">Review and correct flagged attendance records</Text>
-        </Col>
-        <Col>
-          <Space>
-            <Button.Group>
-              <Button 
-                type={activeTab === "PENDING" ? "primary" : "default"}
-                onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
-              >
-                Pending
-              </Button>
-              <Button 
-                type={activeTab === "HISTORY" ? "primary" : "default"}
-                onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
-              >
-                History
-              </Button>
-            </Button.Group>
-            <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
-              Refresh
-            </Button>
-          </Space>
+      <Row className="decide-header-row" align="middle" justify="space-between" gutter={[16, 16]}>
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading} size="small">
+                  Refresh
+                </Button>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Attendance", onClick: () => navigate("/attendance") },
+                    { title: "Attendance Correction" },
+                  ]}
+                />
+              </div>
+              <Flex justify="center">
+                <Button.Group>
+                  <Button 
+                    type={activeTab === "PENDING" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
+                    size="small"
+                  >
+                    Pending
+                  </Button>
+                  <Button 
+                    type={activeTab === "HISTORY" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
+                    size="small"
+                  >
+                    History
+                  </Button>
+                </Button.Group>
+              </Flex>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Attendance Correction</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Attendance Correction" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button.Group>
+                  <Button 
+                    type={activeTab === "PENDING" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
+                  >
+                    Pending
+                  </Button>
+                  <Button 
+                    type={activeTab === "HISTORY" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
+                  >
+                    History
+                  </Button>
+                </Button.Group>
+                <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
+                  Refresh
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
