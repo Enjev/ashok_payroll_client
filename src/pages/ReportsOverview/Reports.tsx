@@ -1,7 +1,8 @@
 import React from 'react';
-import { Row, Col, Card, Typography, Breadcrumb, Flex } from 'antd';
+import { Row, Col, Card, Typography, Breadcrumb, Flex, Grid } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
+    ArrowLeftOutlined,
     ClockCircleOutlined,
     CalendarOutlined,
     FileDoneOutlined,
@@ -16,10 +17,13 @@ import { usePageTitle } from '../../hooks/usePageTitle';
 import { usePermissions } from '../../hooks/usePermission';
 
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 const ReportsOverview: React.FC = () => {
     usePageTitle('Reports Overview');
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
     const { hasPermission, hasAnyPermission } = usePermissions();
 
     const reportModules = [
@@ -105,16 +109,47 @@ const ReportsOverview: React.FC = () => {
 
     return (
         <div className="reports-overview-container">
-            <div style={{ marginBottom: 50 }}>
-                <Title level={2} style={{ margin: 0 }}>Reports Overview</Title>
-                <Breadcrumb
-                    style={{ marginTop: 8 }}
-                    items={[
-                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                        { title: 'Reports' },
-                    ]}
-                />
-            </div>
+            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+                <Col span={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="flex-start" align="center">
+                                <span onClick={() => navigate(-1)} className="shift-back-link">
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                            </Flex>
+                            <div>
+                                <Title level={3} style={{ margin: 0 }}>Reports Overview</Title>
+                                <Breadcrumb
+                                    style={{ marginTop: 4 }}
+                                    items={[
+                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                        { title: 'Reports' },
+                                    ]}
+                                />
+                            </div>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>Reports Overview</Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    )}
+                </Col>
+            </Row>
 
             <Row gutter={[24, 24]}>
                 {availableReports.map((report, index) => (

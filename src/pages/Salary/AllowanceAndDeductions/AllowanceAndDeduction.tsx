@@ -387,18 +387,30 @@ const AllowanceAndDeduction: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+                    size="small"
+                  >
+                    New Assignment
+                  </Button>
+                )}
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Allowance and Deductions List
                 </Title>
                 <Breadcrumb
@@ -411,18 +423,42 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Space>
-              {canCreate && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link-desktop"
                 >
-                  New Assignment
-                </Button>
-              )}
-            </Space>
-          </Flex>
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Allowance and Deductions List
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Allowance & Deductions" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+                  >
+                    New Assignment
+                  </Button>
+                )}
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

@@ -342,16 +342,28 @@ const SalaryAssignmentApprovals: React.FC = () => {
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/assignment")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Pending Approvals
                 </Title>
                 <Breadcrumb
@@ -364,8 +376,30 @@ const SalaryAssignmentApprovals: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Flex align="center" gap="middle">
-              {!isMobile && (
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Pending Approvals
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Salary Assignment Approvals" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="middle">
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -376,9 +410,9 @@ const SalaryAssignmentApprovals: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-              )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

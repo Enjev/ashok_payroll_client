@@ -670,18 +670,27 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   return (
     <div style={{ padding: 24 }}>
       {/* Header */}
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button
+                  type="primary"
+                  onClick={() => navigate("/salary/allowance-deduction")}
+                  size="small"
+                >
+                  View Assigned
+                </Button>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Assign Allowance & Deductions
                 </Title>
                 <Breadcrumb
@@ -694,13 +703,37 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                 />
               </div>
             </Flex>
-            <Button
-              type="primary"
-              onClick={() => navigate("/salary/allowance-deduction")}
-            >
-              View Assigned Employees
-            </Button>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Assign Allowance & Deductions
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Assign Allowance & Deductions" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Button
+                type="primary"
+                onClick={() => navigate("/salary/allowance-deduction")}
+              >
+                View Assigned Employees
+              </Button>
+            </Flex>
+          )}
         </Col>
       </Row>
 

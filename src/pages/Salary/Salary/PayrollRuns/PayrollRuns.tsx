@@ -516,24 +516,36 @@ const PayrollRuns: React.FC = () => {
       {/* ── Header ── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/salary")}
-                style={{
-                  cursor: "pointer",
-                  color: "black",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontSize: 16,
-                  fontWeight: 500,
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space>
+                  <Button
+                    type="primary"
+                    icon={<FundOutlined />}
+                    onClick={() => navigate("/salary/calculation")}
+                    size="small"
+                  >
+                    New Run
+                  </Button>
+                  <Button
+                    icon={<ReloadOutlined />}
+                    onClick={fetchRuns}
+                    loading={loading}
+                    size="small"
+                  >
+                    Refresh
+                  </Button>
+                </Space>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Payroll Runs
                 </Title>
                 <Breadcrumb
@@ -546,25 +558,49 @@ const PayrollRuns: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Space>
-              <Button
-                type="primary"
-                icon={<FundOutlined />}
-                onClick={() => navigate("/salary/calculation")}
-                style={{ height: 32 }}
-              >
-                New Payroll Run
-              </Button>
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={fetchRuns}
-                loading={loading}
-                style={{ height: 32 }}
-              >
-                Refresh
-              </Button>
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Payroll Runs
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Payroll Runs" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button
+                  type="primary"
+                  icon={<FundOutlined />}
+                  onClick={() => navigate("/salary/calculation")}
+                  style={{ height: 32 }}
+                >
+                  New Payroll Run
+                </Button>
+                <Button
+                  icon={<ReloadOutlined />}
+                  onClick={fetchRuns}
+                  loading={loading}
+                  style={{ height: 32 }}
+                >
+                  Refresh
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

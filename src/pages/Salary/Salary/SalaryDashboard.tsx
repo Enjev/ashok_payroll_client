@@ -1,6 +1,6 @@
 import React from "react";
-import { Breadcrumb, Card, Col, Row, Typography } from "antd";
-import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined } from "@ant-design/icons";
+import { Breadcrumb, Card, Col, Row, Typography, Grid, Flex } from "antd";
+import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined, ArrowLeftOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./SalaryDashboard.css";
@@ -10,6 +10,8 @@ const { Title, Text } = Typography;
 const SalaryDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { hasAnyPermission } = usePermissions();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const cards = [
     {
@@ -85,16 +87,53 @@ const SalaryDashboard: React.FC = () => {
 
   return (
     <div className="salary-dashboard-container">
-      <div style={{ marginBottom: 50 }}>
-        <Title level={2} style={{ margin: 0 }}>Salary Module</Title>
-        <Breadcrumb
-          style={{ marginTop: 8 }}
-          items={[
-            { title: <HomeOutlined />, onClick: () => navigate("/") },
-            { title: "Salary" },
-          ]}
-        />
-      </div>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 32 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>Salary Module</Title>
+                <Breadcrumb
+                  style={{ marginTop: 8 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Salary" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Salary Module</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 8 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       {cards.length > 0 ? (
         <Row gutter={[24, 24]}>
