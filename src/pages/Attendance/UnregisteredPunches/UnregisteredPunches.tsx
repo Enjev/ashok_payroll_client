@@ -592,6 +592,7 @@ const UnregisteredPunches: React.FC = () => {
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}
+          tabBarStyle={{ marginBottom: 20 }}
           items={[
             {
               key: "summary",
@@ -601,7 +602,7 @@ const UnregisteredPunches: React.FC = () => {
                 </span>
               ),
               children: (
-                <div>
+                <div style={{ paddingTop: 4 }}>
                   <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
                     <Col xs={24} sm={8}>
                       <Input
@@ -631,7 +632,7 @@ const UnregisteredPunches: React.FC = () => {
                 </span>
               ),
               children: (
-                <div>
+                <div style={{ paddingTop: 4 }}>
                   <Row gutter={[12, 12]} align="middle" style={{ marginBottom: 16 }}>
                     <Col xs={24} sm={6}>
                       <Select

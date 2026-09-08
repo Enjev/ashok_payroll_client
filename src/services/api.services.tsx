@@ -232,7 +232,7 @@ const superAdmin = {
       const response = await api.post("master/machine", data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to create machine";
+      throw error.response?.data?.message || error.response?.data?.error || error.message || "Failed to create machine";
     }
   },
   updateMachine: async (id: number, data: any) => {
@@ -240,7 +240,7 @@ const superAdmin = {
       const response = await api.put(`master/machine/${id}`, data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to update machine";
+      throw error.response?.data?.message || error.response?.data?.error || error.message || "Failed to update machine";
     }
   },
   deleteMachine: async (id: number) => {
