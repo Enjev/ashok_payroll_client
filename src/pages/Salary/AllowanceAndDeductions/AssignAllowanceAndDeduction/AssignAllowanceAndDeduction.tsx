@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Breadcrumb,
@@ -36,6 +36,7 @@ interface Employee {
   department: string;
   variableName?: string;
   amount?: string | number;
+  calculationDetail?: string;
   effectiveFromDate?: string;
   payMonth?: string;
   [key: string]: any; // Catch-all for other fields
@@ -122,6 +123,18 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const [submitting, setSubmitting] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<any>(null);
 
+  // ── Master-data cache ──────────────────────────────────────────────────────
+  // Avoids re-fetching food rules, travel rules, reward rules, and attendance
+  // summaries on every pagination page change. Invalidated when variable or
+  // pay-month changes.
+  const masterDataCacheKey = useRef<string | null>(null);
+  const cachedFoodRules = useRef<any[]>([]);
+  const cachedRuleEmpRateMap = useRef<Map<string, number>>(new Map());
+  const cachedCatRuleRateMap = useRef<Map<number, number>>(new Map());
+  const cachedRewardRules = useRef<any[]>([]);
+  const cachedEmpAttendanceMap = useRef<Map<string, any>>(new Map());
+  const cachedEmpLeaveMap = useRef<Map<string, number>>(new Map());
+
   useEffect(() => {
     // Fetch lookups and variables at start
     fetchLookups();
@@ -199,6 +212,154 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     }
   };
 
+  /**
+   * Fetches and caches master data needed for amount calculations.
+   * Cache is keyed by `variableId-payMonth`. On a cache hit the function
+   * returns immediately, making pagination page-changes free of extra API calls.
+   *
+   * Issue #1 (N+1): travel-rule emp-no calls are batched in groups of BATCH_SIZE
+   * instead of firing all in parallel at once.
+   */
+  const fetchAndCacheMasterData = async (
+    values: any,
+    isMessFee: boolean,
+    isBusFee: boolean,
+    isAttendanceIncentive: boolean,
+    cacheKey: string,
+    emps: any[]
+  ) => {
+    // 1. Fetch missing attendance summaries FIRST (independent of global cacheKey)
+    if (isMessFee || isBusFee || isAttendanceIncentive) {
+      try {
+        const selPayMonth = values.payMonth || dayjs();
+        const year = selPayMonth.year();
+        const month = selPayMonth.month() + 1;
+
+        // If payMonth changed, clear the attendance map!
+        if (masterDataCacheKey.current !== cacheKey) {
+            cachedEmpAttendanceMap.current.clear();
+            cachedEmpLeaveMap.current.clear();
+        }
+
+        const missingEmpNos = emps
+            .map((e: any) => String(e.empNo).trim())
+            .filter((empNo) => !cachedEmpAttendanceMap.current.has(empNo));
+
+        if (missingEmpNos.length > 0) {
+           const promises = missingEmpNos.map(empNo => 
+               superAdmin.getMonthlyAttendanceSummaryForEmployee(empNo, year, month)
+           );
+           const results = await Promise.all(promises);
+           results.forEach((res, idx) => {
+               const empNoStr = missingEmpNos[idx];
+               if (res?.data) {
+                   const s = res.data;
+                   cachedEmpAttendanceMap.current.set(empNoStr, s);
+                   const leaves = (Number(s.leaveDays) || 0) + (Number(s.absentDays) || 0);
+                   cachedEmpLeaveMap.current.set(empNoStr, leaves);
+               } else {
+                   cachedEmpAttendanceMap.current.set(empNoStr, null);
+               }
+           });
+        }
+      } catch (e) {
+        console.warn("[MasterData] Failed to fetch monthly attendance summaries", e);
+      }
+    }
+
+    if (masterDataCacheKey.current === cacheKey) return; // cache hit – skip
+
+    // ── Optimistic lock: claim the cache key IMMEDIATELY before any async work.
+    // This prevents a second concurrent caller (e.g. React StrictMode double-invoke
+    // or rapid pagination clicks) from seeing a null key and starting a duplicate
+    // fetch that cancels the in-flight request.
+    masterDataCacheKey.current = cacheKey;
+
+    // Reset all cache buckets before populating
+    cachedFoodRules.current = [];
+    cachedRuleEmpRateMap.current = new Map();
+    cachedCatRuleRateMap.current = new Map();
+    cachedRewardRules.current = [];
+    // Attendance maps are managed above outside the lock
+
+
+    try {
+
+    // 1. Mess Fee – food deduction master rules
+    if (isMessFee) {
+      try {
+        const fdRes = await superAdmin.searchFoodDeductions("", 0, 200);
+        cachedFoodRules.current = fdRes?.data?.content || fdRes?.data || [];
+      } catch (e) {
+        console.warn("[MasterData] Failed to fetch food deductions", e);
+      }
+    }
+
+    // 2. Bus Fee – travel deduction rules + per-employee rate mapping
+    //    N+1 mitigation: requests are batched in groups of 5 instead of
+    //    firing one request per rule all at once.
+    if (isBusFee) {
+      try {
+        const tdRes = await superAdmin.searchTravelDeductions("", 0, 200);
+        const travelRules: any[] = tdRes?.data?.content || tdRes?.data || [];
+        const activeRules = travelRules.filter((r: any) => r.status !== 0);
+
+        // Populate category-rate map synchronously (no extra API calls)
+        activeRules.forEach((rule: any) => {
+          const rate = Number(rule.deductionAmountPerDay || 0);
+          if (rule.salaryCategory?.id && !cachedCatRuleRateMap.current.has(rule.salaryCategory.id)) {
+            cachedCatRuleRateMap.current.set(rule.salaryCategory.id, rate);
+          }
+          if (rule.salaryCategoryId && !cachedCatRuleRateMap.current.has(rule.salaryCategoryId)) {
+            cachedCatRuleRateMap.current.set(rule.salaryCategoryId, rate);
+          }
+        });
+
+        // Fetch assigned emp nos in batches of 5 (N+1 mitigation)
+        const BATCH_SIZE = 5;
+        for (let i = 0; i < activeRules.length; i += BATCH_SIZE) {
+          const batch = activeRules.slice(i, i + BATCH_SIZE);
+          await Promise.all(
+            batch.map(async (rule: any) => {
+              const rate = Number(rule.deductionAmountPerDay || 0);
+              try {
+                const empNosRes = await superAdmin.getAssignedEmpNosForTravelDeduction(rule.id);
+                const empNos = empNosRes?.data || empNosRes || [];
+                if (Array.isArray(empNos)) {
+                  empNos.forEach((eno: string) =>
+                    cachedRuleEmpRateMap.current.set(String(eno).trim(), rate)
+                  );
+                }
+              } catch (err) {
+                console.warn(`[MasterData] Failed to fetch emp nos for travel rule ${rule.id}`, err);
+              }
+            })
+          );
+        }
+      } catch (e) {
+        console.warn("[MasterData] Failed to fetch travel deductions", e);
+      }
+    }
+
+    // 3. Attendance Incentive – reward rules
+    if (isAttendanceIncentive) {
+      try {
+        const arRes = await superAdmin.searchAttendanceRewards("", 0, 200);
+        cachedRewardRules.current = arRes?.data?.content || arRes?.data || [];
+      } catch (e) {
+        console.warn("[MasterData] Failed to fetch attendance rewards", e);
+      }
+    }
+
+    } catch (unexpectedError) {
+      // If anything throws outside the individual try/catch blocks, reset the
+      // optimistic lock so the next call can retry instead of silently returning
+      // a stale/empty cache.
+      console.warn("[MasterData] Unexpected error during fetch, resetting cache key", unexpectedError);
+      masterDataCacheKey.current = null;
+    }
+  };
+
   const fetchEmployees = async (page = 1, pageSize = 10) => {
     // Validate that at least one employee filter is selected
     if (!hasAnyEmployeeFilterSelected) {
@@ -238,85 +399,19 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         const isBusFee = normVarName.includes("bus fee") || normVarName.includes("travel fee") || normVarName.includes("travel deduction");
         const isAttendanceIncentive = normVarName.includes("attendance incentive") || normVarName.includes("attendance reward");
 
-        // 1. If Mess Fee: fetch food deductions master (daily rate)
-        let foodRules: any[] = [];
-        if (isMessFee) {
-          try {
-            const fdRes = await superAdmin.searchFoodDeductions("", 0, 200);
-            foodRules = fdRes?.data?.content || fdRes?.data || [];
-          } catch (e) {
-            console.warn("Failed to fetch food deductions", e);
-          }
-        }
+        // Fetch and cache master data (rates, attendance summaries).
+        // On a cache hit this is a no-op — safe to call on every page change.
+        const masterKey = `${values.variableName}-${values.payMonth?.format("YYYY-MM") ?? "current"}`;
+        await fetchAndCacheMasterData(values, isMessFee, isBusFee, isAttendanceIncentive, masterKey, dataContent);
 
-        // 2. If Bus Fee: fetch travel deduction rules and assigned employees
-        const ruleEmpRateMap = new Map<string, number>();
-        const catRuleRateMap = new Map<number, number>();
-        if (isBusFee) {
-          try {
-            const tdRes = await superAdmin.searchTravelDeductions("", 0, 200);
-            const travelRules = tdRes?.data?.content || tdRes?.data || [];
-            await Promise.all(
-              travelRules.map(async (rule: any) => {
-                if (rule.status === 0) return;
-                const rate = Number(rule.deductionAmountPerDay || 0);
-                if (rule.salaryCategory?.id && !catRuleRateMap.has(rule.salaryCategory.id)) {
-                  catRuleRateMap.set(rule.salaryCategory.id, rate);
-                }
-                if (rule.salaryCategoryId && !catRuleRateMap.has(rule.salaryCategoryId)) {
-                  catRuleRateMap.set(rule.salaryCategoryId, rate);
-                }
-                try {
-                  const empNosRes = await superAdmin.getAssignedEmpNosForTravelDeduction(rule.id);
-                  const empNos = empNosRes?.data || empNosRes || [];
-                  if (Array.isArray(empNos)) {
-                    empNos.forEach((eno: string) => {
-                      ruleEmpRateMap.set(String(eno).trim(), rate);
-                    });
-                  }
-                } catch (err) {
-                  console.warn(`Failed to fetch assigned emp nos for travel rule ${rule.id}`, err);
-                }
-              })
-            );
-          } catch (e) {
-            console.warn("Failed to fetch travel deductions", e);
-          }
-        }
-
-        // 3. If Attendance Incentive: fetch reward rules
-        let rewardRules: any[] = [];
-        if (isAttendanceIncentive) {
-          try {
-            const arRes = await superAdmin.searchAttendanceRewards("", 0, 200);
-            rewardRules = arRes?.data?.content || arRes?.data || [];
-          } catch (e) {
-            console.warn("Failed to fetch attendance rewards", e);
-          }
-        }
-
-        // 4. If Mess Fee or Attendance Incentive: fetch monthly attendance summaries for attendance calculations
-        const empAttendanceMap = new Map<string, any>();
-        const empLeaveMap = new Map<string, number>();
-        if (isMessFee || isAttendanceIncentive) {
-          try {
-            const selPayMonth = values.payMonth || dayjs();
-            const year = selPayMonth.year();
-            const month = selPayMonth.month() + 1;
-            const sumRes = await superAdmin.getMonthlyAttendanceSummaries(year, month);
-            const summaries = sumRes?.data || [];
-            if (Array.isArray(summaries)) {
-              summaries.forEach((s: any) => {
-                const empNoStr = String(s.empNo).trim();
-                empAttendanceMap.set(empNoStr, s);
-                const leaves = (Number(s.leaveDays) || 0) + (Number(s.absentDays) || 0);
-                empLeaveMap.set(empNoStr, leaves);
-              });
-            }
-          } catch (e) {
-            console.warn("Failed to fetch monthly attendance summaries", e);
-          }
-        }
+        // Pull resolved values from cache refs (Maps are passed by reference, so
+        // getEmpAmount will always read the latest populated data)
+        const foodRules = cachedFoodRules.current;
+        const ruleEmpRateMap = cachedRuleEmpRateMap.current;
+        const catRuleRateMap = cachedCatRuleRateMap.current;
+        const rewardRules = cachedRewardRules.current;
+        const empAttendanceMap = cachedEmpAttendanceMap.current;
+        const empLeaveMap = cachedEmpLeaveMap.current;
 
         // Helper calculations per employee
         const getEmpAmount = (emp: any) => {
@@ -339,17 +434,23 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
             if (!rule) {
               rule = foodRules.find((r: any) => r.status === 1 || r.status === undefined);
             }
-            if (!rule) return 0;
+            if (!rule) return { amount: 0, detail: "No master food rule" };
 
             const dailyRate = Number(rule.deductionAmountPerDay || 0);
             const empNoStr = String(emp.empNo).trim();
             const attend = empAttendanceMap.get(empNoStr);
 
-            const presentDays = (Number(attend?.presentDays) || 0) + (Number(attend?.holidayWorkedDays) || 0);
+            // Issue #5: guard against missing attendance record for this month
+            if (!attend) {
+              return { amount: 0, detail: "⚠ No attendance data for this month" };
+            }
+
+            const presentDays = (Number(attend.presentDays) || 0) + (Number(attend.holidayWorkedDays) || 0);
             let deductDays = 0;
 
-            // Respect deductOnPresent (default to 1 if not explicitly 0)
-            const deductOnPresent = rule.deductOnPresent !== undefined ? rule.deductOnPresent : (rule.deductOnLeave ?? 1);
+            // Issue #4: default deductOnPresent to 1 — do NOT fall back to
+            // deductOnLeave as that field has a completely different semantic.
+            const deductOnPresent = rule.deductOnPresent !== undefined ? rule.deductOnPresent : 1;
             if (deductOnPresent === 1) {
               deductDays += presentDays;
             }
@@ -358,19 +459,38 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
               deductDays += (Number(attend?.absentDays) || 0);
             }
 
-            return Math.round(dailyRate * deductDays * 100) / 100;
+            const total = Math.round(dailyRate * deductDays * 100) / 100;
+            return {
+              amount: total,
+              detail: `${deductDays} days × ₹${dailyRate.toFixed(2)}/day`
+            };
           }
 
           if (isBusFee) {
             const empNoStr = String(emp.empNo).trim();
+            let dailyRate = 0;
             if (ruleEmpRateMap.has(empNoStr)) {
-              return ruleEmpRateMap.get(empNoStr) ?? 0;
+              dailyRate = ruleEmpRateMap.get(empNoStr) ?? 0;
+            } else {
+              const empCatId = emp.jobDetail?.salaryCategoryId || emp.salaryCategoryId || emp.categoryId;
+              if (empCatId && catRuleRateMap.has(empCatId)) {
+                dailyRate = catRuleRateMap.get(empCatId) ?? 0;
+              }
             }
-            const empCatId = emp.jobDetail?.salaryCategoryId || emp.salaryCategoryId || emp.categoryId;
-            if (empCatId && catRuleRateMap.has(empCatId)) {
-              return catRuleRateMap.get(empCatId) ?? 0;
+            if (dailyRate <= 0) return { amount: 0, detail: "No travel rule/rate" };
+
+            const attend = empAttendanceMap.get(empNoStr);
+            // Issue #5: guard against missing attendance record for this month
+            if (!attend) {
+              return { amount: 0, detail: "⚠ No attendance data for this month" };
             }
-            return 0;
+            const presentDays = (Number(attend.presentDays) || 0) + (Number(attend.holidayWorkedDays) || 0);
+            const total = Math.round(dailyRate * presentDays * 100) / 100;
+
+            return {
+              amount: total,
+              detail: `${presentDays} days × ₹${dailyRate.toFixed(2)}/day`
+            };
           }
 
           if (isAttendanceIncentive) {
@@ -392,22 +512,34 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   empLeaves <= Number(r.maxLeaves)
               );
             }
-            return rule ? Number(rule.rewardAmount || 0) : 0;
+            const reward = rule ? Number(rule.rewardAmount || 0) : 0;
+            return {
+              amount: reward,
+              detail: rule ? `Rule (${rule.minLeaves}-${rule.maxLeaves} leaves, emp had ${empLeaves})` : `Leaves: ${empLeaves} (No reward)`
+            };
           }
 
-          return values.amount !== undefined && values.amount !== "" ? parseFloat(values.amount) : "-";
+          const parsed = values.amount !== undefined && values.amount !== "" ? parseFloat(values.amount) : "-";
+          return {
+            amount: parsed,
+            detail: undefined
+          };
         };
 
         // Add Variable Name, Amount, and Effective From Date to each employee
-        const employeesWithFilters = dataContent.map((emp: any) => ({
-          ...emp,
-          department: emp.department || emp.jobDetail?.department || "-",
-          variableName: displayVarName,
-          variableId: selectedVar?.id || values.variableName,
-          amount: getEmpAmount(emp),
-          effectiveFromDate: values.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01"),
-          payMonth: values.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM"),
-        }));
+        const employeesWithFilters = dataContent.map((emp: any) => {
+          const calc = getEmpAmount(emp);
+          return {
+            ...emp,
+            department: emp.department || emp.jobDetail?.department || "-",
+            variableName: displayVarName,
+            variableId: selectedVar?.id || values.variableName,
+            amount: typeof calc === "object" ? calc.amount : calc,
+            calculationDetail: typeof calc === "object" ? calc.detail : undefined,
+            effectiveFromDate: values.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01"),
+            payMonth: values.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM"),
+          };
+        });
 
         setEmployees(employeesWithFilters);
         setAppliedFilters(values);
@@ -435,6 +567,8 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     setAppliedFilters(null);
     setSelectedEmployees([]);
     setPagination({ current: 1, pageSize: 10, total: 0 });
+    // Invalidate master-data cache so next search starts fresh
+    masterDataCacheKey.current = null;
   };
 
   const handleVariableTypeChange = () => {
@@ -457,6 +591,8 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     if (isMaster) {
       filterForm.setFieldValue("amount", undefined);
     }
+    // Invalidate cache whenever the user picks a different variable
+    masterDataCacheKey.current = null;
   };
 
   const handleSave = async () => {
@@ -510,10 +646,12 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         };
       });
 
+      // Issue #6: use 0 as the safe fallback — never silently save a ₹0.01 ghost record.
+      // The backend / payroll engine should treat 0-amount records as no-ops.
       const fallbackAmount =
         payloadEmployees.find((e) => e.amount > 0)?.amount ||
         parseFloat(appliedFilters?.amount || "0") ||
-        0.01;
+        0;
 
       const payload = {
         variableType,
@@ -638,10 +776,19 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       dataIndex: "amount",
       key: "amount",
       width: "20%",
-      render: (val: any) => {
+      render: (val: any, record: any) => {
         if (val === "-" || val === undefined || val === null) return "-";
         const num = parseFloat(val);
-        return isNaN(num) ? val : `₹${num.toFixed(2)}`;
+        const formatted = isNaN(num) ? val : `₹${num.toFixed(2)}`;
+        if (record.calculationDetail) {
+          return (
+            <div>
+              <div style={{ fontWeight: 600 }}>{formatted}</div>
+              <div style={{ fontSize: "11px", color: "#8c8c8c" }}>{record.calculationDetail}</div>
+            </div>
+          );
+        }
+        return formatted;
       },
     },
     {
