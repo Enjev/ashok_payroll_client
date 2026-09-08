@@ -526,40 +526,75 @@ const PermissionReport: React.FC = () => {
   return (
     <div className="permission-report-container">
       {/* Breadcrumb & Header */}
-      <Row style={{ marginBottom: 32 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="flex-start">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-              <Button 
-                type="text" 
-                icon={<ArrowLeftOutlined />} 
-                onClick={() => navigate("/reports")}
-                style={{ padding: 0, color: '#000000' }}
-              >
-                Back
-              </Button>
-              <div style={{ marginLeft: '16px' }}>
-                <Title level={4} style={{ margin: 0, marginBottom: 4 }}>Permission & On-Duty Report</Title>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Flex align="center" gap="small">
+                  <Button
+                    type="primary"
+                    icon={<FilePdfOutlined />}
+                    onClick={handleExportPDF}
+                  >
+                    Export Report
+                  </Button>
+                </Flex>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Permission & On-Duty Report
+                </Title>
                 <Breadcrumb
                   style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                    { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/reports")}>Reports</span> },
                     { title: "Permission & On-Duty Report" },
                   ]}
                 />
               </div>
-            </div>
-            <Flex align="center" gap="small">
-              <Button
-                type="primary"
-                icon={<FilePdfOutlined />}
-                onClick={handleExportPDF}
-              >
-                Export Report
-              </Button>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Permission & On-Duty Report
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/reports")}>Reports</span> },
+                      { title: "Permission & On-Duty Report" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="small">
+                <Button
+                  type="primary"
+                  icon={<FilePdfOutlined />}
+                  onClick={handleExportPDF}
+                >
+                  Export Report
+                </Button>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

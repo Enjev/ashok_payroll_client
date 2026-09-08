@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
@@ -9,6 +9,7 @@ import './MachineAssignment.css';
 
 const { Title } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 interface MachineAssignmentData {
   id: string;
@@ -45,6 +46,8 @@ const INITIAL_EMPLOYEES: MachineAssignmentData[] = [];
 
 const MachineAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [activeTab, setActiveTab] = useState("allotment");
   const [unassignedEmployees, setUnassignedEmployees] = useState<MachineAssignmentData[]>(INITIAL_EMPLOYEES);
   const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
@@ -416,18 +419,22 @@ const MachineAssignment: React.FC = () => {
     <div className="machine-assignment-container">
       <Row className="header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
               <div>
-                <Title level={2} className="header-title">
-                  <ArrowLeftOutlined 
-                    className="back-icon" 
-                    onClick={() => navigate(-1)} 
-                  />
+                                <Title level={3} style={{ margin: 0 }}>
                   Work Management
                 </Title>
                 <Breadcrumb
-                  className="breadcrumb-nav"
+                  style={{ marginTop: 4 }}
                   items={[
                     { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
                     { title: <a onClick={() => navigate("/employee")}>Employees</a> },
@@ -436,7 +443,31 @@ const MachineAssignment: React.FC = () => {
                 />
               </div>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Work Management
+                  </Title>
+                  <Breadcrumb
+                    className="breadcrumb-nav"
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: "Work Management" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

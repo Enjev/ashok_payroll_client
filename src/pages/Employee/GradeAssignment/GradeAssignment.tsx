@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
@@ -9,6 +9,7 @@ import './GradeAssignment.css';
 import { usePermissions } from '../../../hooks/usePermission';
 
 const { Title } = Typography;
+const { useBreakpoint } = Grid;
 
 interface GradeAssignmentData {
   id: number;
@@ -27,6 +28,8 @@ interface GradeAssignmentData {
 
 const GradeAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
   const [assignments, setAssignments] = useState<GradeAssignmentData[]>([]);
   const [loading, setLoading] = useState(false);
@@ -612,18 +615,25 @@ const GradeAssignment: React.FC = () => {
     <div className="grade-assignment-container">
       <Row className="header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()} size="small">
+                  Assign Grade
+                </Button>
+              </Flex>
               <div>
-                <Title level={2} className="header-title">
-                  <ArrowLeftOutlined 
-                    className="back-icon" 
-                    onClick={() => navigate(-1)} 
-                  />
+                                <Title level={3} style={{ margin: 0 }}>
                   Grade Assignment
                 </Title>
                 <Breadcrumb
-                  className="breadcrumb-nav"
+                  style={{ marginTop: 4 }}
                   items={[
                     { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
                     { title: <a onClick={() => navigate("/employee")}>Employees</a> },
@@ -632,12 +642,36 @@ const GradeAssignment: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Flex gap="middle" align="center" wrap="wrap">
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()}>
-                Assign Grade
-              </Button>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Grade Assignment
+                  </Title>
+                  <Breadcrumb
+                    className="breadcrumb-nav"
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: "Grade Assignment" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="middle" align="center" wrap="wrap">
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()}>
+                  Assign Grade
+                </Button>
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

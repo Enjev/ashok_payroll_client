@@ -247,16 +247,43 @@ const Holidays: React.FC = () => {
       {/* Header */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 0, padding: 24, background: "white" }}>
         <Col xs={24}>
-          <Flex align="center" justify="space-between" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/leave/apply")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Flex gap="small" align="center" wrap="wrap">
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewMode === "table"}
+                      onChange={(checked) => setViewMode(checked ? "table" : "calendar")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Calendar"
+                    />
+                    <CalendarOutlined />
+                  </Space>
+                  {hasPermission("HOLIDAY:CREATE") && (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => {
+                        setSelected(null);
+                        setModalMode("add");
+                        setModalOpen(true);
+                      }}
+                    >
+                      Add Holiday
+                    </Button>
+                  )}
+                </Flex>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Holiday Calendar
                 </Title>
                 <Breadcrumb
@@ -269,32 +296,56 @@ const Holidays: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Flex gap="middle" align="center">
-              <Space>
-                <TableOutlined />
-                <Switch
-                  checked={viewMode === "table"}
-                  onChange={(checked) => setViewMode(checked ? "table" : "calendar")}
-                  checkedChildren="Table"
-                  unCheckedChildren="Calendar"
-                />
-                <CalendarOutlined />
-              </Space>
-              {hasPermission("HOLIDAY:CREATE") && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setSelected(null);
-                    setModalMode("add");
-                    setModalOpen(true);
-                  }}
+          ) : (
+            <Flex align="center" justify="space-between" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
                 >
-                  Add Holiday
-                </Button>
-              )}
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Holiday Calendar
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 8 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
+                      { title: "Holidays" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="middle" align="center">
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "calendar")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Calendar"
+                  />
+                  <CalendarOutlined />
+                </Space>
+                {hasPermission("HOLIDAY:CREATE") && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setSelected(null);
+                      setModalMode("add");
+                      setModalOpen(true);
+                    }}
+                  >
+                    Add Holiday
+                  </Button>
+                )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

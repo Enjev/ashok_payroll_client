@@ -51,6 +51,7 @@ const fmt12 = (t: string | null | undefined) =>
 
 const ManualPunchAdmin: React.FC = () => {
     const screens = Grid.useBreakpoint();
+    const isMobile = !screens.md;
     const navigate = useNavigate();
     const [form] = Form.useForm();
     const attendanceStatus = Form.useWatch("status", form);
@@ -378,16 +379,28 @@ const ManualPunchAdmin: React.FC = () => {
             {/* Header */}
             <Row style={{ marginBottom: 24 }}>
                 <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <span
-                                onClick={() => navigate("/attendance")}
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    className="shift-back-link"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <Space>
+                                    <Button
+                                        type="primary"
+                                        icon={<TeamOutlined />}
+                                        onClick={() => navigate("/attendance/manual-punch/bulk")}
+                                        size="small"
+                                    >
+                                        Bulk Manual Attendance
+                                    </Button>
+                                </Space>
+                            </Flex>
                             <div>
-                                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                                     Manual Attendance Entry
                                 </Title>
                                 <Breadcrumb
@@ -400,16 +413,40 @@ const ManualPunchAdmin: React.FC = () => {
                                 />
                             </div>
                         </Flex>
-                        <Space>
-                            <Button
-                                type="primary"
-                                icon={<TeamOutlined />}
-                                onClick={() => navigate("/attendance/manual-punch/bulk")}
-                            >
-                                Bulk Manual Attendance
-                            </Button>
-                        </Space>
-                    </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    className="shift-back-link-desktop"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Manual Attendance Entry
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Attendance", onClick: () => navigate("/attendance") },
+                                            { title: "Manual Attendance" },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                            <Space>
+                                <Button
+                                    type="primary"
+                                    icon={<TeamOutlined />}
+                                    onClick={() => navigate("/attendance/manual-punch/bulk")}
+                                >
+                                    Bulk Manual Attendance
+                                </Button>
+                            </Space>
+                        </Flex>
+                    )}
                 </Col>
             </Row>
 

@@ -18,6 +18,8 @@ import {
   Badge,
   Alert,
   Statistic,
+  Grid,
+  Flex,
 } from "antd";
 import {
   SafetyCertificateOutlined,
@@ -32,6 +34,7 @@ import {
   TeamOutlined,
   SendOutlined,
   ReloadOutlined,
+  ArrowLeftOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -41,6 +44,7 @@ import "./UnregisteredPunches.css";
 import { useNavigate } from "react-router-dom";
 
 const { Title, Text, Paragraph } = Typography;
+const { useBreakpoint } = Grid;
 
 interface UnregisteredSummary {
   employeeCode: string;
@@ -72,6 +76,8 @@ interface StagedPunch {
 
 const UnregisteredPunches: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [activeTab, setActiveTab] = useState<string>("summary");
 
   // Summary state
@@ -448,36 +454,88 @@ const UnregisteredPunches: React.FC = () => {
       {/* Header */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                Unregistered Employee Punches
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: 4 }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Attendance", onClick: () => navigate("/attendance") },
-                  { title: "Unregistered Punches" },
-                ]}
-              />
-            </div>
-            <Space>
-              <Button icon={<ReloadOutlined />} onClick={() => { fetchSummary(); if (activeTab === "ledger") fetchPunches(1, pagination.pageSize); }}>
-                Refresh
-              </Button>
-              <Button
-                type="primary"
-                icon={<SendOutlined />}
-                loading={reconcilingAll}
-                disabled={readyToReconcileCount === 0}
-                onClick={handleReconcileAll}
-                style={{ backgroundColor: "#16a34a", borderColor: "#16a34a" }}
-              >
-                Reconcile All Matches ({readyToReconcileCount})
-              </Button>
-            </Space>
-          </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space>
+                  <Button size="small" icon={<ReloadOutlined />} onClick={() => { fetchSummary(); if (activeTab === "ledger") fetchPunches(1, pagination.pageSize); }}>
+                    Refresh
+                  </Button>
+                </Space>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Unregistered Employee Punches
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Attendance", onClick: () => navigate("/attendance") },
+                    { title: "Unregistered Punches" },
+                  ]}
+                />
+              </div>
+              <Flex justify="center">
+                <Button
+                  type="primary"
+                  icon={<SendOutlined />}
+                  loading={reconcilingAll}
+                  disabled={readyToReconcileCount === 0}
+                  onClick={handleReconcileAll}
+                  style={{ backgroundColor: "#16a34a", borderColor: "#16a34a" }}
+                  size="small"
+                >
+                  Reconcile All Matches ({readyToReconcileCount})
+                </Button>
+              </Flex>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Unregistered Employee Punches
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Unregistered Punches" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button icon={<ReloadOutlined />} onClick={() => { fetchSummary(); if (activeTab === "ledger") fetchPunches(1, pagination.pageSize); }}>
+                  Refresh
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<SendOutlined />}
+                  loading={reconcilingAll}
+                  disabled={readyToReconcileCount === 0}
+                  onClick={handleReconcileAll}
+                  style={{ backgroundColor: "#16a34a", borderColor: "#16a34a" }}
+                >
+                  Reconcile All Matches ({readyToReconcileCount})
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

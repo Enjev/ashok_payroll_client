@@ -43,37 +43,81 @@ const PermissionManagement: React.FC = () => {
       {/* Header */}
       <Row gutter={[16, 16]} align="middle" className="permission-management-header-row">
         <Col xs={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <div className="permission-management-header-left">
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                {activeTab === "history" && (
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewType === "table"}
+                      onChange={(checked) => setViewType(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                )}
+              </Flex>
               <div>
-                <Title level={2} className="permission-management-title">
+                                <Title level={3} className="permission-management-title">
                   Permission / On-Duty Management
                 </Title>
                 <Breadcrumb
                   className="permission-management-breadcrumb"
+                  style={{ justifyContent: "center" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Permission Management" },
                   ]}
                 />
               </div>
-            </div>
-            
-            <Flex align="center" gap="middle">
-              {activeTab === "history" && !isMobile && (
-                <Space>
-                  <TableOutlined />
-                  <Switch
-                    checked={viewType === "table"}
-                    onChange={(checked) => setViewType(checked ? "table" : "card")}
-                    checkedChildren="Table"
-                    unCheckedChildren="Card"
-                  />
-                  <AppstoreOutlined />
-                </Space>
-              )}
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="permission-management-title">
+                    Permission / On-Duty Management
+                  </Title>
+                  <Breadcrumb
+                    className="permission-management-breadcrumb"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Permission Management" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              
+              <Flex align="center" gap="middle">
+                {activeTab === "history" && (
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewType === "table"}
+                      onChange={(checked) => setViewType(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                )}
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

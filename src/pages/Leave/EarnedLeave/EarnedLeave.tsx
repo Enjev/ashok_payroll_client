@@ -17,6 +17,7 @@ import {
   Tooltip,
   Popconfirm,
   Badge,
+  Grid,
 } from "antd";
 import {
   HomeOutlined,
@@ -33,6 +34,7 @@ import {
   ClockCircleOutlined,
   DeleteOutlined,
   UndoOutlined,
+  ArrowLeftOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -79,6 +81,8 @@ interface EarnedLeaveRow {
 const EarnedLeave: React.FC = () => {
   usePageTitle("Earned Leave (EL) Calculation");
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -536,58 +540,118 @@ const EarnedLeave: React.FC = () => {
   return (
     <div className="earned-leave-container">
       {/* Header Row */}
-      <Row justify="space-between" align="middle" className="earned-leave-header">
-        <Col>
-          <Flex align="center" gap="small">
-            <CalendarOutlined style={{ fontSize: 24, color: "#1677ff" }} />
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                Earned Leave (EL) Calculation
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: "4px" }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Leave", onClick: () => navigate("/leave/calendar") },
-                  { title: "Earned Leave Calculation" },
-                ]}
-              />
-            </div>
-          </Flex>
-        </Col>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space size="middle" wrap>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "4px 8px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
+                    <Text strong style={{ color: "#334155", fontSize: 12 }}>Year:</Text>
+                    <Select
+                      value={selectedYear}
+                      onChange={(yr) => {
+                        setSelectedYear(yr);
+                        setSelectedRowKeys([]);
+                      }}
+                      style={{ width: 90 }}
+                      size="small"
+                    >
+                      {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
+                        <Option key={yr} value={yr}>
+                          {yr}
+                        </Option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    type="primary"
+                    icon={<SyncOutlined spin={syncing} />}
+                    loading={syncing}
+                    onClick={handleSyncYear}
+                    size="small"
+                    style={{ background: "#2563eb" }}
+                  >
+                    Sync
+                  </Button>
+                </Space>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Earned Leave (EL) Calculation
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Leave", onClick: () => navigate("/leave/calendar") },
+                    { title: "Earned Leave Calculation" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Earned Leave (EL) Calculation
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Leave", onClick: () => navigate("/leave/calendar") },
+                      { title: "Earned Leave Calculation" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space size="middle">
+                {/* Year Filter */}
+                <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
+                  <Text strong style={{ color: "#334155" }}>Calculation Year:</Text>
+                  <Select
+                    value={selectedYear}
+                    onChange={(yr) => {
+                      setSelectedYear(yr);
+                      setSelectedRowKeys([]);
+                    }}
+                    style={{ width: 110 }}
+                    size="middle"
+                  >
+                    {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
+                      <Option key={yr} value={yr}>
+                        {yr}
+                      </Option>
+                    ))}
+                  </Select>
+                </div>
 
-        <Col>
-          <Space size="middle">
-            {/* Year Filter */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
-              <Text strong style={{ color: "#334155" }}>Calculation Year:</Text>
-              <Select
-                value={selectedYear}
-                onChange={(yr) => {
-                  setSelectedYear(yr);
-                  setSelectedRowKeys([]);
-                }}
-                style={{ width: 110 }}
-                size="middle"
-              >
-                {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
-                  <Option key={yr} value={yr}>
-                    {yr}
-                  </Option>
-                ))}
-              </Select>
-            </div>
-
-            <Button
-              type="primary"
-              icon={<SyncOutlined spin={syncing} />}
-              loading={syncing}
-              onClick={handleSyncYear}
-              style={{ background: "#2563eb" }}
-            >
-              Sync / Recalculate {selectedYear}
-            </Button>
-          </Space>
+                <Button
+                  type="primary"
+                  icon={<SyncOutlined spin={syncing} />}
+                  loading={syncing}
+                  onClick={handleSyncYear}
+                  style={{ background: "#2563eb" }}
+                >
+                  Sync / Recalculate {selectedYear}
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
