@@ -116,7 +116,7 @@ const AddEditMachine: React.FC<AddEditMachineProps> = ({
             if (error.errorFields) {
                 return;
             }
-            toastService.error(error?.message || error?.response?.data?.message || "Machine save failed");
+            toastService.error(error);
         } finally {
             setLoading(false);
         }

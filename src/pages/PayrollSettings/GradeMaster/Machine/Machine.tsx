@@ -81,7 +81,8 @@ const MachinePage: React.FC = () => {
         setMachines([]);
       }
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to fetch machines");
+      const msg = typeof error === "string" ? error : (error?.message || "Failed to fetch machines");
+      toastService.error(msg);
       setMachines([]);
     } finally {
       setLoading(false);

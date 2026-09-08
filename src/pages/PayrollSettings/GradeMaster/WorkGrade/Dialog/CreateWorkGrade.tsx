@@ -133,20 +133,7 @@ const CreateWorkGrade: React.FC<CreateWorkGradeProps> = ({
         onSuccess({ ...response, status: response.isActive });
       }
     } catch (error: any) {
-      const rawMsg = typeof error === "string"
-        ? error
-        : (error?.response?.data?.message || error?.message || "");
-      const lower = (rawMsg || "").toLowerCase();
-      if (
-        lower.includes("already exists") ||
-        lower.includes("duplicate") ||
-        lower.includes("unique") ||
-        lower.includes("constraint")
-      ) {
-        toastService.error("Value already exists");
-      } else {
-        toastService.error(rawMsg || "Failed to save Work Grade");
-      }
+      toastService.error(error);
     } finally {
       setSubmitting(false);
     }
