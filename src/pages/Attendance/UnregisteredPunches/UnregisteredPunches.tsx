@@ -328,7 +328,7 @@ const UnregisteredPunches: React.FC = () => {
               icon={<SyncOutlined spin={actionLoading[record.matchedEmpNo]} />}
               loading={actionLoading[record.matchedEmpNo]}
               onClick={() => handleReconcileSingle(record.matchedEmpNo!)}
-              style={{ backgroundColor: "#16a34a", borderColor: "#16a34a" }}
+              style={{ backgroundColor: "#2563eb", borderColor: "#2563eb", color: "#ffffff" }}
             >
               Reconcile Punches
             </Button>
@@ -489,7 +489,7 @@ const UnregisteredPunches: React.FC = () => {
                   loading={reconcilingAll}
                   disabled={readyToReconcileCount === 0}
                   onClick={handleReconcileAll}
-                  style={{ backgroundColor: "#16a34a", borderColor: "#16a34a" }}
+                  style={{ backgroundColor: "#2563eb", borderColor: "#2563eb", color: "#ffffff" }}
                   size="small"
                 >
                   Reconcile All Matches ({readyToReconcileCount})
@@ -529,7 +529,7 @@ const UnregisteredPunches: React.FC = () => {
                   loading={reconcilingAll}
                   disabled={readyToReconcileCount === 0}
                   onClick={handleReconcileAll}
-                  style={{ backgroundColor: "#16a34a", borderColor: "#16a34a" }}
+                  style={{ backgroundColor: "#2563eb", borderColor: "#2563eb", color: "#ffffff" }}
                 >
                   Reconcile All Matches ({readyToReconcileCount})
                 </Button>
