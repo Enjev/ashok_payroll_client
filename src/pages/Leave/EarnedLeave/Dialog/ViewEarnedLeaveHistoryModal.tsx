@@ -234,49 +234,65 @@ const ViewEarnedLeaveHistoryModal: React.FC<ViewEarnedLeaveHistoryModalProps> = 
 
         {/* Calculation Summary Highlights */}
         {summary && (
-          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-            <Col xs={12} sm={8} md={4}>
-              <Card size="small" style={{ textAlign: "center", background: "#f0f9ff" }}>
-                <Text type="secondary" style={{ fontSize: 11 }}>Total Working Days</Text>
+          <Row gutter={[10, 10]} style={{ marginBottom: 16 }}>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#f0f9ff", borderRadius: 8, height: "100%" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>Total Working</Text>
                 <Title level={4} style={{ margin: "4px 0 0", color: "#0284c7" }}>
-                  {summary.totalWorkingDays}
+                  {Number(summary.totalWorkingDays || 0).toFixed(1)}
                 </Title>
               </Card>
             </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Card size="small" style={{ textAlign: "center", background: "#fefce8" }}>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#fefce8", borderRadius: 8, height: "100%" }}>
                 <Text type="secondary" style={{ fontSize: 11 }}>Remaining Days</Text>
                 <Title level={4} style={{ margin: "4px 0 0", color: "#ca8a04" }}>
-                  {summary.remainingDays}
+                  {Number(summary.remainingDays || 0).toFixed(1)}
                 </Title>
               </Card>
             </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Card size="small" style={{ textAlign: "center", background: "#f0fdf4" }}>
-                <Text type="secondary" style={{ fontSize: 11 }}>Cal. Working Days</Text>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#f0fdf4", borderRadius: 8, height: "100%" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>Cal. Working</Text>
                 <Title level={4} style={{ margin: "4px 0 0", color: "#16a34a" }}>
-                  {summary.calendarYearWorkingDays}
+                  {Number(summary.calendarYearWorkingDays || 0).toFixed(1)}
                 </Title>
               </Card>
             </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Card size="small" style={{ textAlign: "center", background: "#faf5ff" }}>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#faf5ff", borderRadius: 8, height: "100%" }}>
                 <Text type="secondary" style={{ fontSize: 11 }}>EL Days Earned</Text>
                 <Title level={4} style={{ margin: "4px 0 0", color: "#9333ea" }}>
-                  {summary.elDays}
+                  {Number(summary.elDays || 0)}
                 </Title>
               </Card>
             </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Card size="small" style={{ textAlign: "center", background: "#ecfdf5" }}>
-                <Text type="secondary" style={{ fontSize: 11 }}>EL Available / Bal</Text>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#f0fdf4", borderRadius: 8, height: "100%" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>EL Avail</Text>
                 <Title level={4} style={{ margin: "4px 0 0", color: "#059669" }}>
-                  {summary.elBalanceDays}
+                  {Number(summary.elAvailableDays || 0)}
                 </Title>
               </Card>
             </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Card size="small" style={{ textAlign: "center", background: "#fff7ed" }}>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#ecfeff", borderRadius: 8, height: "100%" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>EL Balance Days</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#0891b2" }}>
+                  {Number(summary.elBalanceDays || 0)}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#f8fafc", borderRadius: 8, height: "100%" }}>
+                <Text type="secondary" style={{ fontSize: 11 }}>Present Salary</Text>
+                <Title level={4} style={{ margin: "4px 0 0", color: "#0f172a" }}>
+                  ₹{Number(summary.salaryRate || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </Title>
+              </Card>
+            </Col>
+            <Col xs={12} sm={6} md={3}>
+              <Card size="small" style={{ textAlign: "center", background: "#fff7ed", borderRadius: 8, height: "100%" }}>
                 <Text type="secondary" style={{ fontSize: 11 }}>EL Paid Amount</Text>
                 <Title level={4} style={{ margin: "4px 0 0", color: "#ea580c" }}>
                   ₹{Number(summary.elPaidAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}

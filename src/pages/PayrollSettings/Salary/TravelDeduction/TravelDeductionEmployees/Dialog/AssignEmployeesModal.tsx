@@ -36,6 +36,7 @@ interface AssignEmployeesModalProps {
   ruleId: number;
   ruleTitle?: string;
   salaryCategoryId?: number;
+  defaultAccommodationId?: number;
 }
 
 interface EmployeeRow {
@@ -44,6 +45,7 @@ interface EmployeeRow {
   department?: string;
   designation?: string;
   branchName?: string;
+  accommodation?: string;
 }
 
 const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
@@ -53,6 +55,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
   ruleId,
   ruleTitle,
   salaryCategoryId,
+  defaultAccommodationId,
 }) => {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -60,13 +63,15 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
   // Filter Dropdowns
   const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
   const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | undefined>(undefined);
 
-  // Employee Selection Table (Always excluding already assigned employees)
+  // Employee Selection Table (Always excluding already assigned employees across travel deductions)
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [alreadyAssignedEmpNos, setAlreadyAssignedEmpNos] = useState<string[]>([]);
@@ -87,17 +92,25 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       setSearchTerm("");
       setSelectedBranch(undefined);
       setSelectedDepartment(undefined);
+      const initAccom = defaultAccommodationId && defaultAccommodationId > 0 ? defaultAccommodationId : undefined;
+      setSelectedAccommodation(initAccom);
       setEffectiveFrom(dayjs());
       setIsActive(true);
-      fetchEligibleEmployees(1, pagination.pageSize);
+      fetchEligibleEmployees(1, pagination.pageSize, {
+        branchId: undefined,
+        departmentId: undefined,
+        accommodationId: initAccom,
+        searchTerm: "",
+      });
     }
-  }, [open, ruleId]);
+  }, [open, ruleId, defaultAccommodationId]);
 
   const loadLookups = async () => {
     try {
-      const [branchRes, deptRes] = await Promise.all([
+      const [branchRes, deptRes, accomRes] = await Promise.all([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
       if (branchRes?.data && Array.isArray(branchRes.data)) {
@@ -111,32 +124,61 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       } else if (Array.isArray(deptRes)) {
         setDepartments(deptRes);
       }
+
+      if (accomRes?.data && Array.isArray(accomRes.data)) {
+        setAccommodations(accomRes.data);
+      } else if (Array.isArray(accomRes)) {
+        setAccommodations(accomRes);
+      }
     } catch (err) {
       toastService.error("Error loading filters for assign modal");
     }
   };
 
-  const fetchEligibleEmployees = async (page: number = 1, pageSize: number = 8) => {
+  const fetchEligibleEmployees = async (
+    page: number = 1,
+    pageSize: number = 8,
+    overrideFilters?: {
+      branchId?: number;
+      departmentId?: number;
+      accommodationId?: number;
+      searchTerm?: string;
+    }
+  ) => {
     setLoading(true);
     try {
-      // 1. Fetch already assigned employee numbers for this specific rule
+      // 1. Fetch ALL already assigned employee numbers across Travel Deductions
       let assignedNos: string[] = [];
       try {
-        const res = await superAdmin.getAssignedEmpNosForTravelDeduction(ruleId);
+        const res = await superAdmin.getAllAssignedEmpNosForTravelDeduction();
         if (res?.status && Array.isArray(res.data)) {
           assignedNos = res.data.map((x: any) => String(x));
           setAlreadyAssignedEmpNos(assignedNos);
+        } else {
+          // Fallback to rule-specific assigned emp nos
+          const fallbackRes = await superAdmin.getAssignedEmpNosForTravelDeduction(ruleId);
+          if (fallbackRes?.status && Array.isArray(fallbackRes.data)) {
+            assignedNos = fallbackRes.data.map((x: any) => String(x));
+            setAlreadyAssignedEmpNos(assignedNos);
+          }
         }
       } catch (err) {
         // Fallback gracefully if assigned nos cannot be fetched
       }
 
-      // 2. Fetch employees from backend with unassigned filter
+      const branch = overrideFilters && "branchId" in overrideFilters ? overrideFilters.branchId : selectedBranch;
+      const dept = overrideFilters && "departmentId" in overrideFilters ? overrideFilters.departmentId : selectedDepartment;
+      const accom = overrideFilters && "accommodationId" in overrideFilters ? overrideFilters.accommodationId : selectedAccommodation;
+      const search = overrideFilters && "searchTerm" in overrideFilters ? overrideFilters.searchTerm : searchTerm;
+
+      // 2. Fetch employees from backend with unassigned and accommodation filters
       const request: any = {
         gridProperties: { pageNumber: page, pageSize },
-        search: { searchTerm: searchTerm.trim() },
-        branchId: selectedBranch,
-        departmentId: selectedDepartment,
+        search: { searchTerm: search?.trim() },
+        branchId: branch,
+        departmentId: dept,
+        accommodationId: accom,
+        unassignedTravelDeductionOnly: true,
         unassignedTravelDeductionRuleId: ruleId,
       };
       if (salaryCategoryId) {
@@ -146,13 +188,20 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       const response = await superAdmin.getAllEmployees(request);
       if (response?.status && response.data) {
         const list: any[] = response.data.content || [];
-        
-        const mapped: EmployeeRow[] = list.map((item: any) => ({
+
+        // Exclude employees who already exist in Travel Deduction assignment
+        const unassignedList = list.filter((item: any) => {
+          const empNo = String(item.empNo || item.employeeNo);
+          return !assignedNos.includes(empNo);
+        });
+
+        const mapped: EmployeeRow[] = unassignedList.map((item: any) => ({
           empNo: String(item.empNo || item.employeeNo),
           empName: item.empName || item.employeeName || `${item.firstName || ""} ${item.lastName || ""}`.trim(),
           department: item.departmentName || item.department || item.deptName || "-",
           designation: item.designationName || item.designation || "-",
           branchName: item.branchName || item.branch || "-",
+          accommodation: item.accommodation || item.accommodationName || "-",
         }));
 
         setEmployees(mapped);
@@ -173,14 +222,22 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
   };
 
   const handleSearch = () => {
-    fetchEligibleEmployees(1, pagination.pageSize);
+    fetchEligibleEmployees(1, pagination.pageSize, {
+      searchTerm: searchTerm.trim(),
+    });
   };
 
   const handleResetFilters = () => {
     setSearchTerm("");
     setSelectedBranch(undefined);
     setSelectedDepartment(undefined);
-    fetchEligibleEmployees(1, pagination.pageSize);
+    setSelectedAccommodation(undefined);
+    fetchEligibleEmployees(1, pagination.pageSize, {
+      branchId: undefined,
+      departmentId: undefined,
+      accommodationId: undefined,
+      searchTerm: "",
+    });
   };
 
   const handleSubmit = async () => {
@@ -271,6 +328,20 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         <span style={{ color: "#64748b" }}>{branch || "-"}</span>
       ),
     },
+    {
+      title: "ACCOMMODATION",
+      dataIndex: "accommodation",
+      key: "accommodation",
+      width: 130,
+      render: (accom: string) =>
+        accom && accom !== "-" ? (
+          <Tag color="cyan" style={{ fontWeight: 500 }}>
+            {accom}
+          </Tag>
+        ) : (
+          <span style={{ color: "#94a3b8" }}>-</span>
+        ),
+    },
   ];
 
   const rowSelection = {
@@ -300,7 +371,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       }
       open={open}
       onCancel={onCancel}
-      width={900}
+      width={950}
       centered
       destroyOnClose
       footer={[
@@ -334,7 +405,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         </div>
       )}
 
-      {/* Clean Filter Options */}
+      {/* Clean Filter Options with Accommodation filter */}
       <div
         style={{
           background: "#f8fafc",
@@ -344,8 +415,8 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
           marginBottom: 16,
         }}
       >
-        <Row gutter={[12, 12]} align="middle">
-          <Col xs={24} sm={10}>
+        <Row gutter={[10, 10]} align="middle">
+          <Col xs={24} sm={8}>
             <Input
               placeholder="Search by Employee ID or Name"
               prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
@@ -355,11 +426,14 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
               allowClear
             />
           </Col>
-          <Col xs={12} sm={6}>
+          <Col xs={12} sm={5}>
             <Select
               placeholder="All Branches"
               value={selectedBranch}
-              onChange={setSelectedBranch}
+              onChange={(val) => {
+                setSelectedBranch(val);
+                fetchEligibleEmployees(1, pagination.pageSize, { branchId: val });
+              }}
               allowClear
               style={{ width: "100%" }}
             >
@@ -370,11 +444,14 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
               ))}
             </Select>
           </Col>
-          <Col xs={12} sm={6}>
+          <Col xs={12} sm={5}>
             <Select
               placeholder="All Departments"
               value={selectedDepartment}
-              onChange={setSelectedDepartment}
+              onChange={(val) => {
+                setSelectedDepartment(val);
+                fetchEligibleEmployees(1, pagination.pageSize, { departmentId: val });
+              }}
               allowClear
               style={{ width: "100%" }}
             >
@@ -385,7 +462,25 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
               ))}
             </Select>
           </Col>
-          <Col xs={24} sm={2} style={{ textAlign: "right" }}>
+          <Col xs={12} sm={4}>
+            <Select
+              placeholder="All Accommodations"
+              value={selectedAccommodation}
+              onChange={(val) => {
+                setSelectedAccommodation(val);
+                fetchEligibleEmployees(1, pagination.pageSize, { accommodationId: val });
+              }}
+              allowClear
+              style={{ width: "100%" }}
+            >
+              {accommodations.map((a) => (
+                <Option key={a.lookupId || a.id} value={a.lookupId || a.id}>
+                  {a.lookupValue || a.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+          <Col xs={12} sm={2} style={{ textAlign: "right" }}>
             <Tooltip title="Reset Filters">
               <Button icon={<ReloadOutlined />} onClick={handleResetFilters} />
             </Tooltip>

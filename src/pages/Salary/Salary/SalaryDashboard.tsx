@@ -1,6 +1,6 @@
 import React from "react";
 import { Breadcrumb, Card, Col, Row, Typography } from "antd";
-import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined } from "@ant-design/icons";
+import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined, GiftOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./SalaryDashboard.css";
@@ -12,6 +12,16 @@ const SalaryDashboard: React.FC = () => {
   const { hasAnyPermission } = usePermissions();
 
   const cards = [
+    {
+      key: "bonus",
+      title: "Bonus",
+      description: "Employee bonus calculation, 12-month earnings, and payout tracking.",
+      path: "/salary/bonus",
+      icon: <GiftOutlined />,
+      color: "#fa541c",
+      bgColor: "#fff2e8",
+      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL"]),
+    },
     {
       key: "allowance-deduction",
       title: "Allowance & Deductions",

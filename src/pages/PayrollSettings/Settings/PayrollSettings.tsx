@@ -43,6 +43,7 @@ const categories = [
       { name: "Attendance Reward", path: "/payrollsettings/attendance-reward" },
       { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
       { name: "Travel Deduction", path: "/payrollsettings/travel-deduction" },
+      { name: "Bonus", path: "/payrollsettings/bonus-master" },
     ],
   },
   {

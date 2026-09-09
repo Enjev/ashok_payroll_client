@@ -55,6 +55,7 @@ import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceRewa
 import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
 import TravelDeductionPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeduction";
 import TravelDeductionEmployeesPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeductionEmployees/TravelDeductionEmployees";
+import BonusMasterPage from "../pages/PayrollSettings/Salary/BonusMaster/BonusMaster";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
 import LanguagePage from "../pages/PayrollSettings/General/Language/Language";
 import SkillsPage from "../pages/PayrollSettings/General/Skills/Skills";
@@ -109,6 +110,7 @@ import PermissionApprovals from "../pages/Permission/PermissionApproval/Permissi
 import PermissionReport from "../pages/Permission/PermissionReport/PermissionReport";
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
+import BonusCalculation from "../pages/Salary/Salary/Bonus/BonusCalculation";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 
@@ -460,6 +462,14 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "payrollsettings/bonus-master",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <BonusMasterPage />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "payrollsettings/educational-institutions",
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
@@ -592,6 +602,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
                   <SalaryDashboard />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/bonus",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL"]}>
+                  <BonusCalculation />
                 </PermissionRoute>
               ),
             },
