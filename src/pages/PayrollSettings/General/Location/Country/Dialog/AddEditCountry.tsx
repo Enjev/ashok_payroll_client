@@ -52,7 +52,7 @@ const AddEditCountry: React.FC<AddEditCountryProps> = ({
             setLoading(true);
 
             const payload = {
-                nodeName: values.name,
+                nodeName: values.name?.trim(),
                 nodeType: "COUNTRY" as const,
             };
 
