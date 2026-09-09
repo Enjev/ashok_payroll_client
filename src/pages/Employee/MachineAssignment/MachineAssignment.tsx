@@ -38,6 +38,11 @@ interface MachineAssignmentData {
   efficiencyText?: string;
   workHours?: string;
   performance?: string;
+
+  // Grade Tracking
+  workGradeId?: number;
+  workGradeName?: string;
+  availableGrades?: { id: number; grade: string }[];
 }
 
 // State Data initialization
@@ -231,6 +236,9 @@ const MachineAssignment: React.FC = () => {
         jobDetailIds: record.jobDetailIds,
       });
     }
+    if (record.availableGrades && record.availableGrades.length === 1) {
+      assignForm.setFieldValue('workGradeId', record.availableGrades[0].id);
+    }
     setIsAssignModalOpen(true);
 
     try {
@@ -251,6 +259,7 @@ const MachineAssignment: React.FC = () => {
           empNo: selectedEmp.empNo,
           machineIds: values.machineIds,
           shiftId: selectedEmp.shiftId,
+          workGradeId: values.workGradeId,
           workCapacityIds: values.workCapacityIds,
           jobDetailIds: values.jobDetailIds,
           date: selectedDate.format('YYYY-MM-DD')
@@ -746,10 +755,15 @@ const MachineAssignment: React.FC = () => {
         destroyOnClose
       >
         <div style={{ marginBottom: 16 }}>
-          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Primary Grade:</strong> {selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
         </div>
         <Form form={assignForm} layout="vertical">
+            <Form.Item name="workGradeId" label="Working Grade" rules={[{ required: true, message: 'Please select a working grade' }]}>
+                <Select placeholder="Select Working Grade" showSearch optionFilterProp="label">
+                    {selectedEmp?.availableGrades?.map(g => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
+                </Select>
+            </Form.Item>
             <Form.Item name="modalDivisionId" label="Division">
                 <Select placeholder="Select Division to filter machines" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
                     {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
