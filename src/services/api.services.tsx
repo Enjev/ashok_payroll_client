@@ -5574,6 +5574,7 @@ const cronJobService = {
     endDate?: string;
     year?: number;
     month?: number;
+    empNo?: string;
   }) => {
     try {
       const response = await api.post('system/jobs/run', payload);
