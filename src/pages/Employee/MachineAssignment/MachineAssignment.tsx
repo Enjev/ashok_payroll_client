@@ -368,6 +368,12 @@ const MachineAssignment: React.FC = () => {
     { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
     { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
     { 
+      title: 'Working Grade', 
+      dataIndex: 'workGradeName', 
+      key: 'workGradeName', 
+      render: (val: string, record: MachineAssignmentData) => val || record.grade || '-' 
+    },
+    { 
         title: 'Status', 
         key: 'isLogged',
         render: (_: any, record: MachineAssignmentData) => (
@@ -402,6 +408,12 @@ const MachineAssignment: React.FC = () => {
     { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
     { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
     { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
+    { 
+      title: 'Working Grade', 
+      dataIndex: 'workGradeName', 
+      key: 'workGradeName', 
+      render: (val: string, record: MachineAssignmentData) => val || record.grade || '-' 
+    },
     { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
     { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
     { 
@@ -724,7 +736,7 @@ const MachineAssignment: React.FC = () => {
       >
         <div style={{ marginBottom: 16 }}>
           <p><strong>Machine:</strong> {selectedEmp?.machineNo || '-'}</p>
-          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Working Grade:</strong> {selectedEmp?.workGradeName || selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
           <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
           <p><strong>Job Description:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
