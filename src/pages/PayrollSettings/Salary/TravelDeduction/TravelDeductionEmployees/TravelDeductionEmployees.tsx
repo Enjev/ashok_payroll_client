@@ -62,7 +62,11 @@ const TravelDeductionEmployees: React.FC = () => {
 
   const ruleTitle = (location.state as any)?.ruleTitle || "Travel Deduction";
   const ruleRecord = (location.state as any)?.record || null;
-  usePageTitle(`${ruleTitle} - Assigned Employees`);
+  const [currentRule, setCurrentRule] = useState<any>(ruleRecord);
+
+  const effectiveRule = currentRule || ruleRecord;
+  const effectiveTitle = (location.state as any)?.ruleTitle || (effectiveRule ? `${effectiveRule.salaryCategoryName || "Travel Deduction"} - ${effectiveRule.variableName || "Rule"}` : ruleTitle);
+  usePageTitle(`${effectiveTitle} - Assigned Employees`);
 
   const [assignments, setAssignments] = useState<AssignedEmployeeRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -93,6 +97,13 @@ const TravelDeductionEmployees: React.FC = () => {
   useEffect(() => {
     if (id) {
       fetchAssignments(1, pagination.pageSize);
+      if (!currentRule) {
+        superAdmin.getTravelDeductionById(Number(id)).then((res: any) => {
+          if (res?.data) {
+            setCurrentRule(res.data);
+          }
+        }).catch(() => {});
+      }
     }
   }, [id]);
 
@@ -426,8 +437,9 @@ const TravelDeductionEmployees: React.FC = () => {
       <AssignEmployeesModal
         open={addModalOpen}
         ruleId={Number(id)}
-        ruleTitle={ruleTitle}
-        salaryCategoryId={ruleRecord?.salaryCategoryId}
+        ruleTitle={effectiveTitle}
+        salaryCategoryId={effectiveRule?.salaryCategoryId}
+        defaultAccommodationId={effectiveRule?.accommodationProvided}
         onSuccess={() => fetchAssignments(pagination.current, pagination.pageSize)}
         onCancel={() => setAddModalOpen(false)}
       />
