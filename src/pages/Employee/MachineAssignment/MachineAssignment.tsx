@@ -197,6 +197,11 @@ const MachineAssignment: React.FC = () => {
   const [performanceForm] = Form.useForm();
   const [assignForm] = Form.useForm();
 
+  const selectedAssignModalDivision = Form.useWatch('modalDivisionId', assignForm);
+  const filteredModalMachines = selectedAssignModalDivision
+    ? machines.filter(m => m.divisionId === selectedAssignModalDivision)
+    : machines;
+
 
   const handlePerformanceClick = (record: MachineAssignmentData) => {
     setSelectedEmp(record);
@@ -745,9 +750,14 @@ const MachineAssignment: React.FC = () => {
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
         </div>
         <Form form={assignForm} layout="vertical">
+            <Form.Item name="modalDivisionId" label="Division">
+                <Select placeholder="Select Division to filter machines" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
+                    {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
+                </Select>
+            </Form.Item>
             <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
-                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label">
-                    {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
+                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label" disabled={!selectedAssignModalDivision && divList.length > 0}>
+                    {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
             </Form.Item>
             <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true }]}>
