@@ -5705,6 +5705,7 @@ const bonusCalculationService = {
     companyId?: number;
     year?: number;
     branchId?: number;
+    departmentId?: number;
     salaryCategoryId?: number;
     searchTerm?: string;
     status?: string;

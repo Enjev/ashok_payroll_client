@@ -18,6 +18,7 @@ import {
 } from "antd";
 import {
   HomeOutlined,
+  ArrowLeftOutlined,
   CalendarOutlined,
   SearchOutlined,
   ReloadOutlined,
@@ -88,18 +89,20 @@ const BonusCalculation: React.FC = () => {
   // Filters
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
   const [selectedStatus, setSelectedStatus] = useState<string | undefined>(undefined);
 
   // Lookups
   const [companies, setCompanies] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
 
   // Pagination
   const [pagination, setPagination] = useState({
     current: 1,
-    pageSize: 10,
+    pageSize: 50,
     total: 0,
   });
 
@@ -123,10 +126,11 @@ const BonusCalculation: React.FC = () => {
 
   const loadLookups = async () => {
     try {
-      const [compRes, branchRes, catRes] = await Promise.all([
+      const [compRes, branchRes, catRes, deptRes] = await Promise.all([
         superAdmin.getCompanies(),
         superAdmin.getActiveBranches(),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("DEPT"),
       ]);
 
       const compList = compRes?.data || (Array.isArray(compRes) ? compRes : []);
@@ -141,6 +145,14 @@ const BonusCalculation: React.FC = () => {
 
       const catList = catRes?.data || (Array.isArray(catRes) ? catRes : []);
       setCategories(catList);
+
+      const deptList = deptRes?.data || (Array.isArray(deptRes) ? deptRes : []);
+      setDepartments(
+        deptList.map((d: any) => ({
+          id: d.lookupId ?? d.id,
+          name: d.lookupValue ?? d.name,
+        }))
+      );
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -148,9 +160,10 @@ const BonusCalculation: React.FC = () => {
 
   const fetchBonusRecords = async (
     page: number = 1,
-    size: number = 10,
+    size: number = pagination.pageSize,
     search: string = searchTerm,
     branchId: number | undefined = selectedBranch,
+    deptId: number | undefined = selectedDepartment,
     catId: number | undefined = selectedCategory,
     status: string | undefined = selectedStatus,
     compId: number | undefined = selectedCompany,
@@ -163,6 +176,7 @@ const BonusCalculation: React.FC = () => {
         companyId: compId,
         year: yearVal,
         branchId: branchId,
+        departmentId: deptId,
         salaryCategoryId: catId,
         searchTerm: search.trim() || undefined,
         status: status || undefined,
@@ -193,15 +207,16 @@ const BonusCalculation: React.FC = () => {
   };
 
   const handleSearch = () => {
-    fetchBonusRecords(1, pagination.pageSize, searchTerm, selectedBranch, selectedCategory, selectedStatus);
+    fetchBonusRecords(1, pagination.pageSize, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, selectedYear);
   };
 
   const handleResetFilters = () => {
     setSearchTerm("");
     setSelectedBranch(undefined);
+    setSelectedDepartment(undefined);
     setSelectedCategory(undefined);
     setSelectedStatus(undefined);
-    fetchBonusRecords(1, pagination.pageSize, "", undefined, undefined, undefined);
+    fetchBonusRecords(1, pagination.pageSize, "", undefined, undefined, undefined, undefined, selectedCompany, selectedYear);
   };
 
   const handleCalculateSelected = async () => {
@@ -287,7 +302,7 @@ const BonusCalculation: React.FC = () => {
       width: 110,
       align: "center",
       render: (text) => (
-        <Tag color="blue" style={{ fontWeight: 600 }}>
+        <Tag color="blue" style={{ fontWeight: 600, fontSize: 13, padding: "2px 8px" }}>
           {text}
         </Tag>
       ),
@@ -297,23 +312,19 @@ const BonusCalculation: React.FC = () => {
       dataIndex: "empName",
       key: "empName",
       width: 230,
-      render: (text, record) => (
-        <div style={{ maxWidth: 220 }}>
-          <div
-            style={{
-              fontWeight: 600,
-              color: "#0f172a",
-              whiteSpace: "normal",
-              wordBreak: "break-word",
-              lineHeight: 1.35,
-            }}
-          >
-            {text}
-          </div>
-          <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
-            {record.branchName} • {record.salaryCategoryName}
-          </div>
-        </div>
+      render: (text) => (
+        <span
+          style={{
+            fontWeight: 600,
+            fontSize: 14,
+            color: "#0f172a",
+            whiteSpace: "normal",
+            wordBreak: "break-word",
+            lineHeight: 1.4,
+          }}
+        >
+          {text}
+        </span>
       ),
     },
     {
@@ -323,7 +334,7 @@ const BonusCalculation: React.FC = () => {
       align: "center",
       width: 130,
       render: (val) => (
-        <span style={{ fontSize: 12, color: "#475569" }}>{val || "-"}</span>
+        <span style={{ fontSize: 13, color: "#475569" }}>{val || "-"}</span>
       ),
     },
     {
@@ -340,7 +351,7 @@ const BonusCalculation: React.FC = () => {
       align: "right",
       width: 230,
       render: (val) => (
-        <span style={{ fontWeight: 600, color: "#334155" }}>
+        <span style={{ fontWeight: 600, fontSize: 14, color: "#334155" }}>
           ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
         </span>
       ),
@@ -352,7 +363,7 @@ const BonusCalculation: React.FC = () => {
       align: "center",
       width: 100,
       render: (val) => (
-        <span style={{ fontWeight: 600, color: "#2563eb" }}>
+        <span style={{ fontWeight: 600, fontSize: 14, color: "#2563eb" }}>
           {Number(val || 0).toFixed(2)}%
         </span>
       ),
@@ -364,7 +375,7 @@ const BonusCalculation: React.FC = () => {
       align: "center",
       width: 110,
       render: (val) => (
-        <span style={{ fontWeight: 600, color: "#ea580c" }}>
+        <span style={{ fontWeight: 600, fontSize: 14, color: "#ea580c" }}>
           {Number(val || 0).toFixed(2)}%
         </span>
       ),
@@ -378,12 +389,12 @@ const BonusCalculation: React.FC = () => {
       render: (status, record) => {
         if (record.isPaid || status === "CALCULATED" || status === "PAID") {
           return (
-            <Tag color="processing" icon={<CheckCircleOutlined />}>
+            <Tag color="processing" icon={<CheckCircleOutlined />} style={{ fontSize: 12, padding: "2px 8px" }}>
               CALCULATED
             </Tag>
           );
         }
-        return <Tag color="default" icon={<ClockCircleOutlined />}>PENDING</Tag>;
+        return <Tag color="default" icon={<ClockCircleOutlined />} style={{ fontSize: 12, padding: "2px 8px" }}>PENDING</Tag>;
       },
     },
     {
@@ -456,13 +467,22 @@ const BonusCalculation: React.FC = () => {
       {/* Header */}
       <Row justify="space-between" align="middle" className="bonus-calc-header">
         <Col>
-          <Flex align="center" gap="middle">
-            <Button
-              type="text"
-              icon={<HomeOutlined />}
-              onClick={() => navigate("/salary")}
-              style={{ fontSize: 16 }}
-            />
+          <Flex align="center" gap="large">
+            <span
+              onClick={() => navigate(-1)}
+              className="shift-back-link-desktop"
+              style={{
+                cursor: "pointer",
+                color: "black",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "16px",
+                fontWeight: 500,
+              }}
+            >
+              <ArrowLeftOutlined /> Back
+            </span>
             <div>
               <Title level={2} style={{ margin: 0 }}>
                 Salary Bonus Calculation
@@ -481,20 +501,8 @@ const BonusCalculation: React.FC = () => {
 
         <Col>
           <Space>
-            <Select
-              style={{ width: 130 }}
-              value={selectedYear}
-              onChange={setSelectedYear}
-              suffixIcon={<CalendarOutlined />}
-            >
-              {yearOptions.map((y) => (
-                <Option key={y} value={y}>
-                  Year {y}
-                </Option>
-              ))}
-            </Select>
-
             <Button
+              type="primary"
               icon={<SyncOutlined spin={calculating} />}
               onClick={handleSyncAll}
               loading={calculating}
@@ -505,78 +513,146 @@ const BonusCalculation: React.FC = () => {
         </Col>
       </Row>
 
-
       {/* Filter Card */}
-      <Card className="bonus-filter-card">
-        <Row gutter={[16, 16]} align="middle">
-          <Col xs={12} sm={6} md={5}>
+      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ width: 190 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
             <Select
-              placeholder="All Salary Categories"
+              placeholder="Select Branch"
+              style={{ width: '100%' }}
               allowClear
-              style={{ width: "100%" }}
-              value={selectedCategory}
-              onChange={setSelectedCategory}
-            >
-              {categories.map((c) => (
-                <Option key={c.id} value={c.id}>
-                  {c.categoryName}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          <Col xs={12} sm={6} md={5}>
-            <Select
-              placeholder="All Branches"
-              allowClear
-              style={{ width: "100%" }}
+              showSearch
+              optionFilterProp="label"
               value={selectedBranch}
-              onChange={setSelectedBranch}
-            >
-              {branches.map((b) => (
-                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                  {b.branchName} ({b.branchCode})
-                </Option>
-              ))}
-            </Select>
-          </Col>
+              onChange={(val) => setSelectedBranch(val ?? undefined)}
+              options={branches.map((b) => ({
+                label: `${b.branchName} (${b.branchCode})`,
+                value: b.branchId || b.id,
+              }))}
+            />
+          </div>
 
-          <Col xs={12} sm={6} md={4}>
+          <div style={{ width: 190 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
             <Select
-              placeholder="All Status"
+              placeholder="Select Department"
+              style={{ width: '100%' }}
               allowClear
-              style={{ width: "100%" }}
-              value={selectedStatus}
-              onChange={setSelectedStatus}
-            >
-              <Option value="PAID">Paid</Option>
-              <Option value="CALCULATED">Calculated</Option>
-              <Option value="PENDING">Pending</Option>
-            </Select>
-          </Col>
+              showSearch
+              optionFilterProp="label"
+              value={selectedDepartment}
+              onChange={(val) => setSelectedDepartment(val ?? undefined)}
+              options={departments.map((d) => ({
+                label: d.name,
+                value: d.id,
+              }))}
+            />
+          </div>
 
-          <Col xs={24} sm={12} md={6}>
+          <div style={{ width: 190 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedCategory}
+              onChange={(val) => setSelectedCategory(val ?? undefined)}
+              options={categories.map((c) => ({
+                label: c.categoryName,
+                value: c.id,
+              }))}
+            />
+          </div>
+
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
             <Input
-              placeholder="Search by ID or Name"
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              placeholder="Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onPressEnter={handleSearch}
               allowClear
+              style={{ height: '32px' }}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
-            <Space>
-              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
-                Search
-              </Button>
-              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-                Reset
-              </Button>
-            </Space>
-          </Col>
-        </Row>
+          <div style={{ width: 140 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Bonus Year</div>
+            <Select
+              value={selectedYear}
+              onChange={(val) => {
+                setSelectedYear(val);
+                fetchBonusRecords(1, pagination.pageSize, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, val);
+              }}
+              style={{ width: '100%', height: '32px' }}
+              suffixIcon={<CalendarOutlined />}
+              options={yearOptions.map((y) => ({
+                label: `Year ${y}`,
+                value: y,
+              }))}
+            />
+          </div>
+
+          <div style={{ width: 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Status</div>
+            <Select
+              placeholder="All Status"
+              allowClear
+              style={{ width: '100%' }}
+              value={selectedStatus}
+              onChange={(val) => setSelectedStatus(val ?? undefined)}
+              options={[
+                { value: "PAID", label: "Paid" },
+                { value: "CALCULATED", label: "Calculated" },
+                { value: "PENDING", label: "Pending" },
+              ]}
+            />
+          </div>
+
+          <div style={{ width: 120 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Records to load</div>
+            <Select
+              value={pagination.pageSize}
+              onChange={(v) => {
+                setPagination((prev) => ({ ...prev, pageSize: v }));
+                fetchBonusRecords(1, v, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, selectedYear);
+              }}
+              style={{ width: '100%' }}
+              options={[
+                { value: 10, label: '10' },
+                { value: 25, label: '25' },
+                { value: 50, label: '50' },
+                { value: 100, label: '100' },
+                { value: 200, label: '200' },
+              ]}
+            />
+          </div>
+
+          <div>
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={handleSearch}
+              loading={loading}
+              style={{ height: '32px' }}
+            >
+              Apply
+            </Button>
+          </div>
+          <div>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleResetFilters}
+              style={{ height: '32px' }}
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
       </Card>
 
       {/* Table Card */}
@@ -584,7 +660,6 @@ const BonusCalculation: React.FC = () => {
         {/* Card Toolbar */}
         <div className="bonus-table-card-toolbar">
           <Flex align="center" gap="small">
-            <GiftOutlined style={{ color: "#1677ff", fontSize: 18 }} />
             <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
               Employee Bonus Register ({selectedYear})
             </Text>
@@ -600,33 +675,56 @@ const BonusCalculation: React.FC = () => {
             <Button
               type="primary"
               icon={<CalculatorOutlined />}
-              disabled={selectedRowKeys.length === 0}
               loading={calculating}
               onClick={handleCalculateSelected}
               style={{
-                background: selectedRowKeys.length > 0 ? "#1677ff" : undefined,
+                background: "#1677ff",
+                borderColor: "#1677ff",
+                color: "#ffffff",
                 fontWeight: 600,
               }}
             >
-              Calculate ({selectedRowKeys.length})
+              Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
             </Button>
 
-            <Popconfirm
-              title="Reset Calculation"
-              description={`Are you sure you want to reset bonus calculation for ${selectedRowKeys.length} selected employee(s)? Paid amount will be set back to ₹0.00.`}
-              onConfirm={handleResetPayoutSelected}
-              disabled={selectedRowKeys.length === 0}
-              okText="Yes, Reset"
-              cancelText="Cancel"
-            >
+            {selectedRowKeys.length > 0 ? (
+              <Popconfirm
+                title="Reset Calculation"
+                description={`Are you sure you want to reset bonus calculation for ${selectedRowKeys.length} selected employee(s)? Paid amount will be set back to ₹0.00.`}
+                onConfirm={handleResetPayoutSelected}
+                okText="Yes, Reset"
+                cancelText="Cancel"
+              >
+                <Button
+                  type="primary"
+                  icon={<UndoOutlined />}
+                  loading={resetting}
+                  style={{
+                    background: "#1677ff",
+                    borderColor: "#1677ff",
+                    color: "#ffffff",
+                    fontWeight: 600,
+                  }}
+                >
+                  Reset ({selectedRowKeys.length})
+                </Button>
+              </Popconfirm>
+            ) : (
               <Button
+                type="primary"
                 icon={<UndoOutlined />}
-                disabled={selectedRowKeys.length === 0}
                 loading={resetting}
+                onClick={() => toastService.warning("Please select at least one employee to reset")}
+                style={{
+                  background: "#1677ff",
+                  borderColor: "#1677ff",
+                  color: "#ffffff",
+                  fontWeight: 600,
+                }}
               >
                 Reset
               </Button>
-            </Popconfirm>
+            )}
           </Space>
         </div>
 
@@ -645,7 +743,7 @@ const BonusCalculation: React.FC = () => {
             pageSizeOptions: ["10", "20", "50", "100"],
             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
             onChange: (page, pageSize) =>
-              fetchBonusRecords(page, pageSize, searchTerm, selectedBranch, selectedCategory, selectedStatus),
+              fetchBonusRecords(page, pageSize, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, selectedYear),
           }}
           scroll={{ x: 1200 }}
         />

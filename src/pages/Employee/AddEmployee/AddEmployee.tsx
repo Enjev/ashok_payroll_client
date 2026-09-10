@@ -5799,7 +5799,7 @@ export const AddEmployeeModal: React.FC = () => {
             <Breadcrumb
               style={{ marginTop: 4 }}
               items={[
-                { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> Home</span> },
+                { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> </span> },
                 { title: <span onClick={() => navigate('/Employee')} className="breadcrumb-link">Employee</span> },
                 { title: 'Add Employee' },
               ]}
