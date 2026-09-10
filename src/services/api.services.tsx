@@ -2130,6 +2130,26 @@ const superAdmin = {
     }
   },
 
+  // Monthly Attendance Summary
+  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      console.warn("Failed to fetch monthly attendance summaries", error);
+      return { status: false, data: [] };
+    }
+  },
+  getMonthlyAttendanceSummaryForEmployee: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/${empNo}/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      console.warn(`Failed to fetch monthly attendance summary for emp ${empNo}`, error);
+      return { status: false, data: null };
+    }
+  },
+
   // Travel Deduction
   searchTravelDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
     try {
