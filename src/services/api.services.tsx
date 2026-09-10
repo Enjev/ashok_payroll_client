@@ -2150,7 +2150,6 @@ const superAdmin = {
     }
   },
 
-
   // Travel Deduction
   searchTravelDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
     try {
@@ -4905,6 +4904,65 @@ const attendanceService = {
     }
   },
 
+  // ── Monthly Attendance Summary ──────────────────────────────────────────────
+  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      console.warn("Failed to fetch monthly attendance summaries", error);
+      return { status: false, data: [] };
+    }
+  },
+  getMonthlyAttendanceSummaryForEmployee: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/${empNo}/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      console.warn(`Failed to fetch monthly attendance summary for emp ${empNo}`, error);
+      return { status: false, data: null };
+    }
+  },
+  consolidateMonthlySummariesAll: async (year: number, month: number) => {
+    try {
+      const response = await api.post(`attendance/monthly-summary/consolidate/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to consolidate attendance";
+    }
+  },
+  consolidateMonthlySummaryOne: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.post(`attendance/monthly-summary/consolidate/${empNo}/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to consolidate attendance for ${empNo}`;
+    }
+  },
+  finalizeAllMonthlySummaries: async (year: number, month: number) => {
+    try {
+      const response = await api.post(`attendance/monthly-summary/finalize/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to finalize attendance";
+    }
+  },
+  finalizeMonthlySummary: async (monthlySummaryId: number) => {
+    try {
+      const response = await api.post(`attendance/monthly-summary/finalize/${monthlySummaryId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to finalize attendance";
+    }
+  },
+  unfinalizeMonthlySummary: async (monthlySummaryId: number) => {
+    try {
+      const response = await api.post(`attendance/monthly-summary/unfinalize/${monthlySummaryId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to unfinalize attendance";
+    }
+  },
 };
 
 // ── Section F: Salary Calculation Management ───────────────────────────────
@@ -5574,6 +5632,7 @@ const cronJobService = {
     endDate?: string;
     year?: number;
     month?: number;
+    empNo?: string;
   }) => {
     try {
       const response = await api.post('system/jobs/run', payload);
@@ -5704,6 +5763,7 @@ const bonusCalculationService = {
     companyId?: number;
     year?: number;
     branchId?: number;
+    departmentId?: number;
     salaryCategoryId?: number;
     searchTerm?: string;
     status?: string;

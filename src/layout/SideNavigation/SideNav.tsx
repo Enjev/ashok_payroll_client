@@ -119,6 +119,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       attendanceChildren.push({ key: "/attendance/unregistered-punches", label: "Unregistered Punches", path: "/attendance/unregistered-punches" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
+      attendanceChildren.push({ key: "/attendance/monthly-summary", label: "Monthly Summary", path: "/attendance/monthly-summary" });
       attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Attendance", path: "/attendance/manual-punch" });
     }
 
@@ -504,7 +505,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
               </div>
               <div className="support-text">
                 <span className="support-title">Call for Support</span>
-                <span className="support-phone">+91 9500310465</span>
+                <span className="support-phone">+91  9080871340</span>
               </div>
             </div>
           )}

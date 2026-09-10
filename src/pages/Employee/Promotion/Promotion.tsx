@@ -44,6 +44,7 @@ const Promotion: React.FC = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [promotionType, setPromotionType] = useState<"WITHOUT_SALARY" | "WITH_SALARY">("WITHOUT_SALARY");
 
+  const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<any[]>([]);
@@ -55,6 +56,8 @@ const Promotion: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchBranchId, setSearchBranchId] = useState<number | undefined>();
+  const [searchDivisionId, setSearchDivisionId] = useState<number | undefined>();
   const [searchDepartmentId, setSearchDepartmentId] = useState<number | undefined>();
   const [searchDesignationId, setSearchDesignationId] = useState<number | undefined>();
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -70,11 +73,12 @@ const Promotion: React.FC = () => {
   const fetchLookups = async () => {
     try {
       // Fetch common lookups using the same approach as other pages
-      const [deptRes, desigRes, divRes, catRes] = await Promise.all([
+      const [deptRes, desigRes, divRes, catRes, branchRes] = await Promise.allSettled([
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getCommonLookups("DIV"),
-        superAdmin.getAllCategories()
+        superAdmin.getAllCategories(),
+        superAdmin.getActiveBranches(),
       ]);
 
       const processLookup = (res: any) => {
@@ -82,15 +86,16 @@ const Promotion: React.FC = () => {
         const raw = res.data || res.content || res;
         if (!Array.isArray(raw)) return [];
         return raw.map((item: any) => ({
-          value: item.lookupId ?? item.id ?? item.categoryId ?? item.value,
-          label: item.lookupValue ?? item.name ?? item.categoryName ?? item.label ?? item.value
+          value: item.lookupId ?? item.branchId ?? item.id ?? item.categoryId ?? item.value,
+          label: item.lookupValue ?? item.branchName ?? item.name ?? item.categoryName ?? item.label ?? item.value
         })).filter((item: any) => item.value != null && item.label != null);
       };
 
-      setDepartments(processLookup(deptRes));
-      setDesignations(processLookup(desigRes));
-      setDivisions(processLookup(divRes));
-      setSalaryCategories(processLookup(catRes));
+      if (deptRes.status === "fulfilled") setDepartments(processLookup(deptRes.value));
+      if (desigRes.status === "fulfilled") setDesignations(processLookup(desigRes.value));
+      if (divRes.status === "fulfilled") setDivisions(processLookup(divRes.value));
+      if (catRes.status === "fulfilled") setSalaryCategories(processLookup(catRes.value));
+      if (branchRes.status === "fulfilled") setBranches(processLookup(branchRes.value));
     } catch (error) {
       console.error("Error fetching lookups:", error);
     }
@@ -104,6 +109,8 @@ const Promotion: React.FC = () => {
         search: { searchTerm: searchValue },
         status: "ACTIVE"
       };
+      if (searchBranchId) request.branchId = searchBranchId;
+      if (searchDivisionId) request.divisionId = searchDivisionId;
       if (searchDepartmentId) request.departmentId = searchDepartmentId;
       if (searchDesignationId) request.designationId = searchDesignationId;
 
@@ -139,7 +146,7 @@ const Promotion: React.FC = () => {
     setSearchTerm(value);
     if (value && value.length >= 3) {
       fetchFilteredEmployees(value);
-    } else if (!value && !searchDepartmentId && !searchDesignationId) {
+    } else if (!value && !searchDepartmentId && !searchDesignationId && !searchBranchId && !searchDivisionId) {
       setEmployees([]);
     }
   };
@@ -271,11 +278,45 @@ const Promotion: React.FC = () => {
               <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
                 <Col span={12}>
                   <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500, color: '#595959' }}>
+                    Branch
+                  </div>
+                  <Select
+                    placeholder="Select Branch"
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    options={branches}
+                    value={searchBranchId}
+                    onChange={(val) => setSearchBranchId(val)}
+                  />
+                </Col>
+                <Col span={12}>
+                  <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500, color: '#595959' }}>
+                    Division
+                  </div>
+                  <Select
+                    placeholder="Select Division"
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    options={divisions}
+                    value={searchDivisionId}
+                    onChange={(val) => setSearchDivisionId(val)}
+                  />
+                </Col>
+              </Row>
+              <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+                <Col span={12}>
+                  <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500, color: '#595959' }}>
                     Department
                   </div>
                   <Select
                     placeholder="Select Department"
                     allowClear
+                    showSearch
+                    optionFilterProp="label"
                     style={{ width: "100%" }}
                     options={departments}
                     value={searchDepartmentId}
@@ -289,6 +330,8 @@ const Promotion: React.FC = () => {
                   <Select
                     placeholder="Select Designation"
                     allowClear
+                    showSearch
+                    optionFilterProp="label"
                     style={{ width: "100%" }}
                     options={designations}
                     value={searchDesignationId}
@@ -297,25 +340,28 @@ const Promotion: React.FC = () => {
                 </Col>
               </Row>
               <Row gutter={[16, 16]}>
-                <Col span={18}>
-                  <Select
-                    showSearch
-                    open={dropdownOpen}
-                    onDropdownVisibleChange={(open) => setDropdownOpen(open)}
-                    placeholder="Search by name or ID"
-                    style={{ width: "100%" }}
-                    loading={searchLoading}
-                    onSearch={handleEmployeeSearch}
-                    onChange={handleEmployeeSelect}
-                    options={employees}
-                    filterOption={false}
-                    notFoundContent={searchLoading ? "Searching..." : "No results found"}
-                  />
-                </Col>
-                <Col span={6} style={{ textAlign: "right" }}>
-                  <Button type="primary" style={{ width: "100%" }} onClick={() => fetchFilteredEmployees(searchTerm)}>
-                    Apply
-                  </Button>
+                <Col span={24}>
+                  <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500, color: '#595959' }}>
+                    Employee
+                  </div>
+                  <Flex gap={8}>
+                    <Select
+                      showSearch
+                      open={dropdownOpen}
+                      onDropdownVisibleChange={(open) => setDropdownOpen(open)}
+                      placeholder="Search by name or ID"
+                      style={{ flex: 1 }}
+                      loading={searchLoading}
+                      onSearch={handleEmployeeSearch}
+                      onChange={handleEmployeeSelect}
+                      options={employees}
+                      filterOption={false}
+                      notFoundContent={searchLoading ? "Searching..." : "No results found"}
+                    />
+                    <Button type="primary" onClick={() => fetchFilteredEmployees(searchTerm)}>
+                      Apply
+                    </Button>
+                  </Flex>
                 </Col>
               </Row>
             </div>

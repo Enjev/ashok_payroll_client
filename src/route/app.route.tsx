@@ -93,6 +93,7 @@ import LeaveSettings from "../pages/Leave/LeaveTypes/LeaveTypes";
 import EarnedLeave from "../pages/Leave/EarnedLeave/EarnedLeave";
 import Attendance from "../pages/Attendance/Attendance";
 import AttendanceRegister from "../pages/Attendance/AttendanceRegister";
+import MonthlySummary from "../pages/Attendance/MonthlySummary/MonthlySummary";
 import { AttendanceDecide } from "../pages/Attendance/AttendanceDecide";
 import ShiftRoster from "../pages/Shift/ShiftRoster";
 import BulkAssignShift from "../pages/Shift/BulkAssignShift";
@@ -855,6 +856,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
                   <AttendanceRegister />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/monthly-summary",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:ADMIN", "ATTENDANCE:VIEW_ALL"]}>
+                  <MonthlySummary />
                 </PermissionRoute>
               ),
             },
