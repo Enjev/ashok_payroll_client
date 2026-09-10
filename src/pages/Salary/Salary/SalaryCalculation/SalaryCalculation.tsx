@@ -25,6 +25,7 @@ import {
   Spin,
   Steps,
   Progress,
+  Grid,
 } from "antd";
 import {
   HomeOutlined,
@@ -124,6 +125,8 @@ const TERMINAL_STATUSES = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "DIS
 
 const SalaryCalculation: React.FC = () => {
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [filterForm] = Form.useForm();
   const [employees, setEmployees] = useState<PayrollEmployee[]>([]);
   const [loadingEmployees, setLoadingEmployees] = useState(false);
@@ -836,40 +839,91 @@ const SalaryCalculation: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 24 }}>
-        <Flex align="center" gap="large">
-          <span
-            onClick={() => navigate("/salary")}
-            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-          >
-            <ArrowLeftOutlined /> Back
-          </span>
-          <div>
-            <Title level={2} style={{ margin: 0 }}>Run Payroll</Title>
-            <Breadcrumb style={{ marginTop: 4 }} items={[
-              { title: <HomeOutlined />, onClick: () => navigate("/") },
-              { title: "Salary", onClick: () => navigate("/salary") },
-              { title: "Salary Calculation" },
-            ]} />
-          </div>
-        </Flex>
-        <Space>
-          <Button
-            icon={<UnorderedListOutlined />}
-            onClick={() => navigate("/salary/payroll-runs")}
-          >
-            View Payroll Runs
-          </Button>
-          <TableOutlined />
-          <Switch
-            checked={viewMode === "table"}
-            onChange={(checked) => setViewMode(checked ? "table" : "card")}
-            checkedChildren="Table"
-            unCheckedChildren="Card"
-          />
-          <AppstoreOutlined />
-        </Space>
-      </Flex>
+      {/* Header */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Flex gap="small" align="center" wrap="wrap">
+                  <Button
+                    icon={<UnorderedListOutlined />}
+                    onClick={() => navigate("/salary/payroll-runs")}
+                    size="small"
+                  >
+                    Payroll Runs
+                  </Button>
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewMode === "table"}
+                      onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                </Flex>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>Run Payroll</Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Salary", onClick: () => navigate("/salary") },
+                    { title: "Salary Calculation" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Run Payroll</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Salary Calculation" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button
+                  icon={<UnorderedListOutlined />}
+                  onClick={() => navigate("/salary/payroll-runs")}
+                >
+                  View Payroll Runs
+                </Button>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       {/* Payroll Run status banner */}
       {/* PAYROLL RUN PROGRESS.

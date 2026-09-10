@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Table, Tabs, Button, Card, Typography, Select, Tag, message, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch } from "antd";
+import { Table, Tabs, Button, Card, Typography, Select, Tag, message, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch, Grid } from "antd";
 import { employeeTabsService, superAdmin } from "../../../services/api.services";
 import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -7,9 +7,12 @@ import "./ItApprovals.css";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 const ItApprovals: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [fy, setFy] = useState<string>(() => {
     const date = new Date();
     const year = date.getFullYear();
@@ -300,16 +303,25 @@ const ItApprovals: React.FC = () => {
     <div style={{ padding: "24px" }} className="it-approvals-page">
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span onClick={() => navigate(-1)} className="shift-back-link">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewType === "table"}
+                    onChange={(checked) => setViewType(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   IT & POI Approvals
                 </Title>
                 <Breadcrumb
@@ -322,17 +334,38 @@ const ItApprovals: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Space>
-              <TableOutlined />
-              <Switch
-                checked={viewType === "table"}
-                onChange={(checked) => setViewType(checked ? "table" : "card")}
-                checkedChildren="Table"
-                unCheckedChildren="Card"
-              />
-              <AppstoreOutlined />
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    IT & POI Approvals
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <a onClick={() => navigate("/salary")}>Salary</a> },
+                      { title: "IT & POI Approvals" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewType === "table"}
+                  onChange={(checked) => setViewType(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

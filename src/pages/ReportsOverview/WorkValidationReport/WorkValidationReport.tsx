@@ -67,6 +67,8 @@ export interface WorkValidationData {
     workHours: string;
     loggedHours: string;
     allocatedMachines: string;
+    workGradeId?: number;
+    workGrade?: string;
     performance: string;
     efficiencyText: string;
     assignmentStatus: string;
@@ -252,6 +254,13 @@ const WorkValidationReport: React.FC = () => {
             width: 180,
         },
         {
+            title: 'Working Grade',
+            dataIndex: 'workGrade',
+            key: 'workGrade',
+            width: 120,
+            render: (text: string) => text || '-'
+        },
+        {
             title: 'Working Hrs',
             dataIndex: 'workHours',
             key: 'workHours',
@@ -345,6 +354,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "In", dataKey: "firstInTime" },
                 { header: "Out", dataKey: "lastOutTime" },
                 { header: "Assigned Machine", dataKey: "allocatedMachines" },
+                { header: "Grade", dataKey: "workGrade" },
                 { header: "Work Hrs", dataKey: "workHours" },
                 { header: "Logged Hrs", dataKey: "loggedHours" },
                 { header: "Attendance", dataKey: "attendanceStatus" },
@@ -378,7 +388,7 @@ const WorkValidationReport: React.FC = () => {
                     head: [tableColumns.map(c => c.header)],
                     body: groupRecords.map((r, i) => [
                         i + 1, r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
-                        r.allocatedMachines, r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
+                        r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
                     styles: { fontSize: 8, cellPadding: 3 },
                     headStyles: { fillColor: [41, 128, 185], textColor: 255 },

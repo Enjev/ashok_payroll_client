@@ -239,6 +239,12 @@ const Shift: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
                 {hasPermission("SHIFT:CREATE") && (
                   <Button type="primary" icon={<PlusOutlined />} onClick={() => {
                     setModalMode("add");
@@ -247,14 +253,20 @@ const Shift: React.FC = () => {
                   }} size="small">Add Shift</Button>
                 )}
               </Flex>
-              <div className="shift-header-center">
+              <div>
                 <Title level={3} className="shift-title">Shift</Title>
-                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />
+                <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />
               </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
                 <div>
                   <Title level={2} className="shift-title">Shift</Title>
                   <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Definitions" }]} />

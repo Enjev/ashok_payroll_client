@@ -232,7 +232,7 @@ const superAdmin = {
       const response = await api.post("master/machine", data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to create machine";
+      throw error.response?.data?.message || error.response?.data?.error || error.message || "Failed to create machine";
     }
   },
   updateMachine: async (id: number, data: any) => {
@@ -240,7 +240,7 @@ const superAdmin = {
       const response = await api.put(`master/machine/${id}`, data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to update machine";
+      throw error.response?.data?.message || error.response?.data?.error || error.message || "Failed to update machine";
     }
   },
   deleteMachine: async (id: number) => {
@@ -427,7 +427,7 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId
+        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
       } = request;
       const params = new URLSearchParams({
         page: String((gridProperties?.pageNumber || 1) - 1), // Backend uses 0-based pagination
@@ -450,7 +450,8 @@ const superAdmin = {
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
         ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
-          ...(unassignedTravelDeductionRuleId && { unassignedTravelDeductionRuleId: String(unassignedTravelDeductionRuleId) }),
+        ...(unassignedTravelDeductionRuleId && { unassignedTravelDeductionRuleId: String(unassignedTravelDeductionRuleId) }),
+        ...(unassignedTravelDeductionOnly && { unassignedTravelDeductionOnly: 'true' }),
       });
       const response = await api.get(`employees?${params.toString()}`);
       return response.data;
@@ -2129,6 +2130,27 @@ const superAdmin = {
     }
   },
 
+  // Monthly Attendance Summary
+  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      console.warn("Failed to fetch monthly attendance summaries", error);
+      return { status: false, data: [] };
+    }
+  },
+  getMonthlyAttendanceSummaryForEmployee: async (empNo: string, year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/${empNo}/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      console.warn(`Failed to fetch monthly attendance summary for emp ${empNo}`, error);
+      return { status: false, data: null };
+    }
+  },
+
+
   // Travel Deduction
   searchTravelDeductions: async (searchTerm: string = "", page: number = 0, size: number = 10, categoryId: number | null = null) => {
     try {
@@ -2209,6 +2231,14 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || error.message || "Failed to fetch assigned employee numbers";
+    }
+  },
+  getAllAssignedEmpNosForTravelDeduction: async () => {
+    try {
+      const response = await api.get(`master/travel-deduction/assigned-emp-nos`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch all assigned employee numbers";
     }
   },
 
@@ -5597,4 +5627,209 @@ const performanceLogService = {
   }
 };
 
-export { authService, userService, superAdmin, api, Salary, fileUploadService, leaveService, permissionService, overtimeService, shiftRosterService, shiftRotationService, attendanceService, payrollCalculationService, dashboardService, employeeTabsService, employeeImportService, deviceService, cronJobService, performanceLogService };
+const bonusMasterService = {
+  getBonusMasters: async (params?: {
+    searchTerm?: string;
+    branchId?: number;
+    salaryCategoryId?: number;
+    page?: number;
+    size?: number;
+    sortBy?: string;
+    sortDir?: string;
+  }) => {
+    try {
+      const response = await api.get("master/bonus", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Bonus Masters";
+    }
+  },
+
+  getBonusMasterById: async (id: number | string) => {
+    try {
+      const response = await api.get(`master/bonus/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch Bonus Master details";
+    }
+  },
+
+  createBonusMaster: async (data: {
+    branchId: number;
+    salaryCategoryId: number;
+    fromMonth: string;
+    toMonth: string;
+    bonusPercentage: number;
+    exGratia: number;
+  }) => {
+    try {
+      const response = await api.post("master/bonus", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create Bonus Master";
+    }
+  },
+
+  updateBonusMaster: async (
+    id: number | string,
+    data: {
+      branchId: number;
+      salaryCategoryId: number;
+      fromMonth: string;
+      toMonth: string;
+      bonusPercentage: number;
+      exGratia: number;
+    }
+  ) => {
+    try {
+      const response = await api.put(`master/bonus/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update Bonus Master";
+    }
+  },
+
+  deleteBonusMaster: async (id: number | string) => {
+    try {
+      const response = await api.delete(`master/bonus/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete Bonus Master";
+    }
+  },
+};
+
+const bonusCalculationService = {
+  getBonusList: async (params: {
+    companyId?: number;
+    year?: number;
+    branchId?: number;
+    salaryCategoryId?: number;
+    searchTerm?: string;
+    status?: string;
+    page?: number;
+    size?: number;
+    sortBy?: string;
+    sortDir?: string;
+  }) => {
+    try {
+      const response = await api.get("salary/bonus", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load Employee Bonus records";
+    }
+  },
+
+  getBonusDetail: async (id: number | string) => {
+    try {
+      const response = await api.get(`salary/bonus/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load Bonus details";
+    }
+  },
+
+  calculateBonus: async (data: {
+    companyId: number;
+    calculationYear: number;
+    empNos?: string[];
+  }) => {
+    try {
+      const response = await api.post("salary/bonus/calculate", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to calculate Bonus";
+    }
+  },
+
+  updateOpeningSalary: async (
+    id: number | string,
+    data: {
+      openingEarningSalary: number;
+      remarks?: string;
+    }
+  ) => {
+    try {
+      const response = await api.put(`salary/bonus/${id}/opening-salary`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update Opening Earning Salary";
+    }
+  },
+
+  updateStatus: async (
+    id: number | string,
+    data: {
+      status: string;
+      isPaid?: boolean;
+    }
+  ) => {
+    try {
+      const response = await api.put(`salary/bonus/${id}/status`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update Bonus status";
+    }
+  },
+
+  calculatePayout: async (data: {
+    calculationYear: number;
+    companyId?: number;
+    empNos: string[];
+  }) => {
+    try {
+      const response = await api.post("salary/bonus/payout", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to process Bonus payout";
+    }
+  },
+
+  resetPayout: async (data: {
+    calculationYear: number;
+    companyId?: number;
+    empNos: string[];
+  }) => {
+    try {
+      const response = await api.post("salary/bonus/reset", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reset Bonus payout";
+    }
+  },
+
+  getCompanyConfig: async (companyId: number, year?: number) => {
+    try {
+      const response = await api.get("salary/bonus/config", {
+        params: { companyId, year },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to get Company Bonus configuration";
+    }
+  },
+};
+
+export {
+  authService,
+  userService,
+  superAdmin,
+  api,
+  Salary,
+  fileUploadService,
+  leaveService,
+  permissionService,
+  overtimeService,
+  shiftRosterService,
+  shiftRotationService,
+  attendanceService,
+  payrollCalculationService,
+  dashboardService,
+  employeeTabsService,
+  employeeImportService,
+  deviceService,
+  cronJobService,
+  performanceLogService,
+  bonusMasterService,
+  bonusCalculationService,
+};

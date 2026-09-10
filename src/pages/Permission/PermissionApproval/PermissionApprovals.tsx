@@ -601,17 +601,27 @@ const PermissionApprovals: React.FC = () => {
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
                 <span 
-                  onClick={() => navigate(-1 as any)} 
-                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link"
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
               </Flex>
-              <div style={{ textAlign: "center" }}>
-                <Title level={3} style={{ margin: 0 }}>Permission & OD Approvals</Title>
-                <Breadcrumb style={{ marginTop: 4, justifyContent: "center" }} items={[
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>Permission & OD Approvals</Title>
+                <Breadcrumb style={{ marginTop: 4 }} items={[
                   { title: <HomeOutlined />, onClick: () => navigate("/") },
                   { title: "Approvals" },
                 ]} />
@@ -621,8 +631,8 @@ const PermissionApprovals: React.FC = () => {
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span 
-                  onClick={() => navigate(-1 as any)} 
-                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link-desktop"
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

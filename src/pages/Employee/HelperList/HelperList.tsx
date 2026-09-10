@@ -23,6 +23,7 @@ import {
   EditOutlined,
   SearchOutlined,
   HomeOutlined,
+  ArrowLeftOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -378,21 +379,55 @@ export const HelperList: React.FC = () => {
       {/* Top Header & Breadcrumb matching Employee page */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col xs={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                Adolescent List
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: 4 }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Employees", onClick: () => navigate("/employee") },
-                  { title: "Adolescent List" },
-                ]}
-              />
-            </div>
-          </Flex>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Adolescent List
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Employees", onClick: () => navigate("/employee") },
+                    { title: "Adolescent List" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Adolescent List
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employees", onClick: () => navigate("/employee") },
+                      { title: "Adolescent List" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

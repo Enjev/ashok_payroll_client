@@ -44,7 +44,8 @@ import {
   HomeOutlined,
   CheckOutlined,
   DeleteOutlined,
-  FilePdfOutlined
+  FilePdfOutlined,
+  ArrowLeftOutlined
 } from "@ant-design/icons";
 
 import dayjs from 'dayjs';
@@ -5781,36 +5782,30 @@ export const AddEmployeeModal: React.FC = () => {
 
       {/* ── Header Zone 1: Breadcrumb + Title ────────── */}
       <div className="add-employee-header">
-        {/* Title row */}
-        {isMobile ? (
-          <div className="header-title-center">
-            <Title level={4} className="header-title-inline">
+        <Flex align="center" gap="large">
+          <span
+            onClick={() => navigate('/Employee')}
+            className={isMobile ? "shift-back-link" : "shift-back-link-desktop"}
+          >
+            <ArrowLeftOutlined /> Back
+          </span>
+          <div>
+            <Title level={isMobile ? 4 : 3} className="header-title-inline" style={{ margin: 0 }}>
               Add Employee
-              <span className="header-step-label header-step-label--mobile">
+              <span className={isMobile ? "header-step-label header-step-label--mobile" : "header-step-label header-step-label--desktop"}>
                 • {stepMeta[current].title} ({current + 1}/{stepMeta.length})
               </span>
             </Title>
+            <Breadcrumb
+              style={{ marginTop: 4 }}
+              items={[
+                { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> Home</span> },
+                { title: <span onClick={() => navigate('/Employee')} className="breadcrumb-link">Employee</span> },
+                { title: 'Add Employee' },
+              ]}
+            />
           </div>
-        ) : (
-          <div className="header-title-row">
-            <Title level={3} className="header-title-inline">
-              Add Employee
-              <span className="header-step-label header-step-label--desktop">
-                • {stepMeta[current].title} (Step {current + 1} of {stepMeta.length})
-              </span>
-            </Title>
-          </div>
-        )}
-
-        {/* Breadcrumb */}
-        <Breadcrumb
-          className="add-employee-breadcrumb"
-          items={[
-            { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> Home</span> },
-            { title: <span onClick={() => navigate('/Employee')} className="breadcrumb-link">Employee</span> },
-            { title: 'Add Employee' },
-          ]}
-        />
+        </Flex>
       </div>
 
       {/* ── Scrollable Form Body ─────────────────────── */}

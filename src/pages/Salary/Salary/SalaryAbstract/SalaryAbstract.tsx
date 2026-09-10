@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Card, Table, Button, DatePicker, Select, Row, Col, Typography, Space, Flex,
-  Breadcrumb, message, Alert, Statistic, Tooltip, Segmented, Form, Input, Empty,
+  Breadcrumb, message, Alert, Statistic, Tooltip, Segmented, Form, Input, Empty, Grid,
 } from "antd";
 import {
   ArrowLeftOutlined, HomeOutlined, DownloadOutlined, FilePdfOutlined,
@@ -13,6 +13,7 @@ import { payrollCalculationService, superAdmin } from "../../../../services/api.
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════════
@@ -49,6 +50,8 @@ const { Title, Text } = Typography;
  */
 const SalaryAbstract: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   const [payMonth, setPayMonth] = useState<any>(dayjs());
   const [loading, setLoading] = useState(false);
@@ -269,49 +272,92 @@ const SalaryAbstract: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
-        <Flex align="center" gap="large">
-          <span 
-            onClick={() => navigate(-1)} 
-            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-          >
-            <ArrowLeftOutlined /> Back
-          </span>
-          <div>
-            <Title level={2} style={{ margin: 0 }}>
-              Salary Abstract
-            </Title>
-            <Breadcrumb
-              style={{ marginTop: "4px" }}
-              items={[
-                { title: <HomeOutlined />, onClick: () => navigate("/") },
-                { title: <a onClick={() => navigate("/salary")}>Salary</a> },
-                { title: "Salary Abstract" }
-              ]}
-            />
-          </div>
-        </Flex>
-        <Space align="center" size="small">
-          <Text>Format:</Text>
-          <Select
-            value={downloadFormat}
-            onChange={setDownloadFormat}
-            options={[
-              { label: "PDF", value: "pdf" },
-              { label: "Excel", value: "csv" },
-            ]}
-            style={{ width: 120 }}
-          />
-          <Button
-            icon={<DownloadOutlined />}
-            loading={downloading !== null}
-            disabled={!data?.rows?.length}
-            onClick={() => download(downloadFormat)}
-          >
-            Download
-          </Button>
-        </Space>
-      </Flex>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span onClick={() => navigate(-1)} className="shift-back-link">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space align="center" size="small">
+                  <Select
+                    value={downloadFormat}
+                    onChange={setDownloadFormat}
+                    options={[
+                      { label: "PDF", value: "pdf" },
+                      { label: "Excel", value: "csv" },
+                    ]}
+                    style={{ width: 90 }}
+                  />
+                  <Button
+                    icon={<DownloadOutlined />}
+                    loading={downloading !== null}
+                    disabled={!data?.rows?.length}
+                    onClick={() => download(downloadFormat)}
+                  >
+                    Download
+                  </Button>
+                </Space>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Salary Abstract
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: <a onClick={() => navigate("/salary")}>Salary</a> },
+                    { title: "Salary Abstract" }
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Salary Abstract
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <a onClick={() => navigate("/salary")}>Salary</a> },
+                      { title: "Salary Abstract" }
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space align="center" size="small">
+                <Text>Format:</Text>
+                <Select
+                  value={downloadFormat}
+                  onChange={setDownloadFormat}
+                  options={[
+                    { label: "PDF", value: "pdf" },
+                    { label: "Excel", value: "csv" },
+                  ]}
+                  style={{ width: 120 }}
+                />
+                <Button
+                  icon={<DownloadOutlined />}
+                  loading={downloading !== null}
+                  disabled={!data?.rows?.length}
+                  onClick={() => download(downloadFormat)}
+                >
+                  Download
+                </Button>
+              </Space>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       <Card style={{ marginBottom: 16 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">

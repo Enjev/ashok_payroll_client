@@ -567,15 +567,15 @@ const OvertimeApprovals: React.FC = () => {
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
                                 <span 
-                                    onClick={() => navigate(-1 as any)} 
-                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    onClick={() => navigate(-1)} 
+                                    className="shift-back-link"
                                 >
                                     <ArrowLeftOutlined /> Back
                                 </span>
                             </Flex>
-                            <div style={{ textAlign: "center" }}>
+                            <div>
                                 <Title level={3} style={{ margin: 0 }}>Overtime Approvals</Title>
-                                <Breadcrumb style={{ marginTop: 4, justifyContent: "center" }} items={[
+                                <Breadcrumb style={{ marginTop: 4 }} items={[
                                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                                     { title: "Overtime" },
                                     { title: "Approvals" },
@@ -586,8 +586,8 @@ const OvertimeApprovals: React.FC = () => {
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span 
-                                    onClick={() => navigate(-1 as any)} 
-                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    onClick={() => navigate(-1)} 
+                                    className="shift-back-link-desktop"
                                 >
                                     <ArrowLeftOutlined /> Back
                                 </span>

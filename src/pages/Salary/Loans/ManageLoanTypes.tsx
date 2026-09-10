@@ -139,18 +139,17 @@ const ManageLoanTypes: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? 16 : 24 }} className="salary-loans-page">
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 40 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/loans")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back to Loans List
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="flex-start" align="center">
+                <span onClick={() => navigate(-1)} className="shift-back-link">
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Manage Loan Types
                 </Title>
                 <Breadcrumb
@@ -164,7 +163,29 @@ const ManageLoanTypes: React.FC = () => {
                 />
               </div>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Manage Loan Types
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary Assignment" },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Loan Types" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

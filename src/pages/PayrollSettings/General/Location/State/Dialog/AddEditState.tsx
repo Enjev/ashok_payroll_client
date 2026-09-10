@@ -54,7 +54,7 @@ const AddEditState: React.FC<AddEditStateProps> = ({
             setLoading(true);
 
             const payload = {
-                nodeName: values.name,
+                nodeName: values.name?.trim(),
                 nodeType: "STATE" as const,
                 parentGeoId: countryId,
             };

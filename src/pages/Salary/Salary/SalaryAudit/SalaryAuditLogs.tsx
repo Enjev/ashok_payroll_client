@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Breadcrumb, Button, Card, Col, Flex, Form, Row, Table, Typography, Tag, Space, Select, Switch } from "antd";
+import { Breadcrumb, Button, Card, Col, Flex, Form, Grid, Row, Table, Typography, Tag, Space, Select, Switch } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, SearchOutlined, HistoryOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin, Salary } from "../../../../services/api.services";
@@ -8,6 +8,7 @@ import dayjs from "dayjs";
 import { useEffect } from "react";
 
 const { Title } = Typography;
+const { useBreakpoint } = Grid;
 
 interface AuditLogRecord {
   revType: string;
@@ -24,6 +25,8 @@ interface AuditLogRecord {
 
 const SalaryAuditLogs: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
@@ -175,18 +178,27 @@ const SalaryAuditLogs: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/assignment")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span onClick={() => navigate(-1)} className="shift-back-link">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   <HistoryOutlined style={{ marginRight: 8 }} /> Salary Audit Logs
                 </Title>
                 <Breadcrumb
@@ -200,17 +212,39 @@ const SalaryAuditLogs: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Space>
-              <TableOutlined />
-              <Switch
-                checked={viewMode === "table"}
-                onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                checkedChildren="Table"
-                unCheckedChildren="Card"
-              />
-              <AppstoreOutlined />
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    <HistoryOutlined style={{ marginRight: 8 }} /> Salary Audit Logs
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Assignments", onClick: () => navigate("/salary/assignment") },
+                      { title: "Audit Logs" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

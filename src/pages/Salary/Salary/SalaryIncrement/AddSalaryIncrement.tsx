@@ -54,6 +54,7 @@ const AddSalaryIncrement: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
 
   // State passed from Promotion page when WITH_SALARY is selected
@@ -538,18 +539,17 @@ const AddSalaryIncrement: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/salary/assignment")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="flex-start" align="center">
+                <span onClick={() => navigate(-1)} className="shift-back-link">
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>Salary Increment</Title>
+                                <Title level={3} style={{ margin: 0 }}>Salary Increment</Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
                   items={[
@@ -560,7 +560,26 @@ const AddSalaryIncrement: React.FC = () => {
                 />
               </div>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Salary Increment</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                      { title: "Salary Increment" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

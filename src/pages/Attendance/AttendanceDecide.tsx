@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Row,
   Col,
@@ -19,6 +20,10 @@ import {
   Spin,
   message,
   Tooltip,
+  Checkbox,
+  Grid,
+  Flex,
+  Breadcrumb,
 } from "antd";
 import {
   CheckOutlined,
@@ -30,6 +35,8 @@ import {
   ClockCircleOutlined,
   WarningOutlined,
   SearchOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
@@ -42,6 +49,7 @@ dayjs.extend(customParseFormat);
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
@@ -80,6 +88,9 @@ const getDateRange = (
 };
 
 export const AttendanceDecide: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { permissions } = useAuth();
   const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
 
@@ -87,6 +98,7 @@ export const AttendanceDecide: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [records, setRecords] = useState<any[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [filteredFlags, setFilteredFlags] = useState<string[]>([]);
   
   // Filters
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
@@ -105,6 +117,7 @@ export const AttendanceDecide: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
 
@@ -458,10 +471,45 @@ export const AttendanceDecide: React.FC = () => {
     if (!flag) return "default";
     if (flag.includes("OT")) return "purple";
     if (flag.includes("MISSED")) return "volcano";
-    if (flag.includes("LATE") || flag.includes("EARLY")) return "orange";
+    if (flag === "ANOMALY") return "purple";
+    if (flag.includes("LATE") || flag.includes("EARLY") || flag.includes("UNMATCHED") || flag.includes("LEAVE")) return "orange";
     if (flag.includes("HOLIDAY") || flag.includes("WEEKOFF")) return "geekblue";
     return "default";
   };
+
+  const getFlagLabel = (flag: string | undefined | null) => {
+    if (!flag) return "—";
+    const map: Record<string, string> = {
+      MISSED_IN: "Missed In",
+      MISSED_OUT: "Missed Out",
+      LATE_IN: "Late In",
+      EARLY_OUT: "Early Out",
+      OT_ABOVE_THRESHOLD: "OT Above Threshold",
+      HOLIDAY_PUNCH: "Holiday Punch",
+      WEEKOFF_PUNCH: "Weekoff Punch",
+      ANOMALY: "Anomaly",
+      UNMATCHED_PUNCH: "Unmatched Punch",
+      WORKED_ON_LEAVE: "Worked On Leave",
+      WORKED_ON_HOLIDAY: "Worked On Holiday",
+      WORKED_ON_WEEKOFF: "Worked On Weekoff",
+    };
+    return map[flag] || flag.replace(/_/g, " ");
+  };
+
+  const FLAG_FILTER_OPTIONS = [
+    { text: "Missed In", value: "MISSED_IN" },
+    { text: "Missed Out", value: "MISSED_OUT" },
+    { text: "Late In", value: "LATE_IN" },
+    { text: "Early Out", value: "EARLY_OUT" },
+    { text: "OT Above Threshold", value: "OT_ABOVE_THRESHOLD" },
+    { text: "Holiday Punch", value: "HOLIDAY_PUNCH" },
+    { text: "Weekoff Punch", value: "WEEKOFF_PUNCH" },
+    { text: "Anomaly", value: "ANOMALY" },
+    { text: "Unmatched Punch", value: "UNMATCHED_PUNCH" },
+    { text: "Worked On Leave", value: "WORKED_ON_LEAVE" },
+    { text: "Worked On Holiday", value: "WORKED_ON_HOLIDAY" },
+    { text: "Worked On Weekoff", value: "WORKED_ON_WEEKOFF" },
+  ];
 
   const getDecisionColor = (decision: string | undefined | null) => {
     if (!decision) return "default";
@@ -492,12 +540,95 @@ export const AttendanceDecide: React.FC = () => {
       render: (text: string) => dayjs(text).format("DD MMM YYYY"),
     },
     {
-      title: "Flag",
+      title: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div>Flag</div>
+          {filteredFlags.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+              {filteredFlags.map((f) => (
+                <Tag
+                  key={f}
+                  color={getFlagColor(f)}
+                  style={{ margin: 0, fontSize: 9, padding: '0 4px', lineHeight: '14px', border: 'none' }}
+                >
+                  {getFlagLabel(f)}
+                </Tag>
+              ))}
+            </div>
+          )}
+        </div>
+      ),
       dataIndex: "flagType",
       key: "flagType",
+      width: 170,
+      filteredValue: filteredFlags.length > 0 ? filteredFlags : null,
+      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }: any) => (
+        <div style={{ padding: 12, minWidth: 210 }}>
+          <Checkbox.Group
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              maxHeight: 280,
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              paddingRight: 8,
+            }}
+            value={selectedKeys}
+            onChange={(list) => {
+              setSelectedKeys(list);
+            }}
+          >
+            {FLAG_FILTER_OPTIONS.map((opt) => (
+              <Checkbox
+                key={opt.value}
+                value={opt.value}
+                style={{ marginInlineStart: 0 }}
+              >
+                {opt.text}
+              </Checkbox>
+            ))}
+          </Checkbox.Group>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              borderTop: '1px solid #f0f0f0',
+              paddingTop: 10,
+              marginTop: 10,
+            }}
+          >
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                if (clearFilters) clearFilters();
+                setFilteredFlags([]);
+                confirm();
+              }}
+              style={{ padding: 0 }}
+            >
+              Reset
+            </Button>
+            <Button
+              type="primary"
+              size="small"
+              onClick={() => {
+                setFilteredFlags((selectedKeys as string[]) || []);
+                confirm();
+              }}
+            >
+              OK
+            </Button>
+          </div>
+        </div>
+      ),
+      onFilter: (value: any, record: any) => {
+        return (record.flagType || "") === value;
+      },
       render: (text: string) => (
         <Tag color={getFlagColor(text)} className="flag-tag">
-          {text.replace(/_/g, " ")}
+          {getFlagLabel(text)}
         </Tag>
       ),
     },
@@ -618,12 +749,18 @@ export const AttendanceDecide: React.FC = () => {
   // Apply the shift filter once and share it between the table and the stats cards
   // so they are always in sync (#10 shift filter consistency, #15 stats sync)
   const displayedRecords = useMemo(() => {
-    if (!selectedShift) return records;
-    const targetShift = selectedShift.trim().toLowerCase();
-    return records.filter(r => 
-      r.shiftName && r.shiftName.trim().toLowerCase() === targetShift
-    );
-  }, [records, selectedShift]);
+    let result = records;
+    if (selectedShift) {
+      const targetShift = selectedShift.trim().toLowerCase();
+      result = result.filter(r => 
+        r.shiftName && r.shiftName.trim().toLowerCase() === targetShift
+      );
+    }
+    if (selectedStatus) {
+      result = result.filter(r => r.flagType === selectedStatus);
+    }
+    return result;
+  }, [records, selectedShift, selectedStatus]);
 
   // Stats derived from displayed (filtered) records, not raw records
   const pendingCount = activeTab === "PENDING" ? displayedRecords.length : 0;
@@ -632,31 +769,93 @@ export const AttendanceDecide: React.FC = () => {
 
   return (
     <div className="decide-container">
-      <Row className="decide-header-row" align="middle" justify="space-between">
-        <Col>
-          <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
-          <Text type="secondary">Review and correct flagged attendance records</Text>
-        </Col>
-        <Col>
-          <Space>
-            <Button.Group>
-              <Button 
-                type={activeTab === "PENDING" ? "primary" : "default"}
-                onClick={() => { setSelectedRowKeys([]); setActiveTab("PENDING"); }}
-              >
-                Pending
-              </Button>
-              <Button 
-                type={activeTab === "HISTORY" ? "primary" : "default"}
-                onClick={() => { setSelectedRowKeys([]); setActiveTab("HISTORY"); }}
-              >
-                History
-              </Button>
-            </Button.Group>
-            <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
-              Refresh
-            </Button>
-          </Space>
+      <Row className="decide-header-row" align="middle" justify="space-between" gutter={[16, 16]}>
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading} size="small">
+                  Refresh
+                </Button>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Attendance", onClick: () => navigate("/attendance") },
+                    { title: "Attendance Correction" },
+                  ]}
+                />
+              </div>
+              <Flex justify="center">
+                <Button.Group>
+                  <Button 
+                    type={activeTab === "PENDING" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
+                    size="small"
+                  >
+                    Pending
+                  </Button>
+                  <Button 
+                    type={activeTab === "HISTORY" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
+                    size="small"
+                  >
+                    History
+                  </Button>
+                </Button.Group>
+              </Flex>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Attendance Correction</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Attendance Correction" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button.Group>
+                  <Button 
+                    type={activeTab === "PENDING" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
+                  >
+                    Pending
+                  </Button>
+                  <Button 
+                    type={activeTab === "HISTORY" ? "primary" : "default"}
+                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
+                  >
+                    History
+                  </Button>
+                </Button.Group>
+                <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
+                  Refresh
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -780,6 +979,22 @@ export const AttendanceDecide: React.FC = () => {
               onPressEnter={fetchRecords}
             />
           </div>
+          <div className="filter-item-200">
+            <div className="filter-label">Status</div>
+            <Select
+              placeholder="All Status"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedStatus}
+              onChange={(v) => setSelectedStatus(v ?? null)}
+              options={FLAG_FILTER_OPTIONS.map((f) => ({
+                label: f.text,
+                value: f.value,
+              }))}
+            />
+          </div>
           <div className="filter-actions">
             <Button 
               icon={<FilterOutlined />} 
@@ -823,6 +1038,13 @@ export const AttendanceDecide: React.FC = () => {
           loading={loading}
           pagination={{ pageSize: 20 }}
           scroll={{ x: 1000 }}
+          onChange={(pagination, filters) => {
+            if (filters.flagType) {
+              setFilteredFlags(filters.flagType as string[]);
+            } else {
+              setFilteredFlags([]);
+            }
+          }}
         />
       </Card>
 

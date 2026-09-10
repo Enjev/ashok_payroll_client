@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Card, Table, Button, DatePicker, Row, Col, Typography, Space, Flex, Breadcrumb,
-  message, Alert, Tag, Tooltip, Select, Segmented, Drawer, Descriptions,
+  message, Alert, Tag, Tooltip, Select, Segmented, Drawer, Descriptions, Grid,
 } from "antd";
 import {
   ArrowLeftOutlined, HomeOutlined, FilePdfOutlined, FileExcelOutlined,
@@ -14,6 +14,7 @@ import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
+const { useBreakpoint } = Grid;
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════════
@@ -64,6 +65,8 @@ const CODE_COLOR: Record<string, string> = {
 
 const AttendanceRegisterReport: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   /** Defaults to the current month, which is what this report is asked for most of the time. */
   const [range, setRange] = useState<any>([dayjs().startOf("month"), dayjs().endOf("month")]);
@@ -246,15 +249,60 @@ const AttendanceRegisterReport: React.FC = () => {
   const noDataCount = data?.employeesWithNoData?.length || 0;
 
   return (
-    <div style={{ padding: 24 }}>
-      <Flex align="center" gap={8} style={{ marginBottom: 4 }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>Back</Button>
-        <Title level={2} style={{ margin: 0 }}>Attendance Register</Title>
-      </Flex>
-      <Breadcrumb
-        style={{ marginBottom: 16 }}
-        items={[{ href: "/", title: <HomeOutlined /> }, { title: "Attendance" }, { title: "Register" }]}
-      />
+    <div style={{ padding: isMobile ? 16 : 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Attendance Register
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Attendance", onClick: () => navigate("/attendance") },
+                    { title: "Register" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Attendance Register
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Register" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       <Card style={{ marginBottom: 16 }}>
         <Row gutter={[16, 16]} align="bottom">

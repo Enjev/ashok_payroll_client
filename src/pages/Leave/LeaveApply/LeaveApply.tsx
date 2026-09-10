@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { HomeOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
+import { HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined } from "@ant-design/icons";
 import { Breadcrumb, Col, Grid, Row, Tabs, Typography, Flex, Button, Space, Switch } from "antd";
 import ApplyLeaveForm from "./ApplyLeaveForm";
 import LeaveHistoryTable from "./LeaveHistory/LeaveHistoryTable";
@@ -41,14 +41,34 @@ const LeaveApplyPage: React.FC = () => {
       {/* Header Section */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <div style={{ marginLeft: "16px" }}>
-                <Title level={2} style={{ margin: 0, fontWeight: 600, fontSize: '24px' }}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                {activeTab === "history" && (
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewType === "table"}
+                      onChange={(checked) => setViewType(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                )}
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0, fontWeight: 600 }}>
                   Leave Management
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: "4px" }}
+                  style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Leave Management" },
@@ -56,22 +76,45 @@ const LeaveApplyPage: React.FC = () => {
                 />
               </div>
             </Flex>
-
-            <Flex align="center" gap="middle">
-              {activeTab === "history" && !isMobile && (
-                <Space>
-                  <TableOutlined />
-                  <Switch
-                    checked={viewType === "table"}
-                    onChange={(checked) => setViewType(checked ? "table" : "card")}
-                    checkedChildren="Table"
-                    unCheckedChildren="Card"
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0, fontWeight: 600 }}>
+                    Leave Management
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Leave Management" },
+                    ]}
                   />
-                  <AppstoreOutlined />
-                </Space>
-              )}
+                </div>
+              </Flex>
+
+              <Flex align="center" gap="middle">
+                {activeTab === "history" && (
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewType === "table"}
+                      onChange={(checked) => setViewType(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

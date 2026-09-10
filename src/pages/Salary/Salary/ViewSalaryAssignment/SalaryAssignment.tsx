@@ -415,70 +415,138 @@ const SalaryAssignment: React.FC = () => {
   return (
     <div style={{ padding: 24 }}>
 
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Flex gap="small" align="center" wrap="wrap">
+                  {canCreate && (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => navigate("/salary/assignment/add")}
+                      size="small"
+                    >
+                      New
+                    </Button>
+                  )}
+                  {canCreate && (
+                    <Button
+                      type="default"
+                      icon={<PlusOutlined />}
+                      onClick={() => navigate("/salary/assignment/increment")}
+                      size="small"
+                    >
+                      Revision
+                    </Button>
+                  )}
+                  {canView && (
+                    <Button
+                      type="default"
+                      icon={<HistoryOutlined />}
+                      onClick={() => navigate("/salary/assignment/audit")}
+                      size="small"
+                    >
+                      Audit
+                    </Button>
+                  )}
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewMode === "table"}
+                      onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                </Flex>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Salary Apply
                 </Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: <a onClick={() => navigate("/salary")}>Salary</a> },
+                    { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
                     { title: "Salary Apply" },
                   ]}
                 />
               </div>
             </Flex>
-            <Space>
-              {canCreate && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate("/salary/assignment/add")}
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  className="shift-back-link-desktop"
                 >
-                  New Salary
-                </Button>
-              )}
-              {canCreate && (
-                <Button
-                  type="default"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate("/salary/assignment/increment")}
-                >
-                  Salary Revision
-                </Button>
-              )}
-              {canView && (
-                <Button
-                  type="default"
-                  icon={<HistoryOutlined />}
-                  onClick={() => navigate("/salary/assignment/audit")}
-                >
-                  Audit Logs
-                </Button>
-              )}
-              <Space style={{ marginLeft: 16 }}>
-                <TableOutlined />
-                <Switch
-                  checked={viewMode === "table"}
-                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                  checkedChildren="Table"
-                  unCheckedChildren="Card"
-                />
-                <AppstoreOutlined />
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Salary Apply
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
+                      { title: "Salary Apply" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space wrap>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/assignment/add")}
+                  >
+                    New Salary
+                  </Button>
+                )}
+                {canCreate && (
+                  <Button
+                    type="default"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/assignment/increment")}
+                  >
+                    Salary Revision
+                  </Button>
+                )}
+                {canView && (
+                  <Button
+                    type="default"
+                    icon={<HistoryOutlined />}
+                    onClick={() => navigate("/salary/assignment/audit")}
+                  >
+                    Audit Logs
+                  </Button>
+                )}
+                <Space style={{ marginLeft: 16 }}>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
               </Space>
-            </Space>
-          </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

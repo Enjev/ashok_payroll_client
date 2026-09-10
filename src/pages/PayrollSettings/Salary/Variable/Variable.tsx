@@ -267,12 +267,12 @@ const VariablePage: React.FC = () => {
 
                             </Flex>
 
-                            <div style={{ textAlign: "center" }}>
+                            <div>
                                 <Title level={3} style={{ margin: 0 }}>
                                     Variable
                                 </Title>
                                 <Breadcrumb
-                                    style={{ marginTop: "4px", justifyContent: "center" }}
+                                    style={{ marginTop: "4px" }}
                                     items={[
                                         {
                                             title: <HomeOutlined />,
@@ -294,14 +294,14 @@ const VariablePage: React.FC = () => {
                             <Flex align="center" gap="large">
                                 <span
                                     onClick={() => navigate("/payrollsettings")}
-                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    className="shift-back-link-desktop"
                                 >
                                     <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
-                                    <Title level={2}>Variable</Title>
+                                    <Title level={2} style={{ margin: 0 }}>Variable</Title>
                                     <Breadcrumb
-                                        style={{ marginBottom: 16 }}
+                                        style={{ marginTop: "4px" }}
                                         items={[
                                             { title: <HomeOutlined />, onClick: () => navigate("/") },
                                             { title: "Master Setting", onClick: () => navigate("/payrollsettings") },

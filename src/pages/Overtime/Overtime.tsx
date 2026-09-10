@@ -60,10 +60,30 @@ const Overtime: React.FC = () => {
             {/* Header Section */}
             <Row gutter={[16, 16]} align="middle" style={{ padding: "24px 24px 0 24px" }}>
                 <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    className="shift-back-link"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                {activeTab === "history" && (
+                                    <Space>
+                                        <TableOutlined />
+                                        <Switch
+                                            checked={viewType === "table"}
+                                            onChange={(checked) => setViewType(checked ? "table" : "card")}
+                                            checkedChildren="Table"
+                                            unCheckedChildren="Card"
+                                        />
+                                        <AppstoreOutlined />
+                                    </Space>
+                                )}
+                            </Flex>
                             <div>
-                                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                                     Overtime Management
                                 </Title>
                                 <Breadcrumb
@@ -75,22 +95,45 @@ const Overtime: React.FC = () => {
                                 />
                             </div>
                         </Flex>
-                        
-                        <Flex align="center" gap="middle">
-                            {activeTab === "history" && !isMobile && (
-                                <Space>
-                                    <TableOutlined />
-                                    <Switch
-                                        checked={viewType === "table"}
-                                        onChange={(checked) => setViewType(checked ? "table" : "card")}
-                                        checkedChildren="Table"
-                                        unCheckedChildren="Card"
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    className="shift-back-link-desktop"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Overtime Management
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: "4px" }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Overtime" },
+                                        ]}
                                     />
-                                    <AppstoreOutlined />
-                                </Space>
-                            )}
+                                </div>
+                            </Flex>
+                            
+                            <Flex align="center" gap="middle">
+                                {activeTab === "history" && (
+                                    <Space>
+                                        <TableOutlined />
+                                        <Switch
+                                            checked={viewType === "table"}
+                                            onChange={(checked) => setViewType(checked ? "table" : "card")}
+                                            checkedChildren="Table"
+                                            unCheckedChildren="Card"
+                                        />
+                                        <AppstoreOutlined />
+                                    </Space>
+                                )}
+                            </Flex>
                         </Flex>
-                    </Flex>
+                    )}
                 </Col>
             </Row>
 

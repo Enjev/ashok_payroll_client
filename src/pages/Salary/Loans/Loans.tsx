@@ -312,18 +312,27 @@ const Loans: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? 16 : 24 }} className="salary-loans-page">
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 40 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span onClick={() => navigate(-1)} className="shift-back-link">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space wrap>
+                  <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
+                    Types
+                  </Button>
+                  {canCreateLoan && (
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/salary/loans/record")}>
+                      Record Loan
+                    </Button>
+                  )}
+                </Space>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                   Loans & Advances
                 </Title>
                 <Breadcrumb
@@ -336,17 +345,38 @@ const Loans: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Space>
-              <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
-                Manage Loan Types
-              </Button>
-              {canCreateLoan && (
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/salary/loans/record")}>
-                  Record Loan
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Loans & Advances
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <a onClick={(e) => { e.preventDefault(); navigate("/salary"); }}>Salary</a> },
+                      { title: "Loans" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
+                  Manage Loan Types
                 </Button>
-              )}
-            </Space>
-          </Flex>
+                {canCreateLoan && (
+                  <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/salary/loans/record")}>
+                    Record Loan
+                  </Button>
+                )}
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

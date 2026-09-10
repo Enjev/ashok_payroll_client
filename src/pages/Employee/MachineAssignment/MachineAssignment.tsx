@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
@@ -9,6 +9,7 @@ import './MachineAssignment.css';
 
 const { Title } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 interface MachineAssignmentData {
   id: string;
@@ -37,6 +38,11 @@ interface MachineAssignmentData {
   efficiencyText?: string;
   workHours?: string;
   performance?: string;
+
+  // Grade Tracking
+  workGradeId?: number;
+  workGradeName?: string;
+  availableGrades?: { id: number; grade: string }[];
 }
 
 // State Data initialization
@@ -45,6 +51,8 @@ const INITIAL_EMPLOYEES: MachineAssignmentData[] = [];
 
 const MachineAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [activeTab, setActiveTab] = useState("allotment");
   const [unassignedEmployees, setUnassignedEmployees] = useState<MachineAssignmentData[]>(INITIAL_EMPLOYEES);
   const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
@@ -194,6 +202,11 @@ const MachineAssignment: React.FC = () => {
   const [performanceForm] = Form.useForm();
   const [assignForm] = Form.useForm();
 
+  const selectedAssignModalDivision = Form.useWatch('modalDivisionId', assignForm);
+  const filteredModalMachines = selectedAssignModalDivision
+    ? machines.filter(m => m.divisionId === selectedAssignModalDivision)
+    : machines;
+
 
   const handlePerformanceClick = (record: MachineAssignmentData) => {
     setSelectedEmp(record);
@@ -223,6 +236,9 @@ const MachineAssignment: React.FC = () => {
         jobDetailIds: record.jobDetailIds,
       });
     }
+    if (record.availableGrades && record.availableGrades.length === 1) {
+      assignForm.setFieldValue('workGradeId', record.availableGrades[0].id);
+    }
     setIsAssignModalOpen(true);
 
     try {
@@ -243,6 +259,7 @@ const MachineAssignment: React.FC = () => {
           empNo: selectedEmp.empNo,
           machineIds: values.machineIds,
           shiftId: selectedEmp.shiftId,
+          workGradeId: values.workGradeId,
           workCapacityIds: values.workCapacityIds,
           jobDetailIds: values.jobDetailIds,
           date: selectedDate.format('YYYY-MM-DD')
@@ -351,6 +368,12 @@ const MachineAssignment: React.FC = () => {
     { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
     { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
     { 
+      title: 'Working Grade', 
+      dataIndex: 'workGradeName', 
+      key: 'workGradeName', 
+      render: (val: string, record: MachineAssignmentData) => val || record.grade || '-' 
+    },
+    { 
         title: 'Status', 
         key: 'isLogged',
         render: (_: any, record: MachineAssignmentData) => (
@@ -385,6 +408,12 @@ const MachineAssignment: React.FC = () => {
     { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
     { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
     { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
+    { 
+      title: 'Working Grade', 
+      dataIndex: 'workGradeName', 
+      key: 'workGradeName', 
+      render: (val: string, record: MachineAssignmentData) => val || record.grade || '-' 
+    },
     { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
     { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
     { 
@@ -416,18 +445,22 @@ const MachineAssignment: React.FC = () => {
     <div className="machine-assignment-container">
       <Row className="header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
               <div>
-                <Title level={2} className="header-title">
-                  <ArrowLeftOutlined 
-                    className="back-icon" 
-                    onClick={() => navigate(-1)} 
-                  />
+                                <Title level={3} style={{ margin: 0 }}>
                   Work Management
                 </Title>
                 <Breadcrumb
-                  className="breadcrumb-nav"
+                  style={{ marginTop: 4 }}
                   items={[
                     { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
                     { title: <a onClick={() => navigate("/employee")}>Employees</a> },
@@ -436,7 +469,31 @@ const MachineAssignment: React.FC = () => {
                 />
               </div>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Work Management
+                  </Title>
+                  <Breadcrumb
+                    className="breadcrumb-nav"
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: "Work Management" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -679,7 +736,7 @@ const MachineAssignment: React.FC = () => {
       >
         <div style={{ marginBottom: 16 }}>
           <p><strong>Machine:</strong> {selectedEmp?.machineNo || '-'}</p>
-          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Working Grade:</strong> {selectedEmp?.workGradeName || selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
           <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
           <p><strong>Job Description:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
@@ -710,13 +767,23 @@ const MachineAssignment: React.FC = () => {
         destroyOnClose
       >
         <div style={{ marginBottom: 16 }}>
-          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Primary Grade:</strong> {selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
         </div>
         <Form form={assignForm} layout="vertical">
+            <Form.Item name="workGradeId" label="Working Grade" rules={[{ required: true, message: 'Please select a working grade' }]}>
+                <Select placeholder="Select Working Grade" showSearch optionFilterProp="label">
+                    {selectedEmp?.availableGrades?.map(g => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
+                </Select>
+            </Form.Item>
+            <Form.Item name="modalDivisionId" label="Division">
+                <Select placeholder="Select Division to filter machines" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
+                    {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
+                </Select>
+            </Form.Item>
             <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
-                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label">
-                    {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
+                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label" disabled={!selectedAssignModalDivision && divList.length > 0}>
+                    {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
             </Form.Item>
             <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true }]}>

@@ -46,6 +46,14 @@
   margin-top: 16px;
 }
 
+.unregistered-punches-container .ant-tabs-nav {
+  margin-bottom: 20px !important;
+}
+
+.unregistered-punches-container .ant-tabs-content-holder {
+  padding-top: 4px;
+}
+
 .punch-in-badge {
   color: #16a34a;
   background: #f0fdf4;

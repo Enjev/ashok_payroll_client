@@ -23,6 +23,7 @@ import {
     Alert,
     AutoComplete,
     Checkbox,
+    Grid,
 } from "antd";
 import {
     ReloadOutlined,
@@ -62,6 +63,7 @@ dayjs.extend(advancedFormat);
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
+const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
@@ -135,6 +137,8 @@ const AttendanceRegister: React.FC = () => {
     const [exportFormat, setExportFormat] = useState<"pdf" | "excel">("pdf");
     const [importModalVisible, setImportModalVisible] = useState(false);
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
     const { hasPermission } = usePermissions();
 
     useEffect(() => {
@@ -779,10 +783,27 @@ const AttendanceRegister: React.FC = () => {
             {/* Header */}
             <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
                 <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    className="shift-back-link"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <Button
+                                    type="primary"
+                                    icon={<UploadOutlined />}
+                                    onClick={() => setImportModalVisible(true)}
+                                    size="small"
+                                    style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
+                                >
+                                    Import attendance
+                                </Button>
+                            </Flex>
                             <div>
-                                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                                     Attendance Register
                                 </Title>
                                 <Breadcrumb
@@ -793,38 +814,85 @@ const AttendanceRegister: React.FC = () => {
                                     ]}
                                 />
                             </div>
+                            <Flex gap="middle" align="center" justify="center" wrap="wrap">
+                                <Space align="center">
+                                    <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
+                                    <Select
+                                        value={exportFormat}
+                                        onChange={(val) => setExportFormat(val)}
+                                        options={[
+                                            { value: "pdf", label: "PDF" },
+                                            { value: "excel", label: "Excel" }
+                                        ]}
+                                        style={{ width: 110 }}
+                                        size="small"
+                                    />
+                                    <Button
+                                        type="primary"
+                                        icon={<DownloadOutlined />}
+                                        onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
+                                        disabled={dailyDataSource.length === 0}
+                                        size="small"
+                                    >
+                                        Download
+                                    </Button>
+                                </Space>
+                            </Flex>
                         </Flex>
-                        <Flex gap="middle" align="center">
-                            <Button
-                                type="primary"
-                                icon={<UploadOutlined />}
-                                onClick={() => setImportModalVisible(true)}
-                                style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
-                            >
-                                Import attendance
-                            </Button>
-                            <Space align="center">
-                                <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
-                                <Select
-                                    value={exportFormat}
-                                    onChange={(val) => setExportFormat(val)}
-                                    options={[
-                                        { value: "pdf", label: "PDF" },
-                                        { value: "excel", label: "Excel" }
-                                    ]}
-                                    style={{ width: 130 }}
-                                />
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    className="shift-back-link-desktop"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Attendance Register
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: "4px" }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Attendance Register" },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                            <Flex gap="middle" align="center">
                                 <Button
                                     type="primary"
-                                    icon={<DownloadOutlined />}
-                                    onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
-                                    disabled={dailyDataSource.length === 0}
+                                    icon={<UploadOutlined />}
+                                    onClick={() => setImportModalVisible(true)}
+                                    style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
                                 >
-                                    Download
+                                    Import attendance
                                 </Button>
-                            </Space>
+                                <Space align="center">
+                                    <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
+                                    <Select
+                                        value={exportFormat}
+                                        onChange={(val) => setExportFormat(val)}
+                                        options={[
+                                            { value: "pdf", label: "PDF" },
+                                            { value: "excel", label: "Excel" }
+                                        ]}
+                                        style={{ width: 130 }}
+                                    />
+                                    <Button
+                                        type="primary"
+                                        icon={<DownloadOutlined />}
+                                        onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
+                                        disabled={dailyDataSource.length === 0}
+                                    >
+                                        Download
+                                    </Button>
+                                </Space>
+                            </Flex>
                         </Flex>
-                    </Flex>
+                    )}
                 </Col>
             </Row>
 

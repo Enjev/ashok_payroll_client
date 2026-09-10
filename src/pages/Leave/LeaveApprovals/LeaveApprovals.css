@@ -60,12 +60,12 @@
 }
 
 /* ── Filters Styling ──────────────────────── */
-.ant-card {
+.leave-approvals-page .ant-card {
   transition: box-shadow 0.3s ease;
   box-shadow: none !important;
 }
 
-.ant-tabs-nav {
+.leave-approvals-page .ant-tabs-nav {
   margin-bottom: 0 !important;
 }
 

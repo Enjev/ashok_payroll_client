@@ -394,9 +394,9 @@ const ShiftRoster: React.FC = () => {
                                     <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")} size="small">Bulk Assign</Button>
                                 </Space>
                             </Flex>
-                            <div className="shift-header-center">
+                            <div>
                                 <Title level={3} className="shift-title">Shift Roster</Title>
-                                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Roster" }]} />
+                                <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Roster" }]} />
                             </div>
                         </Flex>
                     ) : (

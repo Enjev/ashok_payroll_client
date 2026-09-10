@@ -552,31 +552,33 @@ const OvertimeReport: React.FC = () => {
 
   return (
     <div className="overtime-report-container" style={{ minHeight: "100vh", padding: 0, background: "#ffffff" }}>
-      <div style={{ padding: "24px" }}>
+      <div style={{ padding: isMobile ? "16px" : "24px" }}>
         <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
           <Col span={24}>
-            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-              <Flex align="center" gap="large">
-                <div
-                  onClick={() => navigate("/reports")}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    cursor: 'pointer',
-                    color: '#000000',
-                    fontSize: '14px',
-                    fontWeight: 500
-                  }}
-                >
-                  <ArrowLeftOutlined /> Back
-                </div>
+            {isMobile ? (
+              <Flex vertical gap="middle">
+                <Flex justify="space-between" align="center">
+                  <span
+                    onClick={() => navigate(-1)}
+                    className="shift-back-link"
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <Button
+                    type="primary"
+                    icon={<FilePdfOutlined />}
+                    onClick={handleExportPDF}
+                    size="small"
+                  >
+                    Export Report
+                  </Button>
+                </Flex>
                 <div>
-                  <Title level={4} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                     Overtime Management Report
                   </Title>
                   <Breadcrumb
-                    style={{ marginTop: "4px" }}
+                    style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
                       { title: <a onClick={() => navigate("/reports")}>Reports</a> },
@@ -585,16 +587,40 @@ const OvertimeReport: React.FC = () => {
                   />
                 </div>
               </Flex>
-              <Flex align="center" gap="small">
-                <Button
-                  type="primary"
-                  icon={<FilePdfOutlined />}
-                  onClick={handleExportPDF}
-                >
-                  Export Report
-                </Button>
+            ) : (
+              <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    className="shift-back-link-desktop"
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={2} style={{ margin: 0 }}>
+                      Overtime Management Report
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: "4px" }}
+                      items={[
+                        { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                        { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                        { title: "Overtime Report" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Flex align="center" gap="small">
+                  <Button
+                    type="primary"
+                    icon={<FilePdfOutlined />}
+                    onClick={handleExportPDF}
+                  >
+                    Export Report
+                  </Button>
+                </Flex>
               </Flex>
-            </Flex>
+            )}
           </Col>
         </Row>
 
