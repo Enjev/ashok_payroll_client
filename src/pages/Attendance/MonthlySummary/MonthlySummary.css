@@ -1,0 +1,8 @@
+.monthly-summary-page .ant-card-body {
+    padding: 16px 24px;
+}
+
+.monthly-summary-page .ant-table-thead > tr > th {
+    background-color: #fafafa;
+    font-weight: 600;
+}

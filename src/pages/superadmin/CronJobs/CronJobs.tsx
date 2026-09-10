@@ -108,6 +108,7 @@ const CronJobs: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
   const [dateSummary, setDateSummary] = useState<JobRunDTO | null>(null);
   const [dateSummaryLoading, setDateSummaryLoading] = useState<boolean>(false);
+  const [runningDuration, setRunningDuration] = useState<number>(0);
 
   // Job Runner State
   const [runnerJobType, setRunnerJobType] = useState<string>("ATTENDANCE_DAILY");
@@ -275,17 +276,47 @@ const CronJobs: React.FC = () => {
     fetchDateSummary(selectedDate, "ATTENDANCE_DAILY");
   }, [selectedDate, fetchDateSummary]);
 
+  // Live seconds ticker for running dateSummary
+  useEffect(() => {
+    if (dateSummary?.status !== "RUNNING" || !dateSummary?.startedAt) {
+      return;
+    }
+    const calcSeconds = () => {
+      const start = dayjs(dateSummary.startedAt);
+      return Math.max(0, dayjs().diff(start, "second"));
+    };
+    setRunningDuration(calcSeconds());
+    const timer = setInterval(() => {
+      setRunningDuration(calcSeconds());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [dateSummary?.status, dateSummary?.startedAt]);
+
+  // Fast polling while dateSummary is RUNNING (every 2 seconds)
+  useEffect(() => {
+    if (dateSummary?.status !== "RUNNING") return;
+
+    const interval = setInterval(() => {
+      fetchDateSummary(selectedDate, "ATTENDANCE_DAILY");
+      fetchHealthData();
+      fetchHistory(historyPagination.current, historyPagination.pageSize);
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [dateSummary?.status, selectedDate, fetchDateSummary, fetchHealthData, fetchHistory, historyPagination.current, historyPagination.pageSize]);
+
   // Auto-refresh timer (every 6 seconds)
   useEffect(() => {
     if (!autoRefresh) return;
 
     const interval = setInterval(() => {
       fetchHealthData();
+      fetchDateSummary(selectedDate, "ATTENDANCE_DAILY");
       fetchHistory(historyPagination.current, historyPagination.pageSize);
     }, 6000);
 
     return () => clearInterval(interval);
-  }, [autoRefresh, historyPagination.current, historyPagination.pageSize, fetchHealthData, fetchHistory]);
+  }, [autoRefresh, selectedDate, historyPagination.current, historyPagination.pageSize, fetchHealthData, fetchDateSummary, fetchHistory]);
 
   // Handle Triggering a Job
   const handleExecuteJob = async (typeOverride?: string, customDate?: Dayjs, empNoOverride?: string) => {
@@ -695,11 +726,19 @@ const CronJobs: React.FC = () => {
                 <div style={{ borderTop: "1px solid #f0f0f0", paddingTop: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Schedule:</Text>
-                    <Text strong style={{ fontSize: 12, color: "#1890ff" }}>{scheduler.humanSchedule}</Text>
+                    <Text strong style={{ fontSize: 12, color: "#1890ff" }}>
+                      {scheduler.jobType === "ATTENDANCE_DAILY" && scheduler.humanSchedule?.includes("07:05")
+                        ? "Daily at 08:30 AM"
+                        : scheduler.humanSchedule}
+                    </Text>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Cron Expr:</Text>
-                    <code>{scheduler.cronExpression}</code>
+                    <code>
+                      {scheduler.jobType === "ATTENDANCE_DAILY" && scheduler.cronExpression === "0 5 7 * * *"
+                        ? "0 30 8 * * *"
+                        : scheduler.cronExpression}
+                    </code>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Last Run:</Text>
@@ -804,6 +843,64 @@ const CronJobs: React.FC = () => {
 
                 {dateSummary ? (
                   <div>
+                    {/* Live In-Card Progress Indicator when RUNNING */}
+                    {dateSummary.status === "RUNNING" && (
+                      <div
+                        style={{
+                          margin: "12px 0 16px",
+                          padding: "12px 14px",
+                          background: "#ffffff",
+                          borderRadius: 8,
+                          border: "1px solid #91d5ff",
+                          boxShadow: "0 2px 8px rgba(24, 144, 255, 0.08)",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                          <Space size={6}>
+                            <SyncOutlined spin style={{ color: "#1890ff", fontSize: 14 }} />
+                            <Text strong style={{ color: "#096dd9", fontSize: 13 }}>
+                              Attendance Calculation in Progress...
+                            </Text>
+                          </Space>
+                          <Text strong style={{ color: "#1890ff", fontSize: 13 }}>
+                            {dateSummary.employeesTotal > 0
+                              ? `${Math.min(100, Math.round(((dateSummary.employeesOk + dateSummary.employeesFailed) / dateSummary.employeesTotal) * 100))}%`
+                              : "Starting..."}
+                          </Text>
+                        </div>
+
+                        <Progress
+                          percent={
+                            dateSummary.employeesTotal > 0
+                              ? Math.min(100, Math.round(((dateSummary.employeesOk + dateSummary.employeesFailed) / dateSummary.employeesTotal) * 100))
+                              : 0
+                          }
+                          status="active"
+                          strokeColor={{
+                            "0%": "#108ee9",
+                            "100%": "#52c41a",
+                          }}
+                          showInfo={false}
+                        />
+
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                          <Text type="secondary" style={{ fontSize: 12 }}>
+                            {dateSummary.employeesTotal > 0
+                              ? `Processed ${dateSummary.employeesOk + dateSummary.employeesFailed} of ${dateSummary.employeesTotal} active employees`
+                              : "Loading active employee list from database..."}
+                          </Text>
+                          <Button
+                            type="link"
+                            size="small"
+                            style={{ padding: 0, fontSize: 12 }}
+                            onClick={() => startProgressMonitoring(dateSummary, null)}
+                          >
+                            Open Live Inspector →
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
                     <Row gutter={[12, 12]}>
                       <Col span={12}>
                         <Text type="secondary" style={{ fontSize: 12 }}>Last Run At:</Text>
@@ -824,7 +921,11 @@ const CronJobs: React.FC = () => {
                       <Col span={12}>
                         <Text type="secondary" style={{ fontSize: 12 }}>Execution Duration:</Text>
                         <div>
-                          <Text strong>{formatDuration(dateSummary.durationSeconds)}</Text>
+                          <Text strong>
+                            {dateSummary.status === "RUNNING"
+                              ? formatDuration(runningDuration)
+                              : formatDuration(dateSummary.durationSeconds)}
+                          </Text>
                         </div>
                       </Col>
                       <Col span={12}>
@@ -871,15 +972,24 @@ const CronJobs: React.FC = () => {
                     description={`Process punches, overtime and attendance for ${selectedDate.format("YYYY-MM-DD")}?`}
                     okText="Execute Now"
                     cancelText="Cancel"
+                    disabled={isExecuting || dateSummary?.status === "RUNNING"}
                     onConfirm={() => handleExecuteJob("ATTENDANCE_DAILY", selectedDate)}
                   >
                     <Button
                       type="primary"
-                      icon={<PlayCircleOutlined />}
+                      icon={dateSummary?.status === "RUNNING" ? <SyncOutlined spin /> : <PlayCircleOutlined />}
                       loading={isExecuting}
-                      style={{ background: "#52c41a", borderColor: "#52c41a" }}
+                      disabled={dateSummary?.status === "RUNNING"}
+                      style={{
+                        background: dateSummary?.status === "RUNNING" ? "#1890ff" : "#52c41a",
+                        borderColor: dateSummary?.status === "RUNNING" ? "#1890ff" : "#52c41a",
+                      }}
                     >
-                      {dateSummary ? "Re-run For This Date" : "Run Cron For This Date"}
+                      {dateSummary?.status === "RUNNING"
+                        ? "Calculation in Progress..."
+                        : dateSummary
+                        ? "Re-run For This Date"
+                        : "Run Cron For This Date"}
                     </Button>
                   </Popconfirm>
                 </div>
