@@ -1347,6 +1347,7 @@ const SalaryCalculation: React.FC = () => {
                 <Tooltip title="Statutory wage slip (Form 25-B). Available once the payroll run for this month is published.">
                   <Button
                     icon={<DownloadOutlined />}
+                    disabled={!processedEmpIds.includes(selectedEmp.empNo)}
                     loading={downloadingSlip === selectedEmp.empNo}
                     onClick={() => handleDownloadPayslip(selectedEmp.empNo)}
                   >
