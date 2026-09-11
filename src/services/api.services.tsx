@@ -5704,6 +5704,9 @@ const bonusCalculationService = {
     companyId?: number;
     year?: number;
     branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
     salaryCategoryId?: number;
     searchTerm?: string;
     status?: string;
@@ -5892,6 +5895,24 @@ const paymentDistributionService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to update payment statuses";
+    }
+  },
+
+  deleteDistribution: async (id: number) => {
+    try {
+      const response = await api.delete(`salary/payment-distribution/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete payment distribution record";
+    }
+  },
+
+  deleteBulkDistribution: async (ids: number[]) => {
+    try {
+      const response = await api.delete("salary/payment-distribution/bulk", { data: ids });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete payment distribution records";
     }
   },
 };
