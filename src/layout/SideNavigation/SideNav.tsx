@@ -116,7 +116,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
       attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
-      attendanceChildren.push({ key: "/attendance/unregistered-punches", label: "Unregistered Punches", path: "/attendance/unregistered-punches" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
       attendanceChildren.push({ key: "/attendance/monthly-summary", label: "Monthly Summary", path: "/attendance/monthly-summary" });

@@ -902,7 +902,7 @@ export function AppRoutes() {
             {
               path: "attendance/unregistered-punches",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE_DEVICE:VIEW"]}>
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE_DEVICE:VIEW", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <UnregisteredPunches />
                 </PermissionRoute>
               ),

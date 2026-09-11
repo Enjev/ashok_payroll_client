@@ -33,6 +33,7 @@ import {
   PhoneOutlined,
   LockOutlined,
   CheckCircleOutlined,
+  CloseCircleOutlined,
   ExclamationCircleOutlined,
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -295,6 +296,34 @@ export default function ViewEmployee() {
   const [passwordForm] = Form.useForm();
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [modal, contextHolder] = Modal.useModal();
+
+  const passwordValidationRules = [
+    {
+      key: "min8",
+      label: "Must have at least 8 characters",
+      test: (val: string) => val.length >= 8,
+    },
+    {
+      key: "upper",
+      label: "Must have at least one uppercase letter (A-Z)",
+      test: (val: string) => /[A-Z]/.test(val),
+    },
+    {
+      key: "lower",
+      label: "Must have at least one lowercase letter (a-z)",
+      test: (val: string) => /[a-z]/.test(val),
+    },
+    {
+      key: "digit",
+      label: "Must have at least one number (0-9)",
+      test: (val: string) => /[0-9]/.test(val),
+    },
+    {
+      key: "special",
+      label: "Must have at least one special character (!@#$%^&*)",
+      test: (val: string) => /[^A-Za-z0-9]/.test(val),
+    },
+  ];
 
   // Local confirms inside Edit Section modal
   const [pendingBankSave, setPendingBankSave] = useState<{
@@ -1229,10 +1258,14 @@ export default function ViewEmployee() {
         toastService.success("Password set and login enabled");
       }
     } catch (err: any) {
+      if (err?.errorFields) {
+        return;
+      }
       const msg =
         typeof err === "string"
           ? err
           : err?.response?.data?.message || err?.message || "Failed to change password";
+      passwordForm.setFields([{ name: "password", errors: [msg] }]);
       toastService.error(msg);
     } finally {
       setPasswordLoading(false);
@@ -2197,18 +2230,42 @@ export default function ViewEmployee() {
             {employee.hashpassword === 1 ? "Change Password" : "Set Password"}
           </Title>
         }
-        open={passwordModalVisible} centered
-        onCancel={() => { setPasswordModalVisible(false); passwordForm.resetFields(); }}
-        onOk={handlePasswordSubmit} confirmLoading={passwordLoading}
+        open={passwordModalVisible}
+        centered
+        onCancel={() => {
+          setPasswordModalVisible(false);
+          passwordForm.resetFields();
+        }}
+        onOk={handlePasswordSubmit}
+        confirmLoading={passwordLoading}
         width={400}
-        styles={{ body: { padding: '24px 24px 0' } }}
+        styles={{ body: { padding: "24px 24px 0" } }}
       >
         <Form form={passwordForm} layout="vertical">
-          <Form.Item name="password" label="New Password"
+          <Form.Item
+            name="password"
+            label="New Password"
+            validateTrigger={["onChange", "onBlur"]}
             rules={[
               { required: true, message: "Please enter a password" },
-              { min: 8, message: "Min 8 characters" }
-            ]}>
+              {
+                validator(_, value) {
+                  if (!value) {
+                    return Promise.reject(new Error("Please enter a password"));
+                  }
+                  for (const rule of passwordValidationRules) {
+                    if (!rule.test(value)) {
+                      return Promise.reject(new Error(rule.label));
+                    }
+                  }
+                  if (value.length > 100) {
+                    return Promise.reject(new Error("Password cannot exceed 100 characters"));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
             <Input.Password placeholder="Enter at least 8 characters" />
           </Form.Item>
         </Form>
