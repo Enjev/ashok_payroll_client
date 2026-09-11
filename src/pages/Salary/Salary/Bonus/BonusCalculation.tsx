@@ -89,14 +89,18 @@ const BonusCalculation: React.FC = () => {
   // Filters
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
+  const [selectedDivision, setSelectedDivision] = useState<number | undefined>(undefined);
   const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | undefined>(undefined);
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
   const [selectedStatus, setSelectedStatus] = useState<string | undefined>(undefined);
 
   // Lookups
   const [companies, setCompanies] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
-  const [departments, setDepartments] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
 
   // Pagination
@@ -124,35 +128,69 @@ const BonusCalculation: React.FC = () => {
     }
   }, [selectedCompany, selectedYear]);
 
+  const extractApiData = (response: any): any => {
+    if (!response) return [];
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.content)) return response.content;
+    if (Array.isArray(response?.data?.content)) return response.data.content;
+    if (Array.isArray(response?.data?.data)) return response.data.data;
+    if (Array.isArray(response?.data)) return response.data;
+    if (response?.result !== undefined) return response.result;
+    if (response?.data !== undefined) return response.data;
+    return response;
+  };
+
+  const processLookup = (res: any): { id: number; name: string }[] => {
+    const raw = extractApiData(res);
+    return Array.isArray(raw)
+      ? raw
+          .map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          }))
+          .filter((item: any) => item.id != null && item.name != null)
+      : [];
+  };
+
   const loadLookups = async () => {
     try {
-      const [compRes, branchRes, catRes, deptRes] = await Promise.all([
+      const [compRes, branchRes, catRes, divRes, deptRes, desgRes] = await Promise.allSettled([
         superAdmin.getCompanies(),
         superAdmin.getActiveBranches(),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+      ]);
       ]);
 
-      const compList = compRes?.data || (Array.isArray(compRes) ? compRes : []);
-      setCompanies(compList);
-
-      if (compList.length > 0 && selectedCompany === undefined) {
-        setSelectedCompany(compList[0].companyId || compList[0].id);
+      if (compRes.status === "fulfilled") {
+        const compList = extractApiData(compRes.value);
+        setCompanies(compList);
+        if (compList.length > 0 && selectedCompany === undefined) {
+          setSelectedCompany(compList[0].companyId || compList[0].id);
+        }
       }
 
-      const branchList = branchRes?.data || (Array.isArray(branchRes) ? branchRes : []);
-      setBranches(branchList);
+      if (branchRes.status === "fulfilled") {
+        setBranches(extractApiData(branchRes.value));
+      }
 
-      const catList = catRes?.data || (Array.isArray(catRes) ? catRes : []);
-      setCategories(catList);
+      if (catRes.status === "fulfilled") {
+        setCategories(extractApiData(catRes.value));
+      }
 
-      const deptList = deptRes?.data || (Array.isArray(deptRes) ? deptRes : []);
-      setDepartments(
-        deptList.map((d: any) => ({
-          id: d.lookupId ?? d.id,
-          name: d.lookupValue ?? d.name,
-        }))
-      );
+      if (divRes.status === "fulfilled") {
+        setDivisions(processLookup(divRes.value));
+      }
+
+      if (deptRes.status === "fulfilled") {
+        setDepartments(processLookup(deptRes.value));
+      }
+
+      if (desgRes.status === "fulfilled") {
+        setDesignations(processLookup(desgRes.value));
+      }
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -163,7 +201,9 @@ const BonusCalculation: React.FC = () => {
     size: number = pagination.pageSize,
     search: string = searchTerm,
     branchId: number | undefined = selectedBranch,
-    deptId: number | undefined = selectedDepartment,
+    divisionId: number | undefined = selectedDivision,
+    departmentId: number | undefined = selectedDepartment,
+    designationId: number | undefined = selectedDesignation,
     catId: number | undefined = selectedCategory,
     status: string | undefined = selectedStatus,
     compId: number | undefined = selectedCompany,
@@ -176,7 +216,9 @@ const BonusCalculation: React.FC = () => {
         companyId: compId,
         year: yearVal,
         branchId: branchId,
-        departmentId: deptId,
+        divisionId: divisionId,
+        departmentId: departmentId,
+        designationId: designationId,
         salaryCategoryId: catId,
         searchTerm: search.trim() || undefined,
         status: status || undefined,
@@ -207,16 +249,42 @@ const BonusCalculation: React.FC = () => {
   };
 
   const handleSearch = () => {
-    fetchBonusRecords(1, pagination.pageSize, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, selectedYear);
+    fetchBonusRecords(
+      1,
+      pagination.pageSize,
+      searchTerm,
+      selectedBranch,
+      selectedDivision,
+      selectedDepartment,
+      selectedDesignation,
+      selectedCategory,
+      selectedStatus,
+      selectedCompany,
+      selectedYear
+    );
   };
 
   const handleResetFilters = () => {
     setSearchTerm("");
     setSelectedBranch(undefined);
+    setSelectedDivision(undefined);
     setSelectedDepartment(undefined);
+    setSelectedDesignation(undefined);
     setSelectedCategory(undefined);
     setSelectedStatus(undefined);
-    fetchBonusRecords(1, pagination.pageSize, "", undefined, undefined, undefined, undefined, selectedCompany, selectedYear);
+    fetchBonusRecords(
+      1,
+      pagination.pageSize,
+      "",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      selectedCompany,
+      selectedYear
+    );
   };
 
   const handleCalculateSelected = async () => {
@@ -311,20 +379,37 @@ const BonusCalculation: React.FC = () => {
       title: "Employee Name",
       dataIndex: "empName",
       key: "empName",
-      width: 230,
-      render: (text) => (
-        <span
-          style={{
-            fontWeight: 600,
-            fontSize: 14,
-            color: "#0f172a",
-            whiteSpace: "normal",
-            wordBreak: "break-word",
-            lineHeight: 1.4,
-          }}
-        >
-          {text}
-        </span>
+      width: 250,
+      render: (text, record) => (
+        <div style={{ maxWidth: 240 }}>
+          <div
+            style={{
+              fontWeight: 600,
+              color: "#0f172a",
+              whiteSpace: "normal",
+              wordBreak: "break-word",
+              lineHeight: 1.35,
+            }}
+          >
+            {text}
+          </div>
+          <div style={{ fontSize: 11, color: "#64748b", marginTop: 3, display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" }}>
+            {record.department && record.department !== "-" && (
+              <span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "1px 6px", borderRadius: 4, fontWeight: 500 }}>
+                {record.department}
+              </span>
+            )}
+            {record.designation && record.designation !== "-" && (
+              <span style={{ background: "#f8fafc", color: "#475569", padding: "1px 6px", borderRadius: 4, border: "1px solid #e2e8f0" }}>
+                {record.designation}
+              </span>
+            )}
+            <span style={{ color: "#94a3b8", fontSize: 10 }}>
+              {record.branchName} • {record.salaryCategoryName}
+            </span>
+          </div>
+        </div>
+      ),
       ),
     },
     {
@@ -514,27 +599,151 @@ const BonusCalculation: React.FC = () => {
       </Row>
 
       {/* Filter Card */}
-      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
-          <div style={{ width: 190 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
+      <Card className="bonus-filter-card" style={{ marginBottom: 24 }}>
+        <Row gutter={[12, 12]} align="middle">
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={(val) => setSelectedBranch(val ?? undefined)}
+            >
+              {branches.map((b) => (
+                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
+                  {b.branchName} {b.branchCode ? `(${b.branchCode})` : ""}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(val) => setSelectedDivision(val ?? undefined)}
+            >
+              {divisions.map((d) => (
+                <Option key={d.id} value={d.id}>
+                  {d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedDepartment}
+              onChange={(val) => setSelectedDepartment(val ?? undefined)}
+            >
+              {departments.map((d) => (
+                <Option key={d.id} value={d.id}>
+                  {d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedDesignation}
+              onChange={(val) => setSelectedDesignation(val ?? undefined)}
+            >
+              {designations.map((d) => (
+                <Option key={d.id} value={d.id}>
+                  {d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
             <Select
               placeholder="Select Branch"
               style={{ width: '100%' }}
               allowClear
               showSearch
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
               optionFilterProp="label"
-              value={selectedBranch}
-              onChange={(val) => setSelectedBranch(val ?? undefined)}
-              options={branches.map((b) => ({
-                label: `${b.branchName} (${b.branchCode})`,
-                value: b.branchId || b.id,
+              value={selectedCategory}
+              onChange={(val) => setSelectedCategory(val ?? undefined)}
+              options={categories.map((c) => ({
+                label: c.categoryName,
+                value: c.id,
               }))}
             />
-          </div>
+          </Col>
 
-          <div style={{ width: 190 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
+            <Select
+              placeholder="All Status"
+              allowClear
+              style={{ width: "100%" }}
+              value={selectedStatus}
+              onChange={(val) => setSelectedStatus(val ?? undefined)}
+              options={[
+                { value: "PAID", label: "Paid" },
+                { value: "CALCULATED", label: "Calculated" },
+                { value: "PENDING", label: "Pending" },
+              ]}
+            />
+          </Col>
+
+          <Col xs={24} sm={16} md={9}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+            <Input
+              placeholder="Search by Emp. No or Name"
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+            />
+          </Col>
+
+          <Col xs={24} sm={8} md={5}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Actions</div>
+            <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+                Search
+              </Button>
+              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
+                Reset
+              </Button>
+            </Space>
+          </Col>
             <Select
               placeholder="Select Department"
               style={{ width: '100%' }}
@@ -550,28 +759,41 @@ const BonusCalculation: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 190 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Bonus Year</div>
             <Select
-              placeholder="Select Category"
-              style={{ width: '100%' }}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={selectedCategory}
-              onChange={(val) => setSelectedCategory(val ?? undefined)}
-              options={categories.map((c) => ({
-                label: c.categoryName,
-                value: c.id,
+              value={selectedYear}
+              onChange={(val) => {
+                setSelectedYear(val);
+                fetchBonusRecords(1, pagination.pageSize, searchTerm, selectedBranch, selectedDivision, selectedDepartment, selectedDesignation, selectedCategory, selectedStatus, selectedCompany, val);
+              }}
+              style={{ width: "100%", height: "32px" }}
+              suffixIcon={<CalendarOutlined />}
+              options={yearOptions.map((y) => ({
+                label: `Year ${y}`,
+                value: y,
               }))}
             />
-          </div>
+          </Col>
 
-          <div style={{ flex: 1, minWidth: 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-            <Input
-              placeholder="Emp No or Name..."
-              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Records to load</div>
+            <Select
+              value={pagination.pageSize}
+              onChange={(v) => {
+                setPagination((prev) => ({ ...prev, pageSize: v }));
+                fetchBonusRecords(1, v, searchTerm, selectedBranch, selectedDivision, selectedDepartment, selectedDesignation, selectedCategory, selectedStatus, selectedCompany, selectedYear);
+              }}
+              style={{ width: "100%" }}
+              options={[
+                { value: 10, label: "10" },
+                { value: 25, label: "25" },
+                { value: 50, label: "50" },
+                { value: 100, label: "100" },
+                { value: 200, label: "200" },
+              ]}
+            />
+          </Col>
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onPressEnter={handleSearch}
@@ -580,79 +802,7 @@ const BonusCalculation: React.FC = () => {
             />
           </div>
 
-          <div style={{ width: 140 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Bonus Year</div>
-            <Select
-              value={selectedYear}
-              onChange={(val) => {
-                setSelectedYear(val);
-                fetchBonusRecords(1, pagination.pageSize, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, val);
-              }}
-              style={{ width: '100%', height: '32px' }}
-              suffixIcon={<CalendarOutlined />}
-              options={yearOptions.map((y) => ({
-                label: `Year ${y}`,
-                value: y,
-              }))}
-            />
-          </div>
-
-          <div style={{ width: 130 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Status</div>
-            <Select
-              placeholder="All Status"
-              allowClear
-              style={{ width: '100%' }}
-              value={selectedStatus}
-              onChange={(val) => setSelectedStatus(val ?? undefined)}
-              options={[
-                { value: "PAID", label: "Paid" },
-                { value: "CALCULATED", label: "Calculated" },
-                { value: "PENDING", label: "Pending" },
-              ]}
-            />
-          </div>
-
-          <div style={{ width: 120 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Records to load</div>
-            <Select
-              value={pagination.pageSize}
-              onChange={(v) => {
-                setPagination((prev) => ({ ...prev, pageSize: v }));
-                fetchBonusRecords(1, v, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, selectedYear);
-              }}
-              style={{ width: '100%' }}
-              options={[
-                { value: 10, label: '10' },
-                { value: 25, label: '25' },
-                { value: 50, label: '50' },
-                { value: 100, label: '100' },
-                { value: 200, label: '200' },
-              ]}
-            />
-          </div>
-
-          <div>
-            <Button
-              type="primary"
-              icon={<SearchOutlined />}
-              onClick={handleSearch}
-              loading={loading}
-              style={{ height: '32px' }}
-            >
-              Apply
-            </Button>
-          </div>
-          <div>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={handleResetFilters}
-              style={{ height: '32px' }}
-            >
-              Reset
-            </Button>
-          </div>
-        </div>
+        </Row>
       </Card>
 
       {/* Table Card */}
@@ -743,7 +893,19 @@ const BonusCalculation: React.FC = () => {
             pageSizeOptions: ["10", "20", "50", "100"],
             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
             onChange: (page, pageSize) =>
-              fetchBonusRecords(page, pageSize, searchTerm, selectedBranch, selectedDepartment, selectedCategory, selectedStatus, selectedCompany, selectedYear),
+              fetchBonusRecords(
+                page,
+                pageSize,
+                searchTerm,
+                selectedBranch,
+                selectedDivision,
+                selectedDepartment,
+                selectedDesignation,
+                selectedCategory,
+                selectedStatus,
+                selectedCompany,
+                selectedYear
+              ),
           }}
           scroll={{ x: 1200 }}
         />
