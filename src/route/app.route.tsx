@@ -112,6 +112,7 @@ import PermissionReport from "../pages/Permission/PermissionReport/PermissionRep
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import BonusCalculation from "../pages/Salary/Salary/Bonus/BonusCalculation";
+import PaymentDistribution from "../pages/Salary/PaymentDistribution/PaymentDistribution";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 
@@ -607,6 +608,14 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "salary/payment-distribution",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL", "PROCESS_PAYROLL"]}>
+                  <PaymentDistribution />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "salary/bonus",
               element: (
                 <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL"]}>
@@ -902,7 +911,7 @@ export function AppRoutes() {
             {
               path: "attendance/unregistered-punches",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE_DEVICE:VIEW"]}>
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE_DEVICE:VIEW", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <UnregisteredPunches />
                 </PermissionRoute>
               ),

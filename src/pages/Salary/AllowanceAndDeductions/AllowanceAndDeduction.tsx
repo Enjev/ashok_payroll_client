@@ -466,7 +466,6 @@ const AllowanceAndDeduction: React.FC = () => {
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">
           <Row gutter={[16, 16]}>
-            {/* Row 1 */}
             <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
                 <Select
@@ -492,13 +491,25 @@ const AllowanceAndDeduction: React.FC = () => {
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
                 <Select
-                  placeholder="Category"
+                  placeholder="Department"
                   allowClear
                   showSearch
                   optionFilterProp="label"
-                  options={salaryCategoryOptions}
+                  options={departmentOptions}
+                  style={{ width: "100%", height: "38px" }}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8} lg={6}>
+              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                <Select
+                  placeholder="Designation"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  options={designationOptions}
                   style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
@@ -528,6 +539,28 @@ const AllowanceAndDeduction: React.FC = () => {
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} md={8} lg={6}>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+                <Select
+                  placeholder="Category"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  options={salaryCategoryOptions}
+                  style={{ width: "100%", height: "38px" }}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8} lg={6}>
+              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                <Input
+                  placeholder="No or Name"
+                  prefix={<SearchOutlined />}
+                  onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
+                  style={{ width: "100%", height: "38px" }}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="variableType" label="Variable Type" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Variable Type"
@@ -540,8 +573,6 @@ const AllowanceAndDeduction: React.FC = () => {
                 />
               </Form.Item>
             </Col>
-
-            {/* Row 2 */}
             <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="variableName" label="Variable Name" style={{ marginBottom: 0 }}>
                 <Select
@@ -555,46 +586,12 @@ const AllowanceAndDeduction: React.FC = () => {
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Department"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={departmentOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="payMonth" label="Pay Month" style={{ marginBottom: 0 }}>
                 <DatePicker
                   picker="month"
                   style={{ width: "100%", height: "38px" }}
                   format="YYYY-MM"
                   allowClear
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Designation"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={designationOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-                <Input
-                  placeholder="No or Name"
-                  prefix={<SearchOutlined />}
-                  onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
-                  style={{ width: "100%", height: "38px" }}
                 />
               </Form.Item>
             </Col>
