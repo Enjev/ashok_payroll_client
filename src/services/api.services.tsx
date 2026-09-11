@@ -1539,6 +1539,7 @@ const superAdmin = {
   checkUniqueness: async (params: {
     empNo?: string;
     email?: string;
+    mobile?: string;
     firstName?: string;
     middleName?: string;
     lastName?: string;
