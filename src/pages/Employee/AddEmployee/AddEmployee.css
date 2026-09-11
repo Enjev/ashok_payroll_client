@@ -778,3 +778,14 @@
   cursor: default;
   transition: all 0.3s ease;
 }
+
+/* ── Next-button navigation spinner ─── */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Keep Spin overlay centered properly over scrollable body */
+.add-employee-body .ant-spin-container {
+  height: 100%;
+}
