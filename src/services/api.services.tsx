@@ -5872,6 +5872,92 @@ const bonusCalculationService = {
   },
 };
 
+/**
+ * Payment Distribution Service
+ */
+const paymentDistributionService = {
+  getPeriods: async (earningType: string = "SALARY") => {
+    try {
+      const response = await api.get("salary/payment-distribution/periods", {
+        params: { earningType },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch earning periods";
+    }
+  },
+
+  getPendingCandidates: async (params: {
+    earningsType: string;
+    earningPeriod?: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    salaryCategoryId?: number;
+    searchTerm?: string;
+    paidDate?: string;
+  }) => {
+    try {
+      const response = await api.get("salary/payment-distribution/pending", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch pending payment candidates";
+    }
+  },
+
+  saveDistribution: async (payload: {
+    earningsType: string;
+    earningPeriod: string;
+    paidDate?: string;
+    items: any[];
+  }) => {
+    try {
+      const response = await api.post("salary/payment-distribution/save", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to save payment distribution";
+    }
+  },
+
+  getHistory: async (params?: {
+    earningsType?: string;
+    earningPeriod?: string;
+    searchTerm?: string;
+    paidDate?: string;
+    page?: number;
+    size?: number;
+    sortBy?: string;
+    sortDir?: string;
+  }) => {
+    try {
+      const response = await api.get("salary/payment-distribution/history", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch distribution history";
+    }
+  },
+
+  updateStatus: async (id: number, targetStatus: string, remarks?: string) => {
+    try {
+      const response = await api.patch(`salary/payment-distribution/${id}/status`, null, {
+        params: { targetStatus, remarks },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update payment status";
+    }
+  },
+
+  updateBulkStatus: async (payload: { ids: number[]; targetStatus: string; remarks?: string }) => {
+    try {
+      const response = await api.put("salary/payment-distribution/status", payload);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update payment statuses";
+    }
+  },
+};
+
 export {
   authService,
   userService,
@@ -5894,4 +5980,6 @@ export {
   performanceLogService,
   bonusMasterService,
   bonusCalculationService,
+  paymentDistributionService,
 };
+
