@@ -18,6 +18,7 @@ import {
   Popconfirm,
   Badge,
   Grid,
+  Statistic,
 } from "antd";
 import {
   HomeOutlined,
@@ -35,6 +36,9 @@ import {
   DeleteOutlined,
   UndoOutlined,
   ArrowLeftOutlined,
+  CheckOutlined,
+  TeamOutlined,
+  CheckSquareOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -96,13 +100,23 @@ const EarnedLeave: React.FC = () => {
 
   // Filters
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
-  const [selectedDept, setSelectedDept] = useState<number | undefined>(undefined);
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<number | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   const [selectedEligibility, setSelectedEligibility] = useState<string | undefined>(undefined);
 
   // Lookups
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
 
   // Pagination
   const [pagination, setPagination] = useState({
@@ -127,27 +141,71 @@ const EarnedLeave: React.FC = () => {
     fetchEarnedLeaves(1, pagination.pageSize);
   }, [selectedYear]);
 
+  const processLookup = (res: any) => {
+    const raw = (() => {
+      if (!res) return [];
+      if (Array.isArray(res)) return res;
+      if (res.data !== undefined && Array.isArray(res.data)) return res.data;
+      if (res.data?.content && Array.isArray(res.data.content)) return res.data.content;
+      return [];
+    })();
+    return raw
+      .map((item: any) => ({
+        id: item.lookupId ?? item.id ?? item.value,
+        name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+        parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+      }))
+      .filter((item: any) => item.id != null && item.name != null);
+  };
+
   const loadLookups = async () => {
     try {
-      const [branchRes, deptRes] = await Promise.all([
+      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accomRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESIG"),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
-      if (branchRes?.data && Array.isArray(branchRes.data)) {
-        setBranches(branchRes.data);
-      } else if (Array.isArray(branchRes)) {
-        setBranches(branchRes);
+
+      if (branchRes.status === "fulfilled" && branchRes.value) {
+        const raw = (() => {
+          const r = branchRes.value;
+          if (Array.isArray(r)) return r;
+          if (r?.data && Array.isArray(r.data)) return r.data;
+          return [];
+        })();
+        setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
       }
 
-      if (deptRes?.data && Array.isArray(deptRes.data)) {
-        setDepartments(deptRes.data);
-      } else if (Array.isArray(deptRes)) {
-        setDepartments(deptRes);
+      if (divRes.status === "fulfilled") setDivisions(processLookup(divRes.value));
+      if (deptRes.status === "fulfilled") setDepartments(processLookup(deptRes.value));
+      if (desigRes.status === "fulfilled") setDesignations(processLookup(desigRes.value));
+
+      if (catRes.status === "fulfilled" && catRes.value) {
+        const raw = (() => {
+          const r = catRes.value;
+          if (Array.isArray(r)) return r;
+          if (r?.data && Array.isArray(r.data)) return r.data;
+          return [];
+        })();
+        setCategories(raw.map((c: any) => ({ id: c.id, name: c.categoryName })));
       }
+
+      if (genderRes.status === "fulfilled") setGenders(processLookup(genderRes.value));
+      if (accomRes.status === "fulfilled") setAccommodations(processLookup(accomRes.value));
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
   };
+
+  // Filter departments by selected division
+  const filteredDepartments = React.useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
 
   const fetchEarnedLeaves = async (page: number = 1, size: number = 10) => {
     setLoading(true);
@@ -155,8 +213,13 @@ const EarnedLeave: React.FC = () => {
       const params: any = {
         year: selectedYear,
         searchTerm: searchTerm.trim() || undefined,
-        branchId: selectedBranch,
-        departmentId: selectedDept,
+        branchId: selectedBranch || undefined,
+        divisionId: selectedDivision || undefined,
+        departmentId: selectedDept || undefined,
+        designationId: selectedDesignation || undefined,
+        categoryId: selectedCategory || undefined,
+        genderId: selectedGender || undefined,
+        accommodationId: selectedAccommodation || undefined,
         eligibilityStatus: selectedEligibility,
         page: page - 1,
         size,
@@ -277,8 +340,13 @@ const EarnedLeave: React.FC = () => {
 
   const handleResetFilters = () => {
     setSearchTerm("");
-    setSelectedBranch(undefined);
-    setSelectedDept(undefined);
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDept(null);
+    setSelectedDesignation(null);
+    setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setSelectedEligibility(undefined);
     setSelectedRowKeys([]);
     setTimeout(() => {
@@ -295,6 +363,12 @@ const EarnedLeave: React.FC = () => {
     setEditRecord(record);
     setEditModalOpen(true);
   };
+
+  // Stats derived from records
+  const totalCount = pagination.total;
+  const eligibleCount = records.filter((r) => r.isEligible).length;
+  const calculatedCount = records.filter((r) => r.isPaid).length;
+
   const columns: ColumnsType<EarnedLeaveRow> = [
     {
       title: "Emp ID",
@@ -583,7 +657,7 @@ const EarnedLeave: React.FC = () => {
                 </Space>
               </Flex>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>
+                <Title level={3} style={{ margin: 0 }}>
                   Earned Leave (EL) Calculation
                 </Title>
                 <Breadcrumb
@@ -655,77 +729,179 @@ const EarnedLeave: React.FC = () => {
         </Col>
       </Row>
 
-      {/* Filter Bar */}
+      {/* Stats Cards */}
+      <Row gutter={16} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={8}>
+          <Card className="stats-card">
+            <Statistic
+              title="Total Employees"
+              value={totalCount}
+              prefix={<TeamOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Card className="stats-card">
+            <Statistic
+              title={`Eligible (≥ 240 Days)`}
+              value={eligibleCount}
+              valueStyle={{ color: "#059669" }}
+              prefix={<CheckCircleOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Card className="stats-card">
+            <Statistic
+              title="Calculated"
+              value={calculatedCount}
+              valueStyle={{ color: "#2563eb" }}
+              prefix={<CalculatorOutlined />}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Filter Bar — AttendanceDecide style */}
       <Card className="filter-card">
-        <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} sm={12} md={7}>
+        <div className="filter-container">
+          {/* Branch */}
+          <div className="filter-item-160">
+            <div className="filter-label">Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? null)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+
+          {/* Division */}
+          <div className="filter-item-160">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDept(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Department */}
+          <div className="filter-item-160">
+            <div className="filter-label">Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedDept}
+              onChange={(v) => setSelectedDept(v ?? null)}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Designation */}
+          <div className="filter-item-160">
+            <div className="filter-label">Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedDesignation}
+              onChange={(v) => setSelectedDesignation(v ?? null)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Salary Category */}
+          <div className="filter-item-160">
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v ?? null)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          {/* Gender */}
+          <div className="filter-item-140">
+            <div className="filter-label">Gender</div>
+            <Select
+              placeholder="All Genders"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedGender}
+              onChange={(v) => setSelectedGender(v ?? null)}
+              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          {/* Accommodation */}
+          <div className="filter-item-160">
+            <div className="filter-label">Accommodation</div>
+            <Select
+              placeholder="All"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedAccommodation}
+              onChange={(v) => setSelectedAccommodation(v ?? null)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
+          {/* Search */}
+          <div className="filter-item-220">
+            <div className="filter-label">Search</div>
             <Input
-              placeholder="Search by Employee ID or Name"
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf", fontSize: 14 }} />}
+              allowClear
+              className="w-100 h-32"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onPressEnter={handleSearch}
-              allowClear
             />
-          </Col>
-          <Col xs={12} sm={6} md={5}>
-            <Select
-              placeholder="All Branches"
-              value={selectedBranch}
-              onChange={setSelectedBranch}
-              allowClear
-              style={{ width: "100%" }}
-            >
-              {branches.map((b) => (
-                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                  {b.branchName || b.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-          <Col xs={12} sm={6} md={5}>
-            <Select
-              placeholder="All Departments"
-              value={selectedDept}
-              onChange={setSelectedDept}
-              allowClear
-              style={{ width: "100%" }}
-            >
-              {departments.map((d) => (
-                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
-                  {d.lookupValue || d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-          <Col xs={12} sm={6} md={4}>
-            <Select
-              placeholder="Eligibility (240 Days)"
-              value={selectedEligibility}
-              onChange={setSelectedEligibility}
-              allowClear
-              style={{ width: "100%" }}
-            >
-              <Option value="ELIGIBLE">Eligible (≥ 240)</Option>
-              <Option value="INELIGIBLE">Ineligible (&lt; 240)</Option>
-            </Select>
-          </Col>
-          <Col xs={24} sm={12} md={3}>
-            <Space>
-              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
-                Search
-              </Button>
-              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-                Reset
-              </Button>
-            </Space>
-          </Col>
-        </Row>
+          </div>
+
+          {/* Actions */}
+          <div className="filter-actions">
+            <Button icon={<CheckOutlined />} type="primary" onClick={handleSearch}>
+              Apply
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </div>
+        </div>
       </Card>
 
       {/* Main Table */}
       <Card className="el-table-card">
-        {/* Table Card Toolbar with Calculate & Reset at the top-right corner */}
+        {/* Table Card Toolbar */}
         <div className="el-table-card-toolbar">
           <Flex align="center" gap="middle">
             <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
@@ -764,7 +940,7 @@ const EarnedLeave: React.FC = () => {
               </Button>
             </Popconfirm>
 
-            {/* Calculate Button positioned at the top-right corner */}
+            {/* Calculate Button */}
             <Button
               type="primary"
               icon={<CalculatorOutlined />}

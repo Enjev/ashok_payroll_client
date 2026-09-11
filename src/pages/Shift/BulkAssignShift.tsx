@@ -75,6 +75,7 @@ const BulkAssignShift: React.FC = () => {
             effectiveFrom: dayjs(),
         });
         loadFilters();
+        fetchEmployees();
     }, []);
 
     const loadFilters = async () => {
@@ -170,6 +171,7 @@ const BulkAssignShift: React.FC = () => {
                 branchId: values.branchId,
                 categoryId: values.categoryId,
                 divisionId: values.divisionId,
+                unassignedShiftOnly: true,
             };
             const res = await superAdmin.getAllEmployees(request);
             if (res?.data?.content) {
@@ -243,6 +245,7 @@ const BulkAssignShift: React.FC = () => {
         } else {
             toastService.warning(`Assigned shift to ${successCount} employees. ${failCount} failed.`);
             setSelectedRowKeys([]);
+            fetchEmployees();
         }
     };
 
@@ -262,7 +265,7 @@ const BulkAssignShift: React.FC = () => {
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
                             <span 
-                                onClick={() => navigate("/payrollsettings/shift")} 
+                                onClick={() => navigate("/shift/roster")} 
                                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                             >
                                 <ArrowLeftOutlined /> Back
@@ -275,7 +278,7 @@ const BulkAssignShift: React.FC = () => {
                                     style={{ marginTop: 4 }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                        { title: "Shift Roster", onClick: () => navigate("/payrollsettings/shift"), className: "cursor-pointer" },
+                                        { title: "Shift Roster", onClick: () => navigate("/shift/roster"), className: "cursor-pointer" },
                                         { title: "Bulk Assign" },
                                     ]}
                                 />
@@ -372,7 +375,21 @@ const BulkAssignShift: React.FC = () => {
 
             <Row gutter={[24, 24]}>
                 <Col xs={24} lg={16}>
-                    <Card title={<Flex align="center" gap={8}><TeamOutlined style={{ color: "#1890ff" }} /> Select Employees</Flex>}>
+                    <Card
+                        title={
+                            <Flex align="center" justify="space-between">
+                                <Flex align="center" gap={8}>
+                                    <TeamOutlined style={{ color: "#1890ff" }} />
+                                    <span>Select Employees (Without Shift)</span>
+                                </Flex>
+                                {employees.length > 0 && (
+                                    <span style={{ fontSize: 13, fontWeight: "normal", color: "#8c8c8c" }}>
+                                        {employees.length} unassigned employee{employees.length > 1 ? "s" : ""}
+                                    </span>
+                                )}
+                            </Flex>
+                        }
+                    >
                         <Table
                             rowSelection={{
                                 selectedRowKeys,
