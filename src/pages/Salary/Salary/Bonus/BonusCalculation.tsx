@@ -162,7 +162,6 @@ const BonusCalculation: React.FC = () => {
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
       ]);
-      ]);
 
       if (compRes.status === "fulfilled") {
         const compList = extractApiData(compRes.value);
@@ -409,7 +408,6 @@ const BonusCalculation: React.FC = () => {
             </span>
           </div>
         </div>
-      ),
       ),
     },
     {
@@ -684,11 +682,7 @@ const BonusCalculation: React.FC = () => {
               ))}
             </Select>
           </Col>
-            <Select
-              placeholder="Select Branch"
-              style={{ width: '100%' }}
-              allowClear
-              showSearch
+
           <Col xs={24} sm={12} md={6}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
             <Select
@@ -744,20 +738,6 @@ const BonusCalculation: React.FC = () => {
               </Button>
             </Space>
           </Col>
-            <Select
-              placeholder="Select Department"
-              style={{ width: '100%' }}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={selectedDepartment}
-              onChange={(val) => setSelectedDepartment(val ?? undefined)}
-              options={departments.map((d) => ({
-                label: d.name,
-                value: d.id,
-              }))}
-            />
-          </div>
 
           <Col xs={24} sm={12} md={4}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Bonus Year</div>
@@ -794,14 +774,6 @@ const BonusCalculation: React.FC = () => {
               ]}
             />
           </Col>
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-              allowClear
-              style={{ height: '32px' }}
-            />
-          </div>
-
         </Row>
       </Card>
 
