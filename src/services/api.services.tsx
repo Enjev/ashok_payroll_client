@@ -427,8 +427,9 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
+        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
       } = request;
+      const effectiveAccommodationId = accommodationId || accommodation;
       const params = new URLSearchParams({
         page: String((gridProperties?.pageNumber || 1) - 1), // Backend uses 0-based pagination
         size: String(gridProperties?.pageSize || 10),
@@ -445,7 +446,7 @@ const superAdmin = {
         ...(countryId && { countryId: String(countryId) }),
         ...(stateId && { stateId: String(stateId) }),
         ...(districtId && { districtId: String(districtId) }),
-        ...(accommodationId && { accommodationId: String(accommodationId) }),
+        ...(effectiveAccommodationId && { accommodationId: String(effectiveAccommodationId) }),
         ...(shiftId && { shiftId: String(shiftId) }),
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),

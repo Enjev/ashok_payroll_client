@@ -42,6 +42,8 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
   const [managerLabelMap, setManagerLabelMap] = useState<Record<string, string>>({});
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchTimer, setSearchTimer] = useState<number | null>(null);
+  const [staffCategoryId, setStaffCategoryId] = useState<number | null>(null);
+  const [loadingCategory, setLoadingCategory] = useState<boolean>(false);
 
   // Initialize draft selection when modal opens
   useEffect(() => {
@@ -54,6 +56,45 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
     }
   }, [isOpen, selectedManagers]);
 
+  // Fetch Staff Salary Category ID dynamically from master settings
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    const fetchStaffCategory = async () => {
+      try {
+        setLoadingCategory(true);
+        const res = await superAdmin.searchCategories("", 0, 100);
+        const categories = res?.data?.content || res?.result || [];
+        const staffCat = categories.find((cat: any) => {
+          const name = (cat.categoryName || cat.lookupValue || "").trim().toUpperCase();
+          return name === "STAFF" || name.includes("STAFF");
+        });
+
+        if (isMounted) {
+          if (staffCat?.id) {
+            setStaffCategoryId(Number(staffCat.id));
+          } else {
+            console.warn("Staff salary category not found in master data");
+            setStaffCategoryId(null);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch salary categories for reporting manager", err);
+      } finally {
+        if (isMounted) {
+          setLoadingCategory(false);
+        }
+      }
+    };
+
+    fetchStaffCategory();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen]);
+
   // Cleanup timer on unmount
   useEffect(() => {
     return () => {
@@ -64,15 +105,27 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
   }, [searchTimer]);
 
   /**
-   * Fetch manager options from API
+   * Fetch manager options from API (restricted to Staff salary category)
    */
-  const fetchManagerOptions = async (keyword: string, pageNumber: number) => {
+  const fetchManagerOptions = async (
+    keyword: string,
+    pageNumber: number,
+    catId?: number | null
+  ) => {
+    const categoryToUse = catId !== undefined ? catId : staffCategoryId;
+
+    // Only query if staff category ID is resolved
+    if (!categoryToUse) {
+      return;
+    }
+
     try {
       setSearchLoading(true);
 
       const res = await superAdmin.getAllEmployees({
         gridProperties: { pageNumber, pageSize: 20 },
         search: { searchTerm: keyword },
+        categoryId: categoryToUse,
       });
 
       const content = res?.data?.content || [];
@@ -113,13 +166,18 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
       return;
     }
 
+    // Wait if staff category is still loading
+    if (!staffCategoryId) {
+      return;
+    }
+
     // Debounce: Wait 400ms before fetching
     if (searchTimer) {
       window.clearTimeout(searchTimer);
     }
 
     const t = window.setTimeout(() => {
-      fetchManagerOptions(keyword, 1);
+      fetchManagerOptions(keyword, 1, staffCategoryId);
     }, 400);
 
     setSearchTimer(t);
@@ -127,7 +185,7 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
     return () => {
       window.clearTimeout(t);
     };
-  }, [managerSearchTerm, isOpen]);
+  }, [managerSearchTerm, isOpen, staffCategoryId]);
 
   /**
    * Add manager to draft selection
@@ -183,7 +241,7 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
       {/* Search Bar */}
       <Flex gap={10} className="manager-picker-top-search" style={{ marginBottom: 16 }}>
         <Input
-          placeholder="Search by Emp ID or Name (min 3 characters)"
+          placeholder="Search staff by Emp ID or Name (min 3 characters)"
           value={managerSearchTerm}
           onChange={(e) => {
             const val = e.target.value;
@@ -196,7 +254,7 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
             }
           }}
           suffix={
-            searchLoading ? (
+            searchLoading || loadingCategory ? (
               <Spin
                 indicator={
                   <LoadingOutlined style={{ fontSize: 16, color: "#2563eb" }} spin />
@@ -214,11 +272,11 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
         {/* Left Column - Available Employees */}
         <Col span={12} className="manager-picker-col manager-picker-left">
           <div className="manager-picker-col-title">
-            Available Employees
+            Available Staff Employees
           </div>
 
           <div className="manager-picker-scroll">
-            {searchLoading ? (
+            {searchLoading || loadingCategory ? (
               <div className="manager-picker-loading-container">
                 <Spin
                   indicator={
@@ -226,7 +284,10 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
                   }
                 />
                 <div className="manager-picker-loading-text">
-                  Searching employees<span className="global-pulse-dot">.</span>
+                  {loadingCategory
+                    ? "Loading staff categories"
+                    : "Searching employees"}
+                  <span className="global-pulse-dot">.</span>
                   <span className="global-pulse-dot">.</span>
                   <span className="global-pulse-dot">.</span>
                 </div>
@@ -235,7 +296,9 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
               <div className="manager-picker-empty">
                 <Empty
                   description={
-                    managerSearchTerm.trim().length < 3
+                    !staffCategoryId && !loadingCategory
+                      ? "Staff salary category not found in master settings"
+                      : managerSearchTerm.trim().length < 3
                       ? "Type at least 3 characters to search"
                       : "No employees found"
                   }
@@ -295,7 +358,7 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
                 onChange={(page: number) => {
                   setManagerPage(page);
                   setSearchLoading(true);
-                  fetchManagerOptions(managerSearchTerm, page);
+                  fetchManagerOptions(managerSearchTerm, page, staffCategoryId);
                 }}
                 size="small"
               />
