@@ -16,7 +16,7 @@ import {
   Popconfirm,
   Badge,
   Tooltip,
-  Switch,
+  Checkbox,
   Empty,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -31,6 +31,7 @@ import {
   CalendarOutlined,
   FileDoneOutlined,
   CheckSquareOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import { paymentDistributionService, superAdmin } from "../../../services/api.services";
@@ -104,6 +105,9 @@ const PaymentDistribution: React.FC = () => {
     pageSize: 10,
     total: 0,
   });
+  const [selectedHistoryRowKeys, setSelectedHistoryRowKeys] = useState<number[]>([]);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingBulk, setDeletingBulk] = useState<boolean>(false);
 
   // Unique identifier for each candidate row (empNo + earningsType + earningPeriod)
   const getRowKey = (r: PaymentDistributionRow) => `${r.empNo}_${r.earningsType}_${r.earningPeriod}`;
@@ -309,7 +313,7 @@ const PaymentDistribution: React.FC = () => {
   // Handle Save in Pending tab
   const handleSaveSelected = async () => {
     if (selectedRows.length === 0) {
-      message.warning("Please toggle on at least one employee record to save");
+      message.warning("Please select at least one employee record to save");
       return;
     }
 
@@ -340,6 +344,47 @@ const PaymentDistribution: React.FC = () => {
     }
   };
 
+  // Handle Delete single record from Distribution History
+  const handleDeleteHistoryRecord = async (id: number) => {
+    setDeletingId(id);
+    try {
+      await paymentDistributionService.deleteDistribution(id);
+      message.success("Record removed from History and restored to Pending Distribution with status PENDING");
+      fetchHistory(historyPagination.current, historyPagination.pageSize);
+      if (hasAppliedFilters && earningsType) {
+        fetchPendingCandidates();
+      }
+    } catch (err: any) {
+      console.error("Failed to delete distribution record", err);
+      message.error(typeof err === "string" ? err : "Failed to delete payment record");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // Handle Bulk Delete from Distribution History
+  const handleBulkDeleteHistory = async () => {
+    if (selectedHistoryRowKeys.length === 0) {
+      message.warning("Please select at least one record to delete");
+      return;
+    }
+    setDeletingBulk(true);
+    try {
+      await paymentDistributionService.deleteBulkDistribution(selectedHistoryRowKeys);
+      message.success(`Successfully deleted ${selectedHistoryRowKeys.length} record(s) and restored to Pending Distribution`);
+      setSelectedHistoryRowKeys([]);
+      fetchHistory(historyPagination.current, historyPagination.pageSize);
+      if (hasAppliedFilters && earningsType) {
+        fetchPendingCandidates();
+      }
+    } catch (err: any) {
+      console.error("Failed to bulk delete distribution records", err);
+      message.error(typeof err === "string" ? err : "Failed to delete selected records");
+    } finally {
+      setDeletingBulk(false);
+    }
+  };
+
   // Get color for Earnings Type Tag
   const getEarningsTypeTag = (type: string) => {
     switch (type?.toUpperCase()) {
@@ -359,23 +404,27 @@ const PaymentDistribution: React.FC = () => {
   // Table Columns matching the Excel layout in Image 1
   const pendingColumns: ColumnsType<PaymentDistributionRow> = [
     {
-      title: "Select",
-      key: "toggleSelect",
-      width: 90,
+      title: (
+        <Tooltip title={pendingRecords.length > 0 && selectedRowKeys.length === pendingRecords.length ? "Deselect All" : "Select All"}>
+          <Checkbox
+            checked={pendingRecords.length > 0 && selectedRowKeys.length === pendingRecords.length}
+            indeterminate={selectedRowKeys.length > 0 && selectedRowKeys.length < pendingRecords.length}
+            onChange={handleToggleSelectAll}
+          />
+        </Tooltip>
+      ),
+      key: "selectCheckbox",
+      width: 65,
       fixed: "left",
       align: "center",
       render: (_, record) => {
         const key = getRowKey(record);
         const isSelected = selectedRowKeys.includes(key);
         return (
-          <Tooltip title={isSelected ? "Click toggle to deselect" : "Click toggle to select for payment"}>
-            <Switch
-              size="small"
+          <Tooltip title={isSelected ? "Click to deselect" : "Click to select for payment"}>
+            <Checkbox
               checked={isSelected}
-              onChange={(checked) => handleToggleRow(key, checked)}
-              style={{
-                backgroundColor: isSelected ? "#16a34a" : undefined,
-              }}
+              onChange={(e) => handleToggleRow(key, e.target.checked)}
             />
           </Tooltip>
         );
@@ -586,6 +635,36 @@ const PaymentDistribution: React.FC = () => {
           </Tag>
         );
       },
+    },
+    {
+      title: "Action",
+      key: "action",
+      width: 100,
+      fixed: "right",
+      align: "center",
+      render: (_, record: PaymentDistributionRow) => (
+        <Popconfirm
+          title="Delete Distribution Record"
+          description={`Are you sure you want to delete this payment record for ${record.empName || record.empNo}? It will be removed from History, displayed again under Pending Distribution, and its status will be changed back to Pending.`}
+          onConfirm={() => handleDeleteHistoryRecord(record.id!)}
+          okText="Yes, Delete"
+          cancelText="Cancel"
+          okButtonProps={{ danger: true }}
+        >
+          <Tooltip title="Delete record and revert status back to Pending">
+            <Button
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              size="small"
+              loading={deletingId === record.id}
+              style={{ fontWeight: 500 }}
+            >
+              Delete
+            </Button>
+          </Tooltip>
+        </Popconfirm>
+      ),
     },
   ];
 
@@ -846,25 +925,27 @@ const PaymentDistribution: React.FC = () => {
       {activeTab === "pending" ? (
         <Card className="payment-distribution-table-card">
           {/* Card Toolbar */}
-          <div className="payment-distribution-toolbar">
-            <Space align="center" size="middle">
-              <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
-                Grid View {hasAppliedFilters ? `— Pending Payouts (${pendingRecords.length})` : ""}
-              </Text>
-              {selectedRowKeys.length > 0 && (
-                <Tag color="success" style={{ fontWeight: 600 }}>
-                  {selectedRowKeys.length} selected for payment (₹
-                  {totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
-                </Tag>
-              )}
-            </Space>
+          <div className="payment-distribution-toolbar" style={{ flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", flexWrap: "wrap", gap: 8 }}>
+              <Space align="center" size="middle" wrap>
+                <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+                  Grid View {hasAppliedFilters ? `— Pending Payouts (${pendingRecords.length})` : ""}
+                </Text>
+                {selectedRowKeys.length > 0 && (
+                  <Tag color="success" style={{ fontWeight: 600 }}>
+                    {selectedRowKeys.length} selected for payment (₹
+                    {totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+                  </Tag>
+                )}
+              </Space>
+            </div>
 
             {hasAppliedFilters && pendingRecords.length > 0 && (
-              <Space>
+              <Space size="small">
                 <Button size="small" icon={<CheckSquareOutlined />} onClick={handleToggleSelectAll}>
                   {selectedRowKeys.length === pendingRecords.length && pendingRecords.length > 0
                     ? "Deselect All"
-                    : "Toggle Select All"}
+                    : "Select All"}
                 </Button>
                 <Tooltip title="Refetches candidate records from database">
                   <Button
@@ -924,13 +1005,13 @@ const PaymentDistribution: React.FC = () => {
                 }}
               />
 
-              {/* Bottom Bar with Target Status and Save Button */}
+              {/* Bottom Bar with Save Button */}
               {pendingRecords.length > 0 && (
                 <div className="payment-distribution-bottom-bar">
                   <div>
                     {selectedRowKeys.length > 0 ? (
                       <Text>
-                        <strong>{selectedRowKeys.length}</strong> record(s) toggled for payment on{" "}
+                        <strong>{selectedRowKeys.length}</strong> record(s) selected for payment on{" "}
                         <strong>{paidDate ? paidDate.format("DD/MM/YYYY") : dayjs().format("DD/MM/YYYY")}</strong> | Total Amount:{" "}
                         <strong style={{ color: "#16a34a" }}>
                           ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
@@ -938,7 +1019,7 @@ const PaymentDistribution: React.FC = () => {
                       </Text>
                     ) : (
                       <Text type="secondary">
-                        Click the <strong>toggle switch</strong> on each employee row or use <strong>Toggle Select All</strong> above to select earnings for payment distribution.
+                        Select employee rows using the <strong>checkboxes</strong> or click <strong>Select All</strong> above to select earnings for payment distribution.
                       </Text>
                     )}
                   </div>
@@ -976,9 +1057,31 @@ const PaymentDistribution: React.FC = () => {
         /* History View Card */
         <Card className="payment-distribution-table-card">
           <div className="payment-distribution-toolbar">
-            <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
-              Distribution History ({historyPagination.total} records saved)
-            </Text>
+            <Space align="center" size="middle" wrap>
+              <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+                Distribution History ({historyPagination.total} records saved)
+              </Text>
+              {selectedHistoryRowKeys.length > 0 && (
+                <Popconfirm
+                  title="Bulk Delete Records"
+                  description={`Are you sure you want to delete ${selectedHistoryRowKeys.length} selected record(s)? They will be removed from History, displayed again under Pending Distribution, and their statuses will be changed back to Pending.`}
+                  onConfirm={handleBulkDeleteHistory}
+                  okText="Yes, Delete All"
+                  cancelText="Cancel"
+                  okButtonProps={{ danger: true }}
+                >
+                  <Button
+                    size="small"
+                    danger
+                    type="primary"
+                    icon={<DeleteOutlined />}
+                    loading={deletingBulk}
+                  >
+                    Delete Selected ({selectedHistoryRowKeys.length})
+                  </Button>
+                </Popconfirm>
+              )}
+            </Space>
 
             <Button
               size="small"
@@ -997,6 +1100,10 @@ const PaymentDistribution: React.FC = () => {
             dataSource={historyRecords}
             loading={loadingHistory}
             scroll={{ x: 1500 }}
+            rowSelection={{
+              selectedRowKeys: selectedHistoryRowKeys,
+              onChange: (keys) => setSelectedHistoryRowKeys(keys as number[]),
+            }}
             pagination={{
               current: historyPagination.current,
               pageSize: historyPagination.pageSize,
