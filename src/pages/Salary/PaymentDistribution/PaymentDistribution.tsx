@@ -1,0 +1,1016 @@
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  Card,
+  Row,
+  Col,
+  Select,
+  Input,
+  DatePicker,
+  Button,
+  Table,
+  Tag,
+  Space,
+  Typography,
+  message,
+  Tabs,
+  Popconfirm,
+  Badge,
+  Tooltip,
+  Switch,
+  Empty,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  SearchOutlined,
+  ReloadOutlined,
+  SaveOutlined,
+  DollarCircleOutlined,
+  BankOutlined,
+  CheckCircleOutlined,
+  HistoryOutlined,
+  CalendarOutlined,
+  FileDoneOutlined,
+  CheckSquareOutlined,
+} from "@ant-design/icons";
+import dayjs, { Dayjs } from "dayjs";
+import { paymentDistributionService, superAdmin } from "../../../services/api.services";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+import "./PaymentDistribution.css";
+
+const { Option } = Select;
+const { Title, Text } = Typography;
+
+export interface PaymentDistributionRow {
+  id?: number;
+  empNo: string;
+  empName: string;
+  salaryCategory?: string;
+  salaryCategoryId?: number;
+  earningsType: string;
+  earningPeriod: string;
+  paidDate: string;
+  paidAmount: number;
+  bankAcNo?: string;
+  ifscCode?: string;
+  bankName?: string;
+  branchName?: string;
+  divisionName?: string;
+  departmentName?: string;
+  status?: string;
+  remarks?: string;
+}
+
+const PaymentDistribution: React.FC = () => {
+  usePageTitle("Payment Distribution");
+
+  // Tab State: 'pending' or 'history'
+  const [activeTab, setActiveTab] = useState<string>("pending");
+
+  // Filter Dropdowns - All empty initially
+  const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
+  const [selectedDivision, setSelectedDivision] = useState<number | undefined>(undefined);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
+  const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
+  const [searchTerm, setSearchTerm] = useState<string>("");
+
+  // Earnings Type is MANDATORY: 'SALARY', 'BONUS', 'EL', 'SETTLEMENT' (undefined initially)
+  const [earningsType, setEarningsType] = useState<string | undefined>(undefined);
+  const [earningPeriod, setEarningPeriod] = useState<string | undefined>(undefined);
+  const [paidDate, setPaidDate] = useState<Dayjs | null>(null);
+
+  // Validation flag & Search applied flag
+  const [earningsTypeError, setEarningsTypeError] = useState<boolean>(false);
+  const [hasAppliedFilters, setHasAppliedFilters] = useState<boolean>(false);
+
+  // Lookups & Available Periods
+  const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [availablePeriods, setAvailablePeriods] = useState<string[]>([]);
+  const [loadingPeriods, setLoadingPeriods] = useState<boolean>(false);
+
+  // Pending Candidates State - Empty initially
+  const [pendingRecords, setPendingRecords] = useState<PaymentDistributionRow[]>([]);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
+  const [loadingPending, setLoadingPending] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
+
+  // History State
+  const [historyRecords, setHistoryRecords] = useState<PaymentDistributionRow[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+  const [historyPagination, setHistoryPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+
+  // Unique identifier for each candidate row (empNo + earningsType + earningPeriod)
+  const getRowKey = (r: PaymentDistributionRow) => `${r.empNo}_${r.earningsType}_${r.earningPeriod}`;
+
+  // Load Organization Lookups on mount
+  useEffect(() => {
+    loadLookups();
+  }, []);
+
+  const loadLookups = async () => {
+    try {
+      const [branchRes, divRes, deptRes, catRes] = await Promise.allSettled([
+        superAdmin.getActiveBranches(),
+        superAdmin.getDivisions(),
+        superAdmin.getDepartments(),
+        superAdmin.getAllCategories(),
+      ]);
+
+      if (branchRes.status === "fulfilled") {
+        const list = branchRes.value?.data || (Array.isArray(branchRes.value) ? branchRes.value : []);
+        setBranches(list);
+      }
+      if (divRes.status === "fulfilled") {
+        const list = divRes.value?.data || (Array.isArray(divRes.value) ? divRes.value : []);
+        setDivisions(list);
+      }
+      if (deptRes.status === "fulfilled") {
+        const list = deptRes.value?.data || (Array.isArray(deptRes.value) ? deptRes.value : []);
+        setDepartments(list);
+      }
+      if (catRes.status === "fulfilled") {
+        const list = catRes.value?.data || (Array.isArray(catRes.value) ? catRes.value : []);
+        setCategories(list);
+      }
+    } catch (err) {
+      console.error("Failed to load lookups", err);
+    }
+  };
+
+  const fetchPeriods = async (type: string) => {
+    if (!type) {
+      setAvailablePeriods([]);
+      return;
+    }
+    setLoadingPeriods(true);
+    try {
+      const res = await paymentDistributionService.getPeriods(type);
+      const periods = res?.data || [];
+      setAvailablePeriods(periods);
+    } catch (err: any) {
+      console.error("Failed to fetch periods", err);
+      setAvailablePeriods([]);
+    } finally {
+      setLoadingPeriods(false);
+    }
+  };
+
+  // Handle Earnings Type Dropdown Change
+  const handleEarningsTypeChange = (val: string | undefined) => {
+    setEarningsType(val);
+    setEarningsTypeError(false);
+    setEarningPeriod(undefined);
+    if (val) {
+      fetchPeriods(val);
+    } else {
+      setAvailablePeriods([]);
+    }
+  };
+
+  // Fetch candidate records - only called when user applies filters
+  const fetchPendingCandidates = async () => {
+    if (!earningsType) {
+      setEarningsTypeError(true);
+      message.error("Please select an Earnings Type. It is mandatory to fetch payment records.");
+      return;
+    }
+
+    setEarningsTypeError(false);
+    setLoadingPending(true);
+    try {
+      const params: any = {
+        earningsType: earningsType,
+        earningPeriod: earningPeriod || undefined,
+        branchId: selectedBranch,
+        divisionId: selectedDivision,
+        departmentId: selectedDepartment,
+        salaryCategoryId: selectedCategory,
+        searchTerm: searchTerm.trim() || undefined,
+        paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : undefined,
+      };
+
+      const res = await paymentDistributionService.getPendingCandidates(params);
+      const data = res?.data || [];
+      setPendingRecords(data);
+      setSelectedRowKeys([]);
+      setHasAppliedFilters(true);
+      if (data.length === 0) {
+        message.info("No pending payout records found for the selected filter criteria.");
+      }
+    } catch (err: any) {
+      console.error("Failed to fetch pending candidates", err);
+      message.error(typeof err === "string" ? err : "Failed to load candidate records");
+    } finally {
+      setLoadingPending(false);
+    }
+  };
+
+  const fetchHistory = async (page: number = 1, size: number = 10) => {
+    setLoadingHistory(true);
+    try {
+      const params: any = {
+        earningsType: earningsType || undefined,
+        earningPeriod: earningPeriod || undefined,
+        searchTerm: searchTerm.trim() || undefined,
+        page: page - 1,
+        size,
+        sortBy: "paidDate",
+        sortDir: "desc",
+      };
+
+      const res = await paymentDistributionService.getHistory(params);
+      const data = res?.data?.content || [];
+      setHistoryRecords(data);
+      setHistoryPagination({
+        current: (res?.data?.page ?? 0) + 1,
+        pageSize: res?.data?.size ?? size,
+        total: res?.data?.totalElements ?? 0,
+      });
+    } catch (err: any) {
+      console.error("Failed to fetch history", err);
+      message.error("Failed to load distribution history");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  // Handle Tab Switch
+  const handleTabChange = (key: string) => {
+    setActiveTab(key);
+    if (key === "history") {
+      fetchHistory(1, historyPagination.pageSize);
+    }
+  };
+
+  // Handle Filter Search Click
+  const handleSearch = () => {
+    if (activeTab === "pending") {
+      fetchPendingCandidates();
+    } else {
+      fetchHistory(1, historyPagination.pageSize);
+    }
+  };
+
+  // Handle Filter Reset - Clears all filters and grid back to initial state
+  const handleResetFilters = () => {
+    setSelectedBranch(undefined);
+    setSelectedDivision(undefined);
+    setSelectedDepartment(undefined);
+    setSelectedCategory(undefined);
+    setSearchTerm("");
+    setEarningsType(undefined);
+    setEarningPeriod(undefined);
+    setPaidDate(null);
+    setAvailablePeriods([]);
+    setPendingRecords([]);
+    setSelectedRowKeys([]);
+    setHasAppliedFilters(false);
+    setEarningsTypeError(false);
+  };
+
+  // Toggle selection of an individual row
+  const handleToggleRow = (key: string, checked: boolean) => {
+    if (checked) {
+      setSelectedRowKeys((prev) => [...prev, key]);
+    } else {
+      setSelectedRowKeys((prev) => prev.filter((k) => k !== key));
+    }
+  };
+
+  // Select all or deselect all
+  const handleToggleSelectAll = () => {
+    if (selectedRowKeys.length === pendingRecords.length) {
+      setSelectedRowKeys([]);
+    } else {
+      setSelectedRowKeys(pendingRecords.map(getRowKey));
+    }
+  };
+
+  // Calculate Selected Summary
+  const selectedRows = useMemo(() => {
+    const set = new Set(selectedRowKeys);
+    return pendingRecords.filter((r) => set.has(getRowKey(r)));
+  }, [pendingRecords, selectedRowKeys]);
+
+  const totalSelectedAmount = useMemo(() => {
+    return selectedRows.reduce((sum, r) => sum + Number(r.paidAmount || 0), 0);
+  }, [selectedRows]);
+
+  const totalPendingAmount = useMemo(() => {
+    return pendingRecords.reduce((sum, r) => sum + Number(r.paidAmount || 0), 0);
+  }, [pendingRecords]);
+
+  // Handle Save in Pending tab
+  const handleSaveSelected = async () => {
+    if (selectedRows.length === 0) {
+      message.warning("Please toggle on at least one employee record to save");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        earningsType: earningsType || "SALARY",
+        earningPeriod: earningPeriod || (selectedRows[0]?.earningPeriod || "CURRENT"),
+        paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD"),
+        targetStatus: "PAID",
+        items: selectedRows.map((r) => ({
+          ...r,
+          status: "PAID",
+          paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : (r.paidDate || dayjs().format("YYYY-MM-DD")),
+        })),
+      };
+
+      const res = await paymentDistributionService.saveDistribution(payload);
+      message.success(res?.message || `Successfully distributed payment for ${selectedRows.length} record(s)`);
+      setSelectedRowKeys([]);
+      // Refresh pending candidates: saved records will be automatically excluded!
+      fetchPendingCandidates();
+    } catch (err: any) {
+      console.error("Save distribution error", err);
+      message.error(typeof err === "string" ? err : "Failed to save payment distribution");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Get color for Earnings Type Tag
+  const getEarningsTypeTag = (type: string) => {
+    switch (type?.toUpperCase()) {
+      case "SALARY":
+        return <Tag color="blue">SALARY (payroll_run)</Tag>;
+      case "BONUS":
+        return <Tag color="purple">BONUS (emp_bonus_calc)</Tag>;
+      case "EL":
+        return <Tag color="green">EL (emp_earned_leave)</Tag>;
+      case "SETTLEMENT":
+        return <Tag color="orange">SETTLEMENT (emp_exit_settlement)</Tag>;
+      default:
+        return <Tag color="default">{type}</Tag>;
+    }
+  };
+
+  // Table Columns matching the Excel layout in Image 1
+  const pendingColumns: ColumnsType<PaymentDistributionRow> = [
+    {
+      title: "Select",
+      key: "toggleSelect",
+      width: 90,
+      fixed: "left",
+      align: "center",
+      render: (_, record) => {
+        const key = getRowKey(record);
+        const isSelected = selectedRowKeys.includes(key);
+        return (
+          <Tooltip title={isSelected ? "Click toggle to deselect" : "Click toggle to select for payment"}>
+            <Switch
+              size="small"
+              checked={isSelected}
+              onChange={(checked) => handleToggleRow(key, checked)}
+              style={{
+                backgroundColor: isSelected ? "#16a34a" : undefined,
+              }}
+            />
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: "Emp.No.",
+      dataIndex: "empNo",
+      key: "empNo",
+      width: 110,
+      fixed: "left",
+      render: (val: string) => (
+        <Text strong style={{ color: "#0f172a" }}>
+          {val}
+        </Text>
+      ),
+    },
+    {
+      title: "Name",
+      dataIndex: "empName",
+      key: "empName",
+      width: 180,
+      fixed: "left",
+      render: (val: string, record) => (
+        <div>
+          <div style={{ fontWeight: 600, color: "#1e293b" }}>{val}</div>
+          {record.departmentName && (
+            <div style={{ fontSize: 11, color: "#64748b" }}>{record.departmentName}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Salary Category",
+      dataIndex: "salaryCategory",
+      key: "salaryCategory",
+      width: 140,
+      render: (val: string) => (val ? <Tag color="cyan">{val}</Tag> : <Text type="secondary">-</Text>),
+    },
+    {
+      title: "Earnings Type",
+      dataIndex: "earningsType",
+      key: "earningsType",
+      width: 220,
+      render: (val: string) => getEarningsTypeTag(val),
+    },
+    {
+      title: "Earning Period",
+      dataIndex: "earningPeriod",
+      key: "earningPeriod",
+      width: 130,
+      render: (val: string) => (
+        <Tag icon={<CalendarOutlined />} color="geekblue">
+          {val}
+        </Tag>
+      ),
+    },
+    {
+      title: "Paid Date",
+      dataIndex: "paidDate",
+      key: "paidDate",
+      width: 120,
+      render: (val: string) => {
+        const displayDate = paidDate
+          ? paidDate.format("DD/MM/YYYY")
+          : val
+          ? dayjs(val).format("DD/MM/YYYY")
+          : dayjs().format("DD/MM/YYYY");
+        return <span style={{ color: "#334155" }}>{displayDate}</span>;
+      },
+    },
+    {
+      title: "Paid Amount",
+      dataIndex: "paidAmount",
+      key: "paidAmount",
+      width: 140,
+      align: "right",
+      render: (val: number) => (
+        <span className="amount-tag">
+          ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      title: "Bank A/C No.",
+      dataIndex: "bankAcNo",
+      key: "bankAcNo",
+      width: 160,
+      render: (val: string) => (val ? <span className="bank-acc-text">{val}</span> : <Text type="secondary">N/A</Text>),
+    },
+    {
+      title: "IFSC",
+      dataIndex: "ifscCode",
+      key: "ifscCode",
+      width: 130,
+      render: (val: string) => (val ? <Tag color="default">{val}</Tag> : <Text type="secondary">-</Text>),
+    },
+    {
+      title: "Bank Name",
+      dataIndex: "bankName",
+      key: "bankName",
+      width: 180,
+      render: (val: string) => (
+        <Space size="small">
+          <BankOutlined style={{ color: "#64748b" }} />
+          <span>{val || "Not specified"}</span>
+        </Space>
+      ),
+    },
+  ];
+
+  // History Table Columns with Editable STATUS Column
+  const historyColumns: ColumnsType<PaymentDistributionRow> = [
+    {
+      title: "Emp.No.",
+      dataIndex: "empNo",
+      key: "empNo",
+      width: 110,
+      fixed: "left",
+      render: (val: string) => <Text strong>{val}</Text>,
+    },
+    {
+      title: "Name",
+      dataIndex: "empName",
+      key: "empName",
+      width: 180,
+      render: (val: string, record) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{val}</div>
+          {record.departmentName && (
+            <div style={{ fontSize: 11, color: "#64748b" }}>{record.departmentName}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Salary Category",
+      dataIndex: "salaryCategory",
+      key: "salaryCategory",
+      width: 140,
+      render: (val: string) => (val ? <Tag color="cyan">{val}</Tag> : "-"),
+    },
+    {
+      title: "Earnings Type",
+      dataIndex: "earningsType",
+      key: "earningsType",
+      width: 200,
+      render: (val: string) => getEarningsTypeTag(val),
+    },
+    {
+      title: "Earning Period",
+      dataIndex: "earningPeriod",
+      key: "earningPeriod",
+      width: 130,
+      render: (val: string) => <Tag color="geekblue">{val}</Tag>,
+    },
+    {
+      title: "Paid Date",
+      dataIndex: "paidDate",
+      key: "paidDate",
+      width: 120,
+      render: (val: string) => (val ? dayjs(val).format("DD/MM/YYYY") : "-"),
+    },
+    {
+      title: "Paid Amount",
+      dataIndex: "paidAmount",
+      key: "paidAmount",
+      width: 140,
+      align: "right",
+      render: (val: number) => (
+        <span className="amount-tag">
+          ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      title: "Bank A/C No.",
+      dataIndex: "bankAcNo",
+      key: "bankAcNo",
+      width: 160,
+      render: (val: string) => (val ? <span className="bank-acc-text">{val}</span> : "-"),
+    },
+    {
+      title: "IFSC",
+      dataIndex: "ifscCode",
+      key: "ifscCode",
+      width: 130,
+      render: (val: string) => (val ? <Tag>{val}</Tag> : "-"),
+    },
+    {
+      title: "Bank Name",
+      dataIndex: "bankName",
+      key: "bankName",
+      width: 180,
+      render: (val: string) => val || "-",
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      width: 110,
+      fixed: "right",
+      render: (val: string) => {
+        const currentStatus = (val || "PAID").toUpperCase();
+        return (
+          <Tag color={currentStatus === "PAID" ? "success" : "default"}>
+            {currentStatus}
+          </Tag>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div className="payment-distribution-container">
+      {/* Header */}
+      <div className="payment-distribution-header">
+        <div className="payment-distribution-header-title">
+          <div>
+            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>
+              Payment Distribution
+            </Title>
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              Select mandatory <strong>Earnings Type</strong> to retrieve and distribute payments. When status changes, it is automatically synchronized to <strong>Bonus</strong>, <strong>EL</strong>, and <strong>Payroll</strong> tables.
+            </Text>
+          </div>
+
+          {/* Quick Metrics (visible once filters are applied) */}
+          {hasAppliedFilters && (
+            <div className="payment-distribution-stats">
+              <div className="payment-distribution-stat-card">
+                <DollarCircleOutlined style={{ fontSize: 24, color: "#1677ff" }} />
+                <div>
+                  <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>Pending Payouts</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+                    {pendingRecords.length} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="payment-distribution-stat-card"
+                style={{ borderColor: selectedRowKeys.length > 0 ? "#16a34a" : "#e2e8f0" }}
+              >
+                <CheckCircleOutlined
+                  style={{ fontSize: 24, color: selectedRowKeys.length > 0 ? "#16a34a" : "#94a3b8" }}
+                />
+                <div>
+                  <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>
+                    Selected for Payment ({selectedRowKeys.length})
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: selectedRowKeys.length > 0 ? "#16a34a" : "#64748b",
+                    }}
+                  >
+                    ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Tabs for Pending vs History */}
+      <Tabs
+        activeKey={activeTab}
+        onChange={handleTabChange}
+        items={[
+          {
+            key: "pending",
+            label: (
+              <span>
+                <FileDoneOutlined /> Pending Distribution{" "}
+                {hasAppliedFilters && (
+                  <Badge count={pendingRecords.length} overflowCount={999} style={{ backgroundColor: "#1677ff" }} />
+                )}
+              </span>
+            ),
+          },
+          {
+            key: "history",
+            label: (
+              <span>
+                <HistoryOutlined /> Distribution History
+              </span>
+            ),
+          },
+        ]}
+      />
+
+      {/* Filter Card matching the Excel mockup layout */}
+      <Card className="payment-distribution-filter-card" size="small">
+        <Row gutter={[12, 12]} align="bottom">
+          {/* 1. Branch Dropdown */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Branch</div>
+            <Select
+              placeholder="Select Branch"
+              allowClear
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={setSelectedBranch}
+            >
+              {branches.map((b) => (
+                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
+                  {b.branchName}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          {/* 2. Division Dropdown */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="Select Division"
+              allowClear
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={setSelectedDivision}
+            >
+              {divisions.map((d) => (
+                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
+                  {d.lookupValue || d.meaning || d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          {/* 3. Department Dropdown */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Department</div>
+            <Select
+              placeholder="Select Department"
+              allowClear
+              style={{ width: "100%" }}
+              value={selectedDepartment}
+              onChange={setSelectedDepartment}
+            >
+              {departments.map((d) => (
+                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
+                  {d.lookupValue || d.meaning || d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          {/* 4. Salary Category Dropdown */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              allowClear
+              style={{ width: "100%" }}
+              value={selectedCategory}
+              onChange={setSelectedCategory}
+            >
+              {categories.map((c) => (
+                <Option key={c.id || c.lookupId} value={c.id || c.lookupId}>
+                  {c.categoryName || c.lookupValue}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          {/* 5. Emp.No / Name Search */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Emp.No/Name</div>
+            <Input
+              placeholder="Search Emp.No or Name"
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+            />
+          </Col>
+
+          {/* 6. Earnings Type Dropdown - MANDATORY */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label required">Earnings Type</div>
+            <Select
+              placeholder="Select Type"
+              allowClear
+              status={earningsTypeError ? "error" : undefined}
+              style={{ width: "100%" }}
+              value={earningsType}
+              onChange={handleEarningsTypeChange}
+            >
+              <Option value="SALARY">Salary</Option>
+              <Option value="BONUS">Bonus</Option>
+              <Option value="EL">EL (Earned Leave)</Option>
+              <Option value="SETTLEMENT">Settlement</Option>
+            </Select>
+            {earningsTypeError && (
+              <div style={{ color: "#ef4444", fontSize: 11, marginTop: 2 }}>
+                Earnings Type is required
+              </div>
+            )}
+          </Col>
+
+          {/* 7. Earning Period Dropdown */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Earning Period</div>
+            <Select
+              style={{ width: "100%" }}
+              value={earningPeriod}
+              onChange={(val) => {
+                setEarningPeriod(val);
+                setSelectedRowKeys([]);
+              }}
+              placeholder={
+                !earningsType
+                  ? "Select Type first"
+                  : loadingPeriods
+                  ? "Loading periods..."
+                  : "All Periods"
+              }
+              allowClear
+              disabled={!earningsType || loadingPeriods}
+              loading={loadingPeriods}
+            >
+              {availablePeriods.map((p) => (
+                <Option key={p} value={p}>
+                  {p}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          {/* 8. Paid Date DatePicker */}
+          <Col xs={24} sm={12} md={6} lg={3}>
+            <div className="filter-label">Paid Date</div>
+            <DatePicker
+              style={{ width: "100%" }}
+              value={paidDate}
+              onChange={(d) => setPaidDate(d)}
+              format="YYYY-MM-DD"
+              placeholder="Select Paid Date"
+              allowClear
+            />
+          </Col>
+        </Row>
+
+        {/* Action Buttons Row */}
+        <Row justify="end" style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #f1f5f9" }}>
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
+              Reset
+            </Button>
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={handleSearch}
+              loading={loadingPending || loadingHistory}
+            >
+              Filter
+            </Button>
+          </Space>
+        </Row>
+      </Card>
+
+      {/* Grid View Table Card */}
+      {activeTab === "pending" ? (
+        <Card className="payment-distribution-table-card">
+          {/* Card Toolbar */}
+          <div className="payment-distribution-toolbar">
+            <Space align="center" size="middle">
+              <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+                Grid View {hasAppliedFilters ? `— Pending Payouts (${pendingRecords.length})` : ""}
+              </Text>
+              {selectedRowKeys.length > 0 && (
+                <Tag color="success" style={{ fontWeight: 600 }}>
+                  {selectedRowKeys.length} selected for payment (₹
+                  {totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+                </Tag>
+              )}
+            </Space>
+
+            {hasAppliedFilters && pendingRecords.length > 0 && (
+              <Space>
+                <Button size="small" icon={<CheckSquareOutlined />} onClick={handleToggleSelectAll}>
+                  {selectedRowKeys.length === pendingRecords.length && pendingRecords.length > 0
+                    ? "Deselect All"
+                    : "Toggle Select All"}
+                </Button>
+                <Tooltip title="Refetches candidate records from database">
+                  <Button
+                    size="small"
+                    icon={<ReloadOutlined />}
+                    onClick={fetchPendingCandidates}
+                    loading={loadingPending}
+                  >
+                    Refresh
+                  </Button>
+                </Tooltip>
+              </Space>
+            )}
+          </div>
+
+          {/* Grid Content: Empty Guide or Table */}
+          {!hasAppliedFilters ? (
+            <div style={{ padding: "64px 20px", textAlign: "center", background: "#ffffff" }}>
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <div style={{ maxWidth: 500, margin: "0 auto" }}>
+                    <div style={{ fontSize: 16, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                      No Data Displayed
+                    </div>
+                    <Text type="secondary" style={{ fontSize: 13, lineHeight: 1.6 }}>
+                      All filters are cleared. Please select the mandatory{" "}
+                      <strong style={{ color: "#1677ff" }}>Earnings Type</strong> (Salary, Bonus, EL, or Settlement)
+                      and click <strong>Filter</strong> to retrieve data from the corresponding database table.
+                    </Text>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+            <>
+              <Table<PaymentDistributionRow>
+                className="payment-distribution-table"
+                rowKey={getRowKey}
+                columns={pendingColumns}
+                dataSource={pendingRecords}
+                loading={loadingPending}
+                scroll={{ x: 1500 }}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_DEFAULT}
+                      description="No pending payout records found for the selected filter criteria."
+                    />
+                  ),
+                }}
+                pagination={{
+                  pageSize: 15,
+                  showSizeChanger: true,
+                  pageSizeOptions: ["10", "15", "25", "50", "100"],
+                  showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+                }}
+              />
+
+              {/* Bottom Bar with Target Status and Save Button */}
+              {pendingRecords.length > 0 && (
+                <div className="payment-distribution-bottom-bar">
+                  <div>
+                    {selectedRowKeys.length > 0 ? (
+                      <Text>
+                        <strong>{selectedRowKeys.length}</strong> record(s) toggled for payment on{" "}
+                        <strong>{paidDate ? paidDate.format("DD/MM/YYYY") : dayjs().format("DD/MM/YYYY")}</strong> | Total Amount:{" "}
+                        <strong style={{ color: "#16a34a" }}>
+                          ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        </strong>
+                      </Text>
+                    ) : (
+                      <Text type="secondary">
+                        Click the <strong>toggle switch</strong> on each employee row or use <strong>Toggle Select All</strong> above to select earnings for payment distribution.
+                      </Text>
+                    )}
+                  </div>
+
+                  {/* Save Action */}
+                  <Popconfirm
+                    title="Save Payment Distribution"
+                    description={`Are you sure you want to save payment distribution for ${selectedRowKeys.length} selected record(s) totaling ₹${totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}?`}
+                    onConfirm={handleSaveSelected}
+                    disabled={selectedRowKeys.length === 0}
+                    okText="Yes, Save"
+                    cancelText="Cancel"
+                  >
+                    <Button
+                      type="primary"
+                      size="large"
+                      icon={<SaveOutlined />}
+                      disabled={selectedRowKeys.length === 0}
+                      loading={saving}
+                      style={{
+                        minWidth: 170,
+                        fontWeight: 600,
+                        boxShadow: selectedRowKeys.length > 0 ? "0 4px 14px rgba(22, 119, 255, 0.3)" : undefined,
+                      }}
+                    >
+                      Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+                    </Button>
+                  </Popconfirm>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      ) : (
+        /* History View Card */
+        <Card className="payment-distribution-table-card">
+          <div className="payment-distribution-toolbar">
+            <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+              Distribution History ({historyPagination.total} records saved)
+            </Text>
+
+            <Button
+              size="small"
+              icon={<ReloadOutlined />}
+              onClick={() => fetchHistory(historyPagination.current, historyPagination.pageSize)}
+              loading={loadingHistory}
+            >
+              Refresh
+            </Button>
+          </div>
+
+          <Table<PaymentDistributionRow>
+            className="payment-distribution-table"
+            rowKey={(r) => r.id || getRowKey(r)}
+            columns={historyColumns}
+            dataSource={historyRecords}
+            loading={loadingHistory}
+            scroll={{ x: 1500 }}
+            pagination={{
+              current: historyPagination.current,
+              pageSize: historyPagination.pageSize,
+              total: historyPagination.total,
+              showSizeChanger: true,
+              pageSizeOptions: ["10", "20", "50"],
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+              onChange: (page, pageSize) => fetchHistory(page, pageSize),
+            }}
+          />
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default PaymentDistribution;

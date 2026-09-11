@@ -279,6 +279,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
       salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll History", path: "/salary/payroll-runs" });
     }
+    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN', 'PAYROLL:VIEW_ALL', 'PROCESS_PAYROLL'])) {
+      salaryChildren.push({ key: "/salary/payment-distribution", label: "Payment Distribution", path: "/salary/payment-distribution" });
+    }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN', 'PAYROLL:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/bonus", label: "Bonus", path: "/salary/bonus" });
     }

@@ -111,6 +111,7 @@ import PermissionReport from "../pages/Permission/PermissionReport/PermissionRep
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
 import BonusCalculation from "../pages/Salary/Salary/Bonus/BonusCalculation";
+import PaymentDistribution from "../pages/Salary/PaymentDistribution/PaymentDistribution";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 
@@ -602,6 +603,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
                   <SalaryDashboard />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/payment-distribution",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL", "PROCESS_PAYROLL"]}>
+                  <PaymentDistribution />
                 </PermissionRoute>
               ),
             },
