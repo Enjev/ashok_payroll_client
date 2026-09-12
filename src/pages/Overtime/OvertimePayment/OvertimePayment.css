@@ -1,0 +1,81 @@
+.ot-calc-container {
+  padding: 24px;
+  background-color: #ffffff;
+  min-height: 100vh;
+}
+
+.ot-calc-header {
+  margin-bottom: 24px;
+}
+
+.ot-filter-card {
+  margin-bottom: 20px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.ot-table-card {
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ot-table-card .ant-card-body {
+  padding: 0;
+}
+
+.ot-table-card-toolbar {
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+}
+
+.ot-table {
+  width: 100%;
+}
+
+.ot-table .ant-table {
+  width: 100%;
+}
+
+.ot-table .ant-table-container {
+  width: 100%;
+}
+
+.ot-table .ant-table-content table,
+.ot-table table {
+  width: 100% !important;
+  min-width: 100% !important;
+}
+
+.ot-table .ant-table-cell {
+  vertical-align: middle;
+}
+
+.ot-table .ant-table-thead > tr > th {
+  background-color: #f8fafc !important;
+  color: #334155;
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  padding: 16px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.ot-table .ant-table-tbody > tr > td {
+  padding: 16px 16px;
+  font-size: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ot-table .ant-table-tbody > tr:hover > td {
+  background-color: #f8fafc !important;
+}
