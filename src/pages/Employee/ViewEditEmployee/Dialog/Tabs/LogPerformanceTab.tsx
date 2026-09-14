@@ -19,7 +19,6 @@ import {
   DeleteOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  FileTextOutlined,
 } from "@ant-design/icons";
 import { performanceLogService } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
@@ -142,9 +141,8 @@ const LogPerformanceTab: React.FC<LogPerformanceTabProps> = ({ empNo }) => {
         }}
       >
         <Flex align="center" gap="large" wrap="wrap">
-          <Title level={4} style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-            <FileTextOutlined style={{ color: "#000000" }} />
-            <span>Log Performance</span>
+          <Title level={4} style={{ margin: 0 }}>
+            Log Performance
           </Title>
           <Space size="middle">
             <Tag color="default" style={{ fontSize: "13px", padding: "3px 10px", borderRadius: 12 }}>

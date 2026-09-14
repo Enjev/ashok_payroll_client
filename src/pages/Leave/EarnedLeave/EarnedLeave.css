@@ -31,12 +31,63 @@
   margin-top: 4px;
 }
 
-.filter-card {
-  margin-bottom: 20px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+/* ─── Stats Cards (matching AttendanceDecide) ─── */
+.stats-card {
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s;
 }
+
+.stats-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+/* ─── Filter Card ─── */
+.filter-card {
+  margin-bottom: 24px;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+/* ─── Filter Container (flex row, wraps) ─── */
+.filter-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Filter item widths */
+.filter-item-120 { width: 120px; }
+.filter-item-140 { width: 140px; }
+.filter-item-160 { width: 160px; }
+.filter-item-200 { width: 200px; }
+.filter-item-220 { width: 220px; }
+.filter-item-flex { flex: 1; min-width: 200px; }
+
+/* Filter label above each input */
+.filter-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}
+
+/* Action buttons at the end of filter bar */
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Utility helpers */
+.w-100 { width: 100%; }
+.h-32 { height: 32px; }
 
 .el-table-card {
   border-radius: 10px;
