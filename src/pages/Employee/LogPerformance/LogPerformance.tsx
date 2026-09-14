@@ -24,7 +24,7 @@ const getDateRange = (
 ): { startDate: string; endDate: string } => {
   const fmt = "YYYY-MM-DD";
   switch (mode) {
-    case "daily":
+    case "daily": 
       return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
     case "weekly":
       return {

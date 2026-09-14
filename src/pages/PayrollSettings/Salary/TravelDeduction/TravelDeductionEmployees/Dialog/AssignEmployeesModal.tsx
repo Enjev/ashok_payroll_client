@@ -15,11 +15,13 @@ import {
   Typography,
   Divider,
   Tooltip,
+  Alert,
 } from "antd";
 import {
   SearchOutlined,
   UserAddOutlined,
   ReloadOutlined,
+  CheckCircleOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { Dayjs } from "dayjs";
@@ -389,6 +391,24 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         </Button>,
       ]}
     >
+      <Alert
+        message={
+          <span>
+            <strong>NOTE:</strong> If an employee is already assigned to one Travel Deduction, they should not be displayed in the employee list for any other Travel Deduction.
+          </span>
+        }
+        type="success"
+        showIcon
+        icon={<CheckCircleOutlined style={{ color: "#10b981" }} />}
+        style={{
+          marginBottom: 16,
+          borderRadius: 8,
+          background: "#ecfdf5",
+          border: "1px solid #a7f3d0",
+          fontSize: 13,
+        }}
+      />
+
       {ruleTitle && (
         <div
           style={{

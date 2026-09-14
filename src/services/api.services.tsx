@@ -427,7 +427,7 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
+        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedShiftOnly, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
       } = request;
       const effectiveAccommodationId = accommodationId || accommodation;
       const params = new URLSearchParams({
@@ -448,6 +448,7 @@ const superAdmin = {
         ...(districtId && { districtId: String(districtId) }),
         ...(effectiveAccommodationId && { accommodationId: String(effectiveAccommodationId) }),
         ...(shiftId && { shiftId: String(shiftId) }),
+        ...(unassignedShiftOnly && { unassignedShiftOnly: 'true' }),
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
         ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),

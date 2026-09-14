@@ -198,7 +198,7 @@ const ApplyResignation: React.FC = () => {
                 lastWorkingDay: values.lastWorkingDay.format('YYYY-MM-DD'),
                 reasonForExit: values.reasonForExit,
                 otherReason: values.otherReason || null,
-                personalEmailAddress: values.personalEmailAddress,
+                personalEmailAddress: values.personalEmailAddress?.trim() || null,
                 reportingManager: values.reportingManager || null,
                 notes: values.notes || null,
             };
@@ -551,13 +551,12 @@ const ApplyResignation: React.FC = () => {
                                         <Col xs={24} md={12}>
                                             <Form.Item
                                                 name="personalEmailAddress"
-                                                label={<span className="custom-label">Personal Email Address</span>}
+                                                label={<span className="custom-label">Personal Email Address <span style={{ color: '#8c8c8c', fontWeight: 400 }}>(Optional)</span></span>}
                                                 rules={[
-                                                    { required: true, message: 'Please enter your personal email' },
                                                     { type: 'email', message: 'Please enter a valid email' },
                                                 ]}
                                             >
-                                                <Input placeholder="Enter your personal email" type="email" />
+                                                <Input placeholder="Enter your personal email (optional)" type="email" />
                                             </Form.Item>
                                         </Col>
 
