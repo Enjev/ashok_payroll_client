@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   Table,
   Button,
-  Card,
   Row,
   Col,
   Typography,
@@ -15,6 +14,7 @@ import {
   Tooltip,
   Popconfirm,
   Tag,
+  Grid,
 } from "antd";
 import {
   HomeOutlined,
@@ -25,21 +25,22 @@ import {
   EditOutlined,
   DeleteOutlined,
   ArrowLeftOutlined,
-  GiftOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { bonusMasterService, superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import AddEditBonusMaster, { BonusMasterData } from "./Dialog/AddEditBonusMaster";
-import "./BonusMaster.css";
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 const BonusMaster: React.FC = () => {
   usePageTitle("Bonus Master");
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   const [loading, setLoading] = useState<boolean>(false);
   const [records, setRecords] = useState<BonusMasterData[]>([]);
@@ -240,181 +241,165 @@ const BonusMaster: React.FC = () => {
       ),
     },
     {
-      title: "Actions",
-      key: "actions",
-      fixed: "right",
-      width: 130,
-      align: "center",
+      title: "Action",
+      key: "action",
       render: (_, record) => (
-        <Space size="small">
+        <Space size="middle">
           <Tooltip title="View Details">
             <Button
-              type="text"
-              size="small"
+              type="link"
               icon={<EyeOutlined style={{ color: "#2563eb", fontSize: 16 }} />}
               onClick={() => handleView(record)}
+              style={{ padding: 0 }}
             />
           </Tooltip>
           <Tooltip title="Edit">
             <Button
-              type="text"
-              size="small"
+              type="link"
               icon={<EditOutlined style={{ color: "#d97706", fontSize: 16 }} />}
               onClick={() => handleEdit(record)}
+              style={{ padding: 0 }}
             />
           </Tooltip>
-          <Popconfirm
-            title="Delete Bonus Master"
-            description="Are you sure you want to delete this Bonus Master configuration?"
-            onConfirm={() => record.id && handleDelete(record.id)}
-            okText="Yes, Delete"
-            cancelText="Cancel"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Delete">
+          <Tooltip title="Delete">
+            <Popconfirm
+              title="Delete Bonus Master"
+              description="Are you sure you want to delete this Bonus Master configuration?"
+              onConfirm={() => record.id && handleDelete(record.id)}
+              okText="Yes, Delete"
+              cancelText="Cancel"
+              okButtonProps={{ danger: true }}
+            >
               <Button
-                type="text"
-                size="small"
-                icon={<DeleteOutlined style={{ color: "#dc2626", fontSize: 16 }} />}
+                type="link"
+                danger
+                icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+                style={{ padding: 0 }}
               />
-            </Tooltip>
-          </Popconfirm>
+            </Popconfirm>
+          </Tooltip>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bonus-master-container">
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
       {/* Header Row */}
-      <Row justify="space-between" align="middle" className="bonus-master-header">
-        <Col>
-          <Flex align="center" gap="middle">
-            <Button
-              type="text"
-              icon={<ArrowLeftOutlined />}
-              onClick={() => navigate("/payrollsettings")}
-              style={{ fontSize: 16 }}
-            >
-              Back
-            </Button>
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                Bonus Master
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: "4px" }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
-                  { title: "Bonus Master" },
-                ]}
-              />
-            </div>
-          </Flex>
-        </Col>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/payrollsettings")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} style={{ margin: 0 }}>
+                  Bonus Master
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: "4px" }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    {
+                      title: "Master Setting",
+                      onClick: () => navigate("/payrollsettings"),
+                    },
+                    { title: "Bonus Master" },
+                  ]}
+                />
+              </div>
+            </Flex>
 
-        <Col>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleCreate}
-            style={{ background: "#1677ff", fontWeight: 500 }}
-          >
-            Create Bonus
-          </Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+              Create Bonus
+            </Button>
+          </Flex>
         </Col>
       </Row>
 
       {/* Filter Bar */}
-      <Card className="bonus-filter-card">
-        <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} sm={12} md={8}>
-            <Input
-              placeholder="Search by Branch or Category"
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-              allowClear
-            />
-          </Col>
-          <Col xs={12} sm={6} md={6}>
-            <Select
-              placeholder="All Branches"
-              value={selectedBranch}
-              onChange={setSelectedBranch}
-              allowClear
-              style={{ width: "100%" }}
-            >
-              {branches.map((b) => (
-                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                  {b.branchName} ({b.branchCode})
-                </Option>
-              ))}
-            </Select>
-          </Col>
-          <Col xs={12} sm={6} md={6}>
-            <Select
-              placeholder="All Salary Categories"
-              value={selectedCategory}
-              onChange={setSelectedCategory}
-              allowClear
-              style={{ width: "100%" }}
-            >
-              {categories.map((c) => (
-                <Option key={c.id} value={c.id}>
-                  {c.categoryName}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-          <Col xs={24} sm={12} md={4}>
-            <Space>
-              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
-                Search
-              </Button>
-              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-                Reset
-              </Button>
-            </Space>
-          </Col>
-        </Row>
-      </Card>
-
-      {/* Table Card */}
-      <Card className="bonus-table-card">
-        <div className="bonus-table-card-toolbar">
-          <Flex align="center" gap="small">
-            <GiftOutlined style={{ color: "#1677ff", fontSize: 18 }} />
-            <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
-              Bonus Configurations
-            </Text>
-          </Flex>
-          <Text type="secondary" style={{ fontSize: 13 }}>
-            Total: {pagination.total} configuration(s)
-          </Text>
-        </div>
-
-        <Table
-          className="bonus-table"
-          rowKey="id"
-          columns={columns}
-          dataSource={records}
-          loading={loading}
-          pagination={{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-            pageSizeOptions: ["10", "20", "50", "100"],
-            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
-            onChange: (page, pageSize) =>
-              fetchBonusMasters(page, pageSize, searchTerm, selectedBranch, selectedCategory),
-          }}
-          scroll={{ x: 1000 }}
+      <Flex gap="small" style={{ marginBottom: 16 }}>
+        <Input
+          placeholder="Search by Branch or Category"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          onPressEnter={handleSearch}
+          allowClear
+          style={{ height: "32px", flex: 1 }}
         />
-      </Card>
+        <Select
+          placeholder="All Branches"
+          value={selectedBranch}
+          onChange={setSelectedBranch}
+          allowClear
+          style={{ minWidth: 150, height: "32px" }}
+        >
+          {branches.map((b) => (
+            <Option key={b.branchId || b.id} value={b.branchId || b.id}>
+              {b.branchName} ({b.branchCode})
+            </Option>
+          ))}
+        </Select>
+        <Select
+          placeholder="All Salary Categories"
+          value={selectedCategory}
+          onChange={setSelectedCategory}
+          allowClear
+          style={{ minWidth: 180, height: "32px" }}
+        >
+          {categories.map((c) => (
+            <Option key={c.id} value={c.id}>
+              {c.categoryName}
+            </Option>
+          ))}
+        </Select>
+        <Button
+          type="primary"
+          icon={<SearchOutlined />}
+          onClick={handleSearch}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Apply"}
+        </Button>
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={handleResetFilters}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Reset"}
+        </Button>
+      </Flex>
+
+      {/* Table */}
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={records}
+        loading={loading}
+        pagination={{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "20", "50", "100"],
+          showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+          onChange: (page, pageSize) =>
+            fetchBonusMasters(page, pageSize, searchTerm, selectedBranch, selectedCategory),
+        }}
+        scroll={{ x: "max-content" }}
+      />
 
       {/* Add / Edit / View Modal */}
       <AddEditBonusMaster

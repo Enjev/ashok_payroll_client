@@ -48,6 +48,7 @@ import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
 import Overtime from "../pages/Overtime/Overtime";
 import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprovals";
 import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
+import OvertimePayment from "../pages/Overtime/OvertimePayment/OvertimePayment";
 import PayrollSettings from "../pages/PayrollSettings/Settings/PayrollSettings";
 import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/SalaryCategory";
 import RateMultiplierPage from "../pages/PayrollSettings/Salary/RateMultiplier/RateMultiplier";
@@ -785,6 +786,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="OVERTIME:VIEW_ALL">
                   <OvertimeReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "overtime/payment",
+              element: (
+                <PermissionRoute permissionsAny={["OVERTIME:VIEW_ALL", "OVERTIME:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL", "PAYROLL:VIEW_ALL"]}>
+                  <OvertimePayment />
                 </PermissionRoute>
               ),
             },

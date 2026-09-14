@@ -311,11 +311,7 @@ const TravelDeductionEmployees: React.FC = () => {
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
-                      title: "Payroll Settings",
-                      onClick: () => navigate("/payrollsettings"),
-                    },
-                    {
-                      title: "Salary",
+                      title: "Master Setting",
                       onClick: () => navigate("/payrollsettings"),
                     },
                     {

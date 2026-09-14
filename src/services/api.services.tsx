@@ -427,7 +427,7 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
+        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedShiftOnly, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
       } = request;
       const effectiveAccommodationId = accommodationId || accommodation;
       const params = new URLSearchParams({
@@ -448,6 +448,7 @@ const superAdmin = {
         ...(districtId && { districtId: String(districtId) }),
         ...(effectiveAccommodationId && { accommodationId: String(effectiveAccommodationId) }),
         ...(shiftId && { shiftId: String(shiftId) }),
+        ...(unassignedShiftOnly && { unassignedShiftOnly: 'true' }),
         ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
         ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
         ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
@@ -5875,6 +5876,128 @@ const bonusCalculationService = {
 };
 
 /**
+ * Overtime Payment Calculation Service
+ */
+const overtimeCalculationService = {
+  getOvertimeList: async (params: {
+    companyId?: number;
+    year?: number;
+    month?: number;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    searchTerm?: string;
+    status?: string;
+    minOvertimeHours?: number;
+    page?: number;
+    size?: number;
+    sortBy?: string;
+    sortDir?: string;
+  }) => {
+    try {
+      const response = await api.get("overtime/calculation", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load Overtime Calculation records";
+    }
+  },
+
+  getDaywiseDetails: async (id: number | string) => {
+    try {
+      const response = await api.get(`overtime/calculation/${id}/daywise`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load Day-wise Overtime details";
+    }
+  },
+
+  syncOvertime: async (data: {
+    companyId: number;
+    calculationYear: number;
+    calculationMonth: number;
+    empNos?: string[];
+    rateMultiplierOverride?: string;
+  }) => {
+    try {
+      const response = await api.post("overtime/calculation/sync", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to sync Overtime calculations";
+    }
+  },
+
+  calculatePayout: async (data: {
+    companyId: number;
+    calculationYear: number;
+    calculationMonth: number;
+    empNos: string[];
+    rateMultiplier?: string;
+  }) => {
+    try {
+      const response = await api.post("overtime/calculation/calculate", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to calculate Overtime payout";
+    }
+  },
+
+  savePayout: async (data: {
+    companyId: number;
+    calculationYear: number;
+    calculationMonth: number;
+    empNos: string[];
+  }) => {
+    try {
+      const response = await api.post("overtime/calculation/save", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to save Overtime payout";
+    }
+  },
+
+  resetPayout: async (data: {
+    companyId: number;
+    calculationYear: number;
+    calculationMonth: number;
+    empNos: string[];
+  }) => {
+    try {
+      const response = await api.post("overtime/calculation/reset", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to reset Overtime payout";
+    }
+  },
+
+  deleteOvertime: async (id: number | string) => {
+    try {
+      const response = await api.delete(`overtime/calculation/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete Overtime Calculation record";
+    }
+  },
+
+  deleteOvertimeBatch: async (data: {
+    ids?: (number | string)[];
+    empNos?: string[];
+    companyId?: number;
+    calculationYear?: number;
+    calculationMonth?: number;
+  }) => {
+    try {
+      const response = await api.post("overtime/calculation/delete-batch", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete selected Overtime Calculation records";
+    }
+  },
+};
+
+
+/**
  * Payment Distribution Service
  */
 const paymentDistributionService = {
@@ -6001,5 +6124,6 @@ export {
   bonusMasterService,
   bonusCalculationService,
   paymentDistributionService,
+  overtimeCalculationService,
 };
 

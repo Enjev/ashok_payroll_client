@@ -148,6 +148,14 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/overtime/approvals"
       });
     }
+    if (hasAnyPermission(['OVERTIME:VIEW_ALL', 'OVERTIME:APPROVE', 'SALARY_ASSIGNMENT:VIEW_ALL', 'PAYROLL:VIEW_ALL', 'ROLE_ADMIN'])) {
+      overtimeChildren.push({
+        key: "/overtime/payment",
+        label: "Overtime Payment",
+        path: "/overtime/payment",
+      });
+    }
+
 
     if (overtimeChildren.length > 0) {
       baseItems.push({

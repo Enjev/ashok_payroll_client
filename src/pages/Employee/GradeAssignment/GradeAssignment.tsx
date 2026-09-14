@@ -46,6 +46,8 @@ const GradeAssignment: React.FC = () => {
   const [assignedCount, setAssignedCount] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
   const [activeTab, setActiveTab] = useState("assigned");
+  const [workerCategoryId, setWorkerCategoryId] = useState<number | null>(null);
+  const [unassignedWorkersCount, setUnassignedWorkersCount] = useState<number | null>(null);
 
   // Dialog state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -142,6 +144,30 @@ const GradeAssignment: React.FC = () => {
     }
   };
 
+  const extractApiData = (res: any) => {
+    if (!res) return [];
+    if (Array.isArray(res)) return res;
+    if (res.data !== undefined && Array.isArray(res.data)) return res.data;
+    if (res.data !== undefined && res.data.content !== undefined && Array.isArray(res.data.content)) return res.data.content;
+    return res;
+  };
+
+  const getWorkerCategoryId = async (): Promise<number> => {
+    if (workerCategoryId) return workerCategoryId;
+    try {
+      const catRes = await superAdmin.getAllCategories();
+      const rawCats = extractApiData(catRes);
+      const workerCat = rawCats.find((c: any) => 
+        (c.categoryName || c.name || "").trim().toLowerCase() === "worker"
+      );
+      const resolvedId = workerCat?.id ?? workerCat?.lookupId ?? 2;
+      setWorkerCategoryId(resolvedId);
+      return resolvedId;
+    } catch {
+      return 2;
+    }
+  };
+
   const fetchUnassignedEmployees = async (
     page = 1,
     size = unassignedPagination.pageSize,
@@ -154,7 +180,14 @@ const GradeAssignment: React.FC = () => {
       const departmentId = filtersOverride && 'departmentId' in filtersOverride ? filtersOverride.departmentId : selectedDept;
       const divisionId = filtersOverride && 'divisionId' in filtersOverride ? filtersOverride.divisionId : selectedDiv;
 
-      const queryParams: any = { search: { searchTerm: search }, gridProperties: { pageNumber: page, pageSize: size }, unassignedGradeOnly: true };
+      const catId = await getWorkerCategoryId();
+
+      const queryParams: any = { 
+        search: { searchTerm: search }, 
+        gridProperties: { pageNumber: page, pageSize: size }, 
+        unassignedGradeOnly: true,
+        categoryId: catId,
+      };
       if (branchId) queryParams.branchId = branchId;
       if (departmentId) queryParams.departmentId = departmentId;
       if (divisionId) queryParams.divisionId = divisionId;
@@ -169,6 +202,7 @@ const GradeAssignment: React.FC = () => {
           pageSize: resData.size ?? size,
           total: resData.totalElements ?? 0,
         });
+        setUnassignedWorkersCount(resData.totalElements ?? 0);
       } else {
         setUnassignedEmployees([]);
         setUnassignedPagination({ current: 1, pageSize: 10, total: 0 });
@@ -185,8 +219,11 @@ const GradeAssignment: React.FC = () => {
   const fetchLookups = async () => {
     setLoadingLookups(true);
     try {
-      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes] = await Promise.allSettled([
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, unassignedGradeOnly: true }), // Get unassigned count
+      const resolvedWorkerCatId = await getWorkerCategoryId();
+
+      const [empRes, unassignedWorkerRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes] = await Promise.allSettled([
+        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, categoryId: resolvedWorkerCatId }), // Total Worker Employees count
+        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1000 }, categoryId: resolvedWorkerCatId, unassignedGradeOnly: true }), // Unassigned Worker Employees & modal dropdown
         superAdmin.searchWorkGrade("", 0, 1000),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
@@ -196,19 +233,18 @@ const GradeAssignment: React.FC = () => {
       ]);
 
       if (empRes.status === "fulfilled" && empRes.value) {
-        if (empRes.value.content) setEmployees(empRes.value.content);
-        else if (empRes.value.data?.content) setEmployees(empRes.value.data.content);
-        
-        setTotalCount(empRes.value.totalElements || empRes.value.data?.totalElements || 0);
+        const total = empRes.value.totalElements ?? empRes.value.data?.totalElements ?? 0;
+        setTotalCount(total);
       }
-      
-      const extractApiData = (res: any) => {
-        if (!res) return [];
-        if (Array.isArray(res)) return res;
-        if (res.data !== undefined && Array.isArray(res.data)) return res.data;
-        if (res.data !== undefined && res.data.content !== undefined && Array.isArray(res.data.content)) return res.data.content;
-        return res;
-      };
+
+      if (unassignedWorkerRes.status === "fulfilled" && unassignedWorkerRes.value) {
+        const content = unassignedWorkerRes.value.content ?? unassignedWorkerRes.value.data?.content ?? [];
+        setEmployees(content);
+        const unassignedTotal = unassignedWorkerRes.value.totalElements ?? unassignedWorkerRes.value.data?.totalElements;
+        if (unassignedTotal != null) {
+          setUnassignedWorkersCount(unassignedTotal);
+        }
+      }
 
       if (gradeRes.status === "fulfilled") {
         setWorkGrades(extractApiData(gradeRes.value));
@@ -464,7 +500,7 @@ const GradeAssignment: React.FC = () => {
     }
   };
 
-  const unassignedCount = totalCount - assignedCount;
+  const unassignedCount = unassignedWorkersCount !== null ? unassignedWorkersCount : Math.max(0, totalCount - assignedCount);
 
   const columns = [
     {
@@ -680,7 +716,7 @@ const GradeAssignment: React.FC = () => {
         <Col xs={24} sm={8}>
           <Card bordered={false} className="metric-card-total">
             <Statistic 
-              title={<span className="metric-title-total">Total Employees</span>} 
+              title={<span className="metric-title-total">Total Employees (Worker)</span>} 
               value={totalCount} 
               prefix={<UserOutlined />} 
               valueStyle={{ color: '#1d39c4', fontWeight: 600 }}

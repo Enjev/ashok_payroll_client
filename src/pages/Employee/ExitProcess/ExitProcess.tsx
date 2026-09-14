@@ -157,7 +157,7 @@ export const ExitProcess: React.FC = () => {
         lastWorkingDay: values.lastWorkingDay.format("YYYY-MM-DD"),
         reasonForExit: values.reasonForExit,
         otherReason: values.reasonForExit === "other" ? values.otherReason : undefined,
-        personalEmailAddress: values.personalEmailAddress,
+        personalEmailAddress: values.personalEmailAddress ? values.personalEmailAddress.trim() : null,
         notes: values.notes,
       };
 
@@ -270,20 +270,16 @@ export const ExitProcess: React.FC = () => {
               )}
 
               <Form.Item
-                label="Personal Email Address"
+                label={<span>Personal Email Address <span style={{ color: "#8c8c8c", fontWeight: 400 }}>(Optional)</span></span>}
                 name="personalEmailAddress"
                 rules={[
-                  {
-                    required: true,
-                    message: "Please enter personal email address",
-                  },
                   {
                     type: "email",
                     message: "Please enter a valid email address",
                   },
                 ]}
               >
-                <Input type="email" placeholder="Enter personal email address" />
+                <Input type="email" placeholder="Enter personal email address (optional)" />
               </Form.Item>
 
               <Form.Item

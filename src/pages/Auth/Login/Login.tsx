@@ -26,7 +26,7 @@ const RESEND_COOLDOWN_SECONDS = 180; // 3 minutes cooldown for Resend button
 const LoginScreen: React.FC = () => {
   const { login, setPermissions, isLoadingPermissions } = useAuth();
   const navigate = useNavigate();
-  const location  = useLocation();
+  const location = useLocation();
   // Holds the route to navigate to once permissions are confirmed loaded
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const [form] = Form.useForm();
@@ -198,26 +198,26 @@ const LoginScreen: React.FC = () => {
     } catch (error: any) {
       modalRef.current?.classList.remove("login-modal--animating");
       console.error("Login error object:", error);
-      
+
       // If the error came from the backend API (Axios error), show the requested invalid credentials message
       if (error?.response) {
-          const status = error.response.status;
-          const serverMessage = error.response.data?.message;
-          
-          if (status === 401) {
-              // Always show Invalid Credentials for 401 to avoid confusing server messages
-              toastService.error("Invalid Credentials. Please try again.");
-          } else if (serverMessage) {
-              toastService.error(serverMessage);
-          } else {
-              toastService.error(
-                `Login failed (HTTP ${status}). Please report this issue.`
-              );
-          }
+        const status = error.response.status;
+        const serverMessage = error.response.data?.message;
+
+        if (status === 401) {
+          // Always show Invalid Credentials for 401 to avoid confusing server messages
+          toastService.error("Invalid Credentials. Please try again.");
+        } else if (serverMessage) {
+          toastService.error(serverMessage);
+        } else {
+          toastService.error(
+            `Login failed (HTTP ${status}). Please report this issue.`
+          );
+        }
       } else if (error?.request) {
-          toastService.error("Unable to reach the server. Please check your connection or credentials and try again.");
+        toastService.error("Unable to reach the server. Please check your connection or credentials and try again.");
       } else {
-          toastService.error(error?.message || "An unexpected error occurred. Please try again.");
+        toastService.error(error?.message || "An unexpected error occurred. Please try again.");
       }
     } finally {
       setSubmitting(false);
@@ -229,7 +229,7 @@ const LoginScreen: React.FC = () => {
       toastService.warning("Please enter a valid 6-digit OTP.");
       return;
     }
-    
+
     try {
       const response = await authService.verifyOtp(tempToken, otpCode);
       const accessToken = response?.data?.accessToken;
@@ -380,7 +380,7 @@ const LoginScreen: React.FC = () => {
                 {isOtpStep ? "Two-Factor Authentication" : "Welcome Back"}
               </Typography.Title>
               <Typography.Text type="secondary" style={{ fontSize: 16, display: "block", textAlign: "center" }}>
-                {isOtpStep 
+                {isOtpStep
                   ? "An OTP has been sent to your registered email address."
                   : "Please log in to your account"}
               </Typography.Text>

@@ -1,0 +1,1209 @@
+import React, { useEffect, useState } from "react";
+import {
+  Table,
+  Button,
+  Card,
+  Spin,
+  Row,
+  Col,
+  Typography,
+  Breadcrumb,
+  Flex,
+  Tag,
+  Input,
+  Select,
+  Space,
+  Tooltip,
+  Popconfirm,
+} from "antd";
+import {
+  HomeOutlined,
+  ArrowLeftOutlined,
+  CalendarOutlined,
+  SearchOutlined,
+  ReloadOutlined,
+  EyeOutlined,
+  DeleteOutlined,
+  SyncOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CalculatorOutlined,
+  SaveOutlined,
+  UndoOutlined,
+  InfoCircleOutlined,
+} from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
+import { useNavigate } from "react-router-dom";
+import { overtimeCalculationService, superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+import ViewDaywiseOvertimeModal from "./Dialog/ViewDaywiseOvertimeModal";
+import "./OvertimePayment.css";
+
+const { Title, Text } = Typography;
+const { Option } = Select;
+
+export interface OvertimeCalculationRow {
+  id: number;
+  empNo: string;
+  empName: string;
+  department: string;
+  designation: string;
+  branchName: string;
+  companyName: string;
+  companyId: number;
+  salaryCategoryId: number;
+  salaryCategoryName: string;
+  salaryType: string;
+  calculationYear: number;
+  calculationMonth: number;
+  baseSalary: number;
+  dailySalary: number;
+  workingHoursPerDay: number;
+  hourlySalary: number;
+  overtimeMinutes: number;
+  overtimeHours: number;
+  rateMultiplier: string;
+  multiplierValue: number;
+  overtimeAmount: number;
+  paidAmount: number;
+  status: string;
+  isSaved: boolean;
+  calculationDate?: string;
+  remarks?: string;
+}
+
+const monthsList = [
+  { value: 1, label: "January" },
+  { value: 2, label: "February" },
+  { value: 3, label: "March" },
+  { value: 4, label: "April" },
+  { value: 5, label: "May" },
+  { value: 6, label: "June" },
+  { value: 7, label: "July" },
+  { value: 8, label: "August" },
+  { value: 9, label: "September" },
+  { value: 10, label: "October" },
+  { value: 11, label: "November" },
+  { value: 12, label: "December" },
+];
+
+const OvertimePayment: React.FC = () => {
+  usePageTitle("Overtime Payment");
+  const navigate = useNavigate();
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
+  const [selectedCompany, setSelectedCompany] = useState<number | undefined>(undefined);
+  const [rateMultiplierFilter, setRateMultiplierFilter] = useState<string | undefined>(undefined);
+  const [minOvertimeHours, setMinOvertimeHours] = useState<number | undefined>(1.0);
+
+  const [loading, setLoading] = useState<boolean>(false);
+  const [calculating, setCalculating] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [resetting, setResetting] = useState<boolean>(false);
+  const [deleting, setDeleting] = useState<boolean>(false);
+  const [records, setRecords] = useState<OvertimeCalculationRow[]>([]);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+
+  // Filters
+  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
+  const [selectedDivision, setSelectedDivision] = useState<number | undefined>(undefined);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | undefined>(undefined);
+  const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
+  const [selectedStatus, setSelectedStatus] = useState<string | undefined>(undefined);
+
+  // Lookups
+  const [companies, setCompanies] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+
+  // Pagination
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 50,
+    total: 0,
+  });
+
+  // Modal
+  const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [viewRecordId, setViewRecordId] = useState<number | null>(null);
+
+  useEffect(() => {
+    loadLookups();
+  }, []);
+
+  useEffect(() => {
+    if (selectedCompany != null) {
+      setSelectedRowKeys([]);
+      fetchOvertimeRecords(1, pagination.pageSize);
+    }
+  }, [selectedCompany, selectedYear, selectedMonth, minOvertimeHours]);
+
+  const extractApiData = (response: any): any => {
+    if (!response) return [];
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.content)) return response.content;
+    if (Array.isArray(response?.data?.content)) return response.data.content;
+    if (Array.isArray(response?.data?.data)) return response.data.data;
+    if (Array.isArray(response?.data)) return response.data;
+    if (response?.result !== undefined) return response.result;
+    if (response?.data !== undefined) return response.data;
+    return response;
+  };
+
+  const processLookup = (res: any): { id: number; name: string }[] => {
+    const raw = extractApiData(res);
+    return Array.isArray(raw)
+      ? raw
+          .map((item: any) => ({
+            id: item.lookupId ?? item.id ?? item.value,
+            name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          }))
+          .filter((item: any) => item.id != null && item.name != null)
+      : [];
+  };
+
+  const loadLookups = async () => {
+    try {
+      const [compRes, branchRes, catRes, divRes, deptRes, desgRes] = await Promise.allSettled([
+        superAdmin.getCompanies(),
+        superAdmin.getActiveBranches(),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+      ]);
+
+      if (compRes.status === "fulfilled") {
+        const compList = extractApiData(compRes.value);
+        setCompanies(compList);
+        if (compList.length > 0 && selectedCompany === undefined) {
+          setSelectedCompany(compList[0].companyId || compList[0].id);
+        }
+      }
+
+      if (branchRes.status === "fulfilled") {
+        setBranches(extractApiData(branchRes.value));
+      }
+
+      if (catRes.status === "fulfilled") {
+        setCategories(extractApiData(catRes.value));
+      }
+
+      if (divRes.status === "fulfilled") {
+        setDivisions(processLookup(divRes.value));
+      }
+
+      if (deptRes.status === "fulfilled") {
+        setDepartments(processLookup(deptRes.value));
+      }
+
+      if (desgRes.status === "fulfilled") {
+        setDesignations(processLookup(desgRes.value));
+      }
+    } catch (err) {
+      console.error("Error loading lookups:", err);
+    }
+  };
+
+  const fetchOvertimeRecords = async (
+    page: number = 1,
+    size: number = pagination.pageSize,
+    search: string = searchTerm,
+    branchId: number | undefined = selectedBranch,
+    divisionId: number | undefined = selectedDivision,
+    departmentId: number | undefined = selectedDepartment,
+    designationId: number | undefined = selectedDesignation,
+    catId: number | undefined = selectedCategory,
+    status: string | undefined = selectedStatus,
+    compId: number | undefined = selectedCompany,
+    yearVal: number = selectedYear,
+    monthVal: number = selectedMonth,
+    minOtHours: number | undefined = minOvertimeHours
+  ) => {
+    if (!compId) return;
+    setLoading(true);
+    try {
+      const params = {
+        companyId: compId,
+        year: yearVal,
+        month: monthVal,
+        branchId: branchId,
+        divisionId: divisionId,
+        departmentId: departmentId,
+        designationId: designationId,
+        salaryCategoryId: catId,
+        searchTerm: search.trim() || undefined,
+        status: status || undefined,
+        minOvertimeHours: (minOtHours !== undefined && minOtHours > 0) ? minOtHours : undefined,
+        page: page - 1,
+        size,
+        sortBy: "id",
+        sortDir: "asc",
+      };
+
+      const res = await overtimeCalculationService.getOvertimeList(params);
+      if (res?.status === "success" && res.data) {
+        setRecords(res.data.content || []);
+        setPagination({
+          current: (res.data.currentPage || res.data.page || 0) + 1,
+          pageSize: res.data.pageSize || res.data.size || size,
+          total: res.data.totalElements || 0,
+        });
+      } else {
+        setRecords([]);
+        setPagination({ current: 1, pageSize: size, total: 0 });
+      }
+    } catch (err: any) {
+      toastService.error(err || "Failed to load Overtime records");
+      setRecords([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearch = () => {
+    fetchOvertimeRecords(
+      1,
+      pagination.pageSize,
+      searchTerm,
+      selectedBranch,
+      selectedDivision,
+      selectedDepartment,
+      selectedDesignation,
+      selectedCategory,
+      selectedStatus,
+      selectedCompany,
+      selectedYear,
+      selectedMonth,
+      minOvertimeHours
+    );
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setSelectedBranch(undefined);
+    setSelectedDivision(undefined);
+    setSelectedDepartment(undefined);
+    setSelectedDesignation(undefined);
+    setSelectedCategory(undefined);
+    setSelectedStatus(undefined);
+    setRateMultiplierFilter(undefined);
+    setMinOvertimeHours(1.0);
+    fetchOvertimeRecords(
+      1,
+      pagination.pageSize,
+      "",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      selectedCompany,
+      selectedYear,
+      selectedMonth,
+      1.0
+    );
+  };
+
+  const handleSyncAll = async () => {
+    if (!selectedCompany) return;
+    setCalculating(true);
+    try {
+      await overtimeCalculationService.syncOvertime({
+        companyId: selectedCompany,
+        calculationYear: selectedYear,
+        calculationMonth: selectedMonth,
+        rateMultiplierOverride: rateMultiplierFilter,
+      });
+      toastService.success("Overtime records synced and recalculated from attendance logs");
+      setSelectedRowKeys([]);
+      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to sync overtime");
+    } finally {
+      setCalculating(false);
+    }
+  };
+
+  const handleCalculateSelected = async () => {
+    if (selectedRowKeys.length === 0 || !selectedCompany) {
+      toastService.warning("Please select at least one employee to calculate");
+      return;
+    }
+
+    setCalculating(true);
+    try {
+      const selectedEmpNos = records
+        .filter((r) => selectedRowKeys.includes(r.id))
+        .map((r) => r.empNo);
+
+      await overtimeCalculationService.calculatePayout({
+        companyId: selectedCompany,
+        calculationYear: selectedYear,
+        calculationMonth: selectedMonth,
+        empNos: selectedEmpNos,
+        rateMultiplier: rateMultiplierFilter,
+      });
+
+      toastService.success(`Calculated overtime for ${selectedEmpNos.length} employee(s)`);
+      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to calculate overtime payment");
+    } finally {
+      setCalculating(false);
+    }
+  };
+
+  const handleSaveSelected = async () => {
+    if (selectedRowKeys.length === 0 || !selectedCompany) {
+      toastService.warning("Please select at least one employee to save payment details");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const selectedEmpNos = records
+        .filter((r) => selectedRowKeys.includes(r.id))
+        .map((r) => r.empNo);
+
+      await overtimeCalculationService.savePayout({
+        companyId: selectedCompany,
+        calculationYear: selectedYear,
+        calculationMonth: selectedMonth,
+        empNos: selectedEmpNos,
+      });
+
+      toastService.success(`Saved overtime payment for ${selectedEmpNos.length} employee(s)`);
+      setSelectedRowKeys([]);
+      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to save overtime payment");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetPayoutSelected = async () => {
+    if (selectedRowKeys.length === 0 || !selectedCompany) {
+      toastService.warning("Please select at least one employee to reset");
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const selectedEmpNos = records
+        .filter((r) => selectedRowKeys.includes(r.id))
+        .map((r) => r.empNo);
+
+      await overtimeCalculationService.resetPayout({
+        companyId: selectedCompany,
+        calculationYear: selectedYear,
+        calculationMonth: selectedMonth,
+        empNos: selectedEmpNos,
+      });
+
+      toastService.success(`Reset overtime calculation for ${selectedEmpNos.length} employee(s)`);
+      setSelectedRowKeys([]);
+      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to reset overtime payout");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleDeleteSingle = async (record: OvertimeCalculationRow) => {
+    setDeleting(true);
+    try {
+      await overtimeCalculationService.deleteOvertime(record.id);
+      toastService.success(`Deleted overtime record for ${record.empName} (${record.empNo})`);
+      setSelectedRowKeys((prev) => prev.filter((k) => k !== record.id));
+      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to delete overtime record");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedRowKeys.length === 0 || !selectedCompany) {
+      toastService.warning("Please select at least one employee to delete");
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      const selectedIds = selectedRowKeys.map((k) => Number(k));
+      const selectedEmpNos = records
+        .filter((r) => selectedRowKeys.includes(r.id))
+        .map((r) => r.empNo);
+
+      await overtimeCalculationService.deleteOvertimeBatch({
+        companyId: selectedCompany,
+        calculationYear: selectedYear,
+        calculationMonth: selectedMonth,
+        ids: selectedIds,
+        empNos: selectedEmpNos,
+      });
+
+      toastService.success(`Deleted overtime records for ${selectedIds.length} employee(s)`);
+      setSelectedRowKeys([]);
+      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to delete overtime records");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const columns: ColumnsType<OvertimeCalculationRow> = [
+    {
+      title: "Employee ID",
+      dataIndex: "empNo",
+      key: "empNo",
+      width: 110,
+      align: "center",
+      render: (text) => (
+        <Tag color="blue" style={{ fontWeight: 600, fontSize: 13, padding: "2px 8px" }}>
+          {text}
+        </Tag>
+      ),
+    },
+    {
+      title: "Employee Name",
+      dataIndex: "empName",
+      key: "empName",
+      width: 250,
+      render: (text, record) => (
+        <div style={{ maxWidth: 240 }}>
+          <div
+            style={{
+              fontWeight: 600,
+              color: "#0f172a",
+              whiteSpace: "normal",
+              wordBreak: "break-word",
+              lineHeight: 1.35,
+            }}
+          >
+            {text}
+          </div>
+          <div
+            style={{
+              fontSize: 11,
+              color: "#64748b",
+              marginTop: 3,
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "4px",
+              alignItems: "center",
+            }}
+          >
+            {record.department && record.department !== "-" && (
+              <span
+                style={{
+                  background: "#eff6ff",
+                  color: "#1d4ed8",
+                  padding: "1px 6px",
+                  borderRadius: 4,
+                  fontWeight: 500,
+                }}
+              >
+                {record.department}
+              </span>
+            )}
+            {record.designation && record.designation !== "-" && (
+              <span
+                style={{
+                  background: "#f8fafc",
+                  color: "#475569",
+                  padding: "1px 6px",
+                  borderRadius: 4,
+                  border: "1px solid #e2e8f0",
+                }}
+              >
+                {record.designation}
+              </span>
+            )}
+            <span style={{ color: "#94a3b8", fontSize: 10 }}>
+              {record.branchName} • {record.salaryCategoryName}
+            </span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Category / Type",
+      key: "categoryType",
+      width: 130,
+      align: "center",
+      render: (_, record) => {
+        const isWorker = record.salaryType === "WORKER";
+        return (
+          <div>
+            <Tag color={isWorker ? "geekblue" : "purple"} style={{ fontWeight: 500 }}>
+              {record.salaryCategoryName || (isWorker ? "Worker" : "Staff")}
+            </Tag>
+            <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
+              {isWorker ? "Daily Wage" : "Monthly Wage"}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      title: (
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
+          <span>Base Salary</span>
+          <Tooltip title="Worker: Base daily wage. Staff: Base monthly salary.">
+            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+          </Tooltip>
+        </Space>
+      ),
+      dataIndex: "baseSalary",
+      key: "baseSalary",
+      align: "right",
+      width: 130,
+      render: (val, record) => (
+        <div>
+          <span style={{ fontWeight: 600, fontSize: 13, color: "#334155" }}>
+            ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+          </span>
+          <div style={{ fontSize: 10, color: "#94a3b8" }}>
+            {record.salaryType === "WORKER" ? "/ day" : "/ month"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: (
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
+          <span>1-Hour Salary</span>
+          <Tooltip title="Worker: Daily Salary ÷ Working Hours. Staff: (Monthly Salary ÷ 30) ÷ Working Hours.">
+            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+          </Tooltip>
+        </Space>
+      ),
+      dataIndex: "hourlySalary",
+      key: "hourlySalary",
+      align: "right",
+      width: 130,
+      render: (val, record) => (
+        <div>
+          <span style={{ fontWeight: 700, fontSize: 13, color: "#0f172a" }}>
+            ₹{Number(val || 0).toFixed(2)}
+          </span>
+          <div style={{ fontSize: 10, color: "#64748b" }}>
+            {record.workingHoursPerDay || 8} hrs/day
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Overtime Hours",
+      dataIndex: "overtimeHours",
+      key: "overtimeHours",
+      align: "center",
+      width: 130,
+      render: (hrs, record) => {
+        const val = Number(hrs || 0);
+        return (
+          <Tag color={val > 0 ? "orange" : "default"} style={{ fontWeight: 600, fontSize: 13, padding: "2px 8px" }}>
+            {val.toFixed(2)} hrs
+          </Tag>
+        );
+      },
+    },
+    {
+      title: (
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
+          <span>Rate Multiplier</span>
+          <Tooltip title="Fetched from Rate Multiplier settings (1X: Normal rate, 2X: Double rate).">
+            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+          </Tooltip>
+        </Space>
+      ),
+      dataIndex: "rateMultiplier",
+      key: "rateMultiplier",
+      align: "center",
+      width: 120,
+      render: (val) => (
+        <Tag color={val === "2X" ? "volcano" : "cyan"} style={{ fontWeight: 700, fontSize: 13, padding: "2px 8px" }}>
+          {val || "1X"}
+        </Tag>
+      ),
+    },
+    {
+      title: "Overtime Amount",
+      dataIndex: "overtimeAmount",
+      key: "overtimeAmount",
+      align: "right",
+      width: 140,
+      render: (val, record) => {
+        const isComputed =
+          record.isSaved || record.status === "CALCULATED" || record.status === "SAVED";
+        const amt = isComputed ? Number(val || 0) : 0;
+        return (
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: 14,
+              color: isComputed && amt > 0 ? "#16a34a" : "#94a3b8",
+            }}
+          >
+            ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+          </span>
+        );
+      },
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      width: 110,
+      align: "center",
+      render: (_, record) => (
+        <Space size={4}>
+          <Tooltip title="View Day-Wise Overtime Breakdown">
+            <Button
+              type="text"
+              size="small"
+              icon={<EyeOutlined style={{ color: "#2563eb", fontSize: 16 }} />}
+              onClick={() => {
+                setViewRecordId(record.id);
+                setViewModalOpen(true);
+              }}
+            />
+          </Tooltip>
+          <Popconfirm
+            title="Delete Overtime Record"
+            description={`Are you sure you want to delete the overtime record for ${record.empName} (${record.empNo})?`}
+            onConfirm={() => handleDeleteSingle(record)}
+            okText="Yes, Delete"
+            okButtonProps={{ danger: true }}
+            cancelText="Cancel"
+          >
+            <Tooltip title="Delete Record">
+              <Button
+                type="text"
+                danger
+                size="small"
+                icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+                loading={deleting}
+              />
+            </Tooltip>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  const rowSelection = {
+    selectedRowKeys,
+    onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
+  };
+
+  const yearOptions = [];
+  for (let y = currentYear - 3; y <= currentYear + 1; y++) {
+    yearOptions.push(y);
+  }
+
+  const selectedMonthLabel =
+    monthsList.find((m) => m.value === selectedMonth)?.label || "";
+
+  return (
+    <div className="ot-calc-container">
+      {/* Header */}
+      <Row justify="space-between" align="middle" className="ot-calc-header">
+        <Col>
+          <Flex align="center" gap="large">
+            <span
+              onClick={() => navigate(-1)}
+              style={{
+                cursor: "pointer",
+                color: "black",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "16px",
+                fontWeight: 500,
+              }}
+            >
+              <ArrowLeftOutlined /> Back
+            </span>
+            <div>
+              <Title level={2} style={{ margin: 0 }}>
+                Overtime Payment Calculation
+              </Title>
+              <Breadcrumb
+                style={{ marginTop: "4px" }}
+                items={[
+                  { title: <HomeOutlined />, onClick: () => navigate("/") },
+                  { title: "Overtime", onClick: () => navigate("/overtime") },
+                  { title: "Overtime Payment" },
+                ]}
+              />
+            </div>
+          </Flex>
+        </Col>
+
+        <Col>
+          <Space>
+            <Button
+              type="primary"
+              icon={<SyncOutlined spin={calculating} />}
+              onClick={handleSyncAll}
+              loading={calculating}
+            >
+              Sync & Recalculate
+            </Button>
+          </Space>
+        </Col>
+      </Row>
+
+      {/* Filter Card */}
+      <Card className="ot-filter-card">
+        <Row gutter={[12, 12]} align="middle">
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={(val) => setSelectedBranch(val ?? undefined)}
+            >
+              {branches.map((b) => (
+                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
+                  {b.branchName} {b.branchCode ? `(${b.branchCode})` : ""}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(val) => setSelectedDivision(val ?? undefined)}
+            >
+              {divisions.map((d) => (
+                <Option key={d.id} value={d.id}>
+                  {d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedDepartment}
+              onChange={(val) => setSelectedDepartment(val ?? undefined)}
+            >
+              {departments.map((d) => (
+                <Option key={d.id} value={d.id}>
+                  {d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              filterOption={(input, option) =>
+                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
+              }
+              style={{ width: "100%" }}
+              value={selectedDesignation}
+              onChange={(val) => setSelectedDesignation(val ?? undefined)}
+            >
+              {designations.map((d) => (
+                <Option key={d.id} value={d.id}>
+                  {d.name}
+                </Option>
+              ))}
+            </Select>
+          </Col>
+
+          <Col xs={24} sm={12} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedCategory}
+              onChange={(val) => setSelectedCategory(val ?? undefined)}
+              options={categories.map((c) => ({
+                label: c.categoryName,
+                value: c.id,
+              }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={16} md={12}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+            <Input
+              placeholder="Search by Emp. No or Name"
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+            />
+          </Col>
+
+          <Col xs={24} sm={8} md={6}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Actions</div>
+            <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+                Search
+              </Button>
+              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
+                Reset
+              </Button>
+            </Space>
+          </Col>
+
+          {/* Date & Settings row */}
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Month</div>
+            <Select
+              value={selectedMonth}
+              onChange={(val) => {
+                setSelectedMonth(val);
+                fetchOvertimeRecords(
+                  1,
+                  pagination.pageSize,
+                  searchTerm,
+                  selectedBranch,
+                  selectedDivision,
+                  selectedDepartment,
+                  selectedDesignation,
+                  selectedCategory,
+                  selectedStatus,
+                  selectedCompany,
+                  selectedYear,
+                  val
+                );
+              }}
+              style={{ width: "100%" }}
+              options={monthsList}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Year</div>
+            <Select
+              value={selectedYear}
+              onChange={(val) => {
+                setSelectedYear(val);
+                fetchOvertimeRecords(
+                  1,
+                  pagination.pageSize,
+                  searchTerm,
+                  selectedBranch,
+                  selectedDivision,
+                  selectedDepartment,
+                  selectedDesignation,
+                  selectedCategory,
+                  selectedStatus,
+                  selectedCompany,
+                  val,
+                  selectedMonth
+                );
+              }}
+              style={{ width: "100%" }}
+              suffixIcon={<CalendarOutlined />}
+              options={yearOptions.map((y) => ({
+                label: `Year ${y}`,
+                value: y,
+              }))}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Multiplier Override</div>
+            <Select
+              placeholder="Default"
+              allowClear
+              value={rateMultiplierFilter}
+              onChange={(val) => setRateMultiplierFilter(val ?? undefined)}
+              style={{ width: "100%" }}
+              options={[
+                { value: "1X", label: "1X (Normal Rate)" },
+                { value: "2X", label: "2X (Double Rate)" },
+              ]}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Overtime Filter</div>
+            <Select
+              value={minOvertimeHours}
+              onChange={(val) => {
+                setMinOvertimeHours(val);
+                fetchOvertimeRecords(
+                  1,
+                  pagination.pageSize,
+                  searchTerm,
+                  selectedBranch,
+                  selectedDivision,
+                  selectedDepartment,
+                  selectedDesignation,
+                  selectedCategory,
+                  selectedStatus,
+                  selectedCompany,
+                  selectedYear,
+                  selectedMonth,
+                  val
+                );
+              }}
+              style={{ width: "100%" }}
+              options={[
+                { value: 1.0, label: "OT ≥ 1 Hour (Default)" },
+                { value: 2.0, label: "OT ≥ 2 Hours" },
+                { value: 4.0, label: "OT ≥ 4 Hours" },
+                { value: 0.0, label: "All Employees (≥ 0h)" },
+              ]}
+            />
+          </Col>
+
+          <Col xs={24} sm={12} md={4}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Records to load</div>
+            <Select
+              value={pagination.pageSize}
+              onChange={(v) => {
+                setPagination((prev) => ({ ...prev, pageSize: v }));
+                fetchOvertimeRecords(
+                  1,
+                  v,
+                  searchTerm,
+                  selectedBranch,
+                  selectedDivision,
+                  selectedDepartment,
+                  selectedDesignation,
+                  selectedCategory,
+                  selectedStatus,
+                  selectedCompany,
+                  selectedYear,
+                  selectedMonth,
+                  minOvertimeHours
+                );
+              }}
+              style={{ width: "100%" }}
+              options={[
+                { value: 10, label: "10" },
+                { value: 25, label: "25" },
+                { value: 50, label: "50" },
+                { value: 100, label: "100" },
+                { value: 200, label: "200" },
+              ]}
+            />
+          </Col>
+        </Row>
+      </Card>
+
+      {/* Table Card */}
+      <Card className="ot-table-card">
+        {/* Card Toolbar */}
+        <div className="ot-table-card-toolbar">
+          <Flex align="center" gap="small">
+            <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+              Employee Overtime Register ({selectedMonthLabel} {selectedYear})
+            </Text>
+            {selectedRowKeys.length > 0 && (
+              <Tag color="blue" style={{ marginLeft: 8 }}>
+                {selectedRowKeys.length} selected
+              </Tag>
+            )}
+          </Flex>
+
+          {/* Action Buttons: Calculate, Save, Reset, Delete */}
+          <Space>
+            <Button
+              type="primary"
+              icon={<CalculatorOutlined />}
+              loading={calculating}
+              onClick={handleCalculateSelected}
+              style={{
+                background: "#1677ff",
+                borderColor: "#1677ff",
+                color: "#ffffff",
+                fontWeight: 600,
+              }}
+            >
+              Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+            </Button>
+
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={saving}
+              onClick={handleSaveSelected}
+              style={{
+                background: "#16a34a",
+                borderColor: "#16a34a",
+                color: "#ffffff",
+                fontWeight: 600,
+              }}
+            >
+              Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+            </Button>
+
+            {selectedRowKeys.length > 0 ? (
+              <Popconfirm
+                title="Reset Calculation"
+                description={`Are you sure you want to reset overtime calculation for ${selectedRowKeys.length} selected employee(s)? Overtime amount will be set back to ₹0.00.`}
+                onConfirm={handleResetPayoutSelected}
+                okText="Yes, Reset"
+                cancelText="Cancel"
+              >
+                <Button
+                  type="default"
+                  icon={<UndoOutlined />}
+                  loading={resetting}
+                  danger
+                  style={{
+                    fontWeight: 600,
+                  }}
+                >
+                  Reset ({selectedRowKeys.length})
+                </Button>
+              </Popconfirm>
+            ) : (
+              <Button
+                type="default"
+                icon={<UndoOutlined />}
+                loading={resetting}
+                onClick={() => toastService.warning("Please select at least one employee to reset")}
+                danger
+                style={{
+                  fontWeight: 600,
+                }}
+              >
+                Reset
+              </Button>
+            )}
+
+            {selectedRowKeys.length > 0 ? (
+              <Popconfirm
+                title="Delete Overtime Records"
+                description={`Are you sure you want to delete overtime records for ${selectedRowKeys.length} selected employee(s)? This action cannot be undone.`}
+                onConfirm={handleDeleteSelected}
+                okText="Yes, Delete"
+                okButtonProps={{ danger: true }}
+                cancelText="Cancel"
+              >
+                <Button
+                  type="primary"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={deleting}
+                  style={{
+                    fontWeight: 600,
+                  }}
+                >
+                  Delete ({selectedRowKeys.length})
+                </Button>
+              </Popconfirm>
+            ) : (
+              <Button
+                type="default"
+                danger
+                icon={<DeleteOutlined />}
+                loading={deleting}
+                onClick={() => toastService.warning("Please select at least one employee to delete")}
+                style={{
+                  fontWeight: 600,
+                }}
+              >
+                Delete
+              </Button>
+            )}
+          </Space>
+        </div>
+
+        <Table
+          className="ot-table"
+          rowKey="id"
+          rowSelection={rowSelection}
+          columns={columns}
+          dataSource={records}
+          loading={loading}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: false,
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: (page, pageSize) => {
+              fetchOvertimeRecords(
+                page,
+                pageSize,
+                searchTerm,
+                selectedBranch,
+                selectedDivision,
+                selectedDepartment,
+                selectedDesignation,
+                selectedCategory,
+                selectedStatus,
+                selectedCompany,
+                selectedYear,
+                selectedMonth,
+                minOvertimeHours
+              );
+            },
+          }}
+          scroll={{ x: 1350 }}
+        />
+      </Card>
+
+      {/* Day-Wise Breakdown Modal */}
+      <ViewDaywiseOvertimeModal
+        open={viewModalOpen}
+        recordId={viewRecordId}
+        onCancel={() => {
+          setViewModalOpen(false);
+          setViewRecordId(null);
+        }}
+      />
+    </div>
+  );
+};
+
+export default OvertimePayment;

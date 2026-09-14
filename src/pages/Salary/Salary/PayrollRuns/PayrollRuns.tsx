@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Table,
   Button,
@@ -21,6 +21,8 @@ import {
   Tooltip,
   Input,
   Checkbox,
+  Select,
+  DatePicker,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -39,7 +41,7 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import { payrollCalculationService } from "../../../../services/api.services";
+import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
@@ -66,6 +68,9 @@ interface PayrollRun {
   publishedAt?: string;
   revertedBy?: string;
   revertedAt?: string;
+  branchIds?: number[];
+  categoryIds?: number[];
+  employeeCount?: number;
 }
 
 interface RunEntry {
@@ -116,13 +121,79 @@ const PayrollRuns: React.FC = () => {
   const { hasPermission } = usePermissions();
   usePageTitle("Payroll Runs");
 
-  const canApprove = hasPermission("APPROVE_PAYROLL");
-  const canProcess = hasPermission("PROCESS_PAYROLL");
+  const canApprove =
+    hasPermission("APPROVE_PAYROLL") ||
+    hasPermission("SALARY_ASSIGNMENT:APPROVE") ||
+    hasPermission("HR_OVERVIEW:VIEW_ALL");
+  const canProcess =
+    hasPermission("PROCESS_PAYROLL") ||
+    hasPermission("PAYSLIP:GENERATE") ||
+    hasPermission("HR_OVERVIEW:VIEW_ALL");
 
   // ── state ──
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+
+  // ── filter states ──
+  const [branches, setBranches] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+
+  // load branches and categories lookups for filters
+  useEffect(() => {
+    (async () => {
+      try {
+        const [branchRes, catRes] = await Promise.allSettled([
+          superAdmin.getActiveBranches(),
+          superAdmin.getAllCategories(),
+        ]);
+        if (branchRes.status === "fulfilled" && branchRes.value?.status) {
+          const raw = Array.isArray(branchRes.value.data) ? branchRes.value.data : [];
+          setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+        }
+        if (catRes.status === "fulfilled") {
+          const raw = Array.isArray(catRes.value?.data) ? catRes.value.data : Array.isArray(catRes.value) ? catRes.value : [];
+          setCategories(raw.map((c: any) => ({ id: c.id, name: c.categoryName || c.name })));
+        }
+      } catch {
+        // Silently fail - filters will simply be empty
+      }
+    })();
+  }, []);
+
+  const handleResetFilters = () => {
+    setSelectedBranch(null);
+    setSelectedCategory(null);
+    setSelectedStatus(null);
+    setSelectedMonth(null);
+    setSelectedType(null);
+  };
+
+  const filteredRuns = useMemo(() => {
+    return runs.filter((run) => {
+      if (selectedBranch !== null && run.branchIds && run.branchIds.length > 0) {
+        if (!run.branchIds.includes(selectedBranch)) return false;
+      }
+      if (selectedCategory !== null && run.categoryIds && run.categoryIds.length > 0) {
+        if (!run.categoryIds.includes(selectedCategory)) return false;
+      }
+      if (selectedStatus && run.status !== selectedStatus) {
+        return false;
+      }
+      if (selectedMonth && run.payMonth !== selectedMonth.format("YYYY-MM")) {
+        return false;
+      }
+      if (selectedType && run.runType !== selectedType) {
+        return false;
+      }
+      return true;
+    });
+  }, [runs, selectedBranch, selectedCategory, selectedStatus, selectedMonth, selectedType]);
 
   // detail drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -291,6 +362,17 @@ const PayrollRuns: React.FC = () => {
       render: (s: string) => (
         <Tag color={STATUS_COLOR[s] ?? "default"} style={{ fontWeight: 600 }}>
           {s}
+        </Tag>
+      ),
+    },
+    {
+      title: "Employees",
+      key: "employeeCount",
+      width: 110,
+      render: (_, r) => (
+        <Tag color="cyan">
+          <TeamOutlined style={{ marginRight: 4 }} />
+          {r.employeeCount != null ? `${r.employeeCount} Emps` : "—"}
         </Tag>
       ),
     },
@@ -632,6 +714,98 @@ const PayrollRuns: React.FC = () => {
         }
       />
 
+      {/* ── Filters Card ── */}
+      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: "16px 20px" } }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 14, flexWrap: "wrap" }}>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? null)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v ?? null)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
+            <Select
+              placeholder="All Statuses"
+              style={{ width: "100%" }}
+              allowClear
+              value={selectedStatus}
+              onChange={(v) => setSelectedStatus(v ?? null)}
+              options={[
+                { label: "DRAFT", value: "DRAFT" },
+                { label: "COMPUTED", value: "COMPUTED" },
+                { label: "APPROVED", value: "APPROVED" },
+                { label: "PUBLISHED", value: "PUBLISHED" },
+                { label: "REVERTED", value: "REVERTED" },
+              ]}
+            />
+          </div>
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Pay Month</div>
+            <DatePicker
+              picker="month"
+              format="MMMM YYYY"
+              placeholder="All Months"
+              value={selectedMonth}
+              onChange={(v) => setSelectedMonth(v)}
+              style={{ width: "100%", height: "32px" }}
+              allowClear
+            />
+          </div>
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Run Type</div>
+            <Select
+              placeholder="All Types"
+              style={{ width: "100%" }}
+              allowClear
+              value={selectedType}
+              onChange={(v) => setSelectedType(v ?? null)}
+              options={[
+                { label: "Full Run", value: "FULL_RUN" },
+                { label: "Supplementary", value: "SUPPLEMENTARY" },
+                { label: "Off Cycle", value: "OFF_CYCLE" },
+              ]}
+            />
+          </div>
+          <div>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleResetFilters}
+              style={{ height: "32px" }}
+            >
+              Reset
+            </Button>
+          </div>
+          {(selectedBranch !== null || selectedCategory !== null || selectedStatus || selectedMonth || selectedType) && (
+            <div style={{ paddingBottom: 6 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Showing <strong>{filteredRuns.length}</strong> of {runs.length} runs
+              </Text>
+            </div>
+          )}
+        </div>
+      </Card>
+
       {/* ── Runs Table ── */}
       <Card>
         {loading ? (
@@ -642,10 +816,10 @@ const PayrollRuns: React.FC = () => {
           <Table
             rowKey="id"
             columns={runColumns}
-            dataSource={runs}
+            dataSource={filteredRuns}
             pagination={{ pageSize: 10, showSizeChanger: true }}
             scroll={{ x: 900 }}
-            locale={{ emptyText: "No payroll runs found. Start one from the Salary Calculation page." }}
+            locale={{ emptyText: "No payroll runs found matching the selected filters." }}
           />
         )}
       </Card>
