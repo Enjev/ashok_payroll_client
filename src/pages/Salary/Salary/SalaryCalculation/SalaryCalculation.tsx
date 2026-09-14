@@ -216,10 +216,14 @@ const SalaryCalculation: React.FC = () => {
 
   // Filter state — mirrors Employee.tsx pattern
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
 
   React.useEffect(() => {
@@ -354,11 +358,13 @@ const SalaryCalculation: React.FC = () => {
     try {
       const results = await Promise.allSettled([
         superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
       ]);
 
-      const [branchResSettled, deptResSettled, catResSettled] = results;
+      const [branchResSettled, divResSettled, deptResSettled, desgResSettled, catResSettled] = results;
 
       // Shared helpers — same as Employee.tsx
       const extractApiData = (response: any) => {
@@ -392,10 +398,22 @@ const SalaryCalculation: React.FC = () => {
         }
       }
 
+      // Divisions
+      if (divResSettled.status === "fulfilled") {
+        const res = divResSettled.value;
+        if (res.status) setDivisions(processLookup(res));
+      }
+
       // Departments
       if (deptResSettled.status === "fulfilled") {
         const res = deptResSettled.value;
         if (res.status) setDepartments(processLookup(res));
+      }
+
+      // Designations
+      if (desgResSettled.status === "fulfilled") {
+        const res = desgResSettled.value;
+        if (res.status) setDesignations(processLookup(res));
       }
 
       // Salary Categories
@@ -451,7 +469,9 @@ const SalaryCalculation: React.FC = () => {
         gridProperties: { pageNumber: 1, pageSize: employeePageSize },
         search: { searchTerm: searchText.trim() || undefined },
         branchId: selectedBranch || undefined,
+        divisionId: selectedDivision || undefined,
         departmentId: selectedDept || undefined,
+        designationId: selectedDesignation || undefined,
         categoryId: selectedCategory || undefined,
       };
       const res = await superAdmin.getAllEmployees(request);
@@ -485,7 +505,9 @@ const SalaryCalculation: React.FC = () => {
   const handleReset = () => {
     setSearchText("");
     setSelectedBranch(null);
+    setSelectedDivision(null);
     setSelectedDept(null);
+    setSelectedDesignation(null);
     setSelectedCategory(null);
     setEmployees([]);
     setCalculated(false);
@@ -1046,7 +1068,7 @@ const SalaryCalculation: React.FC = () => {
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
             <Select
               placeholder="Select Branch"
@@ -1059,7 +1081,20 @@ const SalaryCalculation: React.FC = () => {
               options={branches.map(b => ({ label: b.name, value: b.id }))}
             />
           </div>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
+            <Select
+              placeholder="Select Division"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDivision}
+              onChange={(val) => setSelectedDivision(val ?? null)}
+              options={divisions.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
             <Select
               placeholder="Select Department"
@@ -1072,7 +1107,20 @@ const SalaryCalculation: React.FC = () => {
               options={departments.map(d => ({ label: d.name, value: d.id }))}
             />
           </div>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
+            <Select
+              placeholder="Select Designation"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDesignation}
+              onChange={(val) => setSelectedDesignation(val ?? null)}
+              options={designations.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
             <Select
               placeholder="Select Category"
