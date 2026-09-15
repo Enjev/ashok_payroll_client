@@ -3,6 +3,7 @@ import { Modal, Steps, Form, Select, Input, Button, Space, Skeleton, Alert, Row,
 import { SaveOutlined, PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import { SalaryCategory } from "../SalaryCategory";
 
 const { Step } = Steps;
@@ -192,6 +193,7 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                                             { max: 100, message: 'Category name must not exceed 100 characters' },
                                             { whitespace: true, message: 'Category name cannot be empty' }
                                         ]}
+                                        normalize={toProperCase}
                                     >
                                         <Input
                                             placeholder="e.g. Service Department"

@@ -3,6 +3,7 @@ import { Modal, Steps, Form, Select, Input, Button, Space, Divider, Row, Col, Al
 import { SaveOutlined, PlusOutlined, DeleteOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import { SalaryCategory } from "../SalaryCategory";
 import { useAuth } from "../../../../../route/AppContext";
 
@@ -277,6 +278,7 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                                     { max: 100, message: 'Category name must not exceed 100 characters' },
                                     { whitespace: true, message: 'Category name cannot be empty' }
                                 ]}
+                                normalize={toProperCase}
                             >
                                 <Input
                                     placeholder="e.g. Service Department"

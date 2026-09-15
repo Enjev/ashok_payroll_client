@@ -224,6 +224,14 @@ export const AddEmployeeModal: React.FC = () => {
       form.isFieldsTouched() &&
       currentLocation.pathname !== nextLocation.pathname
   );
+
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+
+  const handleConfirmCancel = () => {
+    setIsCancelModalOpen(false);
+    isSubmitting.current = true;
+    navigate('/Employee');
+  };
   const { modal } = App.useApp();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
@@ -5877,7 +5885,7 @@ export const AddEmployeeModal: React.FC = () => {
       <div className="add-employee-header">
         <Flex align="center" gap="large">
           <span
-            onClick={() => navigate('/Employee')}
+            onClick={() => setIsCancelModalOpen(true)}
             className={isMobile ? "shift-back-link" : "shift-back-link-desktop"}
           >
             <ArrowLeftOutlined /> Back
@@ -5987,7 +5995,7 @@ export const AddEmployeeModal: React.FC = () => {
       {/* ── Fixed Footer Action Bar ──────────────────── */}
       <div className="add-employee-footer">
         <Flex justify="flex-end" gap={12} wrap="wrap">
-          <Button onClick={() => navigate('/Employee')}>Cancel</Button>
+          <Button onClick={() => setIsCancelModalOpen(true)}>Cancel</Button>
           {current > 0 && (
             <Button onClick={prev}>Previous</Button>
           )}
@@ -6324,13 +6332,23 @@ export const AddEmployeeModal: React.FC = () => {
       </Modal>
 
       <WarningDialog
+        open={isCancelModalOpen}
+        title="Confirm Cancel"
+        content="Are you sure you want to cancel?"
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Confirm"
+        onCancel={() => setIsCancelModalOpen(false)}
+        onProceed={handleConfirmCancel}
+      />
+
+      <WarningDialog
         open={blocker.state === "blocked"}
         title="Unsaved Changes"
         content="You have unsaved changes. Are you sure you want to leave this page? Your progress will be lost."
         onCancel={() => blocker.reset?.()}
         onProceed={() => blocker.proceed?.()}
-        cancelButtonLabel="Stay / Cancel"
-        proceedButtonLabel="Leave Page / Confirm"
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Leave"
       />
     </div>
   );
