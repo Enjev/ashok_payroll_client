@@ -4267,7 +4267,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -6023,6 +6023,7 @@ const paymentDistributionService = {
     branchId?: number;
     divisionId?: number;
     departmentId?: number;
+    designationId?: number;
     salaryCategoryId?: number;
     searchTerm?: string;
     paidDate?: string;

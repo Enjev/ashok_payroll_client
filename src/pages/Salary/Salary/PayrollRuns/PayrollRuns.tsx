@@ -37,6 +37,7 @@ import {
   FundOutlined,
   InfoCircleOutlined,
   DownloadOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -71,6 +72,10 @@ interface PayrollRun {
   branchIds?: number[];
   categoryIds?: number[];
   employeeCount?: number;
+  divisionIds?: number[];
+  departmentIds?: number[];
+  designationIds?: number[];
+  employeeSearch?: string;
 }
 
 interface RunEntry {
@@ -135,43 +140,102 @@ const PayrollRuns: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
 
-  // ── filter states ──
-  const [branches, setBranches] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
-  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  // ── filter states (matching Payslips.tsx) ──
+  const [searchText, setSearchText] = useState("");
   const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs | null>(null);
+
+  // Master Lookup Options
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
+  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
+  const [salaryCategories, setSalaryCategories] = useState<{ id: number; name: string }[]>([]);
+
+  // Selected Filters
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
 
-  // load branches and categories lookups for filters
+  // Departments filtered by selected division (matching standard app behavior)
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
+
   useEffect(() => {
-    (async () => {
-      try {
-        const [branchRes, catRes] = await Promise.allSettled([
-          superAdmin.getActiveBranches(),
-          superAdmin.getAllCategories(),
-        ]);
-        if (branchRes.status === "fulfilled" && branchRes.value?.status) {
-          const raw = Array.isArray(branchRes.value.data) ? branchRes.value.data : [];
-          setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
-        }
-        if (catRes.status === "fulfilled") {
-          const raw = Array.isArray(catRes.value?.data) ? catRes.value.data : Array.isArray(catRes.value) ? catRes.value : [];
-          setCategories(raw.map((c: any) => ({ id: c.id, name: c.categoryName || c.name })));
-        }
-      } catch {
-        // Silently fail - filters will simply be empty
-      }
-    })();
+    fetchLookups();
   }, []);
+
+  const fetchLookups = async () => {
+    try {
+      const results = await Promise.allSettled([
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getAllCategories(),
+      ]);
+
+      const [branchRes, divRes, deptRes, desigRes, catRes] = results;
+
+      const extractApiData = (response: any) => {
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+        if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+        return response;
+      };
+
+      const processLookup = (res: any) => {
+        const raw = extractApiData(res);
+        return raw.map((item: any) => ({
+          id: item.lookupId ?? item.id ?? item.value,
+          name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+        })).filter((item: any) => item.id != null && item.name != null);
+      };
+
+      if (branchRes.status === "fulfilled") {
+        const raw = extractApiData(branchRes.value);
+        setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+      }
+      if (divRes.status === "fulfilled") {
+        setDivisions(processLookup(divRes.value));
+      }
+      if (deptRes.status === "fulfilled") {
+        setDepartments(processLookup(deptRes.value));
+      }
+      if (desigRes.status === "fulfilled") {
+        setDesignations(processLookup(desigRes.value));
+      }
+      if (catRes.status === "fulfilled") {
+        const rawCats = extractApiData(catRes.value);
+        setSalaryCategories(
+          rawCats.map((c: any) => ({
+            id: c.categoryId || c.id,
+            name: c.categoryName || c.name,
+          })).filter((c: any) => c.id != null && c.name != null)
+        );
+      }
+    } catch {
+      // Silently fail - filters will simply be empty
+    }
+  };
 
   const handleResetFilters = () => {
     setSelectedBranch(null);
-    setSelectedCategory(null);
+    setSelectedDivision(null);
+    setSelectedDept(null);
+    setSelectedDesig(null);
+    setSelectedSalaryCategory(null);
     setSelectedStatus(null);
     setSelectedMonth(null);
     setSelectedType(null);
+    setSearchText("");
   };
 
   const filteredRuns = useMemo(() => {
@@ -179,8 +243,17 @@ const PayrollRuns: React.FC = () => {
       if (selectedBranch !== null && run.branchIds && run.branchIds.length > 0) {
         if (!run.branchIds.includes(selectedBranch)) return false;
       }
-      if (selectedCategory !== null && run.categoryIds && run.categoryIds.length > 0) {
-        if (!run.categoryIds.includes(selectedCategory)) return false;
+      if (selectedDivision !== null && run.divisionIds && run.divisionIds.length > 0) {
+        if (!run.divisionIds.includes(selectedDivision)) return false;
+      }
+      if (selectedDept !== null && run.departmentIds && run.departmentIds.length > 0) {
+        if (!run.departmentIds.includes(selectedDept)) return false;
+      }
+      if (selectedDesig !== null && run.designationIds && run.designationIds.length > 0) {
+        if (!run.designationIds.includes(selectedDesig)) return false;
+      }
+      if (selectedSalaryCategory !== null && run.categoryIds && run.categoryIds.length > 0) {
+        if (!run.categoryIds.includes(selectedSalaryCategory)) return false;
       }
       if (selectedStatus && run.status !== selectedStatus) {
         return false;
@@ -191,9 +264,45 @@ const PayrollRuns: React.FC = () => {
       if (selectedType && run.runType !== selectedType) {
         return false;
       }
+      if (searchText && searchText.trim()) {
+        const q = searchText.trim().toLowerCase();
+        const matchesRunId = run.id?.toString().includes(q);
+        const matchesRemarks = run.remarks?.toLowerCase().includes(q);
+        const matchesTriggered = run.triggeredBy?.toLowerCase().includes(q);
+        const matchesApproved = run.approvedBy?.toLowerCase().includes(q);
+        const matchesPublished = run.publishedBy?.toLowerCase().includes(q);
+        const matchesStatus = run.status?.toLowerCase().includes(q);
+        const matchesMonth = run.payMonth?.toLowerCase().includes(q);
+        const matchesType = run.runType?.toLowerCase().includes(q);
+        const matchesEmp = run.employeeSearch?.toLowerCase().includes(q);
+        if (
+          !matchesRunId &&
+          !matchesRemarks &&
+          !matchesTriggered &&
+          !matchesApproved &&
+          !matchesPublished &&
+          !matchesStatus &&
+          !matchesMonth &&
+          !matchesType &&
+          !matchesEmp
+        ) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [runs, selectedBranch, selectedCategory, selectedStatus, selectedMonth, selectedType]);
+  }, [
+    runs,
+    selectedBranch,
+    selectedDivision,
+    selectedDept,
+    selectedDesig,
+    selectedSalaryCategory,
+    selectedStatus,
+    selectedMonth,
+    selectedType,
+    searchText,
+  ]);
 
   // detail drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -714,36 +823,121 @@ const PayrollRuns: React.FC = () => {
         }
       />
 
-      {/* ── Filters Card ── */}
-      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: "16px 20px" } }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 14, flexWrap: "wrap" }}>
-          <div style={{ width: 170 }}>
+      {/* ── Filters Card (matching Payslips.tsx layout & style) ── */}
+      <Card
+        variant="borderless"
+        style={{ marginBottom: 24 }}
+        styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* Pay Month */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Pay Month</div>
+            <DatePicker
+              picker="month"
+              format="MMMM YYYY"
+              placeholder="All Months"
+              value={selectedMonth}
+              onChange={(val) => setSelectedMonth(val)}
+              style={{ width: "100%", height: "32px" }}
+              allowClear
+            />
+          </div>
+
+          {/* Branch */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
             <Select
               placeholder="All Branches"
-              style={{ width: "100%" }}
               allowClear
               showSearch
               optionFilterProp="label"
+              style={{ width: "100%" }}
               value={selectedBranch}
               onChange={(v) => setSelectedBranch(v ?? null)}
               options={branches.map((b) => ({ label: b.name, value: b.id }))}
             />
           </div>
-          <div style={{ width: 170 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+
+          {/* Division */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
             <Select
-              placeholder="All Categories"
-              style={{ width: "100%" }}
+              placeholder="All Divisions"
               allowClear
               showSearch
               optionFilterProp="label"
-              value={selectedCategory}
-              onChange={(v) => setSelectedCategory(v ?? null)}
-              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDept(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
-          <div style={{ width: 160 }}>
+
+          {/* Department */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDept}
+              onChange={(v) => setSelectedDept(v ?? null)}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Designation */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDesig}
+              onChange={(v) => setSelectedDesig(v ?? null)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Search */}
+          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+            <Input
+              placeholder="Search run, employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={fetchRuns}
+              allowClear
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
+
+          {/* Salary Category */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedSalaryCategory}
+              onChange={(v) => setSelectedSalaryCategory(v ?? null)}
+              options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          {/* Status */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
             <Select
               placeholder="All Statuses"
@@ -760,19 +954,9 @@ const PayrollRuns: React.FC = () => {
               ]}
             />
           </div>
-          <div style={{ width: 160 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Pay Month</div>
-            <DatePicker
-              picker="month"
-              format="MMMM YYYY"
-              placeholder="All Months"
-              value={selectedMonth}
-              onChange={(v) => setSelectedMonth(v)}
-              style={{ width: "100%", height: "32px" }}
-              allowClear
-            />
-          </div>
-          <div style={{ width: 160 }}>
+
+          {/* Run Type */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Run Type</div>
             <Select
               placeholder="All Types"
@@ -787,16 +971,38 @@ const PayrollRuns: React.FC = () => {
               ]}
             />
           </div>
+
+          {/* Actions */}
           <div>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={handleResetFilters}
-              style={{ height: "32px" }}
-            >
-              Reset
-            </Button>
+            <Space>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={fetchRuns}
+                loading={loading}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Search"}
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetFilters}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Reset"}
+              </Button>
+            </Space>
           </div>
-          {(selectedBranch !== null || selectedCategory !== null || selectedStatus || selectedMonth || selectedType) && (
+
+          {(selectedBranch !== null ||
+            selectedDivision !== null ||
+            selectedDept !== null ||
+            selectedDesig !== null ||
+            selectedSalaryCategory !== null ||
+            selectedStatus ||
+            selectedMonth ||
+            selectedType ||
+            searchText) && (
             <div style={{ paddingBottom: 6 }}>
               <Text type="secondary" style={{ fontSize: 12 }}>
                 Showing <strong>{filteredRuns.length}</strong> of {runs.length} runs
