@@ -825,6 +825,73 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to bulk update grade assignments";
     }
   },
+
+  // ==================== Worker Grade Promotion API's ====================
+  getWorkerPromotionAnalytics: async (empNo: string) => {
+    try {
+      const response = await api.get(`employee/worker-promotions/analytics/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch worker promotion analytics";
+    }
+  },
+  createWorkerPromotion: async (data: any) => {
+    try {
+      const response = await api.post("employee/worker-promotions", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to create worker promotion request";
+    }
+  },
+  processWorkerPromotionAction: async (id: number, actionData: any) => {
+    try {
+      const response = await api.post(`employee/worker-promotions/${id}/action`, actionData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to process promotion action";
+    }
+  },
+  getWorkerPromotionById: async (id: number) => {
+    try {
+      const response = await api.get(`employee/worker-promotions/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch promotion details";
+    }
+  },
+  searchWorkerPromotions: async (
+    search: string = "",
+    status: string = "",
+    page: number = 0,
+    size: number = 10,
+    filters?: {
+      level?: number | null;
+      branchId?: number | null;
+      departmentId?: number | null;
+      divisionId?: number | null;
+    }
+  ) => {
+    try {
+      const params: any = { search, page, size };
+      if (status) params.status = status;
+      if (filters?.level) params.level = filters.level;
+      if (filters?.branchId) params.branchId = filters.branchId;
+      if (filters?.departmentId) params.departmentId = filters.departmentId;
+      if (filters?.divisionId) params.divisionId = filters.divisionId;
+      const response = await api.get("employee/worker-promotions/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search worker promotions";
+    }
+  },
+  getWorkerPromotionSummary: async () => {
+    try {
+      const response = await api.get("employee/worker-promotions/summary");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch promotion summary metrics";
+    }
+  },
   // ==================== Leave Master API's ====================
 
   // Get all active banks

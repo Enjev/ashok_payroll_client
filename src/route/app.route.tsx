@@ -23,6 +23,7 @@ import ResignationApprovals from "../pages/Employee/ExitProcess/ResignationAppro
 import { Settlement } from "../pages/Employee/ExitProcess/Settlement/Settlement";
 import Promotion from "../pages/Employee/Promotion/Promotion";
 import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
+import WorkerGradePromotion from "../pages/Employee/WorkerGradePromotion/WorkerGradePromotion";
 import MachineAssignment from "../pages/Employee/MachineAssignment/MachineAssignment";
 import VariablePage from "../pages/PayrollSettings/Salary/Variable/Variable";
 import Shift from "../pages/Shift/Shift";
@@ -277,6 +278,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
                   <GradeAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <WorkerGradePromotion />
                 </PermissionRoute>
               ),
             },
