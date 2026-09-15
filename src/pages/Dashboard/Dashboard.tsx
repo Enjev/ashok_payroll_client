@@ -6,6 +6,11 @@ import dayjs from "dayjs";
 import "./Dashboard.css";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { dashboardService } from "../../services/api.services";
+import DashboardAnalyticsSection from "./components/DashboardAnalyticsSection";
+import DivisionWorkAnalyticsSection from "./components/DivisionWorkAnalyticsSection";
+import ShiftManpowerSection from "./components/ShiftManpowerSection";
+import RecruitmentAlertSection from "./components/RecruitmentAlertSection";
+import TurnoverComparisonSection from "./components/TurnoverComparisonSection";
 
 const { Title, Text } = Typography;
 
@@ -161,6 +166,16 @@ const Dashboard: React.FC = () => {
       </div>
 
       <Spin spinning={loading}>
+        <DashboardAnalyticsSection selectedMonth={selectedMonth} />
+
+        <DivisionWorkAnalyticsSection />
+
+        <ShiftManpowerSection />
+
+        <RecruitmentAlertSection />
+
+        <TurnoverComparisonSection />
+
         <Row gutter={[24, 24]} className="summary-cards-row">
           {summaryCards.map((card, index) => (
             <Col xs={24} sm={12} lg={6} key={index}>

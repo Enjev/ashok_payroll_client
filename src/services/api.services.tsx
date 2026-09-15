@@ -5261,7 +5261,98 @@ const dashboardService = {
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch recent runs";
     }
-  }
+  },
+  getAnalyticsAll: async (dimension?: string, date?: string) => {
+    try {
+      const params: Record<string, string> = {};
+      if (dimension) params.dimension = dimension;
+      if (date) params.date = date;
+      const response = await api.get("dashboard/analytics/all", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch analytics cards data";
+    }
+  },
+  getCardAnalytics: async (cardKey: string, dimension: string, date?: string) => {
+    try {
+      const params: Record<string, string> = { cardKey, dimension };
+      if (date) params.date = date;
+      const response = await api.get("dashboard/analytics/card", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to fetch analytics for ${cardKey}`;
+    }
+  },
+  getDivisionWorkAnalytics: async (params?: {
+    period?: string;
+    divisionId?: number | null;
+    salaryCategory?: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.period) queryParams.period = params.period;
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      if (params?.salaryCategory) queryParams.salaryCategory = params.salaryCategory;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
+      const response = await api.get("dashboard/division-work-analytics", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch division work analytics";
+    }
+  },
+  getShiftManpowerAnalytics: async (params?: {
+    date?: string | null;
+    branchId?: number | null;
+    divisionId?: number | null;
+    departmentId?: number | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.date) queryParams.date = params.date;
+      if (params?.branchId) queryParams.branchId = String(params.branchId);
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      if (params?.departmentId) queryParams.departmentId = String(params.departmentId);
+      const response = await api.get("dashboard/shift-manpower-analytics", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch shift manpower analytics";
+    }
+  },
+  getRecruitmentAlertAnalytics: async (params?: {
+    date?: string | null;
+    branchId?: number | null;
+    divisionId?: number | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.date) queryParams.date = params.date;
+      if (params?.branchId) queryParams.branchId = String(params.branchId);
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      const response = await api.get("dashboard/recruitment-alert", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch recruitment alert analytics";
+    }
+  },
+  getTurnoverComparisonAnalytics: async (params?: {
+    month?: string | null;
+    branchId?: number | null;
+    divisionId?: number | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.month) queryParams.month = params.month;
+      if (params?.branchId) queryParams.branchId = String(params.branchId);
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      const response = await api.get("dashboard/turnover-comparison", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch turnover comparison analytics";
+    }
+  },
 };
 
 const employeeTabsService = {
