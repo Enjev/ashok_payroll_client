@@ -169,9 +169,8 @@ const InitiateWorkerPromotion: React.FC = () => {
       }
 
       const empRes = await superAdmin.getAllEmployees(payload);
-      setWorkerEmployees(empRes.content ?? empRes.data?.content ?? []);
-      form.setFieldsValue({ empNo: undefined });
-      setAnalytics(null);
+      const list = empRes.content ?? empRes.data?.content ?? [];
+      setWorkerEmployees(list);
     } catch (err) {
       console.error('Failed to fetch employees:', err);
       message.error('Failed to load employee list');
@@ -187,6 +186,8 @@ const InitiateWorkerPromotion: React.FC = () => {
     setFilterDesignationId(null);
     setFilterSalaryCategoryId(null);
     setFilterSearchQuery('');
+    setAnalytics(null);
+    form.resetFields();
 
     setLoadingEmployees(true);
     try {
@@ -196,8 +197,6 @@ const InitiateWorkerPromotion: React.FC = () => {
       };
       const empRes = await superAdmin.getAllEmployees(payload);
       setWorkerEmployees(empRes.content ?? empRes.data?.content ?? []);
-      form.setFieldsValue({ empNo: undefined });
-      setAnalytics(null);
     } catch (err) {
       console.error(err);
     } finally {
@@ -207,9 +206,11 @@ const InitiateWorkerPromotion: React.FC = () => {
 
   const handleWorkerSelected = async (empNo: string) => {
     setAnalytics(null);
-    form.resetFields();
+    if (!empNo) {
+      form.setFieldsValue({ empNo: undefined });
+      return;
+    }
     form.setFieldsValue({ empNo });
-    if (!empNo) return;
 
     setLoadingAnalytics(true);
     try {
@@ -320,143 +321,142 @@ const InitiateWorkerPromotion: React.FC = () => {
         </Col>
       </Row>
 
-      {/* Horizontal Filter Bar */}
-      <Card variant="borderless" className="filter-card">
-        <div className="filter-container">
-          <div className="filter-item-200">
-            <div className="filter-label">Branch</div>
-            <Select
-              placeholder="All Branches"
-              className="w-100"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={filterBranchId}
-              onChange={setFilterBranchId}
-              options={branches.map((b) => ({ label: b.name, value: b.id }))}
-            />
+      <Form form={form} layout="vertical">
+        {/* Horizontal Filter Bar with Integrated Worker Select */}
+        <Card variant="borderless" className="filter-card">
+          <div className="filter-container">
+            <div className="filter-item-200">
+              <div className="filter-label">Branch</div>
+              <Select
+                placeholder="All Branches"
+                className="w-100"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={filterBranchId}
+                onChange={setFilterBranchId}
+                options={branches.map((b) => ({ label: b.name, value: b.id }))}
+              />
+            </div>
+
+            <div className="filter-item-200">
+              <div className="filter-label">Division</div>
+              <Select
+                placeholder="Select Division"
+                className="w-100"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={filterDivisionId}
+                onChange={(val) => {
+                  setFilterDivisionId(val);
+                  setFilterDepartmentId(null);
+                }}
+                options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
+            <div className="filter-item-200">
+              <div className="filter-label">Department</div>
+              <Select
+                placeholder="Select Department"
+                className="w-100"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={filterDepartmentId}
+                onChange={setFilterDepartmentId}
+                options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
+            <div className="filter-item-200">
+              <div className="filter-label">Designation</div>
+              <Select
+                placeholder="Select Designation"
+                className="w-100"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={filterDesignationId}
+                onChange={setFilterDesignationId}
+                options={designations.map((d) => ({ label: d.name, value: d.id }))}
+              />
+            </div>
+
+            <div className="filter-item-200">
+              <div className="filter-label">Salary Category</div>
+              <Select
+                placeholder="Select Category"
+                className="w-100"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={filterSalaryCategoryId}
+                onChange={setFilterSalaryCategoryId}
+                options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
+              />
+            </div>
+
+            <div className="filter-item-flex">
+              <div className="filter-label">
+                Select Worker Employee ({workerEmployees.length} Available)
+              </div>
+              <Form.Item
+                name="empNo"
+                noStyle
+                rules={[{ required: true, message: 'Please select a worker employee' }]}
+              >
+                <Select
+                  showSearch
+                  placeholder="Select or search worker by ID or Name..."
+                  className="w-100"
+                  optionFilterProp="label"
+                  onChange={handleWorkerSelected}
+                  loading={loadingEmployees}
+                  allowClear
+                  options={workerEmployees.map((e: any) => ({
+                    value: e.empNo,
+                    label: `${e.empNo} - ${e.firstName || ''} ${e.lastName || ''} (${e.department || 'Worker'})`
+                  }))}
+                />
+              </Form.Item>
+            </div>
+
+            <div className="filter-actions">
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={() => fetchEmployees()}
+                loading={loadingEmployees}
+                className="h-32"
+              >
+                Apply
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetFilters}
+                className="h-32"
+              >
+                Reset
+              </Button>
+            </div>
           </div>
+        </Card>
 
-          <div className="filter-item-200">
-            <div className="filter-label">Division</div>
-            <Select
-              placeholder="Select Division"
-              className="w-100"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={filterDivisionId}
-              onChange={(val) => {
-                setFilterDivisionId(val);
-                setFilterDepartmentId(null);
-              }}
-              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          <div className="filter-item-200">
-            <div className="filter-label">Department</div>
-            <Select
-              placeholder="Select Department"
-              className="w-100"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={filterDepartmentId}
-              onChange={setFilterDepartmentId}
-              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          <div className="filter-item-200">
-            <div className="filter-label">Designation</div>
-            <Select
-              placeholder="Select Designation"
-              className="w-100"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={filterDesignationId}
-              onChange={setFilterDesignationId}
-              options={designations.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          <div className="filter-item-200">
-            <div className="filter-label">Salary Category</div>
-            <Select
-              placeholder="Select Category"
-              className="w-100"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={filterSalaryCategoryId}
-              onChange={setFilterSalaryCategoryId}
-              options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
-            />
-          </div>
-
-          <div className="filter-item-flex">
-            <div className="filter-label">Search Worker</div>
-            <Input
-              placeholder="Search by Emp No or Name..."
-              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-              value={filterSearchQuery}
-              onChange={(e) => setFilterSearchQuery(e.target.value)}
-              onPressEnter={() => fetchEmployees()}
-              allowClear
-              className="w-100 h-32"
-            />
-          </div>
-
-          <div className="filter-actions">
-            <Button
-              type="primary"
-              icon={<SearchOutlined />}
-              onClick={() => fetchEmployees()}
-              loading={loadingEmployees}
-              className="h-32"
-            >
-              Apply
-            </Button>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={handleResetFilters}
-              className="h-32"
-            >
-              Reset
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Main Form Section */}
-      <Card variant="borderless" className="table-card">
-        <Form form={form} layout="vertical">
-          <Form.Item
-            name="empNo"
-            label={<span>Select Worker Employee <Tag color="blue" style={{ marginLeft: 8 }}>{workerEmployees.length} Results</Tag></span>}
-            rules={[{ required: true, message: 'Please select an employee' }]}
-          >
-            <Select
-              showSearch
-              placeholder="Search or pick from filtered list..."
-              optionFilterProp="children"
-              onChange={handleWorkerSelected}
-              loading={loadingEmployees}
-              filterOption={(input, option) =>
-                ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase())
-              }
-              options={workerEmployees.map((e: any) => ({
-                value: e.empNo,
-                label: `${e.empNo} - ${e.firstName || ''} ${e.lastName || ''} (${e.department || 'Worker'})`
-              }))}
-            />
-          </Form.Item>
-
+        {/* Main Form Section */}
+        <Card variant="borderless" className="table-card">
           {loadingAnalytics && (
             <div style={{ textAlign: 'center', padding: '30px 0' }}>
               <Spin tip="Loading 90-day attendance, machine logs & intelligent fit model..." />
+            </div>
+          )}
+
+          {!analytics && !loadingAnalytics && (
+            <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+              <Text type="secondary">
+                Please select a worker employee from the filter bar above to view their 90-day dossier and initiate promotion proposal.
+              </Text>
             </div>
           )}
 
@@ -761,8 +761,8 @@ const InitiateWorkerPromotion: React.FC = () => {
               </Flex>
             </>
           )}
-        </Form>
-      </Card>
+        </Card>
+      </Form>
     </div>
   );
 };

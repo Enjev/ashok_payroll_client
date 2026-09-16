@@ -136,7 +136,6 @@ const WorkerGradePromotion: React.FC = () => {
   // State
   const [promotions, setPromotions] = useState<PromotionRecord[]>([]);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
 
   // Summary Metrics
@@ -262,7 +261,6 @@ const WorkerGradePromotion: React.FC = () => {
 
   // Fetch Promotion List
   const fetchPromotions = async (
-    tabStatus = activeTab,
     page = pagination.current,
     size = pagination.pageSize
   ) => {
@@ -275,7 +273,7 @@ const WorkerGradePromotion: React.FC = () => {
         workGradeId: selectedGrade,
         designationId: selectedDesignation,
       };
-      const res = await superAdmin.searchWorkerPromotions(searchText, tabStatus, page - 1, size, filters);
+      const res = await superAdmin.searchWorkerPromotions(searchText, 'PENDING', page - 1, size, filters);
       if (res && res.data) {
         setPromotions(res.data.content || []);
         setPagination({
@@ -295,17 +293,11 @@ const WorkerGradePromotion: React.FC = () => {
   useEffect(() => {
     fetchLookups();
     fetchSummary();
-    fetchPromotions('PENDING', 1, 10);
+    fetchPromotions(1, 10);
   }, []);
 
-  const handleTabChange = (key: string) => {
-    const newTab = key as 'PENDING' | 'APPROVED' | 'REJECTED';
-    setActiveTab(newTab);
-    fetchPromotions(newTab, 1, pagination.pageSize);
-  };
-
   const handleSearch = () => {
-    fetchPromotions(activeTab, 1, pagination.pageSize);
+    fetchPromotions(1, pagination.pageSize);
   };
 
   const handleReset = () => {
@@ -315,7 +307,7 @@ const WorkerGradePromotion: React.FC = () => {
     setSelectedDept(null);
     setSelectedDiv(null);
     setSelectedDesignation(null);
-    fetchPromotions(activeTab, 1, pagination.pageSize);
+    fetchPromotions(1, pagination.pageSize);
   };
 
   // Trigger Analytics when Candidate Selected
@@ -367,7 +359,7 @@ const WorkerGradePromotion: React.FC = () => {
       createForm.resetFields();
       setAnalytics(null);
       fetchSummary();
-      fetchPromotions(activeTab, 1, pagination.pageSize);
+      fetchPromotions(1, pagination.pageSize);
     } catch (err: any) {
       console.error('Failed to create promotion:', err);
       toastService.error(typeof err === 'string' ? err : 'Failed to create promotion request');
@@ -400,7 +392,7 @@ const WorkerGradePromotion: React.FC = () => {
       setActionNotes('');
       setRejectionReason('');
       fetchSummary();
-      fetchPromotions(activeTab, pagination.current, pagination.pageSize);
+      fetchPromotions(pagination.current, pagination.pageSize);
     } catch (err: any) {
       console.error('Action error:', err);
       toastService.error(typeof err === 'string' ? err : 'Failed to process promotion action');
@@ -799,70 +791,25 @@ const WorkerGradePromotion: React.FC = () => {
         </div>
       </Card>
 
-      {/* Main Tabs and Table */}
+      {/* Main Table Card */}
       <Card variant="borderless" className="table-card">
-        <Tabs
-          activeKey={activeTab}
-          onChange={handleTabChange}
-          items={[
-            {
-              key: 'PENDING',
-              label: `Pending Approvals (${summary.pendingApprovals})`,
-              children: (
-                <Table
-                  rowKey="id"
-                  columns={columns}
-                  dataSource={promotions}
-                  loading={loading}
-                  pagination={{
-                    current: pagination.current,
-                    pageSize: pagination.pageSize,
-                    total: pagination.total,
-                    showSizeChanger: true,
-                    onChange: (page, size) => fetchPromotions(activeTab, page, size)
-                  }}
-                />
-              )
-            },
-            {
-              key: 'APPROVED',
-              label: `Approved (${summary.approved})`,
-              children: (
-                <Table
-                  rowKey="id"
-                  columns={columns}
-                  dataSource={promotions}
-                  loading={loading}
-                  pagination={{
-                    current: pagination.current,
-                    pageSize: pagination.pageSize,
-                    total: pagination.total,
-                    showSizeChanger: true,
-                    onChange: (page, size) => fetchPromotions(activeTab, page, size)
-                  }}
-                />
-              )
-            },
-            {
-              key: 'REJECTED',
-              label: `Rejected (${summary.rejected})`,
-              children: (
-                <Table
-                  rowKey="id"
-                  columns={columns}
-                  dataSource={promotions}
-                  loading={loading}
-                  pagination={{
-                    current: pagination.current,
-                    pageSize: pagination.pageSize,
-                    total: pagination.total,
-                    showSizeChanger: true,
-                    onChange: (page, size) => fetchPromotions(activeTab, page, size)
-                  }}
-                />
-              )
-            }
-          ]}
+        <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
+          <Title level={4} style={{ margin: 0, fontWeight: 600, color: '#0f172a' }}>
+            Pending Approvals Queue ({summary.pendingApprovals})
+          </Title>
+        </Flex>
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={promotions}
+          loading={loading}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            onChange: (page, size) => fetchPromotions(page, size)
+          }}
         />
       </Card>
 
