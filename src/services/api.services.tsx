@@ -3597,8 +3597,13 @@ const fileUploadService = {
     try {
       const formData = new FormData();
       // Ant Design Upload often wraps the file, actual file is in originFileObj
-      const actualFile = (file as any).originFileObj || file;
-      formData.append("file", actualFile);
+      const actualFile = (file as any)?.originFileObj instanceof Blob ? (file as any).originFileObj : file;
+      if (!(actualFile instanceof Blob)) {
+        throw new Error("Invalid file format: Please select a valid file to upload.");
+      }
+      const fileName = (actualFile as any).name || (file as any).name || "upload.pdf";
+      formData.append("file", actualFile, fileName);
+      formData.append("type", fileType);
       formData.append("fileType", fileType);
 
       // Add metadata if provided
@@ -3609,7 +3614,7 @@ const fileUploadService = {
       }
 
       // Use main api instance - interceptor will handle FormData Content-Type automatically
-      const response = await api.post("uploadFile", formData);
+      const response = await api.post("files/upload", formData);
 
       return response.data;
     } catch (error: any) {
@@ -4333,7 +4338,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -6089,6 +6094,7 @@ const paymentDistributionService = {
     branchId?: number;
     divisionId?: number;
     departmentId?: number;
+    designationId?: number;
     salaryCategoryId?: number;
     searchTerm?: string;
     paidDate?: string;

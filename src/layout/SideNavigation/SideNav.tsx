@@ -306,9 +306,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
     }
-    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
-      salaryChildren.push({ key: "/salary/calculation-settings", label: "Calculation Settings", path: "/salary/calculation-settings" });
-    }
 
     if (hasSalaryModuleAccess && salaryChildren.length > 0) {
       baseItems.push({

@@ -269,7 +269,7 @@ const ApplyLeaveForm: React.FC = () => {
       if (file) {
         let uploadedFileUrl = null;
         const uploadResp = await fileUploadService.uploadFile(file, "documents");
-        uploadedFileUrl = uploadResp.data || uploadResp.result;
+        uploadedFileUrl = uploadResp?.data?.key || uploadResp?.data?.url || (typeof uploadResp?.data === 'string' ? uploadResp.data : null) || uploadResp?.result || null;
 
         payload = {
           empNo: currentEmpNo,

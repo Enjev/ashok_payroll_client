@@ -15,6 +15,7 @@ import {
   Space,
   Tooltip,
   Popconfirm,
+  Grid,
 } from "antd";
 import {
   HomeOutlined,
@@ -25,8 +26,6 @@ import {
   EyeOutlined,
   DeleteOutlined,
   SyncOutlined,
-  CheckCircleOutlined,
-  ClockCircleOutlined,
   CalculatorOutlined,
   SaveOutlined,
   UndoOutlined,
@@ -38,10 +37,12 @@ import { overtimeCalculationService, superAdmin } from "../../../services/api.se
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import ViewDaywiseOvertimeModal from "./Dialog/ViewDaywiseOvertimeModal";
+import "../ApprovalOvertime/OvertimeApprovals.css";
 import "./OvertimePayment.css";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 export interface OvertimeCalculationRow {
   id: number;
@@ -91,6 +92,8 @@ const monthsList = [
 const OvertimePayment: React.FC = () => {
   usePageTitle("Overtime Payment");
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -617,7 +620,7 @@ const OvertimePayment: React.FC = () => {
       key: "overtimeHours",
       align: "center",
       width: 130,
-      render: (hrs, record) => {
+      render: (hrs) => {
         const val = Number(hrs || 0);
         return (
           <Tag color={val > 0 ? "orange" : "default"} style={{ fontWeight: 600, fontSize: 13, padding: "2px 8px" }}>
@@ -723,184 +726,101 @@ const OvertimePayment: React.FC = () => {
     monthsList.find((m) => m.value === selectedMonth)?.label || "";
 
   return (
-    <div className="ot-calc-container">
-      {/* Header */}
-      <Row justify="space-between" align="middle" className="ot-calc-header">
-        <Col>
-          <Flex align="center" gap="large">
-            <span
-              onClick={() => navigate(-1)}
-              style={{
-                cursor: "pointer",
-                color: "black",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "16px",
-                fontWeight: 500,
-              }}
-            >
-              <ArrowLeftOutlined /> Back
-            </span>
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                Overtime Payment Calculation
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: "4px" }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Overtime", onClick: () => navigate("/overtime") },
-                  { title: "Overtime Payment" },
-                ]}
-              />
-            </div>
-          </Flex>
-        </Col>
-
-        <Col>
-          <Space>
-            <Button
-              type="primary"
-              icon={<SyncOutlined spin={calculating} />}
-              onClick={handleSyncAll}
-              loading={calculating}
-            >
-              Sync & Recalculate
-            </Button>
-          </Space>
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      {/* ── Header Row ───────────────────────────── */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button
+                  type="primary"
+                  className="apply-btn"
+                  icon={<SyncOutlined spin={calculating} />}
+                  onClick={handleSyncAll}
+                  loading={calculating}
+                  size="small"
+                >
+                  Sync
+                </Button>
+              </Flex>
+              <div>
+                <Title level={3} style={{ margin: 0 }}>
+                  Overtime Payment Calculation
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Overtime", onClick: () => navigate("/overtime") },
+                    { title: "Overtime Payment" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Overtime Payment Calculation
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4, cursor: "pointer" }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Overtime", onClick: () => navigate("/overtime") },
+                      { title: "Overtime Payment" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Button
+                type="primary"
+                className="apply-btn"
+                icon={<SyncOutlined spin={calculating} />}
+                onClick={handleSyncAll}
+                loading={calculating}
+              >
+                Sync & Recalculate
+              </Button>
+            </Flex>
+          )}
         </Col>
       </Row>
 
-      {/* Filter Card */}
-      <Card className="ot-filter-card">
-        <Row gutter={[12, 12]} align="middle">
-          <Col xs={24} sm={12} md={6}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
-            <Select
-              placeholder="All Branches"
-              allowClear
-              showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-              style={{ width: "100%" }}
-              value={selectedBranch}
-              onChange={(val) => setSelectedBranch(val ?? undefined)}
-            >
-              {branches.map((b) => (
-                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                  {b.branchName} {b.branchCode ? `(${b.branchCode})` : ""}
-                </Option>
-              ))}
-            </Select>
-          </Col>
+      {/* ── Horizontal Filter Card ───────────────── */}
+      <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {companies.length > 1 && (
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Company</div>
+              <Select
+                placeholder="Company"
+                style={{ width: "100%" }}
+                value={selectedCompany}
+                onChange={(val) => setSelectedCompany(val)}
+                options={companies.map((c) => ({
+                  label: c.companyName || c.name,
+                  value: c.companyId || c.id,
+                }))}
+              />
+            </div>
+          )}
 
-          <Col xs={24} sm={12} md={6}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
-            <Select
-              placeholder="All Divisions"
-              allowClear
-              showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-              style={{ width: "100%" }}
-              value={selectedDivision}
-              onChange={(val) => setSelectedDivision(val ?? undefined)}
-            >
-              {divisions.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          <Col xs={24} sm={12} md={6}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
-            <Select
-              placeholder="All Departments"
-              allowClear
-              showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-              style={{ width: "100%" }}
-              value={selectedDepartment}
-              onChange={(val) => setSelectedDepartment(val ?? undefined)}
-            >
-              {departments.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          <Col xs={24} sm={12} md={6}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
-            <Select
-              placeholder="All Designations"
-              allowClear
-              showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-              style={{ width: "100%" }}
-              value={selectedDesignation}
-              onChange={(val) => setSelectedDesignation(val ?? undefined)}
-            >
-              {designations.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          <Col xs={24} sm={12} md={6}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
-            <Select
-              placeholder="Select Category"
-              style={{ width: "100%" }}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={selectedCategory}
-              onChange={(val) => setSelectedCategory(val ?? undefined)}
-              options={categories.map((c) => ({
-                label: c.categoryName,
-                value: c.id,
-              }))}
-            />
-          </Col>
-
-          <Col xs={24} sm={16} md={12}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
-            <Input
-              placeholder="Search by Emp. No or Name"
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-          </Col>
-
-          <Col xs={24} sm={8} md={6}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Actions</div>
-            <Space style={{ width: "100%", justifyContent: "flex-end" }}>
-              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
-                Search
-              </Button>
-              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-                Reset
-              </Button>
-            </Space>
-          </Col>
-
-          {/* Date & Settings row */}
-          <Col xs={24} sm={12} md={4}>
+          <div style={{ width: 130 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Month</div>
             <Select
               value={selectedMonth}
@@ -924,9 +844,9 @@ const OvertimePayment: React.FC = () => {
               style={{ width: "100%" }}
               options={monthsList}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
+          <div style={{ width: 110 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Year</div>
             <Select
               value={selectedYear}
@@ -954,9 +874,85 @@ const OvertimePayment: React.FC = () => {
                 value: y,
               }))}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={(val) => setSelectedBranch(val ?? undefined)}
+              options={branches.map((b) => ({
+                label: `${b.branchName || b.name} ${b.branchCode ? `(${b.branchCode})` : ""}`,
+                value: b.branchId || b.id,
+              }))}
+            />
+          </div>
+
+          <div style={{ width: 150 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(val) => setSelectedDivision(val ?? undefined)}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 150 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDepartment}
+              onChange={(val) => setSelectedDepartment(val ?? undefined)}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 150 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDesignation}
+              onChange={(val) => setSelectedDesignation(val ?? undefined)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div style={{ width: 150 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedCategory}
+              onChange={(val) => setSelectedCategory(val ?? undefined)}
+              options={categories.map((c) => ({
+                label: c.categoryName,
+                value: c.id,
+              }))}
+            />
+          </div>
+
+          <div style={{ width: 140 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Multiplier Override</div>
             <Select
               placeholder="Default"
@@ -969,9 +965,9 @@ const OvertimePayment: React.FC = () => {
                 { value: "2X", label: "2X (Double Rate)" },
               ]}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
+          <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Overtime Filter</div>
             <Select
               value={minOvertimeHours}
@@ -1001,45 +997,44 @@ const OvertimePayment: React.FC = () => {
                 { value: 0.0, label: "All Employees (≥ 0h)" },
               ]}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Records to load</div>
-            <Select
-              value={pagination.pageSize}
-              onChange={(v) => {
-                setPagination((prev) => ({ ...prev, pageSize: v }));
-                fetchOvertimeRecords(
-                  1,
-                  v,
-                  searchTerm,
-                  selectedBranch,
-                  selectedDivision,
-                  selectedDepartment,
-                  selectedDesignation,
-                  selectedCategory,
-                  selectedStatus,
-                  selectedCompany,
-                  selectedYear,
-                  selectedMonth,
-                  minOvertimeHours
-                );
-              }}
-              style={{ width: "100%" }}
-              options={[
-                { value: 10, label: "10" },
-                { value: 25, label: "25" },
-                { value: 50, label: "50" },
-                { value: 100, label: "100" },
-                { value: 200, label: "200" },
-              ]}
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+            <Input
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              className="h-32"
             />
-          </Col>
-        </Row>
+          </div>
+
+          <Button
+            type="primary"
+            className="apply-btn"
+            icon={<SearchOutlined />}
+            onClick={handleSearch}
+            style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+          >
+            {!isMobile && "Apply"}
+          </Button>
+
+          <Button
+            className="reset-btn"
+            icon={<ReloadOutlined />}
+            onClick={handleResetFilters}
+            style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+          >
+            {!isMobile && "Reset"}
+          </Button>
+        </div>
       </Card>
 
-      {/* Table Card */}
-      <Card className="ot-table-card">
+      {/* ── Main Register Table Card ─────────────── */}
+      <Card variant="borderless" className="ot-table-card">
         {/* Card Toolbar */}
         <div className="ot-table-card-toolbar">
           <Flex align="center" gap="small">
@@ -1054,7 +1049,7 @@ const OvertimePayment: React.FC = () => {
           </Flex>
 
           {/* Action Buttons: Calculate, Save, Reset, Delete */}
-          <Space>
+          <Space wrap>
             <Button
               type="primary"
               icon={<CalculatorOutlined />}
@@ -1076,8 +1071,8 @@ const OvertimePayment: React.FC = () => {
               loading={saving}
               onClick={handleSaveSelected}
               style={{
-                background: "#16a34a",
-                borderColor: "#16a34a",
+                background: "#1677ff",
+                borderColor: "#1677ff",
                 color: "#ffffff",
                 fontWeight: 600,
               }}
@@ -1094,11 +1089,13 @@ const OvertimePayment: React.FC = () => {
                 cancelText="Cancel"
               >
                 <Button
-                  type="default"
+                  type="primary"
                   icon={<UndoOutlined />}
                   loading={resetting}
-                  danger
                   style={{
+                    background: "#1677ff",
+                    borderColor: "#1677ff",
+                    color: "#ffffff",
                     fontWeight: 600,
                   }}
                 >
@@ -1107,12 +1104,14 @@ const OvertimePayment: React.FC = () => {
               </Popconfirm>
             ) : (
               <Button
-                type="default"
+                type="primary"
                 icon={<UndoOutlined />}
                 loading={resetting}
                 onClick={() => toastService.warning("Please select at least one employee to reset")}
-                danger
                 style={{
+                  background: "#1677ff",
+                  borderColor: "#1677ff",
+                  color: "#ffffff",
                   fontWeight: 600,
                 }}
               >
@@ -1169,7 +1168,7 @@ const OvertimePayment: React.FC = () => {
             current: pagination.current,
             pageSize: pagination.pageSize,
             total: pagination.total,
-            showSizeChanger: false,
+            showSizeChanger: true,
             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
             onChange: (page, pageSize) => {
               fetchOvertimeRecords(
@@ -1189,7 +1188,7 @@ const OvertimePayment: React.FC = () => {
               );
             },
           }}
-          scroll={{ x: 1350 }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
 

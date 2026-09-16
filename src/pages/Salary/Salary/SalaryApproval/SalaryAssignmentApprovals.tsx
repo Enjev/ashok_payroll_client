@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Breadcrumb,
   Button,
@@ -61,7 +61,6 @@ const SalaryAssignmentApprovals: React.FC = () => {
   const [assignments, setAssignments] = useState<SalaryAssignmentRecord[]>([]);
   const [filteredAssignments, setFilteredAssignments] = useState<SalaryAssignmentRecord[]>([]);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
-  const [filterForm] = Form.useForm();
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
   const [rejectModalVisible, setRejectModalVisible] = useState(false);
@@ -76,28 +75,51 @@ const SalaryAssignmentApprovals: React.FC = () => {
     setDetailsModalVisible(true);
   };
 
+  // Lookup option states
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
   const [subordinates, setSubordinates] = useState<any[]>([]);
+
+  // Selected filter states
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedEmpNo, setSelectedEmpNo] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState<string>("");
+
+  // Departments filtered by selected division
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
 
   const canApprove = hasPermission("SALARY_ASSIGNMENT:APPROVE") || hasPermission("SALARY_ASSIGNMENT:EDIT") || true; // Fallback to true if no distinct permission
 
   // Fetch salary assignments (filtered by PENDING status)
-  const fetchPendingAssignments = async (page = 1, size = 10) => {
+  const fetchPendingAssignments = async (
+    page = 1,
+    size = pagination.pageSize,
+    branchId = selectedBranch,
+    empNo = selectedEmpNo,
+    divId = selectedDivision,
+    deptId = selectedDept,
+    query = searchText
+  ) => {
     setLoading(true);
     try {
-      const values = filterForm.getFieldsValue();
       const response = await Salary.listAssignments({
         page: page - 1,
-        size,
-        empNo: values.empNo, // Maps to My Reportees dropdown
-        branchId: values.branchId, // Maps to Branch dropdown
-        status: "PENDING_APPROVAL", // Always fetch pending
+        size: 100,
+        empNo: empNo || undefined,
+        branchId: branchId || undefined,
+        status: "PENDING_APPROVAL",
       });
 
       const data = response?.data || response;
       const fetchedAssignments = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
 
-      const transformedAssignments: SalaryAssignmentRecord[] = fetchedAssignments.map((emp: any) => ({
+      let transformedAssignments: SalaryAssignmentRecord[] = fetchedAssignments.map((emp: any) => ({
         id: emp.id || emp.assignmentId,
         empNo: emp.empNo || emp.employeeNo,
         empName: emp.empName || emp.employeeName || emp.name || "N/A",
@@ -109,12 +131,47 @@ const SalaryAssignmentApprovals: React.FC = () => {
         variables: emp.variables || [],
       }));
 
+      // Filter by department if selected
+      if (deptId !== null) {
+        const targetDeptObj = departments.find((d) => d.id === deptId);
+        if (targetDeptObj) {
+          const targetDeptName = targetDeptObj.name.toLowerCase();
+          transformedAssignments = transformedAssignments.filter(
+            (r) => r.department && r.department.toLowerCase() === targetDeptName
+          );
+        }
+      }
+
+      // Filter by division if selected
+      if (divId !== null) {
+        const divDeptNames = departments
+          .filter((d) => d.parentId === divId)
+          .map((d) => d.name.toLowerCase());
+        if (divDeptNames.length > 0) {
+          transformedAssignments = transformedAssignments.filter(
+            (r) => r.department && divDeptNames.includes(r.department.toLowerCase())
+          );
+        }
+      }
+
+      // Filter by search text
+      if (query && query.trim()) {
+        const q = query.trim().toLowerCase();
+        transformedAssignments = transformedAssignments.filter(
+          (r) =>
+            (r.empName && r.empName.toLowerCase().includes(q)) ||
+            (r.empNo && r.empNo.toLowerCase().includes(q)) ||
+            (r.department && r.department.toLowerCase().includes(q)) ||
+            (r.designation && r.designation.toLowerCase().includes(q))
+        );
+      }
+
       setAssignments(transformedAssignments);
       setFilteredAssignments(transformedAssignments);
       setPagination({
         current: page,
         pageSize: size,
-        total: data?.totalElements || transformedAssignments.length,
+        total: transformedAssignments.length,
       });
     } catch (error: any) {
       const msg = error?.response?.data?.message || error?.message || "Failed to fetch pending assignments";
@@ -128,12 +185,16 @@ const SalaryAssignmentApprovals: React.FC = () => {
   };
 
   const handleApplyFilters = () => {
-    fetchPendingAssignments(1, pagination.pageSize);
+    fetchPendingAssignments(1, pagination.pageSize, selectedBranch, selectedEmpNo, selectedDivision, selectedDept, searchText);
   };
 
   const handleReset = () => {
-    filterForm.resetFields();
-    fetchPendingAssignments(1, pagination.pageSize);
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDept(null);
+    setSelectedEmpNo(null);
+    setSearchText("");
+    fetchPendingAssignments(1, pagination.pageSize, null, null, null, null, "");
   };
 
   const handleApprove = (record: SalaryAssignmentRecord) => {
@@ -183,20 +244,43 @@ const SalaryAssignmentApprovals: React.FC = () => {
 
   const loadFilters = async () => {
     try {
-      const [branchRes, subRes] = await Promise.allSettled([
+      const results = await Promise.allSettled([
         superAdmin.getActiveBranches(),
-        superAdmin.getSubordinates()
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getSubordinates(),
       ]);
+
+      const [branchRes, divRes, deptRes, subRes] = results;
 
       const extractData = (res: any) => {
         if (!res) return [];
         if (Array.isArray(res)) return res;
-        if (res.data) return Array.isArray(res.data) ? res.data : (res.data.content || []);
+        if (res.data) return Array.isArray(res.data) ? res.data : res.data.content || [];
         return [];
+      };
+
+      const processLookup = (res: any) => {
+        const raw = extractData(res);
+        return Array.isArray(raw)
+          ? raw
+              .map((item: any) => ({
+                id: item.lookupId ?? item.id ?? item.value,
+                name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+                parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+              }))
+              .filter((item: any) => item.id != null && item.name != null)
+          : [];
       };
 
       if (branchRes.status === "fulfilled") {
         setBranches(extractData(branchRes.value));
+      }
+      if (divRes.status === "fulfilled") {
+        setDivisions(processLookup(divRes.value));
+      }
+      if (deptRes.status === "fulfilled") {
+        setDepartments(processLookup(deptRes.value));
       }
       if (subRes.status === "fulfilled") {
         setSubordinates(extractData(subRes.value));
@@ -340,6 +424,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      {/* ── Header ── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
           {isMobile ? (
@@ -363,7 +448,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
                 </Space>
               </Flex>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>
+                <Title level={3} style={{ margin: 0 }}>
                   Pending Approvals
                 </Title>
                 <Breadcrumb
@@ -416,48 +501,119 @@ const SalaryAssignmentApprovals: React.FC = () => {
         </Col>
       </Row>
 
-      <Form form={filterForm} layout="vertical">
-        <Flex gap="small" style={{ marginBottom: 16 }}>
-          <Form.Item name="branchId" style={{ marginBottom: 0, flex: 1 }}>
+      {/* ── Filters Card (matching PayrollRuns.tsx layout & style) ── */}
+      <Card
+        variant="borderless"
+        style={{ marginBottom: 24 }}
+        styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* Branch */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
             <Select
-              placeholder="Select Branch"
+              placeholder="All Branches"
               allowClear
               showSearch
-              optionFilterProp="children"
-              onChange={handleApplyFilters}
-              style={{ height: "32px" }}
-            >
-              {branches.map(b => (
-                <Select.Option key={b.branchId ?? b.lookupId ?? b.id} value={b.branchId ?? b.lookupId ?? b.id}>
-                  {b.branchName ?? b.lookupValue ?? b.name}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="empNo" style={{ marginBottom: 0, flex: 3 }}>
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? null)}
+              options={branches.map((b) => ({
+                label: b.branchName ?? b.lookupValue ?? b.name,
+                value: b.branchId ?? b.lookupId ?? b.id,
+              }))}
+            />
+          </div>
+
+          {/* Division */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDept(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Department */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDept}
+              onChange={(v) => setSelectedDept(v ?? null)}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* My Reportees */}
+          <div style={{ width: isMobile ? "100%" : 220 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>My Reportees</div>
             <Select
               placeholder="Select My Reportees"
               allowClear
               showSearch
-              optionFilterProp="children"
-              onChange={handleApplyFilters}
-              style={{ height: "32px" }}
-            >
-              {subordinates.map(emp => (
-                <Select.Option key={emp.empNo} value={emp.empNo}>
-                  {emp.empName} ({emp.empNo})
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} loading={loading} style={{ height: "32px" }}>
-            {!isMobile && "Apply"}
-          </Button>
-          <Button onClick={handleReset} icon={<ReloadOutlined />} style={{ height: "32px" }}>
-            {!isMobile && "Reset"}
-          </Button>
-        </Flex>
-      </Form>
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedEmpNo}
+              onChange={(v) => setSelectedEmpNo(v ?? null)}
+              options={subordinates.map((emp) => ({
+                label: `${emp.empName} (${emp.empNo})`,
+                value: emp.empNo,
+              }))}
+            />
+          </div>
+
+          {/* Search Bar (matching PayrollRuns.tsx) */}
+          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+            <Input
+              placeholder="Search employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleApplyFilters}
+              allowClear
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
+
+          {/* Actions */}
+          <div>
+            <Space>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={handleApplyFilters}
+                loading={loading}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Apply"}
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleReset}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Reset"}
+              </Button>
+            </Space>
+          </div>
+        </div>
+      </Card>
 
       <Card loading={loading}>
         {viewMode === "table" ? (
@@ -552,13 +708,13 @@ const SalaryAssignmentApprovals: React.FC = () => {
               ]}
               summary={(pageData) => {
                 let total = 0;
-                  if (pageData && pageData.length > 0) {
-                    pageData.forEach(({ amount }) => {
-                      total += Number(amount) || 0;
-                    });
-                  } else {
-                    total = detailsRecord.basicSalary || 0;
-                  }
+                if (pageData && pageData.length > 0) {
+                  pageData.forEach(({ amount }) => {
+                    total += Number(amount) || 0;
+                  });
+                } else {
+                  total = detailsRecord.basicSalary || 0;
+                }
                 return (
                   <Table.Summary.Row>
                     <Table.Summary.Cell index={0}>
@@ -579,4 +735,3 @@ const SalaryAssignmentApprovals: React.FC = () => {
 };
 
 export default SalaryAssignmentApprovals;
-
