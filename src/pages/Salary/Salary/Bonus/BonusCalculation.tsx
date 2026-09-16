@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Table,
   Button,
@@ -15,6 +15,7 @@ import {
   Space,
   Tooltip,
   Popconfirm,
+  Grid,
 } from "antd";
 import {
   HomeOutlined,
@@ -43,6 +44,7 @@ import "./BonusCalculation.css";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 export interface BonusCalculationRow {
   id: number;
@@ -60,6 +62,7 @@ export interface BonusCalculationRow {
   toMonth: string;
   openingEarningSalary: number;
   totalEarningSalary: number;
+  totalWorkedDays?: number;
   bonusPercentage: number;
   exGratiaPercentage: number;
   bonusAmount: number;
@@ -73,6 +76,8 @@ export interface BonusCalculationRow {
 }
 
 const BonusCalculation: React.FC = () => {
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   usePageTitle("Employee Bonus");
   const navigate = useNavigate();
 
@@ -99,9 +104,15 @@ const BonusCalculation: React.FC = () => {
   const [companies, setCompanies] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
-  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+
+  // Departments filtered by selected division
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
 
   // Pagination
   const [pagination, setPagination] = useState({
@@ -140,13 +151,14 @@ const BonusCalculation: React.FC = () => {
     return response;
   };
 
-  const processLookup = (res: any): { id: number; name: string }[] => {
+  const processLookup = (res: any): { id: number; name: string; parentId?: number }[] => {
     const raw = extractApiData(res);
     return Array.isArray(raw)
       ? raw
           .map((item: any) => ({
             id: item.lookupId ?? item.id ?? item.value,
             name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+            parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
           }))
           .filter((item: any) => item.id != null && item.name != null)
       : [];
@@ -423,6 +435,25 @@ const BonusCalculation: React.FC = () => {
     {
       title: (
         <Space size={4} style={{ whiteSpace: "nowrap" }}>
+          <span>Worked Days</span>
+          <Tooltip title="Total worked/payable days aggregated from payroll runs">
+            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+          </Tooltip>
+        </Space>
+      ),
+      dataIndex: "totalWorkedDays",
+      key: "totalWorkedDays",
+      align: "center",
+      width: 130,
+      render: (val) => (
+        <span style={{ fontWeight: 600, fontSize: 13, color: "#334155" }}>
+          {val != null && Number(val) > 0 ? `${Number(val).toFixed(1)} days` : "-"}
+        </span>
+      ),
+    },
+    {
+      title: (
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
           <span>Total Earning Salary Per Annum</span>
           <Tooltip title="Sum of monthly earnings for variables enabled for Bonus in Master Settings (Basic + DA)">
             <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
@@ -546,166 +577,198 @@ const BonusCalculation: React.FC = () => {
   }
 
   return (
-    <div className="bonus-calc-container">
-      {/* Header */}
-      <Row justify="space-between" align="middle" className="bonus-calc-header">
-        <Col>
-          <Flex align="center" gap="large">
-            <span
-              onClick={() => navigate(-1)}
-              className="shift-back-link-desktop"
-              style={{
-                cursor: "pointer",
-                color: "black",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "16px",
-                fontWeight: 500,
-              }}
-            >
-              <ArrowLeftOutlined /> Back
-            </span>
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                Salary Bonus Calculation
-              </Title>
-              <Breadcrumb
-                style={{ marginTop: "4px" }}
-                items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Salary", onClick: () => navigate("/salary") },
-                  { title: "Bonus" },
-                ]}
-              />
-            </div>
-          </Flex>
-        </Col>
-
-        <Col>
-          <Space>
-            <Button
-              type="primary"
-              icon={<SyncOutlined spin={calculating} />}
-              onClick={handleSyncAll}
-              loading={calculating}
-            >
-              Sync & Recalculate
-            </Button>
-          </Space>
+    <div className="bonus-calc-container" style={{ padding: isMobile ? 16 : 24 }}>
+      {/* ── Header ── */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Space>
+                  <Button
+                    type="primary"
+                    icon={<SyncOutlined spin={calculating} />}
+                    onClick={handleSyncAll}
+                    loading={calculating}
+                    size="small"
+                  >
+                    Sync &amp; Recalculate
+                  </Button>
+                </Space>
+              </Flex>
+              <div>
+                <Title level={3} style={{ margin: 0 }}>
+                  Salary Bonus Calculation
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Salary", onClick: () => navigate("/salary") },
+                    { title: "Bonus" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Salary Bonus Calculation
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Bonus" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button
+                  type="primary"
+                  icon={<SyncOutlined spin={calculating} />}
+                  onClick={handleSyncAll}
+                  loading={calculating}
+                  style={{ height: 32 }}
+                >
+                  Sync &amp; Recalculate
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
-      {/* Filter Card */}
-      <Card className="bonus-filter-card" style={{ marginBottom: 24 }}>
-        <Row gutter={[12, 12]} align="middle">
-          <Col xs={24} sm={12} md={6}>
+      {/* ── Filters Card (matching PayrollRuns.tsx layout & style) ── */}
+      <Card
+        variant="borderless"
+        style={{ marginBottom: 24 }}
+        styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* Branch */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
             <Select
               placeholder="All Branches"
               allowClear
               showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
+              optionFilterProp="label"
               style={{ width: "100%" }}
               value={selectedBranch}
               onChange={(val) => setSelectedBranch(val ?? undefined)}
-            >
-              {branches.map((b) => (
-                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                  {b.branchName} {b.branchCode ? `(${b.branchCode})` : ""}
-                </Option>
-              ))}
-            </Select>
-          </Col>
+              options={branches.map((b: any) => ({
+                label: b.branchName
+                  ? `${b.branchName}${b.branchCode ? ` (${b.branchCode})` : ""}`
+                  : b.name || b.branchName,
+                value: b.branchId || b.id,
+              }))}
+            />
+          </div>
 
-          <Col xs={24} sm={12} md={6}>
+          {/* Division */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
             <Select
               placeholder="All Divisions"
               allowClear
               showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
+              optionFilterProp="label"
               style={{ width: "100%" }}
               value={selectedDivision}
-              onChange={(val) => setSelectedDivision(val ?? undefined)}
-            >
-              {divisions.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
+              onChange={(val) => {
+                setSelectedDivision(val ?? undefined);
+                setSelectedDepartment(undefined);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
 
-          <Col xs={24} sm={12} md={6}>
+          {/* Department */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
             <Select
               placeholder="All Departments"
               allowClear
               showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
+              optionFilterProp="label"
               style={{ width: "100%" }}
               value={selectedDepartment}
               onChange={(val) => setSelectedDepartment(val ?? undefined)}
-            >
-              {departments.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
 
-          <Col xs={24} sm={12} md={6}>
+          {/* Designation */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
             <Select
               placeholder="All Designations"
               allowClear
               showSearch
-              filterOption={(input, option) =>
-                String(option?.children ?? "").toLowerCase().includes(input.toLowerCase())
-              }
+              optionFilterProp="label"
               style={{ width: "100%" }}
               value={selectedDesignation}
               onChange={(val) => setSelectedDesignation(val ?? undefined)}
-            >
-              {designations.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
 
-          <Col xs={24} sm={12} md={6}>
+          {/* Search */}
+          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+            <Input
+              placeholder="Search by Emp. No or Name..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
+
+          {/* Salary Category */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
             <Select
-              placeholder="Select Category"
-              style={{ width: "100%" }}
+              placeholder="All Categories"
               allowClear
               showSearch
               optionFilterProp="label"
+              style={{ width: "100%" }}
               value={selectedCategory}
               onChange={(val) => setSelectedCategory(val ?? undefined)}
-              options={categories.map((c) => ({
-                label: c.categoryName,
-                value: c.id,
+              options={categories.map((c: any) => ({
+                label: c.categoryName || c.name,
+                value: c.categoryId || c.id,
               }))}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
+          {/* Status */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
             <Select
-              placeholder="All Status"
-              allowClear
+              placeholder="All Statuses"
               style={{ width: "100%" }}
+              allowClear
               value={selectedStatus}
               onChange={(val) => setSelectedStatus(val ?? undefined)}
               options={[
@@ -714,32 +777,10 @@ const BonusCalculation: React.FC = () => {
                 { value: "PENDING", label: "Pending" },
               ]}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={16} md={9}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
-            <Input
-              placeholder="Search by Emp. No or Name"
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-          </Col>
-
-          <Col xs={24} sm={8} md={5}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Actions</div>
-            <Space style={{ width: "100%", justifyContent: "flex-end" }}>
-              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
-                Search
-              </Button>
-              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-                Reset
-              </Button>
-            </Space>
-          </Col>
-
-          <Col xs={24} sm={12} md={4}>
+          {/* Bonus Year */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Bonus Year</div>
             <Select
               value={selectedYear}
@@ -754,9 +795,10 @@ const BonusCalculation: React.FC = () => {
                 value: y,
               }))}
             />
-          </Col>
+          </div>
 
-          <Col xs={24} sm={12} md={4}>
+          {/* Records to load */}
+          <div style={{ width: isMobile ? "100%" : 140 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Records to load</div>
             <Select
               value={pagination.pageSize}
@@ -773,8 +815,44 @@ const BonusCalculation: React.FC = () => {
                 { value: 200, label: "200" },
               ]}
             />
-          </Col>
-        </Row>
+          </div>
+
+          {/* Actions */}
+          <div>
+            <Space>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={handleSearch}
+                loading={loading}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Search"}
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetFilters}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Reset"}
+              </Button>
+            </Space>
+          </div>
+
+          {(selectedBranch !== undefined ||
+            selectedDivision !== undefined ||
+            selectedDepartment !== undefined ||
+            selectedDesignation !== undefined ||
+            selectedCategory !== undefined ||
+            selectedStatus !== undefined ||
+            searchTerm) && (
+            <div style={{ paddingBottom: 6 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Showing <strong>{records.length}</strong> of {pagination.total} records
+              </Text>
+            </div>
+          )}
+        </div>
       </Card>
 
       {/* Table Card */}

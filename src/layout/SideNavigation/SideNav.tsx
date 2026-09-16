@@ -80,6 +80,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     if (hasAnyPermission(['EMPLOYEE:VIEW_ALL', 'EMPLOYEE:CREATE', 'EMPLOYEE:UPDATE'])) {
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
+      employeeChildren.push({ key: "/employee/worker-promotion", label: "Worker Promotion", path: "/employee/worker-promotion" });
     }
 
     if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
@@ -304,9 +305,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
-    }
-    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
-      salaryChildren.push({ key: "/salary/calculation-settings", label: "Calculation Settings", path: "/salary/calculation-settings" });
     }
 
     if (hasSalaryModuleAccess && salaryChildren.length > 0) {

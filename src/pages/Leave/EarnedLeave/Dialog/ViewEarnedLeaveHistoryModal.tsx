@@ -12,6 +12,7 @@ import {
   Descriptions,
   Badge,
   Table,
+  Tooltip,
 } from "antd";
 import {
   CalendarOutlined,
@@ -86,12 +87,26 @@ const ViewEarnedLeaveHistoryModal: React.FC<ViewEarnedLeaveHistoryModalProps> = 
       render: (val: string) => <strong>{val}</strong>,
     },
     {
-      title: "Present Days",
-      dataIndex: "presentDays",
-      key: "presentDays",
-      render: (val: number) => (
-        <span style={{ fontWeight: 600, color: val >= 19 ? "#059669" : "#dc2626" }}>
-          {Number(val).toFixed(1)}
+      title: "Eligible Days",
+      dataIndex: "eligibleWorkingDays",
+      key: "eligibleWorkingDays",
+      render: (val: number, record: any) => {
+        const days = Number(val ?? record.presentDays ?? 0);
+        return (
+          <Tooltip title={`Present: ${record.presentDays || 0}, On Duty: ${record.onDutyDays || 0}, Holiday: ${record.holidayDays || 0}, Working: ${record.holidayWorkedDays || 0}, Half Day: ${record.halfDays || 0}`}>
+            <span style={{ fontWeight: 600, color: days >= 19 ? "#059669" : "#dc2626", cursor: "pointer" }}>
+              {days.toFixed(1)}
+            </span>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: "Breakdown (P / OD / Hol / Wk / HD)",
+      key: "breakdown",
+      render: (_: any, record: any) => (
+        <span style={{ fontSize: 12, color: "#475569" }}>
+          P: <strong>{Number(record.presentDays || 0).toFixed(1)}</strong> | OD: <strong>{Number(record.onDutyDays || 0).toFixed(1)}</strong> | Hol: <strong>{record.holidayDays || 0}</strong> | Wk: <strong>{record.holidayWorkedDays || 0}</strong> | HD: <strong>{Number(record.halfDays || 0).toFixed(1)}</strong>
         </span>
       ),
     },
@@ -207,29 +222,36 @@ const ViewEarnedLeaveHistoryModal: React.FC<ViewEarnedLeaveHistoryModalProps> = 
         </div>
 
         <div className="month-grid">
-          {monthlyDetails.map((m: any) => (
-            <div
-              key={m.monthNumber}
-              className={`month-cell ${m.isEligible ? "eligible" : ""}`}
-            >
-              <div className="month-cell-title">{m.monthName}</div>
-              <div className="month-cell-present">
-                {Number(m.presentDays).toFixed(1)}{" "}
-                <span style={{ fontSize: 11, fontWeight: 400, color: "#64748b" }}>days</span>
-              </div>
-              <div className="month-cell-badge">
-                {m.isEligible ? (
-                  <Tag color="success" style={{ margin: 0 }}>
-                    Eligible (≥19)
-                  </Tag>
-                ) : (
-                  <Tag color="default" style={{ margin: 0 }}>
-                    &lt; 19 Days
-                  </Tag>
-                )}
-              </div>
-            </div>
-          ))}
+          {monthlyDetails.map((m: any) => {
+            const days = Number(m.eligibleWorkingDays ?? m.presentDays ?? 0);
+            return (
+              <Tooltip
+                key={m.monthNumber}
+                title={`Present: ${m.presentDays || 0}, On Duty: ${m.onDutyDays || 0}, Holiday: ${m.holidayDays || 0}, Working: ${m.holidayWorkedDays || 0}, Half Day: ${m.halfDays || 0}`}
+              >
+                <div
+                  className={`month-cell ${m.isEligible ? "eligible" : ""}`}
+                >
+                  <div className="month-cell-title">{m.monthName}</div>
+                  <div className="month-cell-present">
+                    {days.toFixed(1)}{" "}
+                    <span style={{ fontSize: 11, fontWeight: 400, color: "#64748b" }}>days</span>
+                  </div>
+                  <div className="month-cell-badge">
+                    {m.isEligible ? (
+                      <Tag color="success" style={{ margin: 0 }}>
+                        Eligible (≥19)
+                      </Tag>
+                    ) : (
+                      <Tag color="default" style={{ margin: 0 }}>
+                        &lt; 19 Days
+                      </Tag>
+                    )}
+                  </div>
+                </div>
+              </Tooltip>
+            );
+          })}
         </div>
 
         {/* Calculation Summary Highlights */}

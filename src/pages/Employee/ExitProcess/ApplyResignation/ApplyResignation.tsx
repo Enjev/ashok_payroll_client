@@ -203,17 +203,25 @@ const ApplyResignation: React.FC = () => {
                 notes: values.notes || null,
             };
 
-            // Extract the actual File object from Ant Design's Upload state and
-            // pass it to initiateExitProcess so the backend receives the file.
-            const fileToUpload: File | null =
-                resignationLetter instanceof File
-                    ? resignationLetter
-                    : (resignationLetter?.originFileObj ?? null);
+            // Extract the actual File object from either component state or form values
+            const rawFile = resignationLetter || values.resignationLetter;
+            let fileToUpload: File | null = null;
+            if (rawFile instanceof File) {
+                fileToUpload = rawFile;
+            } else if (rawFile?.originFileObj instanceof File) {
+                fileToUpload = rawFile.originFileObj;
+            } else if (Array.isArray(rawFile) && rawFile.length > 0) {
+                const first = rawFile[0];
+                fileToUpload = first instanceof File ? first : (first?.originFileObj instanceof File ? first.originFileObj : null);
+            } else if (rawFile?.fileList?.[0]) {
+                const first = rawFile.fileList[0];
+                fileToUpload = first instanceof File ? first : (first?.originFileObj instanceof File ? first.originFileObj : null);
+            }
 
             let uploadedFileUrl = null;
             if (fileToUpload) {
                 const uploadResp = await fileUploadService.uploadFile(fileToUpload, 'resignation');
-                uploadedFileUrl = uploadResp.data || uploadResp.result;
+                uploadedFileUrl = uploadResp?.data?.key || uploadResp?.data?.url || (typeof uploadResp?.data === 'string' ? uploadResp.data : null) || uploadResp?.result || null;
             }
 
             const payload = {
@@ -606,10 +614,23 @@ const ApplyResignation: React.FC = () => {
                                                 getValueFromEvent={(e) => Array.isArray(e) ? e : e?.fileList}
                                             >
                                                 <Upload
-                                                    beforeUpload={() => false}
+                                                    beforeUpload={(file) => {
+                                                        setResignationLetter(file);
+                                                        return false;
+                                                    }}
+                                                    onRemove={() => setResignationLetter(null)}
                                                     maxCount={1}
                                                     accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                                                    onChange={({ fileList }) => setResignationLetter(fileList[0]?.originFileObj || null)}
+                                                    onChange={({ file, fileList }) => {
+                                                        if (!fileList || fileList.length === 0) {
+                                                            setResignationLetter(null);
+                                                        } else {
+                                                            const actual = file?.originFileObj || fileList[0]?.originFileObj || file;
+                                                            if (actual instanceof File) {
+                                                                setResignationLetter(actual);
+                                                            }
+                                                        }
+                                                    }}
                                                 >
                                                     <Button icon={<UploadOutlined />}>Upload Letter</Button>
                                                 </Upload>

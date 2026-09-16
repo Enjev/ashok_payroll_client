@@ -18,6 +18,9 @@ import {
   Tooltip,
   Checkbox,
   Empty,
+  Breadcrumb,
+  Flex,
+  Grid,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -32,14 +35,18 @@ import {
   FileDoneOutlined,
   CheckSquareOutlined,
   DeleteOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
+import { useNavigate } from "react-router-dom";
 import { paymentDistributionService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import "./PaymentDistribution.css";
 
 const { Option } = Select;
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 export interface PaymentDistributionRow {
   id?: number;
@@ -63,6 +70,9 @@ export interface PaymentDistributionRow {
 
 const PaymentDistribution: React.FC = () => {
   usePageTitle("Payment Distribution");
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const navigate = useNavigate();
 
   // Tab State: 'pending' or 'history'
   const [activeTab, setActiveTab] = useState<string>("pending");
@@ -71,6 +81,7 @@ const PaymentDistribution: React.FC = () => {
   const [selectedBranch, setSelectedBranch] = useState<number | undefined>(undefined);
   const [selectedDivision, setSelectedDivision] = useState<number | undefined>(undefined);
   const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
+  const [selectedDesig, setSelectedDesig] = useState<number | undefined>(undefined);
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState<string>("");
 
@@ -83,13 +94,20 @@ const PaymentDistribution: React.FC = () => {
   const [earningsTypeError, setEarningsTypeError] = useState<boolean>(false);
   const [hasAppliedFilters, setHasAppliedFilters] = useState<boolean>(false);
 
-  // Lookups & Available Periods
-  const [branches, setBranches] = useState<any[]>([]);
-  const [divisions, setDivisions] = useState<any[]>([]);
-  const [departments, setDepartments] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  // Lookups & Available Periods (matching Payslips.tsx)
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
+  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [availablePeriods, setAvailablePeriods] = useState<string[]>([]);
   const [loadingPeriods, setLoadingPeriods] = useState<boolean>(false);
+
+  // Departments filtered by selected division (matching standard app behavior)
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
 
   // Pending Candidates State - Empty initially
   const [pendingRecords, setPendingRecords] = useState<PaymentDistributionRow[]>([]);
@@ -119,28 +137,54 @@ const PaymentDistribution: React.FC = () => {
 
   const loadLookups = async () => {
     try {
-      const [branchRes, divRes, deptRes, catRes] = await Promise.allSettled([
+      const results = await Promise.allSettled([
         superAdmin.getActiveBranches(),
-        superAdmin.getDivisions(),
-        superAdmin.getDepartments(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
       ]);
 
+      const [branchRes, divRes, deptRes, desigRes, catRes] = results;
+
+      const extractApiData = (response: any) => {
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+        if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+        return response;
+      };
+
+      const processLookup = (res: any) => {
+        const raw = extractApiData(res);
+        return raw.map((item: any) => ({
+          id: item.lookupId ?? item.id ?? item.value,
+          name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+        })).filter((item: any) => item.id != null && item.name != null);
+      };
+
       if (branchRes.status === "fulfilled") {
-        const list = branchRes.value?.data || (Array.isArray(branchRes.value) ? branchRes.value : []);
-        setBranches(list);
+        const raw = extractApiData(branchRes.value);
+        setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
       }
       if (divRes.status === "fulfilled") {
-        const list = divRes.value?.data || (Array.isArray(divRes.value) ? divRes.value : []);
-        setDivisions(list);
+        setDivisions(processLookup(divRes.value));
       }
       if (deptRes.status === "fulfilled") {
-        const list = deptRes.value?.data || (Array.isArray(deptRes.value) ? deptRes.value : []);
-        setDepartments(list);
+        setDepartments(processLookup(deptRes.value));
+      }
+      if (desigRes.status === "fulfilled") {
+        setDesignations(processLookup(desigRes.value));
       }
       if (catRes.status === "fulfilled") {
-        const list = catRes.value?.data || (Array.isArray(catRes.value) ? catRes.value : []);
-        setCategories(list);
+        const rawCats = extractApiData(catRes.value);
+        setCategories(
+          rawCats.map((c: any) => ({
+            id: c.categoryId || c.id,
+            name: c.categoryName || c.name,
+          })).filter((c: any) => c.id != null && c.name != null)
+        );
       }
     } catch (err) {
       console.error("Failed to load lookups", err);
@@ -194,6 +238,7 @@ const PaymentDistribution: React.FC = () => {
         branchId: selectedBranch,
         divisionId: selectedDivision,
         departmentId: selectedDepartment,
+        designationId: selectedDesig,
         salaryCategoryId: selectedCategory,
         searchTerm: searchTerm.trim() || undefined,
         paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : undefined,
@@ -266,6 +311,7 @@ const PaymentDistribution: React.FC = () => {
     setSelectedBranch(undefined);
     setSelectedDivision(undefined);
     setSelectedDepartment(undefined);
+    setSelectedDesig(undefined);
     setSelectedCategory(undefined);
     setSearchTerm("");
     setEarningsType(undefined);
@@ -669,58 +715,291 @@ const PaymentDistribution: React.FC = () => {
   ];
 
   return (
-    <div className="payment-distribution-container">
-      {/* Header */}
-      <div className="payment-distribution-header">
-        <div className="payment-distribution-header-title">
-          <div>
-            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>
-              Payment Distribution
-            </Title>
-            <Text type="secondary" style={{ fontSize: 13 }}>
-              Select mandatory <strong>Earnings Type</strong> to retrieve and distribute payments. When status changes, it is automatically synchronized to <strong>Bonus</strong>, <strong>EL</strong>, and <strong>Payroll</strong> tables.
-            </Text>
+    <div style={{ padding: isMobile ? 16 : 24 }}>
+      {/* ── Page Header (matching Payslips.tsx) ────────────────────────────── */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                <Title level={3} style={{ margin: 0 }}>
+                  Payment Distribution
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    {
+                      title: "Salary",
+                      onClick: () => navigate("/salary"),
+                    },
+                    { title: "Payment Distribution" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Payment Distribution
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      {
+                        title: "Salary",
+                        onClick: () => navigate("/salary"),
+                      },
+                      { title: "Payment Distribution" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+
+              {/* Quick Metrics */}
+              {hasAppliedFilters && (
+                <div className="payment-distribution-stats">
+                  <div className="payment-distribution-stat-card">
+                    <DollarCircleOutlined style={{ fontSize: 24, color: "#1677ff" }} />
+                    <div>
+                      <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>Pending Payouts</div>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+                        {pendingRecords.length} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className="payment-distribution-stat-card"
+                    style={{ borderColor: selectedRowKeys.length > 0 ? "#16a34a" : "#e2e8f0" }}
+                  >
+                    <CheckCircleOutlined
+                      style={{ fontSize: 24, color: selectedRowKeys.length > 0 ? "#16a34a" : "#94a3b8" }}
+                    />
+                    <div>
+                      <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>
+                        Selected for Payment ({selectedRowKeys.length})
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 15,
+                          fontWeight: 700,
+                          color: selectedRowKeys.length > 0 ? "#16a34a" : "#64748b",
+                        }}
+                      >
+                        ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </Flex>
+          )}
+        </Col>
+      </Row>
+
+      {/* ── Filter Card (matching Payslips.tsx) ────────────────────────────── */}
+      <Card
+        variant="borderless"
+        style={{ marginBottom: 24 }}
+        styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* Branch */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? undefined)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
           </div>
 
-          {/* Quick Metrics (visible once filters are applied) */}
-          {hasAppliedFilters && (
-            <div className="payment-distribution-stats">
-              <div className="payment-distribution-stat-card">
-                <DollarCircleOutlined style={{ fontSize: 24, color: "#1677ff" }} />
-                <div>
-                  <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>Pending Payouts</div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
-                    {pendingRecords.length} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
-                  </div>
-                </div>
-              </div>
+          {/* Division */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? undefined);
+                setSelectedDepartment(undefined);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
 
-              <div
-                className="payment-distribution-stat-card"
-                style={{ borderColor: selectedRowKeys.length > 0 ? "#16a34a" : "#e2e8f0" }}
-              >
-                <CheckCircleOutlined
-                  style={{ fontSize: 24, color: selectedRowKeys.length > 0 ? "#16a34a" : "#94a3b8" }}
-                />
-                <div>
-                  <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>
-                    Selected for Payment ({selectedRowKeys.length})
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 700,
-                      color: selectedRowKeys.length > 0 ? "#16a34a" : "#64748b",
-                    }}
-                  >
-                    ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </div>
-                </div>
-              </div>
+          {/* Department */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDepartment}
+              onChange={(v) => setSelectedDepartment(v ?? undefined)}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Designation */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDesig}
+              onChange={(v) => setSelectedDesig(v ?? undefined)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Search */}
+          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+            <Input
+              placeholder="Search Emp.No or Name..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
+
+          {/* Salary Category */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedCategory}
+              onChange={(v) => setSelectedCategory(v ?? undefined)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          {/* Earnings Type - MANDATORY */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
+              Earnings Type <span style={{ color: "#ef4444" }}>*</span>
             </div>
-          )}
+            <Select
+              placeholder="Select Type"
+              allowClear
+              status={earningsTypeError ? "error" : undefined}
+              style={{ width: "100%" }}
+              value={earningsType}
+              onChange={handleEarningsTypeChange}
+              options={[
+                { label: "Salary", value: "SALARY" },
+                { label: "Bonus", value: "BONUS" },
+                { label: "EL (Earned Leave)", value: "EL" },
+                { label: "Settlement", value: "SETTLEMENT" },
+              ]}
+            />
+            {earningsTypeError && (
+              <div style={{ color: "#ef4444", fontSize: 11, marginTop: 2 }}>
+                Earnings Type is required
+              </div>
+            )}
+          </div>
+
+          {/* Earning Period */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Earning Period</div>
+            <Select
+              style={{ width: "100%" }}
+              value={earningPeriod}
+              onChange={(val) => {
+                setEarningPeriod(val);
+                setSelectedRowKeys([]);
+              }}
+              placeholder={
+                !earningsType
+                  ? "Select Type first"
+                  : loadingPeriods
+                  ? "Loading periods..."
+                  : "All Periods"
+              }
+              allowClear
+              disabled={!earningsType || loadingPeriods}
+              loading={loadingPeriods}
+              options={availablePeriods.map((p) => ({ label: p, value: p }))}
+            />
+          </div>
+
+          {/* Paid Date */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Paid Date</div>
+            <DatePicker
+              style={{ width: "100%", height: "32px" }}
+              value={paidDate}
+              onChange={(d) => setPaidDate(d)}
+              format="YYYY-MM-DD"
+              placeholder="Select Paid Date"
+              allowClear
+            />
+          </div>
+
+          {/* Actions */}
+          <div>
+            <Space>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={handleSearch}
+                loading={loadingPending || loadingHistory}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Search"}
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetFilters}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Reset"}
+              </Button>
+            </Space>
+          </div>
         </div>
-      </div>
+      </Card>
 
       {/* Tabs for Pending vs History */}
       <Tabs
@@ -748,178 +1027,6 @@ const PaymentDistribution: React.FC = () => {
           },
         ]}
       />
-
-      {/* Filter Card matching the Excel mockup layout */}
-      <Card className="payment-distribution-filter-card" size="small">
-        <Row gutter={[12, 12]} align="bottom">
-          {/* 1. Branch Dropdown */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Branch</div>
-            <Select
-              placeholder="Select Branch"
-              allowClear
-              style={{ width: "100%" }}
-              value={selectedBranch}
-              onChange={setSelectedBranch}
-            >
-              {branches.map((b) => (
-                <Option key={b.branchId || b.id} value={b.branchId || b.id}>
-                  {b.branchName}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          {/* 2. Division Dropdown */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Division</div>
-            <Select
-              placeholder="Select Division"
-              allowClear
-              style={{ width: "100%" }}
-              value={selectedDivision}
-              onChange={setSelectedDivision}
-            >
-              {divisions.map((d) => (
-                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
-                  {d.lookupValue || d.meaning || d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          {/* 3. Department Dropdown */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Department</div>
-            <Select
-              placeholder="Select Department"
-              allowClear
-              style={{ width: "100%" }}
-              value={selectedDepartment}
-              onChange={setSelectedDepartment}
-            >
-              {departments.map((d) => (
-                <Option key={d.lookupId || d.id} value={d.lookupId || d.id}>
-                  {d.lookupValue || d.meaning || d.name}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          {/* 4. Salary Category Dropdown */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Salary Category</div>
-            <Select
-              placeholder="Select Category"
-              allowClear
-              style={{ width: "100%" }}
-              value={selectedCategory}
-              onChange={setSelectedCategory}
-            >
-              {categories.map((c) => (
-                <Option key={c.id || c.lookupId} value={c.id || c.lookupId}>
-                  {c.categoryName || c.lookupValue}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          {/* 5. Emp.No / Name Search */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Emp.No/Name</div>
-            <Input
-              placeholder="Search Emp.No or Name"
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-              allowClear
-            />
-          </Col>
-
-          {/* 6. Earnings Type Dropdown - MANDATORY */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label required">Earnings Type</div>
-            <Select
-              placeholder="Select Type"
-              allowClear
-              status={earningsTypeError ? "error" : undefined}
-              style={{ width: "100%" }}
-              value={earningsType}
-              onChange={handleEarningsTypeChange}
-            >
-              <Option value="SALARY">Salary</Option>
-              <Option value="BONUS">Bonus</Option>
-              <Option value="EL">EL (Earned Leave)</Option>
-              <Option value="SETTLEMENT">Settlement</Option>
-            </Select>
-            {earningsTypeError && (
-              <div style={{ color: "#ef4444", fontSize: 11, marginTop: 2 }}>
-                Earnings Type is required
-              </div>
-            )}
-          </Col>
-
-          {/* 7. Earning Period Dropdown */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Earning Period</div>
-            <Select
-              style={{ width: "100%" }}
-              value={earningPeriod}
-              onChange={(val) => {
-                setEarningPeriod(val);
-                setSelectedRowKeys([]);
-              }}
-              placeholder={
-                !earningsType
-                  ? "Select Type first"
-                  : loadingPeriods
-                  ? "Loading periods..."
-                  : "All Periods"
-              }
-              allowClear
-              disabled={!earningsType || loadingPeriods}
-              loading={loadingPeriods}
-            >
-              {availablePeriods.map((p) => (
-                <Option key={p} value={p}>
-                  {p}
-                </Option>
-              ))}
-            </Select>
-          </Col>
-
-          {/* 8. Paid Date DatePicker */}
-          <Col xs={24} sm={12} md={6} lg={3}>
-            <div className="filter-label">Paid Date</div>
-            <DatePicker
-              style={{ width: "100%" }}
-              value={paidDate}
-              onChange={(d) => setPaidDate(d)}
-              format="YYYY-MM-DD"
-              placeholder="Select Paid Date"
-              allowClear
-            />
-          </Col>
-        </Row>
-
-        {/* Action Buttons Row */}
-        <Row justify="end" style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #f1f5f9" }}>
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-              Reset
-            </Button>
-            <Button
-              type="primary"
-              icon={<SearchOutlined />}
-              onClick={handleSearch}
-              loading={loadingPending || loadingHistory}
-            >
-              Filter
-            </Button>
-          </Space>
-        </Row>
-      </Card>
 
       {/* Grid View Table Card */}
       {activeTab === "pending" ? (

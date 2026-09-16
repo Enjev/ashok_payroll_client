@@ -107,6 +107,8 @@ const ShiftRoster: React.FC = () => {
     // Filters
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
     const [branches, setBranches] = useState<any[]>([]);
+    const [divisions, setDivisions] = useState<any[]>([]);
+    const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
     const [departments, setDepartments] = useState<any[]>([]);
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [designations, setDesignations] = useState<any[]>([]);
@@ -121,6 +123,7 @@ const ShiftRoster: React.FC = () => {
     // Applied values for fetching
     const [appliedFilters, setAppliedFilters] = useState({
         branchId: null as number | null,
+        divisionId: null as number | null,
         shiftId: null as number | null,
         deptId: null as number | null,
         designationId: null as number | null,
@@ -138,21 +141,28 @@ const ShiftRoster: React.FC = () => {
 
     const fetchDropdowns = async () => {
         try {
-            const [branchRes, deptRes, desgRes, shiftRes] = await Promise.all([
+            const [branchRes, deptRes, desgRes, shiftRes, divRes] = await Promise.all([
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
                 // Active shifts only — filtering by a retired shift would return rows nobody can act on.
-                superAdmin.getActiveShiftList()
+                superAdmin.getActiveShiftList(),
+                superAdmin.getCommonLookups("DIV")
             ]);
 
             const branchList = branchRes.data?.result || branchRes.data || branchRes || [];
             const deptList = deptRes.data?.result || deptRes.data || deptRes || [];
             const desgList = desgRes.data?.result || desgRes.data || desgRes || [];
             const shiftList = shiftRes?.data?.result || shiftRes?.data || shiftRes || [];
+            const divList = divRes.data?.result || divRes.data || divRes || [];
 
             setBranches(Array.isArray(branchList) ? branchList.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })) : []);
-            setDepartments(Array.isArray(deptList) ? deptList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
+            setDivisions(Array.isArray(divList) ? divList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
+            setDepartments(Array.isArray(deptList) ? deptList.map((d: any) => ({
+                id: d.lookupId || d.id,
+                name: d.lookupValue || d.name,
+                parentId: d.parentId || d.parentLookupId || d.parentLookup?.lookupId
+            })) : []);
             setDesignations(Array.isArray(desgList) ? desgList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
             setShifts(Array.isArray(shiftList) ? shiftList.map((sh: any) => ({
                 id: sh.shiftId ?? sh.id,
@@ -165,12 +175,19 @@ const ShiftRoster: React.FC = () => {
         }
     };
 
+    const filteredDepartments = React.useMemo(() => {
+        if (!selectedDivision) return departments;
+        const filtered = departments.filter((d: any) => d.parentId === selectedDivision);
+        return filtered.length > 0 ? filtered : departments;
+    }, [departments, selectedDivision]);
+
     const fetchData = async (page = pagination.current, size = pagination.pageSize) => {
         setLoading(true);
         try {
             const response = await shiftRosterService.searchRosters({
                 searchTerm: appliedFilters.searchTerm,
                 branchId: appliedFilters.branchId || undefined,
+                divisionId: appliedFilters.divisionId || undefined,
                 shiftId: appliedFilters.shiftId || undefined,
                 deptId: appliedFilters.deptId || undefined,
                 designationId: appliedFilters.designationId || undefined,
@@ -221,6 +238,7 @@ const ShiftRoster: React.FC = () => {
         setAppliedFilters(prev => ({
             ...prev,
             branchId: selectedBranch,
+            divisionId: selectedDivision,
             shiftId: selectedShift,
             deptId: selectedDept,
             designationId: selectedDesignation,
@@ -232,11 +250,13 @@ const ShiftRoster: React.FC = () => {
     const handleResetClick = () => {
         setSearchText("");
         setSelectedBranch(null);
+        setSelectedDivision(null);
         setSelectedShift(null);
         setSelectedDept(null);
         setSelectedDesignation(null);
         setAppliedFilters({
             branchId: null,
+            divisionId: null,
             shiftId: null,
             deptId: null,
             designationId: null,
@@ -486,10 +506,11 @@ const ShiftRoster: React.FC = () => {
                 />
             )}
 
-            {/* Search bar section mirroring Employee.tsx pattern */}
+            {/* Search bar section: Branch, Division, Shift, Dep, Design, Searchbar */}
             <Card variant="borderless" className="shift-search-card" styles={{ body: { padding: "16px 24px" } }}>
                 <div className="shift-filter-row">
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                    {/* 1. Branch */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Branch</div>
                         <Select 
                             placeholder="Select Branch" 
@@ -504,7 +525,27 @@ const ShiftRoster: React.FC = () => {
                         </Select>
                     </div>
 
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                    {/* 2. Division */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Division</div>
+                        <Select 
+                            placeholder="Select Division" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="children" 
+                            value={selectedDivision} 
+                            onChange={(val) => {
+                                setSelectedDivision(val);
+                                setSelectedDept(null);
+                            }}
+                        >
+                            {divisions.map(d => <Option key={d.id} value={d.id}>{d.name}</Option>)}
+                        </Select>
+                    </div>
+
+                    {/* 3. Shift */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Shift</div>
                         <Select
                             placeholder="Select Shift"
@@ -537,20 +578,8 @@ const ShiftRoster: React.FC = () => {
                         />
                     </div>
 
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
-                        <div className="shift-filter-label">Search Employee</div>
-                        <Input
-                            value={searchText}
-                            onChange={(e) => handleSearchChange(e.target.value)}
-                            onPressEnter={handleApply}
-                            placeholder="Search name or ID..."
-                            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                            allowClear
-                            className="shift-filter-input"
-                        />
-                    </div>
-
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                    {/* 4. Department (Dep) */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Department</div>
                         <Select 
                             placeholder="Select Department" 
@@ -561,11 +590,12 @@ const ShiftRoster: React.FC = () => {
                             value={selectedDept} 
                             onChange={(val) => setSelectedDept(val)}
                         >
-                            {departments.map(d => <Option key={d.id} value={d.id}>{d.name}</Option>)}
+                            {filteredDepartments.map(d => <Option key={d.id} value={d.id}>{d.name}</Option>)}
                         </Select>
                     </div>
 
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                    {/* 5. Designation (Design) */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Designation</div>
                         <Select 
                             placeholder="Select Designation" 
@@ -580,6 +610,21 @@ const ShiftRoster: React.FC = () => {
                         </Select>
                     </div>
 
+                    {/* 6. Search Employee (Searchbar) */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
+                        <div className="shift-filter-label">Search Employee</div>
+                        <Input
+                            value={searchText}
+                            onChange={(e) => handleSearchChange(e.target.value)}
+                            onPressEnter={handleApply}
+                            placeholder="Search name or ID..."
+                            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                            allowClear
+                            className="shift-filter-input"
+                        />
+                    </div>
+
+                    {/* Actions */}
                     <div className="shift-filter-actions">
                         <Button 
                             type="primary" 

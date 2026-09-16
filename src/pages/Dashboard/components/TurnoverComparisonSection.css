@@ -1,0 +1,254 @@
+/* Manpower Turnover Comparison Last 3 Months Section Styles */
+
+.turnover-comparison-card {
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  margin-top: 24px;
+  margin-bottom: 28px;
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+
+.turnover-comparison-card:hover {
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  border-color: #cbd5e1;
+}
+
+.turnover-comparison-card .ant-card-body {
+  padding: 24px;
+}
+
+/* Header matching Image Reference */
+.turnover-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.turnover-badge-row {
+  margin-bottom: 4px;
+}
+
+.turnover-badge-row .header-eyebrow-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  border-radius: 6px;
+}
+
+.turnover-main-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+  margin: 0;
+  text-transform: lowercase;
+  letter-spacing: -0.2px;
+}
+
+.turnover-subtitle {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 600;
+  margin: 2px 0 0 0;
+  text-transform: lowercase;
+}
+
+.turnover-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* KPI Mini-Cards */
+.turnover-kpi-row {
+  margin-bottom: 20px;
+}
+
+.turnover-kpi-chip {
+  padding: 14px 18px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  transition: all 0.2s ease;
+}
+
+.turnover-kpi-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.turnover-kpi-chip .kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.6px;
+}
+
+.turnover-kpi-chip .kpi-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.turnover-kpi-chip .kpi-desc {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.chip-joinings {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border-color: #bbf7d0;
+}
+.chip-joinings .kpi-label {
+  color: #15803d;
+}
+.chip-joinings .kpi-value {
+  color: #16a34a;
+}
+
+.chip-exits {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border-color: #fecaca;
+}
+.chip-exits .kpi-label {
+  color: #b91c1c;
+}
+.chip-exits .kpi-value {
+  color: #dc2626;
+}
+
+.chip-growth-pos {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #bfdbfe;
+}
+.chip-growth-pos .kpi-label {
+  color: #1d4ed8;
+}
+.chip-growth-pos .kpi-value {
+  color: #2563eb;
+}
+
+.chip-growth-neg {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fed7aa;
+}
+.chip-growth-neg .kpi-label {
+  color: #c2410c;
+}
+.chip-growth-neg .kpi-value {
+  color: #ea580c;
+}
+
+/* Table Styling matching Image Reference */
+.turnover-table-wrapper {
+  overflow-x: auto;
+}
+
+.turnover-table .ant-table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.turnover-table .ant-table-thead > tr > th {
+  background: #f1f5f9;
+  color: #1e293b;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 14px;
+  text-align: center;
+  border-color: #cbd5e1;
+}
+
+.turnover-table .ant-table-thead > tr:first-child > th {
+  background: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: lowercase;
+}
+
+.turnover-table .ant-table-tbody > tr > td {
+  padding: 10px 14px;
+  border-color: #e2e8f0;
+  font-size: 13px;
+}
+
+.turnover-table .ant-table-tbody > tr:hover > td {
+  background: #f8fafc;
+}
+
+.turnover-dept-title {
+  font-weight: 600;
+  color: #1e293b;
+  text-transform: capitalize;
+}
+
+.grouped-month-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.month-sublabel {
+  font-weight: 800;
+  color: #0f172a;
+  text-transform: lowercase;
+}
+
+/* Cell Value Styling */
+.turnover-val {
+  display: inline-block;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.val-join {
+  color: #16a34a;
+  background: #dcfce7;
+}
+
+.val-exit {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+.val-zero {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.turnover-val-bold {
+  display: inline-block;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+/* Footer Total Row */
+.turnover-total-row {
+  background: #f8fafc;
+  font-weight: 800;
+}
+
+.turnover-total-row td {
+  border-top: 2px solid #cbd5e1 !important;
+  background: #f1f5f9 !important;
+  padding: 12px 14px !important;
+}
+
+.total-cell-text {
+  font-weight: 800;
+  font-size: 14px;
+  color: #0f172a;
+}

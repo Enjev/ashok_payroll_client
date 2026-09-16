@@ -44,6 +44,7 @@ const categories = [
       { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
       { name: "Travel Deduction", path: "/payrollsettings/travel-deduction" },
       { name: "Bonus", path: "/payrollsettings/bonus-master" },
+      { name: "Calculation Setting", path: "/salary/calculation-settings" },
     ],
   },
   {
