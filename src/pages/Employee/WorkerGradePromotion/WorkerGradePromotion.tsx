@@ -48,7 +48,7 @@ import {
 } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
 import './WorkerGradePromotion.css';
@@ -153,10 +153,12 @@ const WorkerGradePromotion: React.FC = () => {
   const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   // Lookups
   const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
   const [workGrades, setWorkGrades] = useState<any[]>([]);
   const [workerEmployees, setWorkerEmployees] = useState<any[]>([]);
 
@@ -183,6 +185,12 @@ const WorkerGradePromotion: React.FC = () => {
 
   const isMultiskill = watchedSkill === 'Multiskill';
 
+  // Departments filtered by selected division
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDiv) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDiv);
+  }, [departments, selectedDiv]);
+
   // Extract Helper
   const extractApiData = (res: any) => {
     if (!res) return [];
@@ -203,11 +211,12 @@ const WorkerGradePromotion: React.FC = () => {
       );
       const workerCatId = workerCat?.id ?? workerCat?.lookupId ?? 2;
 
-      const [branchRes, deptRes, divRes, gradeRes, empRes] = await Promise.allSettled([
+      const [branchRes, deptRes, divRes, gradeRes, desigRes, empRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getDivisions(),
         superAdmin.searchWorkGrade('', 0, 1000),
+        superAdmin.getCommonLookups('DESG'),
         superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 2000 }, categoryId: workerCatId })
       ]);
 
@@ -215,13 +224,20 @@ const WorkerGradePromotion: React.FC = () => {
         setBranches(extractApiData(branchRes.value).map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
       }
       if (deptRes.status === 'fulfilled') {
-        setDepartments(extractApiData(deptRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
+        setDepartments(extractApiData(deptRes.value).map((d: any) => ({
+          id: d.lookupId || d.id,
+          name: d.lookupValue || d.name,
+          parentId: d.parentId || d.parentLookupId || d.divId || d.divisionId || d.parentLookup?.lookupId,
+        })));
       }
       if (divRes.status === 'fulfilled') {
         setDivisions(extractApiData(divRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
       }
       if (gradeRes.status === 'fulfilled') {
         setWorkGrades(extractApiData(gradeRes.value));
+      }
+      if (desigRes.status === 'fulfilled') {
+        setDesignations(extractApiData(desigRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
       }
       if (empRes.status === 'fulfilled' && empRes.value) {
         const list = empRes.value.content ?? empRes.value.data?.content ?? [];
@@ -256,6 +272,8 @@ const WorkerGradePromotion: React.FC = () => {
         branchId: selectedBranch,
         departmentId: selectedDept,
         divisionId: selectedDiv,
+        workGradeId: selectedGrade,
+        designationId: selectedDesignation,
       };
       const res = await superAdmin.searchWorkerPromotions(searchText, tabStatus, page - 1, size, filters);
       if (res && res.data) {
@@ -296,6 +314,7 @@ const WorkerGradePromotion: React.FC = () => {
     setSelectedGrade(null);
     setSelectedDept(null);
     setSelectedDiv(null);
+    setSelectedDesignation(null);
     fetchPromotions(activeTab, 1, pagination.pageSize);
   };
 
@@ -557,74 +576,110 @@ const WorkerGradePromotion: React.FC = () => {
       {/* Top Header Row */}
       <Row className="header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => navigate('/employee/worker-promotion/initiate')}
+                  size="small"
+                >
+                  Promote Worker
+                </Button>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
+                <Title level={3} style={{ margin: 0 }}>
                   Worker Grade Promotion
                 </Title>
                 <Breadcrumb
-                  className="breadcrumb-nav"
+                  style={{ marginTop: 4 }}
                   items={[
-                    { title: <a onClick={() => navigate('/')}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate('/employee')}>Employees</a> },
-                    { title: 'Worker Grade Promotion' }
+                    { title: <Link to="/"><HomeOutlined /></Link> },
+                    { title: <Link to="/employee">Employees</Link> },
+                    { title: 'Worker Grade Promotion' },
                   ]}
                 />
               </div>
             </Flex>
-            <Flex gap="middle" align="center">
-              <Button
-                icon={<HistoryOutlined />}
-                onClick={() => navigate('/employee/worker-promotion/audit-history')}
-              >
-                Audit History
-              </Button>
-              <Button
-                type="primary"
-                icon={<SafetyCertificateOutlined />}
-                className="promote-action-btn"
-                onClick={() => navigate('/employee/worker-promotion/initiate')}
-              >
-                Promote Worker
-              </Button>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Worker Grade Promotion
+                  </Title>
+                  <Breadcrumb
+                    className="breadcrumb-nav"
+                    items={[
+                      { title: <Link to="/"><HomeOutlined /></Link> },
+                      { title: <Link to="/employee">Employees</Link> },
+                      { title: 'Worker Grade Promotion' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="middle" align="center" wrap="wrap">
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => navigate('/employee/worker-promotion/initiate')}
+                >
+                  Promote Worker
+                </Button>
+                <Button
+                  icon={<HistoryOutlined />}
+                  onClick={() => navigate('/employee/worker-promotion/audit-history')}
+                >
+                  Audit History
+                </Button>
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 
-      {/* 3 Top KPI Cards */}
+      {/* Metrics Section */}
       <Row gutter={[16, 16]} className="metrics-section">
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="kpi-card metric-card-total">
+          <Card bordered={false} className="metric-card-total">
             <Statistic
               title={<span className="metric-title-total">Total Promotion Requests</span>}
               value={summary.totalRequests}
-              prefix={<UserOutlined style={{ color: '#4338ca' }} />}
-              valueStyle={{ color: '#312e81', fontWeight: 700 }}
+              prefix={<UserOutlined />}
+              valueStyle={{ color: '#1d39c4', fontWeight: 600 }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="kpi-card metric-card-pending">
+          <Card bordered={false} className="metric-card-pending">
             <Statistic
               title={<span className="metric-title-pending">Pending Approvals</span>}
               value={summary.pendingApprovals}
-              prefix={<ClockCircleOutlined style={{ color: '#b45309' }} />}
-              valueStyle={{ color: '#78350f', fontWeight: 700 }}
+              prefix={<ClockCircleOutlined />}
+              valueStyle={{ color: '#fa541c', fontWeight: 600 }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="kpi-card metric-card-approved">
+          <Card bordered={false} className="metric-card-approved">
             <Statistic
               title={<span className="metric-title-approved">Approved Promotions</span>}
               value={summary.approved}
-              prefix={<CheckCircleOutlined style={{ color: '#047857' }} />}
-              valueStyle={{ color: '#064e3b', fontWeight: 700 }}
+              prefix={<CheckCircleOutlined />}
+              valueStyle={{ color: '#389e0d', fontWeight: 600 }}
             />
           </Card>
         </Col>
@@ -648,30 +703,64 @@ const WorkerGradePromotion: React.FC = () => {
           </div>
 
           <div className="filter-item-200">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="Select Division"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDiv}
+              onChange={(val) => {
+                setSelectedDiv(val ?? null);
+                setSelectedDept(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
             <div className="filter-label">Department</div>
             <Select
-              placeholder="All Departments"
+              placeholder="Select Department"
               className="w-100"
               allowClear
               showSearch
               optionFilterProp="label"
               value={selectedDept}
               onChange={(val) => setSelectedDept(val ?? null)}
-              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
 
           <div className="filter-item-200">
-            <div className="filter-label">Division</div>
+            <div className="filter-label">Designation</div>
             <Select
-              placeholder="All Divisions"
+              placeholder="Select Designation"
               className="w-100"
               allowClear
               showSearch
               optionFilterProp="label"
-              value={selectedDiv}
-              onChange={(val) => setSelectedDiv(val ?? null)}
-              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+              value={selectedDesignation}
+              onChange={(val) => setSelectedDesignation(val ?? null)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Grade</div>
+            <Select
+              placeholder="Select Grade"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedGrade}
+              onChange={(val) => setSelectedGrade(val ?? null)}
+              options={workGrades.map((g: any) => ({
+                label: g.grade || g.gradeName,
+                value: g.workGradeId || g.id,
+              }))}
             />
           </div>
 

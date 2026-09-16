@@ -869,6 +869,8 @@ const superAdmin = {
       branchId?: number | null;
       departmentId?: number | null;
       divisionId?: number | null;
+      designationId?: number | null;
+      workGradeId?: number | null;
     }
   ) => {
     try {
@@ -878,6 +880,8 @@ const superAdmin = {
       if (filters?.branchId) params.branchId = filters.branchId;
       if (filters?.departmentId) params.departmentId = filters.departmentId;
       if (filters?.divisionId) params.divisionId = filters.divisionId;
+      if (filters?.designationId) params.designationId = filters.designationId;
+      if (filters?.workGradeId) params.workGradeId = filters.workGradeId;
       const response = await api.get("employee/worker-promotions/search", { params });
       return response.data;
     } catch (error: any) {

@@ -1,16 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { Form, Select, Spin, Row, Col, Typography, Tag, Divider, Card, Input, Button, Alert, Tabs, Table, Flex, Breadcrumb, message } from 'antd';
-import { ThunderboltOutlined, RiseOutlined, HomeOutlined, ArrowLeftOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Form,
+  Select,
+  Spin,
+  Row,
+  Col,
+  Typography,
+  Tag,
+  Divider,
+  Card,
+  Input,
+  Button,
+  Alert,
+  Tabs,
+  Table,
+  Flex,
+  Breadcrumb,
+  message,
+  Grid
+} from 'antd';
+import {
+  ThunderboltOutlined,
+  RiseOutlined,
+  HomeOutlined,
+  ArrowLeftOutlined,
+  SearchOutlined,
+  ReloadOutlined
+} from '@ant-design/icons';
+import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import './WorkerGradePromotion.css';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 const InitiateWorkerPromotion: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [form] = Form.useForm();
 
   // State
@@ -27,7 +56,7 @@ const InitiateWorkerPromotion: React.FC = () => {
   const [filterDesignationId, setFilterDesignationId] = useState<number | null>(null);
   const [filterSalaryCategoryId, setFilterSalaryCategoryId] = useState<number | null>(null);
   const [filterSearchQuery, setFilterSearchQuery] = useState('');
-  
+
   const [workerCatId, setWorkerCatId] = useState<number | null>(null);
 
   // Lookups State
@@ -45,6 +74,12 @@ const InitiateWorkerPromotion: React.FC = () => {
 
   const isMultiskill = watchedSkill === 'Multiskill';
 
+  // Departments filtered by selected division
+  const filteredDepartments = useMemo(() => {
+    if (!filterDivisionId) return departments;
+    return departments.filter((d: any) => !d.parentId || d.parentId === filterDivisionId);
+  }, [departments, filterDivisionId]);
+
   useEffect(() => {
     fetchLookups();
   }, []);
@@ -60,12 +95,12 @@ const InitiateWorkerPromotion: React.FC = () => {
   const fetchLookups = async () => {
     try {
       const [
-        catRes, 
-        gradeRes, 
-        branchRes, 
-        deptRes, 
-        desigRes, 
-        divRes, 
+        catRes,
+        gradeRes,
+        branchRes,
+        deptRes,
+        desigRes,
+        divRes,
         salaryCatRes
       ] = await Promise.allSettled([
         superAdmin.getAllCategories(),
@@ -94,7 +129,11 @@ const InitiateWorkerPromotion: React.FC = () => {
         setBranches(extractApiData(branchRes.value).map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
       }
       if (deptRes.status === 'fulfilled') {
-        setDepartments(extractApiData(deptRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
+        setDepartments(extractApiData(deptRes.value).map((d: any) => ({
+          id: d.lookupId || d.id,
+          name: d.lookupValue || d.name,
+          parentId: d.parentId || d.parentLookupId || d.divId || d.divisionId || d.parentLookup?.lookupId,
+        })));
       }
       if (desigRes.status === 'fulfilled') {
         setDesignations(extractApiData(desigRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
@@ -141,19 +180,6 @@ const InitiateWorkerPromotion: React.FC = () => {
     }
   };
 
-  const resetFilters = () => {
-    setFilterBranchId(null);
-    setFilterDivisionId(null);
-    setFilterDepartmentId(null);
-    setFilterDesignationId(null);
-    setFilterSalaryCategoryId(null);
-    setFilterSearchQuery('');
-    setTimeout(() => {
-       // Using form timeout to clear and re-fetch, wait for state to propagate
-    }, 100);
-  };
-  
-  // Actually, we can fetch directly in reset instead of relying on timeout
   const handleResetFilters = async () => {
     setFilterBranchId(null);
     setFilterDivisionId(null);
@@ -161,7 +187,7 @@ const InitiateWorkerPromotion: React.FC = () => {
     setFilterDesignationId(null);
     setFilterSalaryCategoryId(null);
     setFilterSearchQuery('');
-    
+
     setLoadingEmployees(true);
     try {
       const payload: any = {
@@ -199,7 +225,7 @@ const InitiateWorkerPromotion: React.FC = () => {
     }
   };
 
-  const computedProposedSalary = React.useMemo(() => {
+  const computedProposedSalary = useMemo(() => {
     if (!analytics || !watchedGradeId) return 0;
     const grade = workGrades.find((g: any) => (g.workGradeId || g.id) === watchedGradeId);
     let base = grade ? (grade.salary || grade.dailyWage || 0) : 0;
@@ -238,103 +264,174 @@ const InitiateWorkerPromotion: React.FC = () => {
   return (
     <div className="worker-promotion-container">
       {/* Top Header Row */}
-      <Row className="header-row" style={{ marginBottom: 24 }}>
+      <Row className="header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span onClick={() => navigate(-1)} className="shift-back-link-desktop" style={{ cursor: 'pointer', color: '#1890ff' }}>
-                <ArrowLeftOutlined /> Back
-              </span>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
+                <Title level={3} style={{ margin: 0 }}>
                   Initiate Grade Promotion
                 </Title>
                 <Breadcrumb
-                  className="breadcrumb-nav"
+                  style={{ marginTop: 4 }}
                   items={[
-                    { title: <a onClick={() => navigate('/')}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate('/employee')}>Employees</a> },
-                    { title: <a onClick={() => navigate('/employee/worker-grade-promotion')}>Worker Promotion</a> },
+                    { title: <Link to="/"><HomeOutlined /></Link> },
+                    { title: <Link to="/employee">Employees</Link> },
+                    { title: <Link to="/employee/worker-promotion">Worker Promotion</Link> },
                     { title: 'Initiate Promotion' }
                   ]}
                 />
               </div>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Initiate Grade Promotion
+                  </Title>
+                  <Breadcrumb
+                    className="breadcrumb-nav"
+                    items={[
+                      { title: <Link to="/"><HomeOutlined /></Link> },
+                      { title: <Link to="/employee">Employees</Link> },
+                      { title: <Link to="/employee/worker-promotion">Worker Promotion</Link> },
+                      { title: 'Initiate Promotion' }
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
-      <Card>
-        {/* FILTERS */}
-        <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, marginBottom: 24, border: '1px solid #e2e8f0' }}>
-          <Title level={5} style={{ marginTop: 0, marginBottom: 12 }}>Filter Workers</Title>
-          <Row gutter={[12, 12]}>
-            <Col xs={24} sm={12} md={8} lg={4}>
-              <Select
-                placeholder="Branch"
-                style={{ width: '100%' }}
-                allowClear
-                value={filterBranchId}
-                onChange={setFilterBranchId}
-                options={branches.map(b => ({ label: b.name, value: b.id }))}
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={4}>
-              <Select
-                placeholder="Division"
-                style={{ width: '100%' }}
-                allowClear
-                value={filterDivisionId}
-                onChange={setFilterDivisionId}
-                options={divisions.map(d => ({ label: d.name, value: d.id }))}
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={4}>
-              <Select
-                placeholder="Department"
-                style={{ width: '100%' }}
-                allowClear
-                value={filterDepartmentId}
-                onChange={setFilterDepartmentId}
-                options={departments.map(d => ({ label: d.name, value: d.id }))}
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={4}>
-              <Select
-                placeholder="Designation"
-                style={{ width: '100%' }}
-                allowClear
-                value={filterDesignationId}
-                onChange={setFilterDesignationId}
-                options={designations.map(d => ({ label: d.name, value: d.id }))}
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={4}>
-              <Select
-                placeholder="Salary Category"
-                style={{ width: '100%' }}
-                allowClear
-                value={filterSalaryCategoryId}
-                onChange={setFilterSalaryCategoryId}
-                options={salaryCategories.map(c => ({ label: c.name, value: c.id }))}
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={4}>
-              <Input
-                placeholder="Search Emp ID/Name"
-                allowClear
-                value={filterSearchQuery}
-                onChange={e => setFilterSearchQuery(e.target.value)}
-                onPressEnter={() => fetchEmployees()}
-              />
-            </Col>
-          </Row>
-          <Flex justify="flex-end" gap="small" style={{ marginTop: 12 }}>
-            <Button onClick={handleResetFilters}>Reset</Button>
-            <Button type="primary" onClick={() => fetchEmployees()} loading={loadingEmployees}>Apply Filters</Button>
-          </Flex>
-        </div>
+      {/* Horizontal Filter Bar */}
+      <Card variant="borderless" className="filter-card">
+        <div className="filter-container">
+          <div className="filter-item-200">
+            <div className="filter-label">Branch</div>
+            <Select
+              placeholder="All Branches"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={filterBranchId}
+              onChange={setFilterBranchId}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
 
+          <div className="filter-item-200">
+            <div className="filter-label">Division</div>
+            <Select
+              placeholder="Select Division"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={filterDivisionId}
+              onChange={(val) => {
+                setFilterDivisionId(val);
+                setFilterDepartmentId(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Department</div>
+            <Select
+              placeholder="Select Department"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={filterDepartmentId}
+              onChange={setFilterDepartmentId}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Designation</div>
+            <Select
+              placeholder="Select Designation"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={filterDesignationId}
+              onChange={setFilterDesignationId}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={filterSalaryCategoryId}
+              onChange={setFilterSalaryCategoryId}
+              options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          <div className="filter-item-flex">
+            <div className="filter-label">Search Worker</div>
+            <Input
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+              value={filterSearchQuery}
+              onChange={(e) => setFilterSearchQuery(e.target.value)}
+              onPressEnter={() => fetchEmployees()}
+              allowClear
+              className="w-100 h-32"
+            />
+          </div>
+
+          <div className="filter-actions">
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={() => fetchEmployees()}
+              loading={loadingEmployees}
+              className="h-32"
+            >
+              Apply
+            </Button>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleResetFilters}
+              className="h-32"
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* Main Form Section */}
+      <Card variant="borderless" className="table-card">
         <Form form={form} layout="vertical">
           <Form.Item
             name="empNo"

@@ -1,11 +1,11 @@
 .worker-promotion-container {
   padding: 24px;
-  background: #f8fafc;
+  background: #ffffff;
   min-height: 100vh;
 }
 
 .header-row {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .shift-back-link-desktop,
@@ -36,64 +36,46 @@
 }
 
 .kpi-card {
-  border-radius: 14px !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
-  border: 1px solid rgba(226, 232, 240, 0.8) !important;
-}
-
-.kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 12px !important;
 }
 
 .metric-card-total {
-  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
-}
-
-.metric-card-pending {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-}
-
-.metric-card-approved {
-  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  background: linear-gradient(135deg, #f0f5ff 0%, #d6e4ff 100%);
+  border-radius: 12px;
 }
 
 .metric-title-total {
-  color: #4338ca;
-  font-weight: 600;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  color: #2f54eb;
+  font-weight: 500;
+}
+
+.metric-card-pending {
+  background: linear-gradient(135deg, #fff2e8 0%, #ffd8bf 100%);
+  border-radius: 12px;
 }
 
 .metric-title-pending {
-  color: #b45309;
-  font-weight: 600;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  color: #fa541c;
+  font-weight: 500;
+}
+
+.metric-card-approved {
+  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  border-radius: 12px;
 }
 
 .metric-title-approved {
-  color: #047857;
-  font-weight: 600;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  color: #52c41a;
+  font-weight: 500;
 }
 
 /* Filter Bar */
 .filter-card {
   margin-bottom: 24px;
-  border-radius: 12px !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03) !important;
-  border: 1px solid #e2e8f0 !important;
-  background: #ffffff !important;
 }
 
 .filter-card .ant-card-body {
-  padding: 18px 24px !important;
+  padding: 16px 24px !important;
 }
 
 .filter-container {
@@ -104,7 +86,7 @@
 }
 
 .filter-item-200 {
-  width: 190px;
+  width: 200px;
 }
 
 .filter-item-160 {
@@ -113,14 +95,14 @@
 
 .filter-item-flex {
   flex: 1;
-  min-width: 220px;
+  min-width: 200px;
 }
 
 .filter-label {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-size: 12px;
-  font-weight: 600;
-  color: #475569;
+  font-weight: 500;
+  color: #595959;
 }
 
 .w-100 {
@@ -128,7 +110,7 @@
 }
 
 .h-32 {
-  height: 34px !important;
+  height: 32px;
 }
 
 .filter-actions {
@@ -139,8 +121,6 @@
 /* Table Card */
 .table-card {
   border-radius: 12px !important;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04) !important;
-  border: 1px solid #e2e8f0 !important;
 }
 
 .table-card .ant-tabs-nav {
