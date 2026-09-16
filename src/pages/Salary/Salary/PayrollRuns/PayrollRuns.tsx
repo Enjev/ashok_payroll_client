@@ -449,25 +449,28 @@ const PayrollRuns: React.FC = () => {
       title: "Run ID",
       dataIndex: "id",
       key: "id",
-      width: 80,
+      width: 90,
       render: (id) => <Text strong>#{id}</Text>,
     },
     {
       title: "Pay Month",
       dataIndex: "payMonth",
       key: "payMonth",
+      width: 140,
       render: (m) => dayjs(m + "-01").format("MMMM YYYY"),
     },
     {
       title: "Type",
       dataIndex: "runType",
       key: "runType",
+      width: 130,
       render: (t) => <Tag>{t?.replace("_", " ")}</Tag>,
     },
     {
       title: "Status",
       dataIndex: "status",
       key: "status",
+      width: 130,
       render: (s: string) => (
         <Tag color={STATUS_COLOR[s] ?? "default"} style={{ fontWeight: 600 }}>
           {s}
@@ -477,7 +480,7 @@ const PayrollRuns: React.FC = () => {
     {
       title: "Employees",
       key: "employeeCount",
-      width: 110,
+      width: 140,
       render: (_, r) => (
         <Tag color="cyan">
           <TeamOutlined style={{ marginRight: 4 }} />
@@ -488,6 +491,7 @@ const PayrollRuns: React.FC = () => {
     {
       title: "Triggered",
       key: "triggered",
+      width: 170,
       render: (_, r) => (
         <div>
           <Text style={{ fontSize: 12 }}>{r.triggeredBy ?? "—"}</Text>
@@ -501,6 +505,7 @@ const PayrollRuns: React.FC = () => {
     {
       title: "Approved By",
       key: "approved",
+      width: 170,
       render: (_, r) =>
         r.approvedBy ? (
           <div>
@@ -518,6 +523,7 @@ const PayrollRuns: React.FC = () => {
       title: "Remarks",
       dataIndex: "remarks",
       key: "remarks",
+      width: 180,
       ellipsis: true,
       render: (r) => r ?? <Text type="secondary">—</Text>,
     },
@@ -525,7 +531,7 @@ const PayrollRuns: React.FC = () => {
       title: "Actions",
       key: "actions",
       fixed: "right" as const,
-      width: 240,
+      width: 250,
       render: (_, run) => {
         const busy = actionLoading === run.id;
         return (
@@ -1024,7 +1030,7 @@ const PayrollRuns: React.FC = () => {
             columns={runColumns}
             dataSource={filteredRuns}
             pagination={{ pageSize: 10, showSizeChanger: true }}
-            scroll={{ x: 900 }}
+            scroll={{ x: 1250 }}
             locale={{ emptyText: "No payroll runs found matching the selected filters." }}
           />
         )}
