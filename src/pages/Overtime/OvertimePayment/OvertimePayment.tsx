@@ -474,7 +474,7 @@ const OvertimePayment: React.FC = () => {
 
   const columns: ColumnsType<OvertimeCalculationRow> = [
     {
-      title: "Employee ID",
+      title: "Emp ID",
       dataIndex: "empNo",
       key: "empNo",
       width: 110,
@@ -486,7 +486,7 @@ const OvertimePayment: React.FC = () => {
       ),
     },
     {
-      title: "Employee Name",
+      title: "Emp Name",
       dataIndex: "empName",
       key: "empName",
       width: 250,
@@ -548,7 +548,7 @@ const OvertimePayment: React.FC = () => {
       ),
     },
     {
-      title: "Category / Type",
+      title: "Category",
       key: "categoryType",
       width: 130,
       align: "center",
@@ -569,7 +569,7 @@ const OvertimePayment: React.FC = () => {
     {
       title: (
         <Space size={4} style={{ whiteSpace: "nowrap" }}>
-          <span>Base Salary</span>
+          <span>Salary</span>
           <Tooltip title="Worker: Base daily wage. Staff: Base monthly salary.">
             <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
           </Tooltip>
@@ -615,7 +615,7 @@ const OvertimePayment: React.FC = () => {
       ),
     },
     {
-      title: "Overtime Hours",
+      title: "OT Hours",
       dataIndex: "overtimeHours",
       key: "overtimeHours",
       align: "center",
@@ -649,7 +649,7 @@ const OvertimePayment: React.FC = () => {
       ),
     },
     {
-      title: "Overtime Amount",
+      title: "OT Amount",
       dataIndex: "overtimeAmount",
       key: "overtimeAmount",
       align: "right",

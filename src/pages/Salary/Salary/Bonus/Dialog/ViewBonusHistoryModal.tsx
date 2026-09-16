@@ -88,6 +88,18 @@ const ViewBonusHistoryModal: React.FC<ViewBonusHistoryModalProps> = ({
       ),
     },
     {
+      title: "Worked Days",
+      dataIndex: "workedDays",
+      key: "workedDays",
+      align: "center",
+      width: 130,
+      render: (days) => (
+        <Text strong style={{ color: Number(days || 0) > 0 ? "#0f172a" : "#94a3b8" }}>
+          {days != null && Number(days) > 0 ? `${Number(days).toFixed(1)} days` : "-"}
+        </Text>
+      ),
+    },
+    {
       title: "Earning Salary",
       dataIndex: "amount",
       key: "amount",
@@ -185,7 +197,10 @@ const ViewBonusHistoryModal: React.FC<ViewBonusHistoryModalProps> = ({
                       <strong>Branch:</strong> {data.branchName} | <strong>Category:</strong> {data.salaryCategoryName}
                     </Text>
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      <strong>Date of Joining:</strong> {data.dateOfJoining || "-"}
+                      <strong>Date of Joining:</strong> {data.dateOfJoining || "-"} | <strong>Total Worked Days:</strong>{" "}
+                      <span style={{ color: "#0f172a", fontWeight: 600 }}>
+                        {data.totalWorkedDays != null ? `${Number(data.totalWorkedDays).toFixed(1)} days` : "-"}
+                      </span>
                     </Text>
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       <strong>Bonus Period:</strong> {data.fromMonth} to {data.toMonth} ({data.calculationYear})

@@ -1,0 +1,235 @@
+import React, { useEffect, useState, useCallback } from "react";
+import { Row, Col, Select, Typography, Segmented, Tooltip, message } from "antd";
+import { BarChartOutlined, PieChartOutlined, CalendarOutlined, FilterOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
+import DashboardAnalyticsCard, {
+  CardAnalyticsData,
+  DIMENSION_OPTIONS,
+} from "./DashboardAnalyticsCard";
+import { dashboardService } from "../../../services/api.services";
+
+const { Title, Text } = Typography;
+
+// 8 Card definitions organized into 2 rows of 4 cards (Full Title Names)
+const ROW_1_CARDS = [
+  { key: "total_employee", title: "Total Employee" },
+  { key: "present_previous_day", title: "Present Employee on Previous Day" },
+  { key: "absent_previous_day", title: "Absent Employee on Previous Day" },
+  { key: "week_off_leave_previous_day", title: "Week Off & Leave Employee on Previous Day" },
+];
+
+const ROW_2_CARDS = [
+  { key: "continuous_absent_5", title: "Total Employee - Continuous Absent More Than 5 Days" },
+  { key: "continuous_absent_3", title: "Continuous Absent Employee More Than 3 Days" },
+  { key: "continuous_leave_3", title: "Continuous Leave Employee More Than 3 Days" },
+  { key: "continuous_absent_10", title: "Continuous Absent Employee More Than 10 Days" },
+];
+
+const ALL_CARDS = [...ROW_1_CARDS, ...ROW_2_CARDS];
+
+interface DashboardAnalyticsSectionProps {
+  selectedMonth?: dayjs.Dayjs;
+}
+
+const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ selectedMonth }) => {
+  // Global filter state (default "gender")
+  const [globalDimension, setGlobalDimension] = useState<string>("gender");
+
+  // Chart type: "donut" (initially show donut chart as requested) or "bar"
+  const [chartType, setChartType] = useState<"bar" | "donut">("donut");
+
+  // Individual dimension mapping for each card
+  const [cardDimensions, setCardDimensions] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    ALL_CARDS.forEach((c) => {
+      initial[c.key] = "gender";
+    });
+    return initial;
+  });
+
+  // Cards analytics data map
+  const [cardsData, setCardsData] = useState<Record<string, CardAnalyticsData>>({});
+
+  // Loading states
+  const [globalLoading, setGlobalLoading] = useState<boolean>(true);
+  const [cardLoadingMap, setCardLoadingMap] = useState<Record<string, boolean>>({});
+  const [referenceDate, setReferenceDate] = useState<string>("");
+
+  // Fetch all 8 cards based on global dimension
+  const fetchAllCards = useCallback(async (dimension: string, dateStr?: string) => {
+    setGlobalLoading(true);
+    try {
+      const res = await dashboardService.getAnalyticsAll(dimension, dateStr);
+      const data = res?.data || res;
+      if (data && data.cards) {
+        setCardsData(data.cards);
+        if (data.referenceDate) {
+          setReferenceDate(data.referenceDate);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load dashboard analytics cards:", err);
+      message.error("Failed to load workforce analytics cards");
+    } finally {
+      setGlobalLoading(false);
+    }
+  }, []);
+
+  // Initial fetch and on mount
+  useEffect(() => {
+    fetchAllCards(globalDimension);
+  }, [fetchAllCards]);
+
+  // Handle Global Filter Change (Updates all 8 cards simultaneously)
+  const handleGlobalDimensionChange = (newDimension: string) => {
+    setGlobalDimension(newDimension);
+    // Sync all individual card selectors to the new global dimension
+    const updatedDimensions: Record<string, string> = {};
+    ALL_CARDS.forEach((c) => {
+      updatedDimensions[c.key] = newDimension;
+    });
+    setCardDimensions(updatedDimensions);
+
+    // Fetch all 8 cards with the new dimension
+    fetchAllCards(newDimension);
+  };
+
+  // Handle Individual Card Dropdown Change (Updates ONLY that specific card)
+  const handleCardDimensionChange = async (cardKey: string, newDimension: string) => {
+    // 1. Update only this card's dimension in state
+    setCardDimensions((prev) => ({
+      ...prev,
+      [cardKey]: newDimension,
+    }));
+
+    // 2. Mark this card as loading
+    setCardLoadingMap((prev) => ({ ...prev, [cardKey]: true }));
+
+    try {
+      // 3. Fetch single card breakdown
+      const res = await dashboardService.getCardAnalytics(cardKey, newDimension, referenceDate || undefined);
+      const cardData = res?.data || res;
+
+      // 4. Update only this card's data without touching the other 7 cards
+      setCardsData((prev) => ({
+        ...prev,
+        [cardKey]: cardData,
+      }));
+    } catch (err) {
+      console.error(`Failed to update card ${cardKey}:`, err);
+      message.error("Failed to update card data");
+    } finally {
+      setCardLoadingMap((prev) => ({ ...prev, [cardKey]: false }));
+    }
+  };
+
+  return (
+    <div className="analytics-section-container">
+      {/* Top Header & Global Filter Bar */}
+      <div className="analytics-section-header">
+        <div className="analytics-header-title-group">
+          <Title level={4} className="analytics-section-main-title" style={{ margin: 0 }}>
+            Workforce & Attendance Analytics
+          </Title>
+          {referenceDate && (
+            <div className="analytics-ref-date-pill">
+              <CalendarOutlined style={{ marginRight: 6, color: "#3b82f6" }} />
+              <span>Reference Date: {dayjs(referenceDate).format("DD MMM YYYY")}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="analytics-controls-group">
+          {/* Global Filter Dropdown */}
+          <div className="analytics-global-filter">
+            <span className="analytics-filter-label">
+              <FilterOutlined style={{ marginRight: 6 }} />
+              Global Filter:
+            </span>
+            <Select
+              value={globalDimension}
+              onChange={handleGlobalDimensionChange}
+              options={DIMENSION_OPTIONS}
+              className="analytics-global-select"
+              popupMatchSelectWidth={false}
+              dropdownStyle={{ minWidth: 190 }}
+            />
+          </div>
+
+          {/* Chart Style Switcher (Bar Chart default vs Donut Chart design ref) */}
+          <div className="analytics-chart-toggle">
+            <Tooltip title="Switch between Bar Chart and Donut Chart view">
+              <Segmented
+                value={chartType}
+                onChange={(val) => setChartType(val as "bar" | "donut")}
+                options={[
+                  {
+                    value: "bar",
+                    label: "Bar Chart",
+                    icon: <BarChartOutlined />,
+                  },
+                  {
+                    value: "donut",
+                    label: "Donut Chart",
+                    icon: <PieChartOutlined />,
+                  },
+                ]}
+                className="analytics-segmented-toggle"
+              />
+            </Tooltip>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 1: 4 Cards */}
+      <div className="analytics-row-wrapper">
+        <div className="analytics-row-subtitle">
+          <Text strong style={{ color: "#475569", fontSize: "13px", letterSpacing: "0.5px", textTransform: "uppercase" }}>
+            Overview & Previous Day Attendance
+          </Text>
+        </div>
+        <Row gutter={[16, 16]}>
+          {ROW_1_CARDS.map((card) => (
+            <Col xs={24} sm={12} lg={6} key={card.key}>
+              <DashboardAnalyticsCard
+                cardKey={card.key}
+                title={card.title}
+                data={cardsData[card.key]}
+                currentDimension={cardDimensions[card.key] || globalDimension}
+                onDimensionChange={handleCardDimensionChange}
+                loading={globalLoading || !!cardLoadingMap[card.key]}
+                chartType={chartType}
+              />
+            </Col>
+          ))}
+        </Row>
+      </div>
+
+      {/* Row 2: 4 Cards */}
+      <div className="analytics-row-wrapper" style={{ marginTop: "24px" }}>
+        <div className="analytics-row-subtitle">
+          <Text strong style={{ color: "#475569", fontSize: "13px", letterSpacing: "0.5px", textTransform: "uppercase" }}>
+            Continuous Absence & Leave Tracking
+          </Text>
+        </div>
+        <Row gutter={[16, 16]}>
+          {ROW_2_CARDS.map((card) => (
+            <Col xs={24} sm={12} lg={6} key={card.key}>
+              <DashboardAnalyticsCard
+                cardKey={card.key}
+                title={card.title}
+                data={cardsData[card.key]}
+                currentDimension={cardDimensions[card.key] || globalDimension}
+                onDimensionChange={handleCardDimensionChange}
+                loading={globalLoading || !!cardLoadingMap[card.key]}
+                chartType={chartType}
+              />
+            </Col>
+          ))}
+        </Row>
+      </div>
+    </div>
+  );
+};
+
+export default DashboardAnalyticsSection;

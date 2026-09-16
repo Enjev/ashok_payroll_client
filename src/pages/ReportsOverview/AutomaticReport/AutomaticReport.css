@@ -1,0 +1,57 @@
+.automatic-report-container {
+    padding: 24px;
+}
+
+.automatic-report-header {
+    margin-bottom: 24px;
+}
+
+.automatic-filter-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+}
+
+.shift-back-link-desktop {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #1e293b;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 6px 12px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    background: #f1f5f9;
+}
+
+.shift-back-link-desktop:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.shift-back-link {
+    cursor: pointer;
+    font-size: 14px;
+    color: #1890ff;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.auto-report-stat-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auto-report-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 768px) {
+    .automatic-report-container {
+        padding: 12px;
+    }
+}

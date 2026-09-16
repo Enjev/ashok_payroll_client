@@ -120,6 +120,7 @@ import BonusCalculation from "../pages/Salary/Salary/Bonus/BonusCalculation";
 import PaymentDistribution from "../pages/Salary/PaymentDistribution/PaymentDistribution";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
+import AutomaticReport from "../pages/ReportsOverview/AutomaticReport/AutomaticReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -193,6 +194,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <WorkValidationReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/automatic-report",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <AutomaticReport />
                 </PermissionRoute>
               ),
             },

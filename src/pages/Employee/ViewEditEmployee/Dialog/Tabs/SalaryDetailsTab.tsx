@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space } from "antd";
+import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space, Tooltip, message } from "antd";
 import { useNavigate } from "react-router-dom";
-import { DollarOutlined, PlusOutlined, EditOutlined, CalendarOutlined } from "@ant-design/icons";
+import { DollarOutlined, PlusOutlined, EditOutlined, CalendarOutlined, DownloadOutlined } from "@ant-design/icons";
 import { employeeTabsService } from "../../../../../services/api.services";
 
 const { Title, Text } = Typography;
@@ -14,6 +14,7 @@ interface SalaryDetailsTabProps {
 const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileView }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [assignment, setAssignment] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +35,27 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
       setError(err?.message || err || "Failed to fetch salary details");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadSalaryCertificate = async () => {
+    try {
+      setDownloading(true);
+      message.loading({ content: "Generating Salary Certificate...", key: "salary-cert" });
+      const blob = await employeeTabsService.downloadSalaryCertificate(empNo);
+      const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `Salary_Certificate_${empNo}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      message.success({ content: "Salary certificate downloaded successfully", key: "salary-cert" });
+    } catch (err: any) {
+      message.error({ content: err?.message || err || "Failed to download salary certificate", key: "salary-cert" });
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -91,17 +113,35 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
           )}
         </Space>
 
-        {!isProfileView && (
-          <Space>
+        <Space>
+          <Tooltip title="Download Salary Certificate">
+            <Button
+              icon={<DownloadOutlined />}
+              loading={downloading}
+              disabled={downloading}
+              onClick={handleDownloadSalaryCertificate}
+              style={{
+                borderColor: "#1890ff",
+                color: "#1890ff",
+                display: "inline-flex",
+                alignItems: "center",
+              }}
+            >
+              Download
+            </Button>
+          </Tooltip>
+
+          {!isProfileView && (
             <Button
               icon={<EditOutlined />}
               onClick={() => navigate(`/salary/assignment/increment?empNo=${encodeURIComponent(empNo)}`)}
             >
               Salary Increment
             </Button>
-          </Space>
-        )}
+          )}
+        </Space>
       </div>
+
 
       {assignment.effectiveDate && (
         <Text type="secondary" style={{ display: "block", marginBottom: 16, fontSize: 13 }}>

@@ -396,6 +396,25 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch work validation data";
     }
   },
+  getAutomaticReportData: async (params: {
+    startDate: string;
+    endDate: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    shiftId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    punchDirection?: string;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/automatic-report', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch automatic report data";
+    }
+  },
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);
@@ -593,6 +612,36 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch resignations";
     }
   },
+
+  // Download Relieving Order
+  downloadRelievingOrder: async (empNo: string, applyDate?: string, workingDate?: string) => {
+    try {
+      const params = new URLSearchParams();
+      if (applyDate) params.append("applyDate", applyDate);
+      if (workingDate) params.append("workingDate", workingDate);
+      const queryString = params.toString() ? `?${params.toString()}` : "";
+      const response = await api.get(`employees/${empNo}/relieving-order/download${queryString}`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download relieving order";
+    }
+  },
+
+  // Download Salary Certificate
+  downloadSalaryCertificate: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/salary-certificate/download`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download salary certificate";
+    }
+  },
+
+
 
   getEmployeeById: async (employeeId: any) => {
     try {
@@ -5338,7 +5387,98 @@ const dashboardService = {
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch recent runs";
     }
-  }
+  },
+  getAnalyticsAll: async (dimension?: string, date?: string) => {
+    try {
+      const params: Record<string, string> = {};
+      if (dimension) params.dimension = dimension;
+      if (date) params.date = date;
+      const response = await api.get("dashboard/analytics/all", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch analytics cards data";
+    }
+  },
+  getCardAnalytics: async (cardKey: string, dimension: string, date?: string) => {
+    try {
+      const params: Record<string, string> = { cardKey, dimension };
+      if (date) params.date = date;
+      const response = await api.get("dashboard/analytics/card", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to fetch analytics for ${cardKey}`;
+    }
+  },
+  getDivisionWorkAnalytics: async (params?: {
+    period?: string;
+    divisionId?: number | null;
+    salaryCategory?: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.period) queryParams.period = params.period;
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      if (params?.salaryCategory) queryParams.salaryCategory = params.salaryCategory;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
+      const response = await api.get("dashboard/division-work-analytics", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch division work analytics";
+    }
+  },
+  getShiftManpowerAnalytics: async (params?: {
+    date?: string | null;
+    branchId?: number | null;
+    divisionId?: number | null;
+    departmentId?: number | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.date) queryParams.date = params.date;
+      if (params?.branchId) queryParams.branchId = String(params.branchId);
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      if (params?.departmentId) queryParams.departmentId = String(params.departmentId);
+      const response = await api.get("dashboard/shift-manpower-analytics", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch shift manpower analytics";
+    }
+  },
+  getRecruitmentAlertAnalytics: async (params?: {
+    date?: string | null;
+    branchId?: number | null;
+    divisionId?: number | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.date) queryParams.date = params.date;
+      if (params?.branchId) queryParams.branchId = String(params.branchId);
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      const response = await api.get("dashboard/recruitment-alert", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch recruitment alert analytics";
+    }
+  },
+  getTurnoverComparisonAnalytics: async (params?: {
+    month?: string | null;
+    branchId?: number | null;
+    divisionId?: number | null;
+  }) => {
+    try {
+      const queryParams: Record<string, string> = {};
+      if (params?.month) queryParams.month = params.month;
+      if (params?.branchId) queryParams.branchId = String(params.branchId);
+      if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
+      const response = await api.get("dashboard/turnover-comparison", { params: queryParams });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch turnover comparison analytics";
+    }
+  },
 };
 
 const employeeTabsService = {
@@ -5354,6 +5494,18 @@ const employeeTabsService = {
       throw error.response?.data?.message || "Failed to fetch salary details";
     }
   },
+
+  downloadSalaryCertificate: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/salary-certificate/download`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download salary certificate";
+    }
+  },
+
 
   // ─── 2. Investments ───────────────────────────────────────────────────────────
   getItDeclarations: async (empNo: string, fyYear: string) => {

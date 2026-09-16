@@ -10,7 +10,8 @@ import {
     HomeOutlined,
     LineChartOutlined,
     DashboardOutlined,
-    FileTextOutlined
+    FileTextOutlined,
+    ScanOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -98,6 +99,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#fff0f6',
             path: '/hr-overview',
             permission: 'HR_OVERVIEW:VIEW_ALL'
+        },
+        {
+            title: 'Biometric Report',
+            description: 'View and export raw biometric punch records with device and punch details.',
+            icon: <ScanOutlined />,
+            color: '#08979c',
+            bgColor: '#e6fffb',
+            path: '/reports/automatic-report',
+            permission: 'ATTENDANCE:VIEW_ALL'
         }
     ];
 
