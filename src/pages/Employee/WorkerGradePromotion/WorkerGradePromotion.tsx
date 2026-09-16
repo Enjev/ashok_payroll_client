@@ -529,15 +529,13 @@ const WorkerGradePromotion: React.FC = () => {
         <Flex gap={8} justify="center">
           <Tooltip title="View 90-Day Dossier & Timeline">
             <Button
-              type="primary"
+              type="text"
               size="small"
-              icon={<EyeOutlined />}
+              icon={<EyeOutlined style={{ color: '#2563eb', fontSize: 16 }} />}
               onClick={() => {
                 navigate(`/employee/worker-promotion/dossier/${record.id}`);
               }}
-            >
-              Review
-            </Button>
+            />
           </Tooltip>
           {record.status === 'PENDING' && (
             <Tooltip title="Quick Approve">
@@ -553,7 +551,7 @@ const WorkerGradePromotion: React.FC = () => {
                 <Button
                   size="small"
                   type="text"
-                  icon={<CheckOutlined style={{ color: '#16a34a' }} />}
+                  icon={<CheckOutlined style={{ color: '#16a34a', fontSize: 16 }} />}
                 />
               </Popconfirm>
             </Tooltip>

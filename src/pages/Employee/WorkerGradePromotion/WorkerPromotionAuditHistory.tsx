@@ -11,6 +11,7 @@ import {
   Row,
   Col,
   Select,
+  Tooltip,
   Grid
 } from 'antd';
 import {
@@ -225,14 +226,14 @@ const WorkerPromotionAuditHistory: React.FC = () => {
       key: 'action',
       align: 'center' as const,
       render: (_: any, record: any) => (
-        <Button
-          type="primary"
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`)}
-        >
-          Review
-        </Button>
+        <Tooltip title="View 90-Day Dossier & Timeline">
+          <Button
+            type="text"
+            size="small"
+            icon={<EyeOutlined style={{ color: '#2563eb', fontSize: 16 }} />}
+            onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`)}
+          />
+        </Tooltip>
       )
     }
   ];
