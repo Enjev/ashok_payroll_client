@@ -60,6 +60,7 @@ export interface BonusCalculationRow {
   toMonth: string;
   openingEarningSalary: number;
   totalEarningSalary: number;
+  totalWorkedDays?: number;
   bonusPercentage: number;
   exGratiaPercentage: number;
   bonusAmount: number;
@@ -418,6 +419,25 @@ const BonusCalculation: React.FC = () => {
       width: 130,
       render: (val) => (
         <span style={{ fontSize: 13, color: "#475569" }}>{val || "-"}</span>
+      ),
+    },
+    {
+      title: (
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
+          <span>Worked Days</span>
+          <Tooltip title="Total worked/payable days aggregated from payroll runs">
+            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+          </Tooltip>
+        </Space>
+      ),
+      dataIndex: "totalWorkedDays",
+      key: "totalWorkedDays",
+      align: "center",
+      width: 130,
+      render: (val) => (
+        <span style={{ fontWeight: 600, fontSize: 13, color: "#334155" }}>
+          {val != null && Number(val) > 0 ? `${Number(val).toFixed(1)} days` : "-"}
+        </span>
       ),
     },
     {

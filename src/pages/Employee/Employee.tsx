@@ -18,6 +18,8 @@ import {
   Spin,
   Select,
   Modal,
+  Tabs,
+  Tooltip,
 } from "antd";
 import {
   PlusOutlined,
@@ -32,6 +34,7 @@ import {
   RiseOutlined,
   FileExcelOutlined,
   ExportOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import "./Employee.css";
@@ -103,6 +106,8 @@ const Employee: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [isBulkExportOpen, setIsBulkExportOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [downloadingEmpNo, setDownloadingEmpNo] = useState<string | null>(null);
 
   const openEditModal = (record: EmployeeRecord) => {
     if (!hasPermission("EMPLOYEE:UPDATE")) {
@@ -116,7 +121,7 @@ const Employee: React.FC = () => {
   useEffect(() => {
     // Initial fetch
     if (!isLoading && hasPermission("EMPLOYEE:VIEW_ALL")) {
-      fetchEmployees();
+      fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, "ACTIVE");
       fetchLookups();
     }
   }, [isLoading]);
@@ -131,19 +136,19 @@ const Employee: React.FC = () => {
     if (trimmedSearch.length >= 3) {
       const timer = setTimeout(() => {
         // Quick search resets to page 1
-        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
       }, 500); // Debounce 500ms
 
       return () => clearTimeout(timer);
     } else if (trimmedSearch.length === 0) {
       // If search is cleared, reset to initial state
       const timer = setTimeout(() => {
-        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
       }, 500);
 
       return () => clearTimeout(timer);
     }
-  }, [searchText]);
+  }, [searchText, activeTab]);
   const fetchLookups = async () => {
     try {
       const results = await Promise.allSettled([
@@ -250,7 +255,8 @@ const Employee: React.FC = () => {
     branchId: number | null = null,
     divisionId: number | null = null,
     categoryId: number | null = null,
-    status: string | null = null
+    status: string | null = null,
+    tab: "ACTIVE" | "INACTIVE" = activeTab
   ) => {
     if (!hasPermission("EMPLOYEE:VIEW_ALL")) return;
     
@@ -263,6 +269,14 @@ const Employee: React.FC = () => {
     
     setLoading(true);
     try {
+      // Determine effective status:
+      // If status is passed explicitly (non-empty), use it.
+      // Else if selectedStatus is set in the filter, use it.
+      // Otherwise default to the selected tab ('ACTIVE' / 'INACTIVE').
+      const effectiveStatus = status !== null
+        ? (status === "" ? (tab === "ACTIVE" ? "ACTIVE" : "INACTIVE") : status)
+        : (selectedStatus || (tab === "ACTIVE" ? "ACTIVE" : "INACTIVE"));
+
       const request = {
         gridProperties: { pageNumber: page, pageSize: size },
         search: { searchTerm: trimmedSearch || undefined },
@@ -271,7 +285,7 @@ const Employee: React.FC = () => {
         branchId: branchId !== null ? (branchId === -1 ? undefined : branchId) : (selectedBranch || undefined),
         divisionId: divisionId !== null ? (divisionId === -1 ? undefined : divisionId) : (selectedDivision || undefined),
         categoryId: categoryId !== null ? (categoryId === -1 ? undefined : categoryId) : (selectedSalaryCategory || undefined),
-        status: status !== null ? (status === "" ? undefined : status) : (selectedStatus || undefined),
+        status: effectiveStatus,
       };
 
       const response = await superAdmin.getAllEmployees(request);
@@ -295,6 +309,45 @@ const Employee: React.FC = () => {
     }
   };
 
+  const handleTabChange = (key: string) => {
+    const newTab = key as "ACTIVE" | "INACTIVE";
+    setActiveTab(newTab);
+    setSelectedStatus(null);
+    setSelectedRowKeys([]);
+    setPagination((prev) => ({ ...prev, current: 1 }));
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, null, newTab);
+  };
+
+  const handleDownloadRelievingOrder = async (record: EmployeeRecord) => {
+    const empNo = record.empNo || record.employeeNo;
+    if (!empNo) {
+      toastService.error("Employee number not found");
+      return;
+    }
+
+    try {
+      setDownloadingEmpNo(empNo);
+      toastService.info(`Generating Relieving Order for ${empNo}...`);
+      const blob = await superAdmin.downloadRelievingOrder(empNo);
+      
+      const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `Relieving_Order_${empNo}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toastService.success("Relieving Order downloaded successfully");
+    } catch (error: any) {
+      console.error("Error downloading relieving order:", error);
+      toastService.error(typeof error === "string" ? error : "Failed to download Relieving Order");
+    } finally {
+      setDownloadingEmpNo(null);
+    }
+  };
+
   // Bulk export "all matching" needs every empNo the active filters yield, not
   // just the page the table happens to be showing, so walk the pages.
   const fetchFilteredEmpNos = async (): Promise<string[]> => {
@@ -302,6 +355,8 @@ const Employee: React.FC = () => {
     const empNos: string[] = [];
     let page = 1;
     let totalElements = 0;
+
+    const effectiveStatus = selectedStatus || (activeTab === "ACTIVE" ? "ACTIVE" : "INACTIVE");
 
     do {
       const request = {
@@ -312,7 +367,7 @@ const Employee: React.FC = () => {
         branchId: selectedBranch || undefined,
         divisionId: selectedDivision || undefined,
         categoryId: selectedSalaryCategory || undefined,
-        status: selectedStatus || undefined,
+        status: effectiveStatus,
       };
 
       const response = await superAdmin.getAllEmployees(request);
@@ -345,16 +400,14 @@ const Employee: React.FC = () => {
     setIsBulkExportOpen(true);
   };
 
-  // Removed redundant fetchQuickSearch to unify with paginated fetchEmployees
-
   const handleSearchClick = () => {
     // Apply button triggers search with current filters + search text
-    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
   };
 
   // Pagination
   const handleTableChange = (page: number, pageSize?: number) => {
-    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus);
+    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
   };
 
   const handleResetClick = () => {
@@ -366,7 +419,7 @@ const Employee: React.FC = () => {
     setSelectedDivision(null);
     setSelectedSalaryCategory(null);
     setSelectedStatus(null);
-    fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null);
+    fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, activeTab);
   };
 
   const openViewModal = (record: EmployeeRecord) => {
@@ -640,18 +693,51 @@ const Employee: React.FC = () => {
     {
       title: "Action",
       key: "action",
-      width: 140,
-      render: (_, record) => (
-        <Space>
-          {hasPermission("EMPLOYEE:VIEW_ALL") && (
-            <Button
-              type="text"
-              icon={<EyeOutlined />}
-              onClick={() => openViewModal(record)}
-            />
-          )}
-        </Space>
-      ),
+      width: 170,
+      render: (_, record) => {
+        const isInactiveOrResigned =
+          activeTab === "INACTIVE" ||
+          record.status === "INACTIVE" ||
+          record.status === "RESIGNED" ||
+          record.status === "EXITED";
+
+        const empNo = record.empNo || record.employeeNo;
+        const isDownloading = downloadingEmpNo === empNo;
+
+        return (
+          <Space size="small">
+            {hasPermission("EMPLOYEE:VIEW_ALL") && (
+              <Tooltip title="View Details">
+                <Button
+                  type="text"
+                  icon={<EyeOutlined />}
+                  onClick={() => openViewModal(record)}
+                />
+              </Tooltip>
+            )}
+            {isInactiveOrResigned && hasPermission("EMPLOYEE:VIEW_ALL") && (
+              <Tooltip title="Download Relieving Order">
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<DownloadOutlined />}
+                  loading={isDownloading}
+                  onClick={() => handleDownloadRelievingOrder(record)}
+                  style={{
+                    backgroundColor: "#52c41a",
+                    borderColor: "#52c41a",
+                    fontSize: "12px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Download
+                </Button>
+              </Tooltip>
+            )}
+          </Space>
+        );
+      },
     },
   ];
 
@@ -810,6 +896,32 @@ const Employee: React.FC = () => {
         </Col>
       </Row>
 
+      {/* Active & Inactive Employee Tabs */}
+      <Tabs
+        activeKey={activeTab}
+        onChange={handleTabChange}
+        size="large"
+        style={{ marginBottom: 16 }}
+        items={[
+          {
+            key: "ACTIVE",
+            label: (
+              <span style={{ fontSize: 15, fontWeight: 500, padding: "0 8px" }}>
+                Active Employees
+              </span>
+            ),
+          },
+          {
+            key: "INACTIVE",
+            label: (
+              <span style={{ fontSize: 15, fontWeight: 500, padding: "0 8px" }}>
+                Inactive Employees
+              </span>
+            ),
+          },
+        ]}
+      />
+
       {/* Search bar section */}
       {hasPermission("EMPLOYEE:VIEW_ALL") && (
         <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
@@ -917,12 +1029,17 @@ const Employee: React.FC = () => {
                 onChange={(val) => {
                   setSelectedStatus(val ?? null);
                 }}
-                options={[
-                  { label: "Active", value: "ACTIVE" },
-                  { label: "Inactive", value: "INACTIVE" },
-                  { label: "Draft", value: "DRAFT" },
-                  { label: "Resigned", value: "RESIGNED" }
-                ]}
+                options={
+                  activeTab === "ACTIVE"
+                    ? [
+                        { label: "Active", value: "ACTIVE" },
+                        { label: "Draft", value: "DRAFT" },
+                      ]
+                    : [
+                        { label: "Inactive", value: "INACTIVE" },
+                        { label: "Resigned", value: "RESIGNED" },
+                      ]
+                }
               />
             </div>
 
@@ -1018,11 +1135,31 @@ const Employee: React.FC = () => {
                   }
                   actions={[
                     hasPermission("EMPLOYEE:VIEW_ALL") && (
-                      <EyeOutlined
-                        key="view"
-                        onClick={() => openViewModal(emp)}
-                      />
+                      <Tooltip title="View Details" key="view">
+                        <Button
+                          type="text"
+                          icon={<EyeOutlined />}
+                          onClick={() => openViewModal(emp)}
+                        />
+                      </Tooltip>
                     ),
+                    (activeTab === "INACTIVE" ||
+                      emp.status === "INACTIVE" ||
+                      emp.status === "RESIGNED" ||
+                      emp.status === "EXITED") &&
+                      hasPermission("EMPLOYEE:VIEW_ALL") && (
+                        <Tooltip title="Download Relieving Order" key="download">
+                          <Button
+                            type="text"
+                            icon={<DownloadOutlined />}
+                            loading={downloadingEmpNo === (emp.empNo || emp.employeeNo)}
+                            onClick={() => handleDownloadRelievingOrder(emp)}
+                            style={{ color: "#52c41a", fontWeight: 500 }}
+                          >
+                            Relieving Order
+                          </Button>
+                        </Tooltip>
+                      ),
                   ].filter(Boolean)}
                 >
                   <div

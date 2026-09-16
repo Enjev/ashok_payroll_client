@@ -396,6 +396,25 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch work validation data";
     }
   },
+  getAutomaticReportData: async (params: {
+    startDate: string;
+    endDate: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    shiftId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    punchDirection?: string;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/automatic-report', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch automatic report data";
+    }
+  },
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);
@@ -592,6 +611,36 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch resignations";
     }
   },
+
+  // Download Relieving Order
+  downloadRelievingOrder: async (empNo: string, applyDate?: string, workingDate?: string) => {
+    try {
+      const params = new URLSearchParams();
+      if (applyDate) params.append("applyDate", applyDate);
+      if (workingDate) params.append("workingDate", workingDate);
+      const queryString = params.toString() ? `?${params.toString()}` : "";
+      const response = await api.get(`employees/${empNo}/relieving-order/download${queryString}`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download relieving order";
+    }
+  },
+
+  // Download Salary Certificate
+  downloadSalaryCertificate: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/salary-certificate/download`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download salary certificate";
+    }
+  },
+
+
 
   getEmployeeById: async (employeeId: any) => {
     try {
@@ -5368,6 +5417,18 @@ const employeeTabsService = {
       throw error.response?.data?.message || "Failed to fetch salary details";
     }
   },
+
+  downloadSalaryCertificate: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/salary-certificate/download`, {
+        responseType: "blob",
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download salary certificate";
+    }
+  },
+
 
   // ─── 2. Investments ───────────────────────────────────────────────────────────
   getItDeclarations: async (empNo: string, fyYear: string) => {
