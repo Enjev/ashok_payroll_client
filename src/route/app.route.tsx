@@ -24,6 +24,9 @@ import { Settlement } from "../pages/Employee/ExitProcess/Settlement/Settlement"
 import Promotion from "../pages/Employee/Promotion/Promotion";
 import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
 import WorkerGradePromotion from "../pages/Employee/WorkerGradePromotion/WorkerGradePromotion";
+import InitiateWorkerPromotion from "../pages/Employee/WorkerGradePromotion/InitiateWorkerPromotion";
+import WorkerPromotionDossier from "../pages/Employee/WorkerGradePromotion/WorkerPromotionDossier";
+import WorkerPromotionAuditHistory from "../pages/Employee/WorkerGradePromotion/WorkerPromotionAuditHistory";
 import MachineAssignment from "../pages/Employee/MachineAssignment/MachineAssignment";
 import VariablePage from "../pages/PayrollSettings/Salary/Variable/Variable";
 import Shift from "../pages/Shift/Shift";
@@ -286,6 +289,30 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
                   <WorkerGradePromotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion/initiate",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <InitiateWorkerPromotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion/dossier/:id",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <WorkerPromotionDossier />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion/audit-history",
+              element: (
+                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                  <WorkerPromotionAuditHistory />
                 </PermissionRoute>
               ),
             },

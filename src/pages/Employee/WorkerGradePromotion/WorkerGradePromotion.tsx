@@ -43,7 +43,8 @@ import {
   SafetyCertificateOutlined,
   CheckOutlined,
   CloseOutlined,
-  RiseOutlined
+  RiseOutlined,
+  HistoryOutlined
 } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
@@ -496,22 +497,7 @@ const WorkerGradePromotion: React.FC = () => {
         </div>
       )
     },
-    {
-      title: '90-Day Fit Score',
-      key: 'fit',
-      align: 'center' as const,
-      render: (_: any, record: PromotionRecord) => (
-        <Flex vertical align="center" gap={2}>
-          {renderWorthinessPill(record.worthinessPct || 0)}
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-            Att: <strong>{record.attendance90dPct?.toFixed(0)}%</strong> ({record.totalLoggedShifts}/{record.expectedShifts || 75})
-          </div>
-          <div style={{ fontSize: 11, color: '#64748b' }}>
-            Eff: <strong>{record.avgEfficiency90d?.toFixed(0)}%</strong>
-          </div>
-        </Flex>
-      )
-    },
+
     {
       title: 'Workflow Stage',
       key: 'level',
@@ -536,8 +522,7 @@ const WorkerGradePromotion: React.FC = () => {
               size="small"
               icon={<EyeOutlined />}
               onClick={() => {
-                setSelectedPromotion(record);
-                setIsDetailOpen(true);
+                navigate(`/employee/worker-promotion/dossier/${record.id}`);
               }}
             >
               Review
@@ -593,16 +578,18 @@ const WorkerGradePromotion: React.FC = () => {
             </Flex>
             <Flex gap="middle" align="center">
               <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                className="promote-action-btn"
-                onClick={() => {
-                  createForm.resetFields();
-                  setAnalytics(null);
-                  setIsCreateOpen(true);
-                }}
+                icon={<HistoryOutlined />}
+                onClick={() => navigate('/employee/worker-promotion/audit-history')}
               >
-                + Promote Worker
+                Audit History
+              </Button>
+              <Button
+                type="primary"
+                icon={<SafetyCertificateOutlined />}
+                className="promote-action-btn"
+                onClick={() => navigate('/employee/worker-promotion/initiate')}
+              >
+                Promote Worker
               </Button>
             </Flex>
           </Flex>
@@ -1139,296 +1126,7 @@ const WorkerGradePromotion: React.FC = () => {
         </Form>
       </Drawer>
 
-      {/* VIEW / REVIEW PROMOTION DOSSIER DRAWER */}
-      <Drawer
-        title={
-          <Flex justify="space-between" align="center" style={{ width: '100%', paddingRight: 24 }}>
-            <span>Worker Promotion Dossier #{selectedPromotion?.id}</span>
-            {selectedPromotion && renderLevelBadge(selectedPromotion.currentLevel, selectedPromotion.status)}
-          </Flex>
-        }
-        width={screens.lg ? 840 : '100%'}
-        open={isDetailOpen}
-        onClose={() => {
-          setIsDetailOpen(false);
-          setSelectedPromotion(null);
-          setActionNotes('');
-        }}
-        footer={
-          selectedPromotion && selectedPromotion.status === 'PENDING' ? (
-            <Flex justify="space-between" align="center">
-              <Button
-                danger
-                icon={<CloseOutlined />}
-                onClick={() => setIsRejectModalOpen(true)}
-              >
-                Reject Promotion
-              </Button>
-              <Flex gap="small">
-                <Button onClick={() => setIsDetailOpen(false)}>Close</Button>
-                <Button
-                  type="primary"
-                  icon={<CheckOutlined />}
-                  loading={processingAction}
-                  style={{ background: '#16a34a' }}
-                  onClick={() => handleAction('APPROVE')}
-                >
-                  Approve Promotion
-                </Button>
-              </Flex>
-            </Flex>
-          ) : (
-            <Flex justify="flex-end">
-              <Button onClick={() => setIsDetailOpen(false)}>Close</Button>
-            </Flex>
-          )
-        }
-      >
-        {selectedPromotion && (
-          <div>
-            {/* Candidate & Promotion Comparison Card */}
-            <div className="dossier-candidate-card">
-              <Row gutter={[16, 12]}>
-                <Col span={12}>
-                  <Text type="secondary" style={{ fontSize: 12 }}>Employee Name & ID</Text>
-                  <div><Text strong style={{ fontSize: 16 }}>{selectedPromotion.empName}</Text></div>
-                  <Text code>{selectedPromotion.empNo}</Text> • {selectedPromotion.departmentName}
-                </Col>
-                <Col span={12}>
-                  <Text type="secondary" style={{ fontSize: 12 }}>Branch & Joining</Text>
-                  <div><Text strong>{selectedPromotion.branchName || 'Main Plant'}</Text></div>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    DOJ: {selectedPromotion.dateOfJoining ? dayjs(selectedPromotion.dateOfJoining).format('DD MMM YYYY') : 'N/A'}
-                  </Text>
-                </Col>
-              </Row>
 
-              <Divider style={{ margin: '12px 0' }} />
-
-              <Row gutter={[16, 12]}>
-                <Col span={12}>
-                  <div style={{ background: '#ffffff', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                    <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>Current Grade & Skill</Text>
-                    <div style={{ marginTop: 4 }}>
-                      <Tag color="cyan">{selectedPromotion.currentGradeName || 'Unassigned'}</Tag>
-                      <Tag color="blue">{selectedPromotion.currentSkill || 'Trainee'}</Tag>
-                    </div>
-                    <div style={{ marginTop: 6, fontWeight: 700, color: '#334155' }}>
-                      ₹{selectedPromotion.currentTotalSalary?.toLocaleString() || 0} / day
-                    </div>
-                  </div>
-                </Col>
-                <Col span={12}>
-                  <div style={{ background: '#ecfdf5', padding: 12, borderRadius: 8, border: '1px solid #a7f3d0' }}>
-                    <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', color: '#047857' }}>Proposed Grade & Skill</Text>
-                    <div style={{ marginTop: 4 }}>
-                      <Tag color="success">{selectedPromotion.proposedGradeName}</Tag>
-                      <Tag color="green">{selectedPromotion.proposedSkill}</Tag>
-                    </div>
-                    <div style={{ marginTop: 6, fontWeight: 700, color: '#047857' }}>
-                      ₹{selectedPromotion.proposedTotalSalary?.toLocaleString() || 0} / day
-                      {selectedPromotion.proposedIncrement > 0 && (
-                        <span style={{ fontSize: 12, fontWeight: 500, color: '#059669', marginLeft: 6 }}>
-                          (+₹{selectedPromotion.proposedIncrement} inc)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-            </div>
-
-            {/* 4-Tier Approval Hierarchy Stepper */}
-            <Title level={5} style={{ marginBottom: 14 }}>
-              <SafetyCertificateOutlined style={{ color: '#2563eb', marginRight: 6 }} />
-              4-Tier Review & Approval Pipeline
-            </Title>
-
-            <Steps
-              current={
-                selectedPromotion.status === 'APPROVED'
-                  ? 4
-                  : selectedPromotion.status === 'REJECTED'
-                  ? selectedPromotion.currentLevel - 1
-                  : selectedPromotion.currentLevel - 1
-              }
-              status={
-                selectedPromotion.status === 'REJECTED'
-                  ? 'error'
-                  : selectedPromotion.status === 'APPROVED'
-                  ? 'finish'
-                  : 'process'
-              }
-              style={{ marginBottom: 20 }}
-            >
-              <Step
-                title="L1: Supervisor"
-                description={
-                  <div>
-                    <div>{selectedPromotion.supervisorName || selectedPromotion.supervisorEmpNo || 'Reporting Mgr 1'}</div>
-                    {selectedPromotion.supervisorActionAt && (
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
-                        {dayjs(selectedPromotion.supervisorActionAt).format('DD MMM, HH:mm')}
-                      </div>
-                    )}
-                  </div>
-                }
-              />
-              <Step
-                title="L2: Manager"
-                description={
-                  <div>
-                    <div>{selectedPromotion.managerName || selectedPromotion.managerEmpNo || 'Dept Manager'}</div>
-                    {selectedPromotion.managerActionAt && (
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
-                        {dayjs(selectedPromotion.managerActionAt).format('DD MMM, HH:mm')}
-                      </div>
-                    )}
-                  </div>
-                }
-              />
-              <Step
-                title="L3: GM"
-                description={
-                  <div>
-                    <div>{selectedPromotion.gmName || selectedPromotion.gmEmpNo || 'General Manager'}</div>
-                    {selectedPromotion.gmActionAt && (
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
-                        {dayjs(selectedPromotion.gmActionAt).format('DD MMM, HH:mm')}
-                      </div>
-                    )}
-                  </div>
-                }
-              />
-              <Step
-                title="L4: MD"
-                description={
-                  <div>
-                    <div>{selectedPromotion.mdName || selectedPromotion.mdEmpNo || 'Managing Director'}</div>
-                    {selectedPromotion.mdActionAt && (
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
-                        {dayjs(selectedPromotion.mdActionAt).format('DD MMM, HH:mm')}
-                      </div>
-                    )}
-                  </div>
-                }
-              />
-            </Steps>
-
-            {/* Notes Log for each level */}
-            <div style={{ marginBottom: 20 }}>
-              {selectedPromotion.supervisorNotes && (
-                <div className="timeline-note-box">
-                  <strong>Supervisor Justification:</strong> {selectedPromotion.supervisorNotes}
-                </div>
-              )}
-              {selectedPromotion.managerNotes && (
-                <div className="timeline-note-box">
-                  <strong>Manager Comments:</strong> {selectedPromotion.managerNotes}
-                </div>
-              )}
-              {selectedPromotion.gmNotes && (
-                <div className="timeline-note-box">
-                  <strong>GM Comments:</strong> {selectedPromotion.gmNotes}
-                </div>
-              )}
-              {selectedPromotion.mdNotes && (
-                <div className="timeline-note-box">
-                  <strong>MD Comments:</strong> {selectedPromotion.mdNotes}
-                </div>
-              )}
-              {selectedPromotion.rejectionReason && (
-                <Alert
-                  type="error"
-                  message={`Rejected by ${selectedPromotion.rejectedBy || 'Reviewer'}`}
-                  description={selectedPromotion.rejectionReason}
-                  style={{ marginTop: 12 }}
-                />
-              )}
-            </div>
-
-            {/* 90-Day Evidence Metrics */}
-            <Title level={5} style={{ marginBottom: 12 }}>
-              <LineChartOutlined style={{ color: '#2563eb', marginRight: 6 }} />
-              90-Day Evidence Snapshot
-            </Title>
-
-            <Row gutter={[12, 12]} style={{ marginBottom: 20 }}>
-              <Col span={6}>
-                <div className="stat-pill">
-                  <div className="stat-pill-value" style={{ color: '#2563eb' }}>
-                    {selectedPromotion.attendance90dPct?.toFixed(1)}%
-                  </div>
-                  <div className="stat-pill-label">90-Day Attendance</div>
-                  <div style={{ fontSize: 10, color: '#94a3b8' }}>
-                    {selectedPromotion.totalLoggedShifts}/{selectedPromotion.expectedShifts || 75} shifts
-                  </div>
-                </div>
-              </Col>
-              <Col span={6}>
-                <div className="stat-pill">
-                  <div className="stat-pill-value" style={{ color: '#059669' }}>
-                    {selectedPromotion.avgEfficiency90d?.toFixed(1)}%
-                  </div>
-                  <div className="stat-pill-label">Efficiency Target</div>
-                </div>
-              </Col>
-              <Col span={6}>
-                <div className="stat-pill">
-                  <div className="stat-pill-value" style={{ color: '#16a34a' }}>
-                    {selectedPromotion.worthinessPct?.toFixed(1)}%
-                  </div>
-                  <div className="stat-pill-label">Worthiness Score</div>
-                </div>
-              </Col>
-              <Col span={6}>
-                <div className="stat-pill">
-                  <div className="stat-pill-value" style={{ color: '#dc2626' }}>
-                    {selectedPromotion.notRecommendedPct?.toFixed(1)}%
-                  </div>
-                  <div className="stat-pill-label">Not Recommended</div>
-                </div>
-              </Col>
-            </Row>
-
-            {/* Review Action Input if Pending */}
-            {selectedPromotion.status === 'PENDING' && (
-              <div style={{ background: '#f8fafc', padding: 16, borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                <Title level={5} style={{ margin: '0 0 8px 0' }}>Reviewer Comments / Sign-off Notes</Title>
-                <TextArea
-                  rows={2}
-                  placeholder="Enter endorsement notes for this review stage..."
-                  value={actionNotes}
-                  onChange={(e) => setActionNotes(e.target.value)}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </Drawer>
-
-      {/* REJECT MODAL */}
-      <Modal
-        title="Reject Worker Grade Promotion"
-        open={isRejectModalOpen}
-        onCancel={() => {
-          setIsRejectModalOpen(false);
-          setRejectionReason('');
-        }}
-        onOk={() => handleAction('REJECT')}
-        okText="Confirm Rejection"
-        okButtonProps={{ danger: true, loading: processingAction }}
-      >
-        <Paragraph type="secondary">
-          Please provide a detailed reason for rejecting this promotion request. This will terminate the request and notify the supervisor.
-        </Paragraph>
-        <TextArea
-          rows={4}
-          placeholder="Reason for rejection (e.g., Insufficient attendance consistency, high demerits, requires further training)..."
-          value={rejectionReason}
-          onChange={(e) => setRejectionReason(e.target.value)}
-        />
-      </Modal>
     </div>
   );
 };
