@@ -303,7 +303,7 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion/dossier/:id",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permissionsAny={["WORKER_PROMOTION:APPROVE", "WORKER_PROMOTION:VIEW_ALL", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <WorkerPromotionDossier />
                 </PermissionRoute>
               ),

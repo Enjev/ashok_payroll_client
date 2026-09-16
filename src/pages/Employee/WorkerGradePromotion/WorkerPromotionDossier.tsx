@@ -18,6 +18,7 @@ const WorkerPromotionDossier: React.FC = () => {
   const [promotion, setPromotion] = useState<any>(null);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [workGrades, setWorkGrades] = useState<any[]>([]);
   
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -33,13 +34,22 @@ const WorkerPromotionDossier: React.FC = () => {
   const fetchPromotionDetails = async () => {
     setLoading(true);
     try {
-      const res = await superAdmin.getWorkerPromotionById(Number(id));
-      if (res && res.data) {
-        setPromotion(res.data);
+      const [res, gradeRes] = await Promise.allSettled([
+        superAdmin.getWorkerPromotionById(Number(id)),
+        superAdmin.searchWorkGrade('', 0, 1000)
+      ]);
+
+      if (gradeRes.status === 'fulfilled' && gradeRes.value) {
+        const gList = gradeRes.value.data?.content || gradeRes.value.data || [];
+        setWorkGrades(Array.isArray(gList) ? gList : []);
+      }
+
+      if (res.status === 'fulfilled' && res.value && res.value.data) {
+        setPromotion(res.value.data);
         
         // Fetch detailed analytics using the empNo from the promotion
         try {
-          const analyticsRes = await superAdmin.getWorkerPromotionAnalytics(res.data.empNo);
+          const analyticsRes = await superAdmin.getWorkerPromotionAnalytics(res.value.data.empNo);
           if (analyticsRes && analyticsRes.data) {
             setAnalytics(analyticsRes.data);
           }
@@ -165,37 +175,76 @@ const WorkerPromotionDossier: React.FC = () => {
 
           <Divider style={{ margin: '16px 0' }} />
 
-          <Row gutter={[16, 12]}>
-            <Col span={12}>
-              <div style={{ background: '#ffffff', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>Current Grade & Skill</Text>
-                <div style={{ marginTop: 8 }}>
-                  <Tag color="cyan">{promotion.currentGradeName || 'Unassigned'}</Tag>
-                  <Tag color="blue">{promotion.currentSkill || 'Trainee'}</Tag>
-                </div>
-                <div style={{ marginTop: 10, fontWeight: 700, color: '#334155', fontSize: 16 }}>
-                  ₹{promotion.currentTotalSalary?.toLocaleString() || 0} / day
-                </div>
-              </div>
-            </Col>
-            <Col span={12}>
-              <div style={{ background: '#ecfdf5', padding: 16, borderRadius: 8, border: '1px solid #a7f3d0' }}>
-                <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', color: '#047857' }}>Proposed Grade & Skill</Text>
-                <div style={{ marginTop: 8 }}>
-                  <Tag color="success">{promotion.proposedGradeName}</Tag>
-                  <Tag color="green">{promotion.proposedSkill}</Tag>
-                </div>
-                <div style={{ marginTop: 10, fontWeight: 700, color: '#047857', fontSize: 16 }}>
-                  ₹{promotion.proposedTotalSalary?.toLocaleString() || 0} / day
-                  {promotion.proposedIncrement > 0 && (
-                    <span style={{ fontSize: 12, fontWeight: 500, color: '#059669', marginLeft: 6 }}>
-                      (+₹{promotion.proposedIncrement} inc)
-                    </span>
-                  )}
-                </div>
-              </div>
-            </Col>
-          </Row>
+          {(() => {
+            const currentGradeObj = workGrades.find(
+              (g: any) => (g.workGradeId || g.id) === promotion.currentGradeId
+            );
+            const proposedGradeObj = workGrades.find(
+              (g: any) => (g.workGradeId || g.id) === promotion.proposedGradeId
+            );
+
+            const currentCapacity = promotion.currentWorkCapacityName || currentGradeObj?.workCapacityName || 'Standard';
+            const currentEfficiency = promotion.currentEfficiency ?? currentGradeObj?.efficiency ?? 80;
+
+            const proposedCapacity = promotion.proposedWorkCapacityName || proposedGradeObj?.workCapacityName || 'Standard';
+            const proposedEfficiency = promotion.proposedEfficiency ?? proposedGradeObj?.efficiency ?? 90;
+
+            return (
+              <Row gutter={[16, 12]}>
+                <Col span={12}>
+                  <div style={{ background: '#ffffff', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                    <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>Current Grade & Skill</Text>
+                    <div style={{ marginTop: 8 }}>
+                      <Tag color="cyan">{promotion.currentGradeName || 'Unassigned'}</Tag>
+                      <Tag color="blue">{promotion.currentSkill || 'Trainee'}</Tag>
+                    </div>
+                    <div style={{ marginTop: 10, fontWeight: 700, color: '#334155', fontSize: 16 }}>
+                      ₹{promotion.currentTotalSalary?.toLocaleString() || 0} / day
+                    </div>
+                    <Divider style={{ margin: '12px 0 8px 0' }} />
+                    <Row gutter={12}>
+                      <Col span={12}>
+                        <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>Capacity</Text>
+                        <Text strong style={{ fontSize: 13, color: '#1e293b' }}>{currentCapacity}</Text>
+                      </Col>
+                      <Col span={12}>
+                        <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>Efficiency Benchmark</Text>
+                        <Text strong style={{ fontSize: 13, color: '#0284c7' }}>{currentEfficiency}%</Text>
+                      </Col>
+                    </Row>
+                  </div>
+                </Col>
+                <Col span={12}>
+                  <div style={{ background: '#ecfdf5', padding: 16, borderRadius: 8, border: '1px solid #a7f3d0' }}>
+                    <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', color: '#047857' }}>Proposed Grade & Skill</Text>
+                    <div style={{ marginTop: 8 }}>
+                      <Tag color="success">{promotion.proposedGradeName}</Tag>
+                      <Tag color="green">{promotion.proposedSkill}</Tag>
+                    </div>
+                    <div style={{ marginTop: 10, fontWeight: 700, color: '#047857', fontSize: 16 }}>
+                      ₹{promotion.proposedTotalSalary?.toLocaleString() || 0} / day
+                      {promotion.proposedIncrement > 0 && (
+                        <span style={{ fontSize: 12, fontWeight: 500, color: '#059669', marginLeft: 6 }}>
+                          (+₹{promotion.proposedIncrement} inc)
+                        </span>
+                      )}
+                    </div>
+                    <Divider style={{ margin: '12px 0 8px 0', borderColor: '#a7f3d0' }} />
+                    <Row gutter={12}>
+                      <Col span={12}>
+                        <Text type="secondary" style={{ fontSize: 11, color: '#047857', display: 'block' }}>Capacity</Text>
+                        <Text strong style={{ fontSize: 13, color: '#065f46' }}>{proposedCapacity}</Text>
+                      </Col>
+                      <Col span={12}>
+                        <Text type="secondary" style={{ fontSize: 11, color: '#047857', display: 'block' }}>Efficiency Benchmark</Text>
+                        <Text strong style={{ fontSize: 13, color: '#059669' }}>{proposedEfficiency}%</Text>
+                      </Col>
+                    </Row>
+                  </div>
+                </Col>
+              </Row>
+            );
+          })()}
         </div>
 
         {/* 4-Tier Approval Hierarchy Stepper */}

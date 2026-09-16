@@ -14,7 +14,6 @@ import {
   Select,
   DatePicker,
   Breadcrumb,
-  Tabs,
   Statistic,
   Grid,
   Drawer,
@@ -44,7 +43,8 @@ import {
   CheckOutlined,
   CloseOutlined,
   RiseOutlined,
-  HistoryOutlined
+  HistoryOutlined,
+  EditOutlined
 } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
@@ -176,6 +176,27 @@ const WorkerGradePromotion: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [processingAction, setProcessingAction] = useState(false);
 
+  // Pure Permission Checks (WORKER_PROMOTION:REVIEW, WORKER_PROMOTION:APPROVE)
+  const canReview = hasPermission('WORKER_PROMOTION:REVIEW');
+  const canApprove = hasPermission('WORKER_PROMOTION:APPROVE');
+  const canViewAll = hasPermission('WORKER_PROMOTION:VIEW_ALL') || hasPermission('WEBSITE_SETTINGS:VIEW_ALL');
+
+  // Column Visibility strictly based on permissions:
+  // - WORKER_PROMOTION:REVIEW: displays DM and GM review columns
+  // - WORKER_PROMOTION:APPROVE: displays MD approval / action column
+  // - canViewAll / superadmin: displays all columns
+  const showDMColumn = canReview || canViewAll;
+  const showGMColumn = canReview || canViewAll;
+  const showMDColumn = canApprove || canViewAll;
+
+  // Sign-off Modal State
+  const [isSignoffModalOpen, setIsSignoffModalOpen] = useState(false);
+  const [signoffRecord, setSignoffRecord] = useState<PromotionRecord | null>(null);
+  const [signoffRole, setSignoffRole] = useState<'DM' | 'GM' | 'MD' | null>(null);
+  const [signoffNotes, setSignoffNotes] = useState('');
+  const [signoffRejectReason, setSignoffRejectReason] = useState('');
+  const [isRejectMode, setIsRejectMode] = useState(false);
+
   // Form Watchers
   const watchedEmpNo = Form.useWatch('empNo', createForm);
   const watchedSkill = Form.useWatch('proposedSkill', createForm);
@@ -202,21 +223,12 @@ const WorkerGradePromotion: React.FC = () => {
   // Fetch Lookups
   const fetchLookups = async () => {
     try {
-      // Find worker category
-      const catRes = await superAdmin.getAllCategories();
-      const rawCats = extractApiData(catRes);
-      const workerCat = rawCats.find((c: any) =>
-        (c.categoryName || c.name || '').trim().toLowerCase() === 'worker'
-      );
-      const workerCatId = workerCat?.id ?? workerCat?.lookupId ?? 2;
-
-      const [branchRes, deptRes, divRes, gradeRes, desigRes, empRes] = await Promise.allSettled([
+      const [branchRes, deptRes, divRes, gradeRes, desigRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getDivisions(),
         superAdmin.searchWorkGrade('', 0, 1000),
-        superAdmin.getCommonLookups('DESG'),
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 2000 }, categoryId: workerCatId })
+        superAdmin.getCommonLookups('DESG')
       ]);
 
       if (branchRes.status === 'fulfilled') {
@@ -237,10 +249,6 @@ const WorkerGradePromotion: React.FC = () => {
       }
       if (desigRes.status === 'fulfilled') {
         setDesignations(extractApiData(desigRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
-      }
-      if (empRes.status === 'fulfilled' && empRes.value) {
-        const list = empRes.value.content ?? empRes.value.data?.content ?? [];
-        setWorkerEmployees(list);
       }
     } catch (err) {
       console.error('Failed to load lookups:', err);
@@ -401,6 +409,58 @@ const WorkerGradePromotion: React.FC = () => {
     }
   };
 
+  // Open Sign-off Modal
+  const openSignoffModal = (record: PromotionRecord, role?: 'DM' | 'GM' | 'MD') => {
+    setSignoffRecord(record);
+    setSignoffRole(role || (record.currentLevel === 4 ? 'MD' : record.currentLevel === 3 ? 'GM' : 'DM'));
+    setSignoffNotes('');
+    setSignoffRejectReason('');
+    setIsRejectMode(false);
+    setIsSignoffModalOpen(true);
+  };
+
+  const handleSignoffAction = async (action: 'APPROVE' | 'REJECT') => {
+    if (!signoffRecord) return;
+    if (action === 'REJECT' && !signoffRejectReason.trim()) {
+      toastService.warning('Please enter a rejection reason.');
+      return;
+    }
+
+    const isFinalApproval = signoffRole === 'MD' || signoffRecord.currentLevel === 4;
+
+    setProcessingAction(true);
+    try {
+      const payload = {
+        action,
+        notes: signoffNotes,
+        rejectionReason: action === 'REJECT' ? signoffRejectReason : undefined
+      };
+
+      await superAdmin.processWorkerPromotionAction(signoffRecord.id, payload);
+      toastService.success(
+        `Promotion request ${
+          action === 'APPROVE'
+            ? isFinalApproval
+              ? 'approved'
+              : 'signed off & endorsed'
+            : 'rejected'
+        } successfully!`
+      );
+      setIsSignoffModalOpen(false);
+      setSignoffRecord(null);
+      setSignoffNotes('');
+      setSignoffRejectReason('');
+      setIsRejectMode(false);
+      fetchSummary();
+      fetchPromotions(pagination.current, pagination.pageSize);
+    } catch (err: any) {
+      console.error('Sign-off error:', err);
+      toastService.error(typeof err === 'string' ? err : 'Failed to process promotion action');
+    } finally {
+      setProcessingAction(false);
+    }
+  };
+
   // Calculate Proposed Total Salary dynamically for the form
   const computedProposedSalary = useMemo(() => {
     if (!watchedGradeId) return 0;
@@ -454,13 +514,41 @@ const WorkerGradePromotion: React.FC = () => {
       title: 'Emp ID',
       key: 'empNo',
       dataIndex: 'empNo',
-      render: (text: string) => <Text code>{text}</Text>
+      render: (text: string, record: PromotionRecord) => {
+        if (canApprove || canViewAll) {
+          return (
+            <Tooltip title="View 90-Day Dossier">
+              <a
+                onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`)}
+                style={{ fontWeight: 600 }}
+              >
+                <Text code>{text}</Text>
+              </a>
+            </Tooltip>
+          );
+        }
+        return <Text code>{text}</Text>;
+      }
     },
     {
       title: 'Emp Name',
       key: 'empName',
       dataIndex: 'empName',
-      render: (text: string) => <Text strong style={{ color: '#1e293b' }}>{text}</Text>
+      render: (text: string, record: PromotionRecord) => {
+        if (canApprove || canViewAll) {
+          return (
+            <Tooltip title="View 90-Day Dossier">
+              <a
+                onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`)}
+                style={{ fontWeight: 600, color: '#1e293b' }}
+              >
+                {text}
+              </a>
+            </Tooltip>
+          );
+        }
+        return <span style={{ fontWeight: 600, color: '#1e293b' }}>{text}</span>;
+      }
     },
     {
       title: 'Department',
@@ -521,44 +609,157 @@ const WorkerGradePromotion: React.FC = () => {
         </div>
       )
     },
-    {
-      title: 'Action',
-      key: 'action',
-      align: 'center' as const,
-      render: (_: any, record: PromotionRecord) => (
-        <Flex gap={8} justify="center">
-          <Tooltip title="View 90-Day Dossier & Timeline">
-            <Button
-              type="text"
-              size="small"
-              icon={<EyeOutlined style={{ color: '#2563eb', fontSize: 16 }} />}
-              onClick={() => {
-                navigate(`/employee/worker-promotion/dossier/${record.id}`);
-              }}
-            />
-          </Tooltip>
-          {record.status === 'PENDING' && (
-            <Tooltip title="Quick Approve">
-              <Popconfirm
-                title="Approve Promotion?"
-                description={`Are you sure you want to approve promotion for ${record.empName}?`}
-                onConfirm={() => {
-                  handleAction('APPROVE', record);
-                }}
-                okText="Yes, Approve"
-                cancelText="Cancel"
-              >
+    ...(showDMColumn
+      ? [
+          {
+            title: 'DM Review',
+            key: 'dmReview',
+            align: 'center' as const,
+            render: (_: any, record: PromotionRecord) => {
+              if (record.status === 'REJECTED') {
+                return <Tag color="error">Rejected</Tag>;
+              }
+              if (record.managerActionAt || record.managerNotes || record.currentLevel > 2) {
+                return (
+                  <Tooltip
+                    title={
+                      <div>
+                        <div><strong>DM Signed Off</strong></div>
+                        {record.managerName && <div>By: {record.managerName}</div>}
+                        {record.managerActionAt && <div>At: {dayjs(record.managerActionAt).format('DD MMM YYYY, HH:mm')}</div>}
+                        {record.managerNotes && <div>Notes: {record.managerNotes}</div>}
+                      </div>
+                    }
+                  >
+                    <Tag color="success" icon={<CheckCircleOutlined />}>DM Signed</Tag>
+                  </Tooltip>
+                );
+              }
+              if (record.status === 'APPROVED') {
+                return <Tag color="success" icon={<CheckCircleOutlined />}>Approved</Tag>;
+              }
+              return (
                 <Button
+                  type="primary"
                   size="small"
-                  type="text"
-                  icon={<CheckOutlined style={{ color: '#16a34a', fontSize: 16 }} />}
-                />
-              </Popconfirm>
-            </Tooltip>
-          )}
-        </Flex>
-      )
-    }
+                  style={{ 
+                    background: '#2563eb', 
+                    borderColor: '#2563eb',
+                    borderRadius: '6px',
+                    padding: '4px 16px',
+                    fontWeight: 600,
+                    boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)'
+                  }}
+                  icon={<SafetyCertificateOutlined />}
+                  onClick={() => openSignoffModal(record, 'DM')}
+                >
+                  Sign-off
+                </Button>
+              );
+            }
+          }
+        ]
+      : []),
+    ...(showGMColumn
+      ? [
+          {
+            title: 'GM Review',
+            key: 'gmReview',
+            align: 'center' as const,
+            render: (_: any, record: PromotionRecord) => {
+              if (record.status === 'REJECTED') {
+                return <Tag color="error">Rejected</Tag>;
+              }
+              if (record.gmActionAt || record.gmNotes || record.currentLevel > 3) {
+                return (
+                  <Tooltip
+                    title={
+                      <div>
+                        <div><strong>GM Signed Off</strong></div>
+                        {record.gmName && <div>By: {record.gmName}</div>}
+                        {record.gmActionAt && <div>At: {dayjs(record.gmActionAt).format('DD MMM YYYY, HH:mm')}</div>}
+                        {record.gmNotes && <div>Notes: {record.gmNotes}</div>}
+                      </div>
+                    }
+                  >
+                    <Tag color="success" icon={<CheckCircleOutlined />}>GM Signed</Tag>
+                  </Tooltip>
+                );
+              }
+              if (record.status === 'APPROVED') {
+                return <Tag color="success" icon={<CheckCircleOutlined />}>Approved</Tag>;
+              }
+              return (
+                <Button
+                  type="primary"
+                  size="small"
+                  style={{ 
+                    background: '#7c3aed', 
+                    borderColor: '#7c3aed',
+                    borderRadius: '6px',
+                    padding: '4px 16px',
+                    fontWeight: 600,
+                    boxShadow: '0 2px 4px rgba(124, 58, 237, 0.2)'
+                  }}
+                  icon={<SafetyCertificateOutlined />}
+                  onClick={() => openSignoffModal(record, 'GM')}
+                >
+                  Sign-off
+                </Button>
+              );
+            }
+          }
+        ]
+      : []),
+    ...(showMDColumn
+      ? [
+          {
+            title: 'MD Action',
+            key: 'action',
+            align: 'center' as const,
+            render: (_: any, record: PromotionRecord) => (
+              <Flex gap={8} justify="center" align="center">
+                <Tooltip title="View 90-Day Dossier & Timeline">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<EyeOutlined style={{ color: '#2563eb', fontSize: 16 }} />}
+                    onClick={() => {
+                      navigate(`/employee/worker-promotion/dossier/${record.id}`);
+                    }}
+                  />
+                </Tooltip>
+                {record.currentLevel === 4 && (record.status === 'PENDING' || record.status?.startsWith('PENDING_')) && (
+                  <Tooltip title="MD Final Approval">
+                    <Button
+                      size="small"
+                      type="primary"
+                      style={{ 
+                        background: '#16a34a', 
+                        borderColor: '#16a34a',
+                        borderRadius: '6px',
+                        padding: '4px 16px',
+                        fontWeight: 600,
+                        boxShadow: '0 2px 4px rgba(22, 163, 74, 0.2)'
+                      }}
+                      icon={<CheckOutlined />}
+                      onClick={() => openSignoffModal(record, 'MD')}
+                    >
+                      Approve
+                    </Button>
+                  </Tooltip>
+                )}
+                {record.status === 'APPROVED' && (
+                  <Tag color="success" icon={<CheckCircleOutlined />}>MD Approved</Tag>
+                )}
+                {record.status === 'REJECTED' && (
+                  <Tag color="error" icon={<CloseCircleOutlined />}>Rejected</Tag>
+                )}
+              </Flex>
+            )
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -875,162 +1076,39 @@ const WorkerGradePromotion: React.FC = () => {
                 <Row gutter={[16, 12]}>
                   <Col span={12}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Employee Name</Text>
-                    <div><Text strong style={{ fontSize: 15 }}>{analytics.candidate?.empName}</Text></div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Emp ID: <Text code>{analytics.candidate?.empNo}</Text></Text>
+                    <div><Text strong style={{ fontSize: 15 }}>{analytics.empName || analytics.candidate?.empName || '-'}</Text></div>
+                    <Text type="secondary" style={{ fontSize: 12 }}>Emp ID: <Text code>{analytics.empNo || analytics.candidate?.empNo || '-'}</Text></Text>
                   </Col>
                   <Col span={12}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Date of Joining & Tenure</Text>
                     <div>
                       <Text strong>
-                        {analytics.candidate?.dateOfJoining ? dayjs(analytics.candidate.dateOfJoining).format('DD MMM YYYY') : 'N/A'}
+                        {(analytics.dateOfJoining || analytics.candidate?.dateOfJoining)
+                          ? dayjs(analytics.dateOfJoining || analytics.candidate?.dateOfJoining).format('DD MMM YYYY')
+                          : 'N/A'}
                       </Text>
                     </div>
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      Tenure: {analytics.candidate?.tenureMonths} mos ({analytics.candidate?.tenureDays} days)
+                      Tenure: {analytics.tenureText || (analytics.candidate?.tenureMonths !== undefined ? `${analytics.candidate.tenureMonths} mos (${analytics.candidate.tenureDays || 0} days)` : 'N/A')}
                     </Text>
                   </Col>
                   <Col span={12}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Current Grade & Skill</Text>
                     <div>
-                      <Tag color="cyan">{analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
-                      <Tag color="blue">{analytics.candidate?.currentSkill || 'Trainee'}</Tag>
+                      <Tag color="cyan">{analytics.currentGradeName || analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
+                      <Tag color="blue">{analytics.currentSkill || analytics.candidate?.currentSkill || 'Trainee'}</Tag>
                     </div>
                   </Col>
                   <Col span={12}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Current Wage</Text>
                     <div>
                       <Text strong style={{ color: '#0f172a', fontSize: 15 }}>
-                        ₹{analytics.candidate?.currentDailyWage ? analytics.candidate.currentDailyWage.toLocaleString() : '0'}/day
+                        ₹{Number(analytics.currentTotalSalary ?? analytics.currentBaseSalary ?? analytics.candidate?.currentDailyWage ?? 0).toLocaleString()}/day
                       </Text>
                     </div>
                   </Col>
                 </Row>
               </div>
-
-              {/* 90-Day Evidence & Fit Score */}
-              <Title level={5} style={{ marginTop: 16, marginBottom: 12 }}>
-                <ThunderboltOutlined style={{ color: '#2563eb', marginRight: 6 }} />
-                90-Day Evidence Dossier & Intelligent Fit Model
-              </Title>
-
-              <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                <Col span={6}>
-                  <div className="stat-pill">
-                    <div className="stat-pill-value" style={{ color: '#2563eb' }}>
-                      {analytics.attendance?.attendancePercentage?.toFixed(1)}%
-                    </div>
-                    <div className="stat-pill-label">90-Day Attendance</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                      {analytics.attendance?.totalLoggedDays} / {analytics.attendance?.totalExpectedWorkingDays} shifts
-                    </div>
-                  </div>
-                </Col>
-                <Col span={6}>
-                  <div className="stat-pill">
-                    <div className="stat-pill-value" style={{ color: '#059669' }}>
-                      {analytics.performance?.averageEfficiency?.toFixed(1)}%
-                    </div>
-                    <div className="stat-pill-label">Avg Efficiency</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                      {analytics.performance?.distinctMachinesOperated} machines operated
-                    </div>
-                  </div>
-                </Col>
-                <Col span={6}>
-                  <div className="stat-pill">
-                    <div className="stat-pill-value" style={{ color: '#d97706' }}>
-                      {analytics.meritsDemerits?.meritCount} / {analytics.meritsDemerits?.demeritCount}
-                    </div>
-                    <div className="stat-pill-label">Merits / Demerits</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                      Performance logs
-                    </div>
-                  </div>
-                </Col>
-                <Col span={6}>
-                  <div className="stat-pill" style={{ background: '#f8fafc', borderColor: '#cbd5e1' }}>
-                    <div className="stat-pill-value" style={{ color: analytics.fitModel?.worthinessScorePercentage >= 70 ? '#15803d' : '#b45309' }}>
-                      {analytics.fitModel?.worthinessScorePercentage?.toFixed(1)}%
-                    </div>
-                    <div className="stat-pill-label">Worthiness Score</div>
-                    <div style={{ fontSize: 10, color: '#dc2626', marginTop: 2 }}>
-                      Not Rec: {analytics.fitModel?.notRecommendedPercentage?.toFixed(1)}%
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-
-              {/* Fit Verdict Banner */}
-              <Alert
-                message={`Recommendation: ${analytics.fitModel?.fitVerdict}`}
-                description={analytics.fitModel?.fitVerdictDescription}
-                type={analytics.fitModel?.eligibleForPromotion ? 'success' : 'warning'}
-                showIcon
-                style={{ marginBottom: 16 }}
-              />
-
-              {/* 90-Day Machine & Merits Tabs */}
-              <Tabs
-                size="small"
-                style={{ marginBottom: 20 }}
-                items={[
-                  {
-                    key: 'machines',
-                    label: `Daily Machine Logs (${analytics.performance?.dailyMachineLogs?.length || 0})`,
-                    children: (
-                      <Table
-                        size="small"
-                        rowKey={(r: any) => `${r.logDate}-${r.machineCode}`}
-                        dataSource={analytics.performance?.dailyMachineLogs || []}
-                        pagination={{ pageSize: 5 }}
-                        columns={[
-                          { title: 'Date', dataIndex: 'logDate', key: 'logDate' },
-                          { title: 'Shift', dataIndex: 'shiftName', key: 'shiftName' },
-                          { title: 'Machine', dataIndex: 'machineName', key: 'machineName' },
-                          { title: 'Target', dataIndex: 'targetQuantity', key: 'targetQuantity' },
-                          { title: 'Actual', dataIndex: 'actualQuantity', key: 'actualQuantity' },
-                          {
-                            title: 'Eff %',
-                            dataIndex: 'efficiencyPercentage',
-                            key: 'efficiencyPercentage',
-                            render: (v: number) => (
-                              <Tag color={v >= 90 ? 'green' : v >= 75 ? 'blue' : 'orange'}>
-                                {v?.toFixed(0)}%
-                              </Tag>
-                            )
-                          }
-                        ]}
-                      />
-                    )
-                  },
-                  {
-                    key: 'merits',
-                    label: `Merits & Demerits (${analytics.meritsDemerits?.logs?.length || 0})`,
-                    children: (
-                      <Table
-                        size="small"
-                        rowKey="id"
-                        dataSource={analytics.meritsDemerits?.logs || []}
-                        pagination={{ pageSize: 5 }}
-                        columns={[
-                          { title: 'Date', dataIndex: 'logDate', key: 'logDate' },
-                          {
-                            title: 'Type',
-                            dataIndex: 'logType',
-                            key: 'logType',
-                            render: (t: string) => (
-                              <Tag color={t === 'MERIT' ? 'success' : 'error'}>{t}</Tag>
-                            )
-                          },
-                          { title: 'Category', dataIndex: 'categoryName', key: 'categoryName' },
-                          { title: 'Description', dataIndex: 'description', key: 'description' },
-                          { title: 'Logged By', dataIndex: 'loggedByEmpName', key: 'loggedByEmpName' }
-                        ]}
-                      />
-                    )
-                  }
-                ]}
-              />
 
               <Divider style={{ margin: '16px 0' }} />
 
@@ -1160,7 +1238,275 @@ const WorkerGradePromotion: React.FC = () => {
         </Form>
       </Drawer>
 
+      {/* SIGN-OFF MODAL FOR DM, GM, AND MD */}
+      <Modal
+        title={
+          <Flex align="center" gap="small">
+            <SafetyCertificateOutlined
+              style={{
+                color: signoffRole === 'MD' || (!signoffRole && signoffRecord?.currentLevel === 4) ? '#16a34a' : '#2563eb',
+                fontSize: 18
+              }}
+            />
+            <span style={{ fontSize: 16, fontWeight: 700 }}>
+              {signoffRole === 'DM' || (!signoffRole && signoffRecord?.currentLevel === 2)
+                ? 'Department Manager (L2) Review'
+                : signoffRole === 'GM' || (!signoffRole && signoffRecord?.currentLevel === 3)
+                ? 'General Manager (L3) Review'
+                : 'Managing Director (L4) Final Approval'}
+            </span>
+          </Flex>
+        }
+        open={isSignoffModalOpen}
+        onCancel={() => {
+          setIsSignoffModalOpen(false);
+          setSignoffRecord(null);
+          setSignoffRole(null);
+          setIsRejectMode(false);
+        }}
+        footer={null}
+        width={580}
+        destroyOnClose
+      >
+        {signoffRecord && (
+          <div style={{ marginTop: 14 }}>
+            {/* Candidate Summary Box */}
+            <div
+              style={{
+                background: '#f8fafc',
+                padding: '12px 16px',
+                borderRadius: 8,
+                border: '1px solid #e2e8f0',
+                marginBottom: 16
+              }}
+            >
+              <Row gutter={[12, 8]}>
+                <Col span={12}>
+                  <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>
+                    Worker Candidate
+                  </Text>
+                  <div>
+                    <Text strong style={{ fontSize: 14, color: '#0f172a' }}>
+                      {signoffRecord.empName}
+                    </Text>{' '}
+                    <Text code>{signoffRecord.empNo}</Text>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                    {signoffRecord.departmentName}
+                  </div>
+                </Col>
+                <Col span={12}>
+                  <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>
+                    Grade Transition
+                  </Text>
+                  <div style={{ marginTop: 2 }}>
+                    <Tag color="cyan">{signoffRecord.currentGradeName || 'Current'}</Tag>
+                    <span style={{ margin: '0 4px', color: '#94a3b8' }}>&rarr;</span>
+                    <Tag color="green">{signoffRecord.proposedGradeName}</Tag>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#059669', fontWeight: 600, marginTop: 4 }}>
+                    Proposed: ₹{signoffRecord.proposedTotalSalary?.toLocaleString() || 0} / day
+                  </div>
+                </Col>
+              </Row>
+            </div>
 
+            {/* 90-Day Attendance Stat Card */}
+            <div style={{ marginBottom: 16 }}>
+              <Text
+                strong
+                style={{
+                  fontSize: 11,
+                  color: '#475569',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                  display: 'block',
+                  marginBottom: 8
+                }}
+              >
+                90-Day Attendance Record
+              </Text>
+              <Row gutter={[12, 12]}>
+                <Col span={24}>
+                  <div
+                    className="stat-pill"
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 8,
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      textAlign: 'center'
+                    }}
+                  >
+                    <div
+                      className="stat-pill-value"
+                      style={{ color: '#2563eb', fontSize: 24, fontWeight: 700 }}
+                    >
+                      {signoffRecord.attendance90dPct
+                        ? signoffRecord.attendance90dPct.toFixed(1)
+                        : '0.0'}%
+                    </div>
+                    <div
+                      className="stat-pill-label"
+                      style={{ color: '#1e40af', fontWeight: 600, fontSize: 13, marginTop: 2 }}
+                    >
+                      90-Day Attendance
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                      {signoffRecord.totalLoggedShifts || 0} /{' '}
+                      {signoffRecord.expectedShifts || 75} shifts
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+            </div>
+
+            {/* Prior Reviewers Justification Notes */}
+            {signoffRecord.supervisorNotes && (
+              <div
+                style={{
+                  background: '#fefce8',
+                  border: '1px solid #fef08a',
+                  borderRadius: 6,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  marginBottom: 10
+                }}
+              >
+                <strong>Supervisor Justification:</strong> {signoffRecord.supervisorNotes}
+              </div>
+            )}
+            {signoffRole !== 'DM' && signoffRecord.managerNotes && (
+              <div
+                style={{
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  borderRadius: 6,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  marginBottom: 10
+                }}
+              >
+                <strong>DM Comments ({signoffRecord.managerName || 'Manager'}):</strong>{' '}
+                {signoffRecord.managerNotes}
+              </div>
+            )}
+            {signoffRole === 'MD' && signoffRecord.gmNotes && (
+              <div
+                style={{
+                  background: '#f5f3ff',
+                  border: '1px solid #ddd6fe',
+                  borderRadius: 6,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  marginBottom: 10
+                }}
+              >
+                <strong>GM Comments ({signoffRecord.gmName || 'GM'}):</strong>{' '}
+                {signoffRecord.gmNotes}
+              </div>
+            )}
+
+            {/* Sign-off Comments / Notes */}
+            <div style={{ marginBottom: 14 }}>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: 6,
+                  fontWeight: 600,
+                  fontSize: 13,
+                  color: '#334155'
+                }}
+              >
+                {signoffRecord.currentLevel === 4
+                  ? 'Final Approval Notes'
+                  : 'Reviewer Comments / Sign-off Notes'}:
+              </label>
+              <TextArea
+                rows={3}
+                placeholder={
+                  signoffRecord.currentLevel === 4
+                    ? 'Enter final approval remarks / endorsement notes...'
+                    : 'Enter review comments / sign-off notes...'
+                }
+                value={signoffNotes}
+                onChange={(e) => setSignoffNotes(e.target.value)}
+              />
+            </div>
+
+            {/* Rejection Reason Input if user toggles Reject */}
+            {isRejectMode && (
+              <div
+                style={{
+                  marginBottom: 14,
+                  padding: 12,
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: 8
+                }}
+              >
+                <Text type="danger" strong style={{ display: 'block', marginBottom: 6 }}>
+                  Reason for Rejection (Required):
+                </Text>
+                <TextArea
+                  rows={2}
+                  placeholder="State the reason for rejecting this promotion request..."
+                  value={signoffRejectReason}
+                  onChange={(e) => setSignoffRejectReason(e.target.value)}
+                />
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <Flex justify="space-between" align="center" style={{ marginTop: 18 }}>
+              {!isRejectMode ? (
+                <Button
+                  danger
+                  icon={<CloseOutlined />}
+                  onClick={() => setIsRejectMode(true)}
+                >
+                  Reject
+                </Button>
+              ) : (
+                <Flex gap="small">
+                  <Button
+                    danger
+                    type="primary"
+                    loading={processingAction}
+                    onClick={() => handleSignoffAction('REJECT')}
+                  >
+                    Confirm Rejection
+                  </Button>
+                  <Button onClick={() => setIsRejectMode(false)}>
+                    Cancel Reject
+                  </Button>
+                </Flex>
+              )}
+
+              <Flex gap="small">
+                <Button
+                  onClick={() => {
+                    setIsSignoffModalOpen(false);
+                    setSignoffRecord(null);
+                    setIsRejectMode(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<CheckOutlined />}
+                  loading={processingAction}
+                  style={{ background: '#16a34a', borderColor: '#16a34a' }}
+                  onClick={() => handleSignoffAction('APPROVE')}
+                >
+                  {signoffRecord.currentLevel === 4 ? 'Approve Promotion' : 'Sign-off & Endorse'}
+                </Button>
+              </Flex>
+            </Flex>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

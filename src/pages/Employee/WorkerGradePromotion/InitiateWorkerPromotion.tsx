@@ -12,24 +12,24 @@ import {
   Input,
   Button,
   Alert,
-  Tabs,
   Table,
   Flex,
   Breadcrumb,
-  message,
   Grid
 } from 'antd';
 import {
-  ThunderboltOutlined,
   RiseOutlined,
   HomeOutlined,
   ArrowLeftOutlined,
   SearchOutlined,
-  ReloadOutlined
+  ReloadOutlined,
+  UserOutlined,
+  CheckOutlined
 } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
+import toastService from '../../../utils/toastService';
 import './WorkerGradePromotion.css';
 
 const { Text, Title } = Typography;
@@ -44,6 +44,12 @@ const InitiateWorkerPromotion: React.FC = () => {
 
   // State
   const [workerEmployees, setWorkerEmployees] = useState<any[]>([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [selectedEmpNo, setSelectedEmpNo] = useState<string>('');
+  const [selectedWorkerRecord, setSelectedWorkerRecord] = useState<any>(null);
+  const [employeePagination, setEmployeePagination] = useState({ current: 1, pageSize: 5, total: 0 });
+
   const [workGrades, setWorkGrades] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
@@ -65,7 +71,6 @@ const InitiateWorkerPromotion: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
   const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
-  const [loadingEmployees, setLoadingEmployees] = useState(false);
 
   // Form Watchers
   const watchedGradeId = Form.useWatch('proposedGradeId', form);
@@ -145,96 +150,105 @@ const InitiateWorkerPromotion: React.FC = () => {
         setSalaryCategories(extractApiData(salaryCatRes.value).map((c: any) => ({ id: c.categoryId || c.id, name: c.categoryName || c.name })));
       }
 
-      // Initial Fetch of Employees
-      fetchEmployees(catId);
+      // Note: Employees are NOT loaded on initial load to avoid heavy 2000-record fetches.
+      // Workers will be fetched when searched via the search bar and filters.
     } catch (err) {
       console.error('Failed to load lookups:', err);
     }
   };
 
-  const fetchEmployees = async (catId?: number) => {
+  const fetchEmployees = async (page: number = 1, size: number = 5) => {
     setLoadingEmployees(true);
+    setHasSearched(true);
     try {
       const payload: any = {
-        gridProperties: { pageNumber: 1, pageSize: 2000 },
-        categoryId: catId || workerCatId,
-        branchId: filterBranchId,
-        divisionId: filterDivisionId,
-        departmentId: filterDepartmentId,
-        designationId: filterDesignationId,
-        salaryCategoryId: filterSalaryCategoryId,
+        gridProperties: { pageNumber: page, pageSize: size },
+        categoryId: workerCatId,
+        ...(filterBranchId && { branchId: filterBranchId }),
+        ...(filterDivisionId && { divisionId: filterDivisionId }),
+        ...(filterDepartmentId && { departmentId: filterDepartmentId }),
+        ...(filterDesignationId && { designationId: filterDesignationId }),
+        ...(filterSalaryCategoryId && { salaryCategoryId: filterSalaryCategoryId }),
       };
-      if (filterSearchQuery.trim()) {
-        payload.search = filterSearchQuery.trim();
+      if (filterSearchQuery && filterSearchQuery.trim()) {
+        payload.search = { searchTerm: filterSearchQuery.trim() };
       }
 
       const empRes = await superAdmin.getAllEmployees(payload);
       const list = empRes.content ?? empRes.data?.content ?? [];
+      const total = empRes.totalElements ?? empRes.data?.totalElements ?? list.length;
       setWorkerEmployees(list);
+      setEmployeePagination({ current: page, pageSize: size, total });
     } catch (err) {
       console.error('Failed to fetch employees:', err);
-      message.error('Failed to load employee list');
+      toastService.error('Failed to load employee list');
+      setWorkerEmployees([]);
     } finally {
       setLoadingEmployees(false);
     }
   };
 
-  const handleResetFilters = async () => {
+  const handleResetFilters = () => {
     setFilterBranchId(null);
     setFilterDivisionId(null);
     setFilterDepartmentId(null);
     setFilterDesignationId(null);
     setFilterSalaryCategoryId(null);
     setFilterSearchQuery('');
+    setWorkerEmployees([]);
+    setHasSearched(false);
+    setSelectedEmpNo('');
+    setSelectedWorkerRecord(null);
     setAnalytics(null);
     form.resetFields();
-
-    setLoadingEmployees(true);
-    try {
-      const payload: any = {
-        gridProperties: { pageNumber: 1, pageSize: 2000 },
-        categoryId: workerCatId
-      };
-      const empRes = await superAdmin.getAllEmployees(payload);
-      setWorkerEmployees(empRes.content ?? empRes.data?.content ?? []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoadingEmployees(false);
-    }
   };
 
-  const handleWorkerSelected = async (empNo: string) => {
-    setAnalytics(null);
+  const handleWorkerSelected = async (empNo: string, record?: any) => {
     if (!empNo) {
       form.setFieldsValue({ empNo: undefined });
+      setSelectedEmpNo('');
+      setSelectedWorkerRecord(null);
+      setAnalytics(null);
       return;
     }
     form.setFieldsValue({ empNo });
+    setSelectedEmpNo(empNo);
+    const workerRec = record || workerEmployees.find((e: any) => e.empNo === empNo);
+    if (workerRec) {
+      setSelectedWorkerRecord(workerRec);
+    }
 
     setLoadingAnalytics(true);
     try {
       const res = await superAdmin.getWorkerPromotionAnalytics(empNo);
       if (res && res.data) {
-        setAnalytics(res.data);
+        const data = res.data;
+        setAnalytics(data);
+        form.setFieldsValue({
+          proposedSkill: data.currentSkill || data.candidate?.currentSkill || 'Skilled',
+          proposedGradeId: undefined,
+          additionalWorkGradeIds: [],
+          incrementSalary: 0
+        });
       }
     } catch (err) {
       console.error(err);
-      message.error("Failed to load worker's 90-day analytics.");
+      toastService.error("Failed to load worker's 90-day analytics.");
+      setAnalytics(null);
     } finally {
       setLoadingAnalytics(false);
     }
   };
 
   const computedProposedSalary = useMemo(() => {
-    if (!analytics || !watchedGradeId) return 0;
+    if (!watchedGradeId) return 0;
     const grade = workGrades.find((g: any) => (g.workGradeId || g.id) === watchedGradeId);
     let base = grade ? (grade.salary || grade.dailyWage || 0) : 0;
     if (isMultiskill && watchedIncrement) {
       base += Number(watchedIncrement);
     }
     return base;
-  }, [analytics, watchedGradeId, isMultiskill, watchedIncrement, workGrades]);
+  }, [watchedGradeId, isMultiskill, watchedIncrement, workGrades]);
 
   const handleSubmit = async () => {
     try {
@@ -251,16 +265,98 @@ const InitiateWorkerPromotion: React.FC = () => {
       };
 
       await superAdmin.createWorkerPromotion(requestPayload);
-      message.success('Promotion request submitted successfully!');
+      toastService.success('Promotion request submitted successfully!');
       navigate(-1);
     } catch (err: any) {
       if (err.errorFields) return; // Validation failed
       console.error(err);
-      message.error(err.response?.data?.message || 'Failed to submit promotion request.');
+      toastService.error(err.response?.data?.message || 'Failed to submit promotion request.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const employeeColumns = [
+    {
+      title: 'Emp ID',
+      dataIndex: 'empNo',
+      key: 'empNo',
+      width: 110,
+      render: (text: string) => <Text strong style={{ color: '#2563eb' }}>{text}</Text>
+    },
+    {
+      title: 'Emp Name',
+      key: 'name',
+      render: (_: any, r: any) => {
+        const fullName = r.empName || [r.firstName, r.lastName].filter(Boolean).join(' ') || '-';
+        return (
+          <Flex align="center" gap="small">
+            <UserOutlined style={{ color: '#64748b' }} />
+            <Text strong>{fullName}</Text>
+          </Flex>
+        );
+      }
+    },
+    {
+      title: 'Division',
+      key: 'division',
+      render: (_: any, r: any) => {
+        const directDiv = typeof r.division === 'object' ? r.division?.lookupValue : (r.divisionName || r.division);
+        if (directDiv) return directDiv;
+
+        // If department lookup is known, check if it maps to a parent division
+        const deptVal = typeof r.department === 'object' ? (r.department?.lookupValue || r.department?.name) : r.department;
+        if (deptVal) {
+          const matchedDept = departments.find(d =>
+            String(d.name).trim().toLowerCase() === String(deptVal).trim().toLowerCase()
+          );
+          if (matchedDept && matchedDept.parentId) {
+            const matchedDiv = divisions.find(dv => String(dv.id) === String(matchedDept.parentId));
+            if (matchedDiv) return matchedDiv.name;
+          }
+        }
+        return '-';
+      }
+    },
+    {
+      title: 'Department',
+      dataIndex: 'department',
+      key: 'department',
+      render: (v: any) => {
+        const dept = typeof v === 'object' ? (v?.lookupValue || v?.name) : v;
+        return dept || '-';
+      }
+    },
+    {
+      title: 'Designation',
+      dataIndex: 'designation',
+      key: 'designation',
+      render: (v: any) => {
+        const desig = typeof v === 'object' ? (v?.lookupValue || v?.name) : v;
+        return <Tag color="cyan">{desig || 'Worker'}</Tag>;
+      }
+    },
+    {
+      title: 'Action',
+      key: 'action',
+      width: 150,
+      align: 'center' as const,
+      render: (_: any, r: any) => {
+        const isSelected = selectedEmpNo === r.empNo;
+        return (
+          <Button
+            type={isSelected ? 'primary' : 'default'}
+            size="small"
+            icon={isSelected ? <CheckOutlined /> : <RiseOutlined />}
+            onClick={() => handleWorkerSelected(r.empNo, r)}
+            style={isSelected ? { backgroundColor: '#16a34a', borderColor: '#16a34a' } : {}}
+          >
+            {isSelected ? 'Selected' : 'Select Worker'}
+          </Button>
+        );
+      }
+    }
+  ];
 
   return (
     <div className="worker-promotion-container">
@@ -322,7 +418,12 @@ const InitiateWorkerPromotion: React.FC = () => {
       </Row>
 
       <Form form={form} layout="vertical">
-        {/* Horizontal Filter Bar with Integrated Worker Select */}
+        {/* Hidden Form Item to register empNo with Form validation */}
+        <Form.Item name="empNo" hidden rules={[{ required: true, message: 'Please select a worker from the grid below' }]}>
+          <Input />
+        </Form.Item>
+
+        {/* Horizontal Filter Bar with Normal Search Input */}
         <Card variant="borderless" className="filter-card">
           <div className="filter-container">
             <div className="filter-item-200">
@@ -399,35 +500,23 @@ const InitiateWorkerPromotion: React.FC = () => {
             </div>
 
             <div className="filter-item-flex">
-              <div className="filter-label">
-                Select Worker Employee ({workerEmployees.length} Available)
-              </div>
-              <Form.Item
-                name="empNo"
-                noStyle
-                rules={[{ required: true, message: 'Please select a worker employee' }]}
-              >
-                <Select
-                  showSearch
-                  placeholder="Select or search worker by ID or Name..."
-                  className="w-100"
-                  optionFilterProp="label"
-                  onChange={handleWorkerSelected}
-                  loading={loadingEmployees}
-                  allowClear
-                  options={workerEmployees.map((e: any) => ({
-                    value: e.empNo,
-                    label: `${e.empNo} - ${e.firstName || ''} ${e.lastName || ''} (${e.department || 'Worker'})`
-                  }))}
-                />
-              </Form.Item>
+              <div className="filter-label">Search Worker</div>
+              <Input
+                placeholder="Search by Emp No or Name..."
+                prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                value={filterSearchQuery}
+                onChange={(e) => setFilterSearchQuery(e.target.value)}
+                onPressEnter={() => fetchEmployees(1, employeePagination.pageSize)}
+                allowClear
+                className="w-100 h-32"
+              />
             </div>
 
             <div className="filter-actions">
               <Button
                 type="primary"
                 icon={<SearchOutlined />}
-                onClick={() => fetchEmployees()}
+                onClick={() => fetchEmployees(1, employeePagination.pageSize)}
                 loading={loadingEmployees}
                 className="h-32"
               >
@@ -444,185 +533,147 @@ const InitiateWorkerPromotion: React.FC = () => {
           </div>
         </Card>
 
-        {/* Main Form Section */}
-        <Card variant="borderless" className="table-card">
-          {loadingAnalytics && (
-            <div style={{ textAlign: 'center', padding: '30px 0' }}>
-              <Spin tip="Loading 90-day attendance, machine logs & intelligent fit model..." />
-            </div>
-          )}
+        {/* WORKER SEARCH RESULTS GRID VIEW */}
+        {!hasSearched && (
+          <Card
+            variant="borderless"
+            style={{
+              marginBottom: 24,
+              textAlign: 'center',
+              padding: '36px 16px',
+              background: '#f8fafc',
+              borderRadius: 10,
+              border: '1px dashed #cbd5e1'
+            }}
+          >
+            <UserOutlined style={{ fontSize: 36, color: '#94a3b8', marginBottom: 12 }} />
+            <Title level={5} style={{ color: '#334155', margin: 0 }}>
+              Search Workers for Grade Promotion
+            </Title>
+            <Text type="secondary" style={{ fontSize: 13, display: 'block', marginTop: 4 }}>
+              Enter an Employee ID or Name above and click <b>Apply</b> to display eligible workers in the grid view.
+            </Text>
+          </Card>
+        )}
 
-          {!analytics && !loadingAnalytics && (
-            <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
-              <Text type="secondary">
-                Please select a worker employee from the filter bar above to view their 90-day dossier and initiate promotion proposal.
-              </Text>
-            </div>
-          )}
-
-          {analytics && (
-            <>
-              {/* Candidate Snapshot Card */}
-              <div className="dossier-candidate-card" style={{ marginBottom: 24 }}>
-                <Row gutter={[16, 12]}>
-                  <Col span={12}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Employee Name</Text>
-                    <div><Text strong style={{ fontSize: 15 }}>{analytics.candidate?.empName}</Text></div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Emp ID: <Text code>{analytics.candidate?.empNo}</Text></Text>
-                  </Col>
-                  <Col span={12}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Date of Joining & Tenure</Text>
-                    <div>
-                      <Text strong>
-                        {analytics.candidate?.dateOfJoining ? dayjs(analytics.candidate.dateOfJoining).format('DD MMM YYYY') : 'N/A'}
-                      </Text>
-                    </div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      Tenure: {analytics.candidate?.tenureMonths} mos ({analytics.candidate?.tenureDays} days)
-                    </Text>
-                  </Col>
-                  <Col span={12}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Current Grade & Skill</Text>
-                    <div>
-                      <Tag color="cyan">{analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
-                      <Tag color="blue">{analytics.candidate?.currentSkill || 'Trainee'}</Tag>
-                    </div>
-                  </Col>
-                  <Col span={12}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Current Wage</Text>
-                    <div>
-                      <Text strong style={{ color: '#0f172a', fontSize: 15 }}>
-                        ₹{analytics.candidate?.currentDailyWage ? analytics.candidate.currentDailyWage.toLocaleString() : '0'}/day
-                      </Text>
-                    </div>
-                  </Col>
-                </Row>
-              </div>
-
-              {/* 90-Day Evidence & Fit Score */}
-              <Title level={5} style={{ marginTop: 16, marginBottom: 12 }}>
-                <ThunderboltOutlined style={{ color: '#2563eb', marginRight: 6 }} />
-                90-Day Evidence Dossier & Intelligent Fit Model
+        {hasSearched && (
+          <Card variant="borderless" className="table-card" style={{ marginBottom: 24 }}>
+            <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
+              <Title level={5} style={{ margin: 0, fontWeight: 600, color: '#0f172a' }}>
+                Eligible Workers ({employeePagination.total})
               </Title>
+              {selectedEmpNo && (
+                <Tag color="success" style={{ padding: '2px 8px' }}>
+                  Selected: <Text strong style={{ color: '#15803d' }}>{selectedEmpNo}</Text>
+                </Tag>
+              )}
+            </Flex>
+            <Table
+              size="small"
+              rowKey="empNo"
+              columns={employeeColumns}
+              dataSource={workerEmployees}
+              loading={loadingEmployees}
+              pagination={{
+                current: employeePagination.current,
+                pageSize: employeePagination.pageSize,
+                total: employeePagination.total,
+                showSizeChanger: true,
+                pageSizeOptions: ['5', '10', '20'],
+                onChange: (page, size) => fetchEmployees(page, size)
+              }}
+              rowClassName={(record) => (record.empNo === selectedEmpNo ? 'selected-worker-row' : '')}
+            />
+          </Card>
+        )}
 
-              <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                <Col span={6}>
-                  <div className="stat-pill">
-                    <div className="stat-pill-value" style={{ color: '#2563eb' }}>
-                      {analytics.attendance?.attendancePercentage?.toFixed(1)}%
-                    </div>
-                    <div className="stat-pill-label">90-Day Attendance</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                      {analytics.attendance?.totalLoggedDays} / {analytics.attendance?.totalExpectedWorkingDays} shifts
-                    </div>
-                  </div>
-                </Col>
-                <Col span={6}>
-                  <div className="stat-pill">
-                    <div className="stat-pill-value" style={{ color: '#059669' }}>
-                      {analytics.performance?.averageEfficiency?.toFixed(1)}%
-                    </div>
-                    <div className="stat-pill-label">Avg Efficiency</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                      {analytics.performance?.distinctMachinesOperated} machines operated
-                    </div>
-                  </div>
-                </Col>
-                <Col span={6}>
-                  <div className="stat-pill">
-                    <div className="stat-pill-value" style={{ color: '#d97706' }}>
-                      {analytics.meritsDemerits?.meritCount} / {analytics.meritsDemerits?.demeritCount}
-                    </div>
-                    <div className="stat-pill-label">Merits / Demerits</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                      Performance logs
-                    </div>
-                  </div>
-                </Col>
-                <Col span={6}>
-                  <div className="stat-pill" style={{ background: '#f8fafc', borderColor: '#cbd5e1' }}>
-                    <div className="stat-pill-value" style={{ color: analytics.fitModel?.worthinessScorePercentage >= 70 ? '#15803d' : '#b45309' }}>
-                      {analytics.fitModel?.worthinessScorePercentage?.toFixed(1)}%
-                    </div>
-                    <div className="stat-pill-label">Worthiness Score</div>
-                    <div style={{ fontSize: 10, color: '#dc2626', marginTop: 2 }}>
-                      Not Rec: {analytics.fitModel?.notRecommendedPercentage?.toFixed(1)}%
-                    </div>
-                  </div>
-                </Col>
-              </Row>
+        {/* Main Form Section */}
+        {selectedEmpNo && (
+          <Card variant="borderless" className="table-card">
+            <Alert
+              type="info"
+              showIcon
+              message={
+                <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                  <span>
+                    <b>Selected Worker for Promotion:</b> {analytics?.empName || selectedWorkerRecord?.empName || ([selectedWorkerRecord?.firstName, selectedWorkerRecord?.lastName].filter(Boolean).join(' ')) || selectedEmpNo} (<Text code>{selectedEmpNo}</Text>)
+                  </span>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setSelectedEmpNo('');
+                      setSelectedWorkerRecord(null);
+                      setAnalytics(null);
+                      form.setFieldsValue({ empNo: undefined });
+                    }}
+                  >
+                    Change Worker
+                  </Button>
+                </Flex>
+              }
+              style={{ marginBottom: 16 }}
+            />
 
-              {/* Fit Verdict Banner */}
-              <Alert
-                message={`Recommendation: ${analytics.fitModel?.fitVerdict}`}
-                description={analytics.fitModel?.fitVerdictDescription}
-                type={analytics.fitModel?.eligibleForPromotion ? 'success' : 'warning'}
-                showIcon
-                style={{ marginBottom: 16 }}
-              />
+            {loadingAnalytics && (
+              <div style={{ textAlign: 'center', padding: '30px 0' }}>
+                <Spin tip="Loading 90-day attendance, machine logs & intelligent fit model..." />
+              </div>
+            )}
 
-              {/* 90-Day Machine & Merits Tabs */}
-              <Tabs
-                size="small"
-                style={{ marginBottom: 20 }}
-                items={[
-                  {
-                    key: 'machines',
-                    label: `Daily Machine Logs (${analytics.performance?.dailyMachineLogs?.length || 0})`,
-                    children: (
-                      <Table
-                        size="small"
-                        rowKey={(r: any) => `${r.logDate}-${r.machineCode}`}
-                        dataSource={analytics.performance?.dailyMachineLogs || []}
-                        pagination={{ pageSize: 5 }}
-                        columns={[
-                          { title: 'Date', dataIndex: 'logDate', key: 'logDate' },
-                          { title: 'Shift', dataIndex: 'shiftName', key: 'shiftName' },
-                          { title: 'Machine', dataIndex: 'machineName', key: 'machineName' },
-                          { title: 'Target', dataIndex: 'targetQuantity', key: 'targetQuantity' },
-                          { title: 'Actual', dataIndex: 'actualQuantity', key: 'actualQuantity' },
-                          {
-                            title: 'Eff %',
-                            dataIndex: 'efficiencyPercentage',
-                            key: 'efficiencyPercentage',
-                            render: (v: number) => (
-                              <Tag color={v >= 90 ? 'green' : v >= 75 ? 'blue' : 'orange'}>
-                                {v?.toFixed(0)}%
-                              </Tag>
-                            )
-                          }
-                        ]}
-                      />
-                    )
-                  },
-                  {
-                    key: 'merits',
-                    label: `Merits & Demerits (${analytics.meritsDemerits?.logs?.length || 0})`,
-                    children: (
-                      <Table
-                        size="small"
-                        rowKey="id"
-                        dataSource={analytics.meritsDemerits?.logs || []}
-                        pagination={{ pageSize: 5 }}
-                        columns={[
-                          { title: 'Date', dataIndex: 'logDate', key: 'logDate' },
-                          {
-                            title: 'Type',
-                            dataIndex: 'logType',
-                            key: 'logType',
-                            render: (t: string) => (
-                              <Tag color={t === 'MERIT' ? 'success' : 'error'}>{t}</Tag>
-                            )
-                          },
-                          { title: 'Category', dataIndex: 'categoryName', key: 'categoryName' },
-                          { title: 'Description', dataIndex: 'description', key: 'description' },
-                          { title: 'Logged By', dataIndex: 'loggedByEmpName', key: 'loggedByEmpName' }
-                        ]}
-                      />
-                    )
-                  }
-                ]}
-              />
+            {!analytics && !loadingAnalytics && (
+              <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                <Text type="secondary">
+                  Loading worker analytics...
+                </Text>
+              </div>
+            )}
+
+            {analytics && (
+              <>
+                {/* Candidate Snapshot Card */}
+                <div className="dossier-candidate-card" style={{ marginBottom: 24 }}>
+                  <Row gutter={[16, 12]}>
+                    <Col span={12}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Employee Name</Text>
+                      <div>
+                        <Text strong style={{ fontSize: 15 }}>
+                          {analytics?.empName || analytics?.candidate?.empName || selectedWorkerRecord?.empName || ([selectedWorkerRecord?.firstName, selectedWorkerRecord?.lastName].filter(Boolean).join(' ')) || '-'}
+                        </Text>
+                      </div>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        Emp ID: <Text code>{analytics?.empNo || analytics?.candidate?.empNo || selectedWorkerRecord?.empNo || selectedEmpNo}</Text>
+                      </Text>
+                    </Col>
+                    <Col span={12}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Date of Joining & Tenure</Text>
+                      <div>
+                        <Text strong>
+                          {(analytics?.dateOfJoining || analytics?.candidate?.dateOfJoining || selectedWorkerRecord?.dateOfJoining)
+                            ? dayjs(analytics?.dateOfJoining || analytics?.candidate?.dateOfJoining || selectedWorkerRecord?.dateOfJoining).format('DD MMM YYYY')
+                            : 'N/A'}
+                        </Text>
+                      </div>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        Tenure: {analytics?.tenureText || (analytics?.candidate?.tenureMonths !== undefined ? `${analytics.candidate.tenureMonths} mos (${analytics.candidate.tenureDays || 0} days)` : 'N/A')}
+                      </Text>
+                    </Col>
+                    <Col span={12}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Current Grade & Skill</Text>
+                      <div>
+                        <Tag color="cyan">{analytics?.currentGradeName || analytics?.candidate?.currentGradeName || selectedWorkerRecord?.gradeAssigned || 'Unassigned'}</Tag>
+                        <Tag color="blue">{analytics?.currentSkill || analytics?.candidate?.currentSkill || 'Trainee'}</Tag>
+                      </div>
+                    </Col>
+                    <Col span={12}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Current Wage</Text>
+                      <div>
+                        <Text strong style={{ color: '#0f172a', fontSize: 15 }}>
+                          ₹{Number(analytics?.currentTotalSalary ?? analytics?.currentBaseSalary ?? analytics?.candidate?.currentDailyWage ?? selectedWorkerRecord?.gradeSalary ?? 0).toLocaleString()}/day
+                        </Text>
+                      </div>
+                    </Col>
+                  </Row>
+                </div>
 
               <Divider style={{ margin: '16px 0' }} />
 
@@ -728,11 +779,14 @@ const InitiateWorkerPromotion: React.FC = () => {
                       ₹{computedProposedSalary.toLocaleString()} / day
                     </div>
                   </div>
-                  {analytics.candidate?.currentDailyWage && (
-                    <Tag color="green" style={{ fontSize: 13, padding: '4px 8px' }}>
-                      +₹{(computedProposedSalary - analytics.candidate.currentDailyWage).toFixed(0)} increase
-                    </Tag>
-                  )}
+                  {(() => {
+                    const currentDailyWage = Number(analytics?.currentTotalSalary ?? analytics?.currentBaseSalary ?? analytics?.candidate?.currentDailyWage ?? selectedWorkerRecord?.gradeSalary ?? 0);
+                    return currentDailyWage > 0 && computedProposedSalary > currentDailyWage ? (
+                      <Tag color="green" style={{ fontSize: 13, padding: '4px 8px' }}>
+                        +₹{(computedProposedSalary - currentDailyWage).toFixed(0)} increase
+                      </Tag>
+                    ) : null;
+                  })()}
                 </Flex>
               </div>
 
@@ -762,6 +816,7 @@ const InitiateWorkerPromotion: React.FC = () => {
             </>
           )}
         </Card>
+      )}
       </Form>
     </div>
   );
