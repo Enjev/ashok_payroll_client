@@ -62,6 +62,10 @@ const BulkAssignShift: React.FC = () => {
     const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
     const [loading, setLoading] = useState(false);
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+    const [pagination, setPagination] = useState({
+        current: 1,
+        pageSize: 10,
+    });
 
     // Submission state
     const [confirmVisible, setConfirmVisible] = useState(false);
@@ -164,7 +168,7 @@ const BulkAssignShift: React.FC = () => {
         try {
             const values = filterForm.getFieldsValue();
             const request = {
-                gridProperties: { pageNumber: 1, pageSize: 1000 },
+                gridProperties: { pageNumber: 1, pageSize: 5000 },
                 search: { searchTerm: values.searchTerm || "" },
                 departmentId: values.departmentId,
                 designationId: values.designationId,
@@ -180,6 +184,7 @@ const BulkAssignShift: React.FC = () => {
                 setEmployees([]);
             }
             setSelectedRowKeys([]);
+            setPagination(prev => ({ ...prev, current: 1 }));
         } catch (err: any) {
             toastService.error(typeof err === "string" ? err : "Failed to fetch employees");
         } finally {
@@ -250,11 +255,11 @@ const BulkAssignShift: React.FC = () => {
     };
 
     const columns: ColumnsType<EmployeeRecord> = [
-        { title: "Emp No", dataIndex: "empNo", key: "empNo" },
-        { title: "Name", dataIndex: "empName", key: "empName" },
-        { title: "Branch", dataIndex: "branchName", key: "branchName" },
-        { title: "Department", dataIndex: "department", key: "department", render: (v: string) => v || "—" },
-        { title: "Designation", dataIndex: "designation", key: "designation", render: (v: string) => v || "—" },
+        { title: "Emp No", dataIndex: "empNo", key: "empNo", width: 110 },
+        { title: "Name", dataIndex: "empName", key: "empName", width: 180 },
+        { title: "Branch", dataIndex: "branchName", key: "branchName", width: 140 },
+        { title: "Department", dataIndex: "department", key: "department", width: 140, render: (v: string) => v || "—" },
+        { title: "Designation", dataIndex: "designation", key: "designation", width: 150, render: (v: string) => v || "—" },
     ];
 
     return (
@@ -377,15 +382,36 @@ const BulkAssignShift: React.FC = () => {
                 <Col xs={24} lg={16}>
                     <Card
                         title={
-                            <Flex align="center" justify="space-between">
+                            <Flex align="center" justify="space-between" wrap="wrap" gap={8}>
                                 <Flex align="center" gap={8}>
                                     <TeamOutlined style={{ color: "#1890ff" }} />
                                     <span>Select Employees (Without Shift)</span>
                                 </Flex>
                                 {employees.length > 0 && (
-                                    <span style={{ fontSize: 13, fontWeight: "normal", color: "#8c8c8c" }}>
-                                        {employees.length} unassigned employee{employees.length > 1 ? "s" : ""}
-                                    </span>
+                                    <Space size="middle">
+                                        <span style={{ fontSize: 13, fontWeight: "normal", color: "#8c8c8c" }}>
+                                            {selectedRowKeys.length > 0 ? `${selectedRowKeys.length} of ` : ""}{employees.length} unassigned employee{employees.length > 1 ? "s" : ""}
+                                        </span>
+                                        {selectedRowKeys.length < employees.length ? (
+                                            <Button
+                                                type="link"
+                                                size="small"
+                                                style={{ padding: 0 }}
+                                                onClick={() => setSelectedRowKeys(employees.map(e => e.empNo))}
+                                            >
+                                                Select All ({employees.length})
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                type="link"
+                                                size="small"
+                                                style={{ padding: 0 }}
+                                                onClick={() => setSelectedRowKeys([])}
+                                            >
+                                                Clear Selection
+                                            </Button>
+                                        )}
+                                    </Space>
                                 )}
                             </Flex>
                         }
@@ -394,14 +420,38 @@ const BulkAssignShift: React.FC = () => {
                             rowSelection={{
                                 selectedRowKeys,
                                 onChange: (newSelectedRowKeys) => setSelectedRowKeys(newSelectedRowKeys),
+                                preserveSelectedRowKeys: true,
+                                selections: [
+                                    Table.SELECTION_ALL,
+                                    Table.SELECTION_INVERT,
+                                    Table.SELECTION_NONE,
+                                ],
                             }}
                             columns={columns}
                             dataSource={employees}
                             rowKey="empNo"
                             size="small"
                             loading={loading}
-                            pagination={{ pageSize: 10 }}
-                            scroll={{ y: 400 }}
+                            pagination={{
+                                current: pagination.current,
+                                pageSize: pagination.pageSize,
+                                showSizeChanger: true,
+                                pageSizeOptions: ["10", "20", "50", "100"],
+                                showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+                                onChange: (page, newPageSize) => {
+                                    setPagination({
+                                        current: page,
+                                        pageSize: newPageSize,
+                                    });
+                                },
+                                onShowSizeChange: (_current, newSize) => {
+                                    setPagination({
+                                        current: 1,
+                                        pageSize: newSize,
+                                    });
+                                },
+                            }}
+                            scroll={{ x: 'max-content', y: 400 }}
                         />
                     </Card>
                 </Col>
