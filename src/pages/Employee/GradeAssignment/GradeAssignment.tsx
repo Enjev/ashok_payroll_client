@@ -514,12 +514,6 @@ const GradeAssignment: React.FC = () => {
       key: 'empName',
     },
     {
-      title: 'Work Grade',
-      dataIndex: 'gradeName',
-      key: 'gradeName',
-      render: (text: string) => <Tag color="blue">{text}</Tag>
-    },
-    {
       title: 'Skill',
       dataIndex: 'skill',
       key: 'skill',
@@ -531,6 +525,54 @@ const GradeAssignment: React.FC = () => {
           'Multiskill': 'magenta'
         };
         return <Tag color={colorMap[text] || 'purple'}>{text}</Tag>;
+      }
+    },
+    {
+      title: 'Work Grade',
+      key: 'gradeName',
+      render: (_: any, record: GradeAssignmentData) => {
+        const grades = [record.workGradeId, ...(record.additionalWorkGradeIds || [])].filter(Boolean);
+        if (grades.length === 0) return '-';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {grades.map((gId, i) => {
+              const gName = i === 0 ? record.gradeName : (record.additionalGradeNames?.[i - 1] || '');
+              return <Tag color="blue" key={gId} style={{ margin: 0, width: 'fit-content', height: '22px', display: 'flex', alignItems: 'center' }}>{gName || 'Unknown'}</Tag>;
+            })}
+          </div>
+        );
+      }
+    },
+    {
+      title: 'Capacity',
+      key: 'capacity',
+      render: (_: any, record: GradeAssignmentData) => {
+        const grades = [record.workGradeId, ...(record.additionalWorkGradeIds || [])].filter(Boolean);
+        if (grades.length === 0) return '-';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {grades.map(gId => {
+              const gradeObj = workGrades.find(wg => (wg.workGradeId || wg.id) === gId);
+              return <span key={gId} style={{ height: '22px', display: 'flex', alignItems: 'center', fontSize: '13px' }}>{gradeObj?.workCapacityName || 'Standard'}</span>;
+            })}
+          </div>
+        );
+      }
+    },
+    {
+      title: 'Efficiency',
+      key: 'efficiency',
+      render: (_: any, record: GradeAssignmentData) => {
+        const grades = [record.workGradeId, ...(record.additionalWorkGradeIds || [])].filter(Boolean);
+        if (grades.length === 0) return '-';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {grades.map(gId => {
+              const gradeObj = workGrades.find(wg => (wg.workGradeId || wg.id) === gId);
+              return <span key={gId} style={{ height: '22px', display: 'flex', alignItems: 'center', fontSize: '13px' }}>{gradeObj?.efficiency ? `${gradeObj.efficiency}%` : '90%'}</span>;
+            })}
+          </div>
+        );
       }
     },
     {
@@ -608,12 +650,53 @@ const GradeAssignment: React.FC = () => {
   const pendingColumns = [
     { title: 'Employee No', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
-    { title: 'Work Grade', dataIndex: 'gradeName', key: 'gradeName', render: (text: string) => <Tag color="blue">{text}</Tag> },
     {
       title: 'Skill', dataIndex: 'skill', key: 'skill', render: (text: string) => {
         if (!text) return '-';
         const colorMap: Record<string, string> = { 'Skilled': 'cyan', 'Semiskilled': 'orange', 'Multiskill': 'magenta' };
         return <Tag color={colorMap[text] || 'purple'}>{text}</Tag>;
+      }
+    },
+    {
+      title: 'Work Grade', key: 'gradeName', render: (_: any, record: GradeAssignmentData) => {
+        const grades = [record.workGradeId, ...(record.additionalWorkGradeIds || [])].filter(Boolean);
+        if (grades.length === 0) return '-';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {grades.map((gId, i) => {
+              const gName = i === 0 ? record.gradeName : (record.additionalGradeNames?.[i - 1] || '');
+              return <Tag color="blue" key={gId} style={{ margin: 0, width: 'fit-content', height: '22px', display: 'flex', alignItems: 'center' }}>{gName || 'Unknown'}</Tag>;
+            })}
+          </div>
+        );
+      }
+    },
+    {
+      title: 'Capacity', key: 'capacity', render: (_: any, record: GradeAssignmentData) => {
+        const grades = [record.workGradeId, ...(record.additionalWorkGradeIds || [])].filter(Boolean);
+        if (grades.length === 0) return '-';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {grades.map(gId => {
+              const gradeObj = workGrades.find(wg => (wg.workGradeId || wg.id) === gId);
+              return <span key={gId} style={{ height: '22px', display: 'flex', alignItems: 'center', fontSize: '13px' }}>{gradeObj?.workCapacityName || 'Standard'}</span>;
+            })}
+          </div>
+        );
+      }
+    },
+    {
+      title: 'Efficiency', key: 'efficiency', render: (_: any, record: GradeAssignmentData) => {
+        const grades = [record.workGradeId, ...(record.additionalWorkGradeIds || [])].filter(Boolean);
+        if (grades.length === 0) return '-';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {grades.map(gId => {
+              const gradeObj = workGrades.find(wg => (wg.workGradeId || wg.id) === gId);
+              return <span key={gId} style={{ height: '22px', display: 'flex', alignItems: 'center', fontSize: '13px' }}>{gradeObj?.efficiency ? `${gradeObj.efficiency}%` : '90%'}</span>;
+            })}
+          </div>
+        );
       }
     },
     { title: 'Total Salary', dataIndex: 'totalSalary', key: 'totalSalary', render: (text: number) => text != null ? `₹${text}` : '-' },
