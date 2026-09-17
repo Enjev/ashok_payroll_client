@@ -276,10 +276,6 @@ const ResignationApprovals: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!approverEmpNo) {
-      toastService.error('Manager ID not found. Please log in again.');
-      return;
-    }
     fetchPendingResignations();
     fetchResignationHistory();
     fetchSubordinates();
@@ -291,14 +287,9 @@ const ResignationApprovals: React.FC = () => {
 
   const fetchPendingResignations = async () => {
     try {
-      if (!approverEmpNo) {
-        toastService.error('Manager ID not found. Please log in again.');
-        return;
-      }
-
       setLoading(true);
-      console.log('Fetching pending resignations for manager:', approverEmpNo);
-      const response = await superAdmin.getPendingResignations(approverEmpNo);
+      console.log('Fetching all pending resignations');
+      const response = await superAdmin.getResignationsByStatus('PENDING_APPROVAL');
       const data = response?.data || response?.result || response || [];
       setResignations(Array.isArray(data) ? data : []);
     } catch (error: any) {
@@ -313,10 +304,6 @@ const ResignationApprovals: React.FC = () => {
 
   const fetchResignationHistory = async () => {
     try {
-      if (!approverEmpNo) {
-        return;
-      }
-
       setHistoryLoading(true);
       const [approvedRes, rejectedRes] = await Promise.allSettled([
         superAdmin.getResignationsByStatus('APPROVED'),
