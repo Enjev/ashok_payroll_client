@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Card,
   Table,
@@ -8,7 +8,7 @@ import {
   Tag,
   Tooltip,
   Spin,
-  Alert,
+  Empty,
   message,
 } from "antd";
 import {
@@ -20,6 +20,7 @@ import {
   ArrowDownOutlined,
   CheckCircleOutlined,
   UserAddOutlined,
+  InfoCircleOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import { dashboardService } from "../../../services/api.services";
@@ -124,9 +125,23 @@ const RecruitmentAlertSection: React.FC = () => {
     }
   };
 
+  // Only display departments with available values
+  const availableDepartmentRows = useMemo(() => {
+    return (data?.departmentRows || []).filter(
+      (row) =>
+        row.present > 0 ||
+        row.weekOff > 0 ||
+        row.leave > 0 ||
+        row.ot > 0 ||
+        row.total > 0 ||
+        row.required > 0 ||
+        (row.presentCount && row.presentCount > 0)
+    );
+  }, [data?.departmentRows]);
+
   const divisionTotal = data?.divisionTotal;
 
-  // Table columns matching Image reference: dept. | present | week off | leave | total | required | difference
+  // Table columns matching: dept. | present | week off | leave | total | required | difference
   const columns = [
     {
       title: "DEPT.",
@@ -231,7 +246,7 @@ const RecruitmentAlertSection: React.FC = () => {
   return (
     <Card variant="borderless" className="recruitment-alert-card">
       {/* Alert banner when recruitment shortage is detected */}
-      {data?.hasRecruitmentAlert ? (
+      {data?.hasRecruitmentAlert && availableDepartmentRows.length > 0 ? (
         <div className="recruitment-banner banner-alert">
           <div className="banner-icon-col">
             <AlertOutlined className="banner-icon pulse-animation" />
@@ -251,7 +266,7 @@ const RecruitmentAlertSection: React.FC = () => {
             </Tag>
           </div>
         </div>
-      ) : (
+      ) : availableDepartmentRows.length > 0 ? (
         <div className="recruitment-banner banner-success">
           <div className="banner-icon-col">
             <CheckCircleOutlined className="banner-icon icon-success" />
@@ -268,6 +283,23 @@ const RecruitmentAlertSection: React.FC = () => {
             <Tag color="success" className="banner-success-badge">
               <CheckCircleOutlined /> Requirement Met
             </Tag>
+          </div>
+        </div>
+      ) : (
+        <div className="recruitment-banner banner-neutral">
+          <div className="banner-icon-col">
+            <InfoCircleOutlined className="banner-icon" style={{ color: "#64748b" }} />
+          </div>
+          <div className="banner-text-col">
+            <h4 className="banner-title">
+              No Active Manpower Data for {data?.selectedDivisionName || "Division"}
+            </h4>
+            <p className="banner-desc">
+              There are no department manpower records available for this date.
+            </p>
+          </div>
+          <div className="banner-badge-col">
+            <Tag className="banner-neutral-badge">No Records</Tag>
           </div>
         </div>
       )}
@@ -354,78 +386,96 @@ const RecruitmentAlertSection: React.FC = () => {
       </div>
 
       <Spin spinning={loading}>
-        {/* The Manpower Recruitment Alert Table matching Image layout */}
+        {/* The Manpower Recruitment Alert Table */}
         <div className="recruitment-table-wrapper">
-          <Table<DepartmentRecruitmentItem>
-            columns={columns}
-            dataSource={data?.departmentRows || []}
-            rowKey={(r) => r.departmentId || r.departmentName}
-            pagination={false}
-            className="recruitment-table"
-            summary={() => {
-              if (!divisionTotal) return null;
-              return (
-                <Table.Summary fixed>
-                  <Table.Summary.Row className="recruitment-total-row">
-                    <Table.Summary.Cell index={0}>
-                      <span className="total-row-label">Total</span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={1} align="center">
-                      <Tooltip
-                        title={`Total working employees: ${divisionTotal.presentCount || 0} (${divisionTotal.presentHours || 0} hrs)`}
-                      >
-                        <span className="recruitment-val-bold present-col-val">
-                          {divisionTotal.present}
+          {availableDepartmentRows.length === 0 && !loading ? (
+            <div className="empty-recruitment-state">
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <div>
+                    <p style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                      No department manpower values available for this date
+                    </p>
+                    <p style={{ fontSize: 12, color: "#94a3b8" }}>
+                      Only departments with available values are displayed.
+                    </p>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+            <Table<DepartmentRecruitmentItem>
+              columns={columns}
+              dataSource={availableDepartmentRows}
+              rowKey={(r) => r.departmentId || r.departmentName}
+              pagination={false}
+              className="recruitment-table"
+              summary={() => {
+                if (!divisionTotal || availableDepartmentRows.length === 0) return null;
+                return (
+                  <Table.Summary fixed>
+                    <Table.Summary.Row className="recruitment-total-row">
+                      <Table.Summary.Cell index={0}>
+                        <span className="total-row-label">Total</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={1} align="center">
+                        <Tooltip
+                          title={`Total working employees: ${divisionTotal.presentCount || 0} (${divisionTotal.presentHours || 0} hrs)`}
+                        >
+                          <span className="recruitment-val-bold present-col-val">
+                            {divisionTotal.present}
+                          </span>
+                        </Tooltip>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={2} align="center">
+                        <span className="recruitment-val-bold weekoff-col-val">
+                          {divisionTotal.weekOff}
                         </span>
-                      </Tooltip>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={2} align="center">
-                      <span className="recruitment-val-bold weekoff-col-val">
-                        {divisionTotal.weekOff}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={3} align="center">
-                      <span className="recruitment-val-bold leave-col-val">
-                        {divisionTotal.leave}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={4} align="center">
-                      <Tooltip
-                        title={`Total actual = Present (${divisionTotal.present}) + OT (${divisionTotal.ot} emp-days)`}
-                      >
-                        <span className="recruitment-val-bold total-col-val">
-                          {divisionTotal.total}
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={3} align="center">
+                        <span className="recruitment-val-bold leave-col-val">
+                          {divisionTotal.leave}
                         </span>
-                      </Tooltip>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={5} align="center">
-                      <span className="recruitment-val-bold required-col-val">
-                        {divisionTotal.required}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={6} align="center">
-                      {divisionTotal.isAlert ? (
-                        <Tag color="error" className="recruitment-diff-tag shortage-diff-tag">
-                          <ArrowDownOutlined style={{ marginRight: 4 }} />
-                          {divisionTotal.difference} (Shortage)
-                        </Tag>
-                      ) : divisionTotal.difference > 0 ? (
-                        <Tag color="success" className="recruitment-diff-tag excess-diff-tag">
-                          <ArrowUpOutlined style={{ marginRight: 4 }} />
-                          +{divisionTotal.difference} (Excess)
-                        </Tag>
-                      ) : (
-                        <Tag color="blue" className="recruitment-diff-tag met-diff-tag">
-                          <CheckCircleOutlined style={{ marginRight: 4 }} />
-                          0 (Met)
-                        </Tag>
-                      )}
-                    </Table.Summary.Cell>
-                  </Table.Summary.Row>
-                </Table.Summary>
-              );
-            }}
-          />
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={4} align="center">
+                        <Tooltip
+                          title={`Total actual = Present (${divisionTotal.present}) + OT (${divisionTotal.ot} emp-days)`}
+                        >
+                          <span className="recruitment-val-bold total-col-val">
+                            {divisionTotal.total}
+                          </span>
+                        </Tooltip>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={5} align="center">
+                        <span className="recruitment-val-bold required-col-val">
+                          {divisionTotal.required}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={6} align="center">
+                        {divisionTotal.isAlert ? (
+                          <Tag color="error" className="recruitment-diff-tag shortage-diff-tag">
+                            <ArrowDownOutlined style={{ marginRight: 4 }} />
+                            {divisionTotal.difference} (Shortage)
+                          </Tag>
+                        ) : divisionTotal.difference > 0 ? (
+                          <Tag color="success" className="recruitment-diff-tag excess-diff-tag">
+                            <ArrowUpOutlined style={{ marginRight: 4 }} />
+                            +{divisionTotal.difference} (Excess)
+                          </Tag>
+                        ) : (
+                          <Tag color="blue" className="recruitment-diff-tag met-diff-tag">
+                            <CheckCircleOutlined style={{ marginRight: 4 }} />
+                            0 (Met)
+                          </Tag>
+                        )}
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  </Table.Summary>
+                );
+              }}
+            />
+          )}
         </div>
       </Spin>
     </Card>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Card,
   Table,
@@ -10,13 +10,12 @@ import {
   Spin,
   Row,
   Col,
-  Statistic,
+  Empty,
   message,
 } from "antd";
 import {
   TeamOutlined,
   ReloadOutlined,
-  CalendarOutlined,
   ApartmentOutlined,
   ShopOutlined,
   ArrowUpOutlined,
@@ -43,6 +42,8 @@ export interface ShiftManpowerItem {
   shiftCode?: string;
   shiftName: string;
   timing?: string;
+  departmentId?: number;
+  departmentName?: string;
   required: number;
   present: number;
   presentCount?: number;
@@ -56,6 +57,15 @@ export interface ShiftManpowerItem {
   statusLabel: string;
 }
 
+export interface DepartmentManpowerGroup {
+  departmentId: number;
+  departmentName: string;
+  divisionId: number | null;
+  divisionName?: string | null;
+  shifts: ShiftManpowerItem[];
+  total: ShiftManpowerItem | null;
+}
+
 export interface ShiftManpowerData {
   date: string;
   formattedDate: string;
@@ -66,10 +76,19 @@ export interface ShiftManpowerData {
   selectedBranchName: string | null;
   selectedDivisionId: number | null;
   selectedDivisionName: string | null;
-  selectedDepartmentId: number | null;
-  selectedDepartmentName: string | null;
+  selectedDepartmentId?: number | null;
+  selectedDepartmentName?: string | null;
   shifts: ShiftManpowerItem[];
+  departmentGroups?: DepartmentManpowerGroup[];
   total: ShiftManpowerItem | null;
+}
+
+export interface ShiftTableRow extends ShiftManpowerItem {
+  rowKey: string;
+  isDepartmentHeader?: boolean;
+  divisionName?: string | null;
+  deptTotal?: ShiftManpowerItem | null;
+  shiftCount?: number;
 }
 
 const ShiftManpowerSection: React.FC = () => {
@@ -78,7 +97,6 @@ const ShiftManpowerSection: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<number | null>(null);
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<ShiftManpowerData | null>(null);
@@ -94,7 +112,7 @@ const ShiftManpowerSection: React.FC = () => {
     return (selectedDate || dayjs().subtract(1, "day")).format("YYYY-MM-DD");
   }, [dateMode, selectedDate]);
 
-  // Fetch shift manpower analytics
+  // Fetch shift manpower analytics for all departments
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -103,46 +121,21 @@ const ShiftManpowerSection: React.FC = () => {
         date: dateStr,
         branchId: selectedBranchId,
         divisionId: selectedDivisionId,
-        departmentId: selectedDepartmentId,
       });
 
       const resData = response?.data || response;
       setData(resData);
-
-      // Auto-sync initial selections from API response if not already chosen by user
-      if (selectedDivisionId === null && resData?.selectedDivisionId) {
-        setSelectedDivisionId(resData.selectedDivisionId);
-      }
-      if (selectedDepartmentId === null && resData?.selectedDepartmentId) {
-        setSelectedDepartmentId(resData.selectedDepartmentId);
-      }
     } catch (err: any) {
       console.error("Failed to fetch shift manpower analytics", err);
       message.error("Failed to fetch shift manpower analytics");
     } finally {
       setLoading(false);
     }
-  }, [getEffectiveDate, selectedBranchId, selectedDivisionId, selectedDepartmentId]);
+  }, [getEffectiveDate, selectedBranchId, selectedDivisionId]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  // When division changes, automatically adjust department to match
-  const handleDivisionChange = (newDivId: number) => {
-    setSelectedDivisionId(newDivId);
-    // Find departments belonging to this division
-    if (data?.departments) {
-      const matchingDepts = data.departments.filter(
-        (d) => d.divisionId === null || d.divisionId === newDivId
-      );
-      if (matchingDepts.length > 0) {
-        setSelectedDepartmentId(matchingDepts[0].id);
-      } else {
-        setSelectedDepartmentId(null);
-      }
-    }
-  };
 
   const handleDateModeChange = (mode: "previous_day" | "today" | "custom") => {
     setDateMode(mode);
@@ -153,31 +146,215 @@ const ShiftManpowerSection: React.FC = () => {
     }
   };
 
-  // Filter department options based on currently selected division
-  const availableDepartments = (data?.departments || []).filter(
-    (d) => selectedDivisionId === null || d.divisionId === null || d.divisionId === selectedDivisionId
-  );
+  // Construct table rows: Grouped by department with department heading row
+  // Only display shifts and departments where values are available
+  const tableRows: ShiftTableRow[] = useMemo(() => {
+    // 1. If backend returns departmentGroups:
+    if (data?.departmentGroups && data.departmentGroups.length > 0) {
+      const rows: ShiftTableRow[] = [];
+      data.departmentGroups.forEach((group) => {
+        // Only include shifts that have values available
+        const validShifts = (group.shifts || []).filter(
+          (s) =>
+            s.required > 0 ||
+            s.present > 0 ||
+            s.ot > 0 ||
+            s.total > 0 ||
+            (s.presentCount && s.presentCount > 0) ||
+            (s.otCount && s.otCount > 0)
+        );
+
+        if (validShifts.length === 0) {
+          return; // Skip departments with no available values
+        }
+
+        // Add department heading row
+        rows.push({
+          rowKey: `dept-header-${group.departmentId}`,
+          isDepartmentHeader: true,
+          shiftName: group.departmentName,
+          departmentId: group.departmentId,
+          departmentName: group.departmentName,
+          divisionName: group.divisionName,
+          deptTotal: group.total,
+          shiftCount: validShifts.length,
+          required: group.total?.required ?? 0,
+          present: group.total?.present ?? 0,
+          presentCount: group.total?.presentCount ?? 0,
+          presentHours: group.total?.presentHours ?? 0,
+          ot: group.total?.ot ?? 0,
+          otCount: group.total?.otCount ?? 0,
+          otHours: group.total?.otHours ?? 0,
+          total: group.total?.total ?? 0,
+          difference: group.total?.difference ?? 0,
+          status: group.total?.status ?? "BALANCED",
+          statusLabel: group.total?.statusLabel ?? "0 Met",
+        });
+
+        // Add shift rows under this department heading
+        validShifts.forEach((s, idx) => {
+          rows.push({
+            ...s,
+            rowKey: `dept-${group.departmentId}-shift-${s.shiftId || idx}`,
+            isDepartmentHeader: false,
+            departmentId: group.departmentId,
+            departmentName: group.departmentName,
+          });
+        });
+      });
+      return rows;
+    }
+
+    // 2. Fallback: Group flat shifts by department if departmentGroups is not populated
+    if (data?.shifts && data.shifts.length > 0) {
+      const groupedMap = new Map<string, ShiftManpowerItem[]>();
+      data.shifts.forEach((s) => {
+        const hasVal =
+          s.required > 0 ||
+          s.present > 0 ||
+          s.ot > 0 ||
+          s.total > 0 ||
+          (s.presentCount && s.presentCount > 0) ||
+          (s.otCount && s.otCount > 0);
+        if (!hasVal) return;
+        const key = s.departmentName || "General Department";
+        if (!groupedMap.has(key)) {
+          groupedMap.set(key, []);
+        }
+        groupedMap.get(key)!.push(s);
+      });
+
+      const rows: ShiftTableRow[] = [];
+      groupedMap.forEach((shifts, deptName) => {
+        const deptReq = Math.round(shifts.reduce((acc, curr) => acc + curr.required, 0) * 10) / 10;
+        const deptPres = Math.round(shifts.reduce((acc, curr) => acc + curr.present, 0) * 10) / 10;
+        const deptPresCount = shifts.reduce((acc, curr) => acc + (curr.presentCount || 0), 0);
+        const deptPresHours = Math.round(shifts.reduce((acc, curr) => acc + (curr.presentHours || 0), 0) * 10) / 10;
+        const deptOt = Math.round(shifts.reduce((acc, curr) => acc + curr.ot, 0) * 10) / 10;
+        const deptOtCount = shifts.reduce((acc, curr) => acc + (curr.otCount || 0), 0);
+        const deptOtHours = Math.round(shifts.reduce((acc, curr) => acc + (curr.otHours || 0), 0) * 10) / 10;
+        const deptTot = Math.round(shifts.reduce((acc, curr) => acc + curr.total, 0) * 10) / 10;
+        const deptDiff = Math.round((deptTot - deptReq) * 10) / 10;
+        const deptStatus = deptDiff < -0.05 ? "SHORTAGE" : deptDiff > 0.05 ? "EXCESS" : "BALANCED";
+
+        rows.push({
+          rowKey: `dept-header-${deptName}`,
+          isDepartmentHeader: true,
+          shiftName: deptName,
+          departmentName: deptName,
+          required: deptReq,
+          present: deptPres,
+          presentCount: deptPresCount,
+          presentHours: deptPresHours,
+          ot: deptOt,
+          otCount: deptOtCount,
+          otHours: deptOtHours,
+          total: deptTot,
+          difference: deptDiff,
+          status: deptStatus,
+          statusLabel: deptDiff < -0.05 ? `${deptDiff} Shortage` : deptDiff > 0.05 ? `+${deptDiff} Excess` : "0 Met",
+          shiftCount: shifts.length,
+        });
+
+        shifts.forEach((s, idx) => {
+          rows.push({
+            ...s,
+            rowKey: `dept-${deptName}-shift-${s.shiftId || idx}`,
+            isDepartmentHeader: false,
+          });
+        });
+      });
+      return rows;
+    }
+
+    return [];
+  }, [data]);
 
   const totalSummary = data?.total;
 
-  // Table columns matching Image 2 reference: shift | required | present | ot | total | difference
+  // Table columns with row-spanning department heading support
   const columns = [
     {
       title: "SHIFT",
       dataIndex: "shiftName",
       key: "shiftName",
-      render: (text: string, record: ShiftManpowerItem) => (
-        <div className="shift-cell">
-          <span className="shift-name-text">{text}</span>
-          {record.timing && <span className="shift-timing-pill">{record.timing}</span>}
-        </div>
-      ),
+      onCell: (record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) {
+          return { colSpan: 6, className: "dept-heading-cell" };
+        }
+        return { className: "shift-data-cell" };
+      },
+      render: (text: string, record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) {
+          return (
+            <div className="dept-heading-content">
+              <div className="dept-heading-left">
+                <ApartmentOutlined className="dept-heading-icon" />
+                <span className="dept-heading-name">{record.departmentName}</span>
+                {record.divisionName && (
+                  <Tag color="cyan" className="dept-division-tag">
+                    {record.divisionName}
+                  </Tag>
+                )}
+                <Tag className="dept-shifts-count-tag">
+                  {record.shiftCount} {record.shiftCount === 1 ? "shift" : "shifts"} active
+                </Tag>
+              </div>
+              <div className="dept-heading-right">
+                <span className="dept-subtotal-stat">
+                  Req: <strong className="val-req">{record.required}</strong>
+                </span>
+                <span className="dept-stat-divider">•</span>
+                <span className="dept-subtotal-stat">
+                  Pres: <strong className="val-pres">{record.present}</strong>
+                </span>
+                <span className="dept-stat-divider">•</span>
+                <span className="dept-subtotal-stat">
+                  OT: <strong className="val-ot">{record.ot}</strong>
+                </span>
+                <span className="dept-stat-divider">•</span>
+                <span className="dept-subtotal-stat">
+                  Total: <strong className="val-tot">{record.total}</strong>
+                </span>
+                <span className="dept-stat-divider">•</span>
+                <span className="dept-subtotal-status">
+                  {record.status === "SHORTAGE" ? (
+                    <Tag color="error" className="dept-status-tag">
+                      <ArrowDownOutlined style={{ marginRight: 3 }} />
+                      {record.difference} Shortage
+                    </Tag>
+                  ) : record.status === "EXCESS" ? (
+                    <Tag color="success" className="dept-status-tag">
+                      <ArrowUpOutlined style={{ marginRight: 3 }} />
+                      +{record.difference} Excess
+                    </Tag>
+                  ) : (
+                    <Tag color="blue" className="dept-status-tag">
+                      <CheckCircleOutlined style={{ marginRight: 3 }} />0 Met
+                    </Tag>
+                  )}
+                </span>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div className="shift-cell">
+            <span className="shift-name-text">{text}</span>
+            {record.timing && <span className="shift-timing-pill">{record.timing}</span>}
+          </div>
+        );
+      },
     },
     {
       title: "REQUIRED",
       dataIndex: "required",
       key: "required",
       align: "center" as const,
+      onCell: (record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) return { colSpan: 0 };
+        return {};
+      },
       render: (val: number) => (
         <span className="manpower-val-bold required-val">{val > 0 ? val : "0"}</span>
       ),
@@ -187,7 +364,11 @@ const ShiftManpowerSection: React.FC = () => {
       dataIndex: "present",
       key: "present",
       align: "center" as const,
-      render: (val: number, record: ShiftManpowerItem) => (
+      onCell: (record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) return { colSpan: 0 };
+        return {};
+      },
+      render: (val: number, record: ShiftTableRow) => (
         <Tooltip
           title={`${record.presentCount || 0} employees worked (${record.presentHours || 0} hrs)`}
         >
@@ -200,7 +381,11 @@ const ShiftManpowerSection: React.FC = () => {
       dataIndex: "ot",
       key: "ot",
       align: "center" as const,
-      render: (val: number, record: ShiftManpowerItem) => (
+      onCell: (record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) return { colSpan: 0 };
+        return {};
+      },
+      render: (val: number, record: ShiftTableRow) => (
         <Tooltip
           title={`${record.otCount || 0} employees worked OT (${record.otHours || 0} hrs)`}
         >
@@ -213,6 +398,10 @@ const ShiftManpowerSection: React.FC = () => {
       dataIndex: "total",
       key: "total",
       align: "center" as const,
+      onCell: (record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) return { colSpan: 0 };
+        return {};
+      },
       render: (val: number) => (
         <span className="manpower-val-bold total-val">{val > 0 ? val : "0"}</span>
       ),
@@ -222,7 +411,11 @@ const ShiftManpowerSection: React.FC = () => {
       dataIndex: "difference",
       key: "difference",
       align: "center" as const,
-      render: (val: number, record: ShiftManpowerItem) => {
+      onCell: (record: ShiftTableRow) => {
+        if (record.isDepartmentHeader) return { colSpan: 0 };
+        return {};
+      },
+      render: (val: number, record: ShiftTableRow) => {
         if (record.status === "SHORTAGE") {
           return (
             <Tag color="error" className="diff-tag shortage-tag">
@@ -251,7 +444,7 @@ const ShiftManpowerSection: React.FC = () => {
 
   return (
     <Card variant="borderless" className="shift-manpower-card">
-      {/* Header matching Image 2 */}
+      {/* Header */}
       <div className="manpower-header">
         <div className="manpower-title-block">
           <div className="manpower-badge-row">
@@ -266,7 +459,7 @@ const ShiftManpowerSection: React.FC = () => {
           <p className="manpower-subtitle">Branch, Division & Department Wise Tracking</p>
         </div>
 
-        {/* Filter Controls: Date, Branch, Division, Department */}
+        {/* Filter Controls: Date, Branch, Division (Department Filter removed as requested) */}
         <div className="manpower-controls-row">
           {/* Quick Date Presets */}
           <div className="date-preset-group">
@@ -310,7 +503,7 @@ const ShiftManpowerSection: React.FC = () => {
             allowClear
             value={selectedBranchId}
             onChange={(val) => setSelectedBranchId(val)}
-            style={{ width: 140 }}
+            style={{ width: 150 }}
             suffixIcon={<ShopOutlined />}
             options={[
               { label: "All Branches", value: null },
@@ -320,27 +513,19 @@ const ShiftManpowerSection: React.FC = () => {
 
           {/* Division Dropdown */}
           <Select
-            placeholder="Select Division"
+            placeholder="All Divisions"
+            allowClear
             value={selectedDivisionId}
-            onChange={handleDivisionChange}
-            style={{ width: 150 }}
+            onChange={(val) => setSelectedDivisionId(val)}
+            style={{ width: 160 }}
             suffixIcon={<ApartmentOutlined />}
-            options={(data?.divisions || []).map((d) => ({
-              label: d.name,
-              value: d.id,
-            }))}
-          />
-
-          {/* Department Dropdown */}
-          <Select
-            placeholder="Select Department"
-            value={selectedDepartmentId}
-            onChange={(val) => setSelectedDepartmentId(val)}
-            style={{ width: 180 }}
-            options={availableDepartments.map((d) => ({
-              label: d.name,
-              value: d.id,
-            }))}
+            options={[
+              { label: "All Divisions", value: null },
+              ...(data?.divisions || []).map((d) => ({
+                label: d.name,
+                value: d.id,
+              })),
+            ]}
           />
 
           {/* Refresh button */}
@@ -351,7 +536,7 @@ const ShiftManpowerSection: React.FC = () => {
       </div>
 
       <Spin spinning={loading}>
-        {/* Quick KPI Summary Stat Row */}
+        {/* Quick KPI Summary Stat Row - Aggregates across all displayed departments */}
         {totalSummary && (
           <Row gutter={[16, 16]} className="manpower-summary-metrics-row">
             <Col xs={12} sm={6} lg={4}>
@@ -421,70 +606,91 @@ const ShiftManpowerSection: React.FC = () => {
           </Row>
         )}
 
-        {/* The Manpower Table matching Image 2 layout */}
+        {/* The Manpower Table with Department Headings & Available Values Only */}
         <div className="manpower-table-wrapper">
-          <Table<ShiftManpowerItem>
-            columns={columns}
-            dataSource={data?.shifts || []}
-            rowKey={(r) => r.shiftId || r.shiftName}
-            pagination={false}
-            className="shift-manpower-table"
-            summary={() => {
-              if (!totalSummary) return null;
-              return (
-                <Table.Summary fixed>
-                  <Table.Summary.Row className="manpower-total-row">
-                    <Table.Summary.Cell index={0}>
-                      <span className="total-row-label">Total</span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={1} align="center">
-                      <span className="manpower-val-bold required-val">
-                        {totalSummary.required}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={2} align="center">
-                      <Tooltip
-                        title={`${totalSummary.presentCount || 0} employees (${totalSummary.presentHours || 0} hrs)`}
-                      >
-                        <span className="manpower-val-bold present-val">
-                          {totalSummary.present}
+          {tableRows.length === 0 && !loading ? (
+            <div className="empty-manpower-state">
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <div>
+                    <p style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                      No shift manpower values available for this date
+                    </p>
+                    <p style={{ fontSize: 12, color: "#94a3b8" }}>
+                      Select another date or division to view manpower engagement.
+                    </p>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+            <Table<ShiftTableRow>
+              columns={columns}
+              dataSource={tableRows}
+              rowKey={(r) => r.rowKey}
+              pagination={false}
+              className="shift-manpower-table"
+              rowClassName={(record) =>
+                record.isDepartmentHeader ? "dept-header-tr" : "shift-data-tr"
+              }
+              summary={() => {
+                if (!totalSummary || tableRows.length === 0) return null;
+                return (
+                  <Table.Summary fixed>
+                    <Table.Summary.Row className="manpower-total-row">
+                      <Table.Summary.Cell index={0}>
+                        <span className="total-row-label">Total</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={1} align="center">
+                        <span className="manpower-val-bold required-val">
+                          {totalSummary.required}
                         </span>
-                      </Tooltip>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={3} align="center">
-                      <Tooltip
-                        title={`${totalSummary.otCount || 0} employees (${totalSummary.otHours || 0} hrs)`}
-                      >
-                        <span className="manpower-val-bold ot-val">{totalSummary.ot}</span>
-                      </Tooltip>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={4} align="center">
-                      <span className="manpower-val-bold total-val">
-                        {totalSummary.total}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={5} align="center">
-                      {totalSummary.status === "SHORTAGE" ? (
-                        <Tag color="error" className="diff-tag shortage-tag">
-                          <ArrowDownOutlined style={{ marginRight: 4 }} />
-                          {totalSummary.difference} Shortage
-                        </Tag>
-                      ) : totalSummary.status === "EXCESS" ? (
-                        <Tag color="success" className="diff-tag excess-tag">
-                          <ArrowUpOutlined style={{ marginRight: 4 }} />
-                          +{totalSummary.difference} Excess
-                        </Tag>
-                      ) : (
-                        <Tag color="blue" className="diff-tag met-tag">
-                          <CheckCircleOutlined style={{ marginRight: 4 }} />0 Met
-                        </Tag>
-                      )}
-                    </Table.Summary.Cell>
-                  </Table.Summary.Row>
-                </Table.Summary>
-              );
-            }}
-          />
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={2} align="center">
+                        <Tooltip
+                          title={`${totalSummary.presentCount || 0} employees (${totalSummary.presentHours || 0} hrs)`}
+                        >
+                          <span className="manpower-val-bold present-val">
+                            {totalSummary.present}
+                          </span>
+                        </Tooltip>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={3} align="center">
+                        <Tooltip
+                          title={`${totalSummary.otCount || 0} employees (${totalSummary.otHours || 0} hrs)`}
+                        >
+                          <span className="manpower-val-bold ot-val">{totalSummary.ot}</span>
+                        </Tooltip>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={4} align="center">
+                        <span className="manpower-val-bold total-val">
+                          {totalSummary.total}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={5} align="center">
+                        {totalSummary.status === "SHORTAGE" ? (
+                          <Tag color="error" className="diff-tag shortage-tag">
+                            <ArrowDownOutlined style={{ marginRight: 4 }} />
+                            {totalSummary.difference} Shortage
+                          </Tag>
+                        ) : totalSummary.status === "EXCESS" ? (
+                          <Tag color="success" className="diff-tag excess-tag">
+                            <ArrowUpOutlined style={{ marginRight: 4 }} />
+                            +{totalSummary.difference} Excess
+                          </Tag>
+                        ) : (
+                          <Tag color="blue" className="diff-tag met-tag">
+                            <CheckCircleOutlined style={{ marginRight: 4 }} />0 Met
+                          </Tag>
+                        )}
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  </Table.Summary>
+                );
+              }}
+            />
+          )}
         </div>
       </Spin>
     </Card>
