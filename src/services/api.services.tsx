@@ -2364,6 +2364,49 @@ const superAdmin = {
     }
   },
 
+  // Required Man Power CRUD
+  searchRequiredManPower: async (params?: {
+    search?: string;
+    isActive?: boolean;
+    page?: number;
+    size?: number;
+    sort?: string;
+  }) => {
+    try {
+      const response = await api.get("master/required-man-power/search", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  getRequiredManPowerById: async (id: number) => {
+    try {
+      const response = await api.get(`master/required-man-power/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  createRequiredManPower: async (data: any) => {
+    try {
+      const response = await api.post("master/required-man-power", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  updateRequiredManPower: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/required-man-power/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
   // Roles (RESTful, aligns with backend /api/v1/roles)
   getRoles: async () => {
     try {
