@@ -24,6 +24,7 @@ interface AddEditRequiredManPowerProps {
   onCancel: () => void;
   onSuccess: (data: RequiredManPowerData) => void;
   editData?: RequiredManPowerData | null;
+  existingRecords?: RequiredManPowerData[];
 }
 
 const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
@@ -31,6 +32,7 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
   onCancel,
   onSuccess,
   editData,
+  existingRecords,
 }) => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -92,6 +94,22 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
       const selectedDivision = divisions.find((d) => d.id === values.divisionId);
       const selectedDept = departments.find((d) => d.id === values.departmentId);
       const selectedShift = shifts.find((s: any) => s.shiftId === values.shiftId);
+
+      // Duplicate check
+      if (existingRecords) {
+        const isDuplicate = existingRecords.some(
+          (record) =>
+            record.divisionId === values.divisionId &&
+            record.departmentId === values.departmentId &&
+            record.shiftId === values.shiftId &&
+            record.id !== editData?.id
+        );
+        if (isDuplicate) {
+          toastService.error("A record with the same Division, Department, and Shift already exists.");
+          setLoading(false);
+          return;
+        }
+      }
 
       const payload: RequiredManPowerData = {
         id: editData?.id,

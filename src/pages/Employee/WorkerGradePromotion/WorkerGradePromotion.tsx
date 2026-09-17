@@ -582,6 +582,9 @@ const WorkerGradePromotion: React.FC = () => {
       render: (_: any, record: PromotionRecord) => (
         <div>
           <Tag color="blue">{record.proposedGradeName}</Tag>
+          {record.additionalProposedGradeNames?.map((g: string, i: number) => (
+            <Tag key={i} color="blue">{g}</Tag>
+          ))}
           <div style={{ fontSize: 12, marginTop: 4 }}>
             Skill: <strong>{record.proposedSkill}</strong>
             {record.additionalProposedGradeNames && record.additionalProposedGradeNames.length > 0 && (
@@ -1340,6 +1343,8 @@ const WorkerGradePromotion: React.FC = () => {
                         <Text type="secondary" style={{ fontSize: 10, textTransform: 'uppercase', color: '#047857' }}>Proposed Skill & Grade Metrics</Text>
                         <Flex align="center" gap="small" style={{ marginTop: 6, marginBottom: 8, flexWrap: 'wrap' }}>
                           <Tag color="green" style={{ margin: 0 }}>{signoffRecord.proposedSkill}</Tag>
+                        </Flex>
+                        <Flex align="center" gap="small" style={{ marginBottom: 4, flexWrap: 'wrap' }}>
                           <Tag color="success" style={{ margin: 0 }}>{signoffRecord.proposedGradeName}</Tag>
                           <Divider type="vertical" style={{ margin: 0 }} />
                           <Text type="secondary" style={{ fontSize: 11 }}>
@@ -1350,6 +1355,22 @@ const WorkerGradePromotion: React.FC = () => {
                             Eff: <Text strong style={{ color: '#059669' }}>{proposedEfficiency}%</Text>
                           </Text>
                         </Flex>
+                        {signoffRecord.additionalProposedGradeIds?.map((id: number, idx: number) => {
+                          const gObj = workGrades.find((g: any) => (g.workGradeId || g.id) === id);
+                          return (
+                            <Flex key={idx} align="center" gap="small" style={{ marginBottom: 4, flexWrap: 'wrap' }}>
+                              <Tag color="success" style={{ margin: 0 }}>{signoffRecord.additionalProposedGradeNames?.[idx]}</Tag>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 11 }}>
+                                Cap: <Text strong style={{ color: '#1e293b' }}>{gObj?.workCapacityName || 'Standard'}</Text>
+                              </Text>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 11 }}>
+                                Eff: <Text strong style={{ color: '#059669' }}>{gObj?.efficiency ?? 90}%</Text>
+                              </Text>
+                            </Flex>
+                          );
+                        })}
                         <div style={{ fontWeight: 700, color: '#047857', fontSize: 14 }}>
                           ₹{signoffRecord.proposedTotalSalary?.toLocaleString() || 0} / day
                           {signoffRecord.proposedIncrement > 0 && (

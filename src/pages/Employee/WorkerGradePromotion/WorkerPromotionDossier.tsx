@@ -218,8 +218,8 @@ const WorkerPromotionDossier: React.FC = () => {
                   <div style={{ background: '#ecfdf5', padding: 16, borderRadius: 8, border: '1px solid #a7f3d0' }}>
                     <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', color: '#047857' }}>Proposed Grade & Skill</Text>
                     <div style={{ marginTop: 8 }}>
-                      <Tag color="success">{promotion.proposedGradeName}</Tag>
-                      <Tag color="green">{promotion.proposedSkill}</Tag>
+                      <Text type="secondary" style={{ fontSize: 11, marginRight: 8, color: '#047857' }}>Skill:</Text>
+                      <Tag color="green" style={{ margin: 0 }}>{promotion.proposedSkill}</Tag>
                     </div>
                     <div style={{ marginTop: 10, fontWeight: 700, color: '#047857', fontSize: 16 }}>
                       ₹{promotion.proposedTotalSalary?.toLocaleString() || 0} / day
@@ -230,16 +230,43 @@ const WorkerPromotionDossier: React.FC = () => {
                       )}
                     </div>
                     <Divider style={{ margin: '12px 0 8px 0', borderColor: '#a7f3d0' }} />
-                    <Row gutter={12}>
-                      <Col span={12}>
-                        <Text type="secondary" style={{ fontSize: 11, color: '#047857', display: 'block' }}>Capacity</Text>
-                        <Text strong style={{ fontSize: 13, color: '#065f46' }}>{proposedCapacity}</Text>
-                      </Col>
-                      <Col span={12}>
-                        <Text type="secondary" style={{ fontSize: 11, color: '#047857', display: 'block' }}>Efficiency Benchmark</Text>
-                        <Text strong style={{ fontSize: 13, color: '#059669' }}>{proposedEfficiency}%</Text>
-                      </Col>
-                    </Row>
+                    
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <Row gutter={12} align="middle">
+                        <Col span={8}>
+                          <Text type="secondary" style={{ fontSize: 10, display: 'block', color: '#047857', marginBottom: 2 }}>Grade</Text>
+                          <Tag color="success" style={{ margin: 0, width: '100%', textAlign: 'center' }}>{promotion.proposedGradeName}</Tag>
+                        </Col>
+                        <Col span={8}>
+                          <Text type="secondary" style={{ fontSize: 10, display: 'block', color: '#047857', marginBottom: 2 }}>Capacity</Text>
+                          <Text strong style={{ fontSize: 13, color: '#065f46' }}>{proposedCapacity}</Text>
+                        </Col>
+                        <Col span={8}>
+                          <Text type="secondary" style={{ fontSize: 10, display: 'block', color: '#047857', marginBottom: 2 }}>Efficiency</Text>
+                          <Text strong style={{ fontSize: 13, color: '#059669' }}>{proposedEfficiency}%</Text>
+                        </Col>
+                      </Row>
+
+                      {promotion.additionalProposedGradeIds?.map((id: number, idx: number) => {
+                        const gObj = workGrades.find((g: any) => (g.workGradeId || g.id) === id);
+                        const cap = gObj?.workCapacityName || 'Standard';
+                        const eff = gObj?.efficiency ?? 90;
+                        const gName = promotion.additionalProposedGradeNames?.[idx] || '';
+                        return (
+                          <Row gutter={12} align="middle" key={idx}>
+                            <Col span={8}>
+                              <Tag color="success" style={{ margin: 0, width: '100%', textAlign: 'center' }}>{gName}</Tag>
+                            </Col>
+                            <Col span={8}>
+                              <Text strong style={{ fontSize: 13, color: '#065f46' }}>{cap}</Text>
+                            </Col>
+                            <Col span={8}>
+                              <Text strong style={{ fontSize: 13, color: '#059669' }}>{eff}%</Text>
+                            </Col>
+                          </Row>
+                        );
+                      })}
+                    </div>
                   </div>
                 </Col>
               </Row>

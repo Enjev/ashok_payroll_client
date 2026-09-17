@@ -360,6 +360,7 @@ const RequiredManPowerPage: React.FC = () => {
         onCancel={handleModalClose}
         onSuccess={addModalOpen ? handleAddSuccess : handleEditSuccess}
         editData={selectedRecord}
+        existingRecords={MOCK_DATA}
       />
     </div>
   );
