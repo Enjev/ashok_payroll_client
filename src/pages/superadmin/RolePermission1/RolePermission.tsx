@@ -13,11 +13,11 @@ import {
   Breadcrumb,
   Grid,
   Pagination,
+  Flex,
 } from "antd";
 import {
   SearchOutlined,
   ReloadOutlined,
-  PlusOutlined,
   TableOutlined,
   AppstoreOutlined,
   ArrowLeftOutlined,
@@ -30,6 +30,7 @@ import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
+import { usePageTitle } from "../../../hooks/usePageTitle";
 import "./RolePermission.css";
 
 interface PermissionRow {
@@ -52,6 +53,7 @@ const RolePermission: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  usePageTitle("Role Permissions");
 
   const [searchText, setSearchText] = useState("");
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
@@ -65,6 +67,7 @@ const RolePermission: React.FC = () => {
     total: 0,
   });
 
+  const currentViewMode = isMobile ? "card" : viewMode;
 
   const formatTitle = (key: string) =>
     key.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase());
@@ -207,8 +210,8 @@ const RolePermission: React.FC = () => {
       // Request format: { roleId: number, entityOperationId: number, value: number }
       const response = await superAdmin.updateRolePermission({
         roleId: role.id,
-        entityOperationId: record.id,  // Backend expects entityOperationId (which is actually permId)
-        value: checked ? 1 : 0  // Backend expects 1 for grant, 0 for revoke
+        entityOperationId: record.id,
+        value: checked ? 1 : 0
       });
 
       if (response?.status === "success" || response?.status === true) {
@@ -274,10 +277,29 @@ const RolePermission: React.FC = () => {
   // Fetch permissions when roles are first loaded (initial load only)
   useEffect(() => {
     if (roles.length > 0 && permissions.length === 0) {
-      // Only fetch on initial load when roles are first populated
       fetchPermissions(1, pagination.pageSize, "", roles);
     }
   }, [roles]);
+
+  const handleSearch = () => {
+    const trimmed = searchText.trim();
+    if (!trimmed) {
+      toastService.error("Enter at least one character");
+      return;
+    }
+    fetchPermissions(1, pagination.pageSize, trimmed);
+  };
+
+  const handleReset = () => {
+    setSearchText("");
+    fetchPermissions(1, pagination.pageSize, "");
+  };
+
+  const handleTableChange = (page: number, pageSize?: number) => {
+    const size = pageSize ?? pagination.pageSize;
+    fetchPermissions(page, size, searchText.trim());
+  };
+
   // Excel Export for Role permissions
   const exportToExcel = async () => {
     if (permissions.length === 0) {
@@ -292,7 +314,6 @@ const RolePermission: React.FC = () => {
       (k) => !["id", "entity", "operation"].includes(k)
     );
 
-
     worksheet.columns = [
       { header: "Entity", key: "entity", width: 20 },
       { header: "Operation", key: "operation", width: 20 },
@@ -302,7 +323,6 @@ const RolePermission: React.FC = () => {
         width: 20,
       })),
     ];
-
 
     worksheet.getRow(1).eachCell((cell) => {
       cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -320,7 +340,6 @@ const RolePermission: React.FC = () => {
       };
     });
 
-
     permissions.forEach((perm) => {
       const row: any = {
         entity: perm.entity,
@@ -333,7 +352,6 @@ const RolePermission: React.FC = () => {
 
       worksheet.addRow(row);
     });
-
 
     worksheet.eachRow((row, rowNumber) => {
       if (rowNumber > 1) {
@@ -375,24 +393,32 @@ const RolePermission: React.FC = () => {
   };
 
   return (
-    <div className={`role-permission-container ${isMobile ? "mobile" : ""}`}>
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
       {/* Header */}
-      <Row gutter={[16, 16]} align="middle" className="role-permission-header-row">
-        <Col xs={24}>
-          <div className="role-permission-header-wrapper">
-            <div className="role-permission-header-left">
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
               <span
-                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
                 onClick={() => navigate("/superadmin/website-settings")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
               >
                 <ArrowLeftOutlined /> Back
               </span>
               <div>
-                <Title level={2} className="role-permission-title">
+                <Title level={2} style={{ margin: 0 }}>
                   Role Permissions
                 </Title>
                 <Breadcrumb
-                  className="role-permission-breadcrumb"
+                  style={{ marginTop: "4px" }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
@@ -408,73 +434,69 @@ const RolePermission: React.FC = () => {
                   ]}
                 />
               </div>
-            </div>
+            </Flex>
 
-            <div className="role-permission-header-right">
-              <Space>
-                <TableOutlined />
-                <Switch
-                  checked={viewMode === "table"}
-                  onChange={(checked) =>
-                    setViewMode(checked ? "table" : "card")
-                  }
-                  checkedChildren="Table"
-                  unCheckedChildren="Card"
-                />
-                <AppstoreOutlined />
-              </Space>
-              {/*<Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() =>
-                  toastService.info("Add Role Permission clicked")
-                }
-              >
-                Add New
-              </Button>*/}
+            <Flex align="center" gap="middle">
+              {!isMobile && (
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) =>
+                      setViewMode(checked ? "table" : "card")
+                    }
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              )}
               <Button
-                className="role-permission-excel-button"
+                type="primary"
                 icon={<TableOutlined />}
                 onClick={exportToExcel}
+                style={{ backgroundColor: "#52c41a", borderColor: "#52c41a" }}
               >
                 Download Excel
               </Button>
-            </div>
-          </div>
+            </Flex>
+          </Flex>
         </Col>
       </Row>
 
       {/* Search */}
-      <div className="role-permission-search-container">
+      <Flex gap="small" style={{ marginBottom: 16 }}>
         <Input
-          placeholder="Search "
+          placeholder="Search"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
-          onPressEnter={() =>
-            fetchPermissions(1, pagination.pageSize, searchText)
-          }
-          className="role-permission-search-input"
+          onPressEnter={handleSearch}
+          allowClear
+          style={{ height: "32px" }}
         />
         <Button
           type="primary"
           icon={<SearchOutlined />}
-          onClick={() => fetchPermissions(1, pagination.pageSize, searchText)}
-        />
+          onClick={handleSearch}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Apply"}
+        </Button>
         <Button
           icon={<ReloadOutlined />}
-          onClick={() => {
-            setSearchText("");
-            fetchPermissions(1, pagination.pageSize, "");
-          }}
-        />
-      </div>
+          onClick={handleReset}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Reset"}
+        </Button>
+      </Flex>
 
       {/* Content */}
       {loading ? (
-        <div className="role-permission-loading-container">
+        <div style={{ textAlign: "center", padding: "50px" }}>
           <Spin size="large" />
         </div>
-      ) : viewMode === "table" && !isMobile ? (
+      ) : currentViewMode === "table" ? (
         <Table
           rowKey={(record) => record.id}
           columns={columns}
@@ -485,69 +507,69 @@ const RolePermission: React.FC = () => {
             pageSize: pagination.pageSize,
             total: pagination.total,
             showSizeChanger: true,
-            onChange: (page, size) =>
-              fetchPermissions(page, size || pagination.pageSize, searchText),
-            showTotal: (total, range) =>
-              `${range[0]}-${range[1]} of ${total} permissions`,
+            onChange: handleTableChange,
+            onShowSizeChange: handleTableChange,
           }}
           scroll={{ x: "max-content" }}
         />
       ) : (
-        <Row gutter={[16, 16]} className="role-permission-card-container">
-          {permissions.map((perm) => (
-            <Col xs={24} sm={12} md={8} lg={6} key={perm.id}>
-              <Card
-                title={`${perm.entity} → ${perm.operation}`}
-                size={isMobile ? "default" : "small"}
-              >
-                <Space direction="vertical" className="role-permission-card-space">
-                  {Object.keys(perm)
-                    .filter(
-                      (k) => k !== "entity" && k !== "operation" && k !== "id"
-                    )
-                    .map((roleKey) => (
-                      <div
-                        key={roleKey}
-                        className="role-permission-card-item"
-                      >
-                        <span className="role-permission-card-label">
-                          {roleKey === "entity" || roleKey === "operation"
-                            ? formatTitle(roleKey)
-                            : getRoleMapping()[roleKey]?.code ||
-                            formatTitle(roleKey)}
-                        </span>
-                        <Switch
-                          checked={perm[roleKey] === 1}
-                          onChange={(checked) =>
-                            handleToggle(perm, roleKey, checked)
-                          }
-                        />
-                      </div>
-                    ))}
-                </Space>
-              </Card>
-            </Col>
-          ))}
-          <div className="role-permission-pagination-container">
+        <>
+          <Row gutter={[16, 16]}>
+            {permissions.map((perm) => (
+              <Col xs={24} sm={12} md={8} lg={6} key={perm.id}>
+                <Card
+                  title={`${perm.entity} → ${perm.operation}`}
+                  size={isMobile ? "default" : "small"}
+                >
+                  <Flex vertical gap="small">
+                    {Object.keys(perm)
+                      .filter(
+                        (k) => k !== "entity" && k !== "operation" && k !== "id" && k !== "groupRowSpan"
+                      )
+                      .map((roleKey) => (
+                        <Flex
+                          key={roleKey}
+                          justify="space-between"
+                          align="center"
+                          style={{ padding: "4px 0" }}
+                        >
+                          <span style={{ fontWeight: 500 }}>
+                            {roleKey === "entity" || roleKey === "operation"
+                              ? formatTitle(roleKey)
+                              : getRoleMapping()[roleKey]?.code || formatTitle(roleKey)}
+                          </span>
+                          <Switch
+                            checked={perm[roleKey] === 1}
+                            onChange={(checked) =>
+                              handleToggle(perm, roleKey, checked)
+                            }
+                            size="small"
+                          />
+                        </Flex>
+                      ))}
+                  </Flex>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+
+          {/* Pagination for Card View */}
+          <Flex justify="center" style={{ marginTop: "24px" }}>
             <Pagination
               current={pagination.current}
               pageSize={pagination.pageSize}
               total={pagination.total}
               showSizeChanger={!isMobile}
-              showTotal={(total, range) =>
-                isMobile
-                  ? `${range[0]}-${range[1]} of ${total}`
-                  : `${range[0]}-${range[1]} of ${total} permissions`
-              }
-              onChange={(page, size) =>
-                fetchPermissions(page, size || pagination.pageSize, searchText)
-              }
+              onChange={handleTableChange}
+              onShowSizeChange={handleTableChange}
+              size={isMobile ? "small" : "default"}
             />
-          </div>
-        </Row>
+          </Flex>
+        </>
       )}
     </div>
   );
 };
 
 export default RolePermission;
+
