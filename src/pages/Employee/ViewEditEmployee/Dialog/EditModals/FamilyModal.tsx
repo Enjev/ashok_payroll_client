@@ -122,7 +122,7 @@ export function FamilyModal({
     setAddRelationshipLoading(true);
     try {
       const response = await superAdmin.createCommonLookup({
-        categoryCode: "RELATION",
+        categoryCode: "FAMILY_RELATION",
         lookupValue: relationshipNameForModal.trim(),
         isActive: true
       });

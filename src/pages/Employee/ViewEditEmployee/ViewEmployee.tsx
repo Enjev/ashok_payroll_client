@@ -523,7 +523,7 @@ export default function ViewEmployee() {
         setSkillOptions(processLookup(skillR));
 
       } else if (section === 'family') {
-        const relR = await superAdmin.getCommonLookups('RELATION');
+        const relR = await superAdmin.getCommonLookups('FAMILY_RELATION');
         setRelationOptions(processLookup(relR));
       }
 

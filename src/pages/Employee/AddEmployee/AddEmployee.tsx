@@ -1683,6 +1683,7 @@ export const AddEmployeeModal: React.FC = () => {
             setApiBloodGroups((prev: any) => [...prev, newRecord]);
             form.setFieldsValue({ bloodGroup: newRecord.id });
             break;
+          case 'RELATION':
           case 'FAMILY_RELATION':
             setRelationOptions((prev: any) => [...prev, newRecord]);
             if (activeListIndex !== null) {
@@ -2288,7 +2289,8 @@ export const AddEmployeeModal: React.FC = () => {
       case 'UNIVERSITY': return 'University';
       case 'INSTITUTION': return 'Institution';
       case 'NATION': return 'Nationality';
-      case 'RELATION': return 'Relationship';
+      case 'RELATION':
+      case 'FAMILY_RELATION': return 'Relationship';
       case 'LANG': return 'Mother Tongue';
       case 'HANDICAP': return 'Handicap Category';
       case 'SKILL': return 'Skill';

@@ -436,7 +436,7 @@ const BonusCalculation: React.FC = () => {
       title: (
         <Space size={4} style={{ whiteSpace: "nowrap" }}>
           <span>Worked Days</span>
-          <Tooltip title="Total worked/payable days aggregated from payroll runs">
+          <Tooltip title="Total worked days (Present, On-Duty, and Holiday Worked) aggregated from payroll runs">
             <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
           </Tooltip>
         </Space>

@@ -46,7 +46,6 @@
   font-weight: 800;
   color: #1e293b;
   margin: 0;
-  text-transform: lowercase;
   letter-spacing: -0.2px;
 }
 
@@ -55,7 +54,6 @@
   color: #64748b;
   font-weight: 600;
   margin: 2px 0 0 0;
-  text-transform: lowercase;
 }
 
 .turnover-controls-row {
@@ -172,7 +170,6 @@
   background: #e2e8f0;
   font-size: 13px;
   font-weight: 800;
-  text-transform: lowercase;
 }
 
 .turnover-table .ant-table-tbody > tr > td {
@@ -200,7 +197,7 @@
 .month-sublabel {
   font-weight: 800;
   color: #0f172a;
-  text-transform: lowercase;
+  text-transform: capitalize;
 }
 
 /* Cell Value Styling */
@@ -233,6 +230,13 @@
   font-size: 14px;
   padding: 3px 10px;
   border-radius: 6px;
+}
+
+/* Empty State */
+.empty-turnover-state {
+  padding: 48px 24px;
+  text-align: center;
+  background: #fafbfc;
 }
 
 /* Footer Total Row */
