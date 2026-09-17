@@ -788,7 +788,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getCommonLookups('GENDER'),
         superAdmin.getCommonLookups('CATEGORY'),
         superAdmin.getCommonLookups('HANDICAP'),
-        superAdmin.getCommonLookups('RELATION'),
+        superAdmin.getCommonLookups('FAMILY_RELATION'),
         superAdmin.getCommonLookups('QUAL'),
         superAdmin.getCommonLookups('EDU_DEPT'),
         superAdmin.getCommonLookups('NATION'),
@@ -1090,7 +1090,7 @@ export const AddEmployeeModal: React.FC = () => {
       } else if (stepIndex === 9) {
         // STEP 9: Family Data
         const [relationRes] = await Promise.allSettled([
-          superAdmin.getCommonLookups('RELATION'),
+          superAdmin.getCommonLookups('FAMILY_RELATION'),
         ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
         setRelationOptions(processLookup(relationRes));
@@ -1684,6 +1684,7 @@ export const AddEmployeeModal: React.FC = () => {
             form.setFieldsValue({ bloodGroup: newRecord.id });
             break;
           case 'RELATION':
+          case 'FAMILY_RELATION':
             setRelationOptions((prev: any) => [...prev, newRecord]);
             if (activeListIndex !== null) {
               const familyData = form.getFieldValue('familyData') || [];
@@ -2288,7 +2289,8 @@ export const AddEmployeeModal: React.FC = () => {
       case 'UNIVERSITY': return 'University';
       case 'INSTITUTION': return 'Institution';
       case 'NATION': return 'Nationality';
-      case 'RELATION': return 'Relationship';
+      case 'RELATION':
+      case 'FAMILY_RELATION': return 'Relationship';
       case 'LANG': return 'Mother Tongue';
       case 'HANDICAP': return 'Handicap Category';
       case 'SKILL': return 'Skill';
@@ -5769,7 +5771,7 @@ export const AddEmployeeModal: React.FC = () => {
                                       icon={<PlusOutlined />}
                                       onClick={() => {
                                         setNewLookupValue(relationSearch);
-                                        setActiveLookupCategory("RELATION");
+                                        setActiveLookupCategory("FAMILY_RELATION");
                                         setActiveListIndex(name);
                                         setIsAddLookupModalOpen(true);
                                       }}

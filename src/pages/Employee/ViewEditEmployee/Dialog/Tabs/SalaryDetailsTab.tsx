@@ -69,10 +69,18 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
 
   const basicSalary = Number(assignment?.basicSalary) || 0;
   const variables = assignment?.variables || [];
-  const totalVariables = variables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
-  const grossSalary = Number(assignment?.grossSalary) || (basicSalary + totalVariables);
+  
+  const daComponent = variables.find((v: any) => v.variableName && v.variableName.toUpperCase() === "DA");
+  const daAmount = daComponent ? (Number(daComponent.amount) || 0) : 0;
+  const basicPlusDa = basicSalary + daAmount;
+  
+  const remainingVariables = variables.filter((v: any) => !v.variableName || v.variableName.toUpperCase() !== "DA");
+  const totalAllowances = remainingVariables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
+  const totalVariables = daAmount + totalAllowances;
+  
+  const grossSalary = basicPlusDa + totalAllowances;
   const netSalary = Number(assignment?.netSalary) || grossSalary;
-  const annualCtc = Number(assignment?.ctc) || (grossSalary * 12);
+  const annualCtc = grossSalary * 12;
   const hasSalary = !!assignment && (basicSalary > 0 || variables.length > 0 || grossSalary > 0);
 
   if (!hasSalary) {

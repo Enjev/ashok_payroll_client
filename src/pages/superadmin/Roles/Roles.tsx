@@ -35,7 +35,7 @@ import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import AddEditRoleModal, { RoleData } from "./dialogs/AddEditRoleModal";
 import { usePermissions } from "../../../hooks/usePermission";
-
+import { usePageTitle } from "../../../hooks/usePageTitle";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -44,6 +44,7 @@ const Roles: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
+  usePageTitle("Roles");
 
   const isMobile = !screens.md;
   const [modalOpen, setModalOpen] = useState(false);
@@ -91,7 +92,7 @@ const Roles: React.FC = () => {
         const mappedRoles: RoleData[] = resultData.map((item: any) => ({
           roleId: item.roleId,
           roleCode: item.roleCode,
-          roleDisplayName: item.roleDisplayName || "", // Ensure required field for TypeScript
+          roleDisplayName: item.roleDisplayName || "",
           roleDescription: item.roleDescription,
           isActive: item.isActive,
           roleType: item.roleType,
@@ -119,11 +120,17 @@ const Roles: React.FC = () => {
 
   // Pagination
   const handleTableChange = (page: number, pageSize?: number) => {
-    fetchRoles(page, pageSize || pagination.pageSize, searchText.trim());
+    const size = pageSize ?? pagination.pageSize;
+    fetchRoles(page, size, searchText.trim());
   };
 
   const handleSearchClick = () => {
-    fetchRoles(1, pagination.pageSize, searchText.trim());
+    const trimmed = searchText.trim();
+    if (!trimmed) {
+      toastService.error("Enter at least one character");
+      return;
+    }
+    fetchRoles(1, pagination.pageSize, trimmed);
   };
 
   const handleResetClick = () => {
@@ -144,7 +151,7 @@ const Roles: React.FC = () => {
   };
 
   const handleModalSave = () => {
-    fetchRoles(pagination.current, pagination.pageSize);
+    fetchRoles(pagination.current, pagination.pageSize, searchText.trim());
   };
 
   const handleModalCancel = () => {
@@ -222,8 +229,7 @@ const Roles: React.FC = () => {
             placement="left"
           >
             {hasPermission('WEBSITE_SETTINGS:DELETE') && (
-              <Button type="text" danger icon={<DeleteOutlined />}
-              />
+              <Button type="text" danger icon={<DeleteOutlined />} />
             )}
           </Popconfirm>
         </Space>
@@ -234,33 +240,26 @@ const Roles: React.FC = () => {
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
       {/* Header Section */}
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: "24px" }}>
-        <Col xs={24}>
-          {isMobile ? (
-            // Mobile Header Layout
-            <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
-                <span
-                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
-                  onClick={() => navigate("/superadmin/website-settings")}
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
-                {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={handleAdd}
-                    size="small"
-
-                  >
-                    Add Role
-                  </Button>
-                )}
-              </Flex>
-
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/superadmin/website-settings")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>
+                <Title level={2} style={{ margin: 0 }}>
                   Roles
                 </Title>
                 <Breadcrumb
@@ -286,50 +285,9 @@ const Roles: React.FC = () => {
                 />
               </div>
             </Flex>
-          ) : (
-            // Desktop Header Layout
-            <Flex
-              justify="space-between"
-              align="center"
-              wrap="wrap"
-              gap="middle"
-            >
-              <Flex align="center" gap="large">
-                <span
-                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
-                  onClick={() => navigate("/superadmin/website-settings")}
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
-                <div>
-                  <Title level={2} style={{ margin: 0 }}>
-                    Roles
-                  </Title>
-                  <Breadcrumb
-                    style={{ marginTop: "4px" }}
-                    items={[
-                      {
-                        title: <HomeOutlined />,
-                        onClick: () => navigate("/"),
-                      },
-                      {
-                        title: (
-                          <>
-                            <SettingOutlined />
-                            <span>Settings</span>
-                          </>
-                        ),
-                        onClick: () => navigate("/superadmin/website-settings"),
-                      },
-                      {
-                        title: "Roles",
-                      },
-                    ]}
-                  />
-                </div>
-              </Flex>
 
-              <Flex gap="middle" align="center" wrap="wrap">
+            <Flex align="center" gap="middle">
+              {!isMobile && (
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -342,173 +300,153 @@ const Roles: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={handleAdd}
-
-                  >
-                    Add New Role
-                  </Button>
-                )}
-              </Flex>
+              )}
+              {hasPermission("WEBSITE_SETTINGS:CREATE") && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={handleAdd}
+                >
+                  Add Role
+                </Button>
+              )}
             </Flex>
-          )}
+          </Flex>
         </Col>
       </Row>
 
       {/* Search bar section */}
-
-      <div>
-        <Flex
-          gap="small"
-          wrap={false}
-          style={{
-            marginBottom: "4px",
-            flexDirection: "row",
-          }}
-        >
-          {hasPermission('WEBSITE_SETTINGS:VIEW_ALL') && (
-            <Input
-              placeholder="Search by entity or operation"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={handleSearchClick}
-            />
-          )}
-          {hasPermission('WEBSITE_SETTINGS:VIEW_ALL') && (
-            <Button
-              type="primary"
-              icon={<SearchOutlined />}
-              onClick={handleSearchClick}
-              htmlType="button"
-            />
-          )}
-          {hasPermission('WEBSITE_SETTINGS:VIEW_ALL') && (
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={handleResetClick}
-              htmlType="button"
-            />
-          )}
-        </Flex>
-      </div>
-      {/* Content */}
-      <div>
-        {loading ? (
-          <div style={{ textAlign: "center", padding: "50px" }}>
-            <Spin size="large" />
-          </div>
-        ) : currentViewMode === "table" ? (
-          <Table
-            columns={columns}
-            dataSource={rolesData}
-            rowKey={(record) => record.roleId || record.roleCode}
-            pagination={{
-              current: pagination.current,
-              pageSize: pagination.pageSize,
-              total: pagination.total,
-              showSizeChanger: true,
-              showQuickJumper: false,
-              showTotal: (total, range) =>
-                `${range[0]}-${range[1]} of ${total} roles`,
-              onChange: handleTableChange,
-              onShowSizeChange: handleTableChange,
-            }}
-            size="middle"
-            scroll={{ x: "max-content" }}
+      {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
+        <Flex gap="small" style={{ marginBottom: 16 }}>
+          <Input
+            placeholder="Search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            onPressEnter={handleSearchClick}
+            allowClear
+            style={{ height: "32px" }}
           />
-        ) : (
-          <>
-            <Row gutter={[16, 16]} style={{ marginTop: 34 }}>
-              {rolesData.map((role, index) => (
-                <Col xs={24} sm={12} md={8} lg={6} key={role.roleId || index}>
-                  <Card
-                    title={
-                      <Flex align="center" gap={8}>
-                        <Typography.Text strong style={{ fontSize: '16px' }}>
-                          {role.roleDisplayName}
-                        </Typography.Text>
-                        {role.roleType && (
-                          <Tag color="processing" bordered={false} style={{ margin: 0 }}>
-                            {role.roleType}
-                          </Tag>
-                        )}
-                      </Flex>
-                    }
-                    size={isMobile ? "default" : "small"}
-                    extra={
-                      <Space>
-                        {hasPermission('WEBSITE_SETTINGS:UPDATE') && (
-                          <Button
-                            type="text"
-                            icon={<EditOutlined />}
-                            onClick={() => handleEdit(role)}
-                          />
-                        )}
+          <Button
+            type="primary"
+            icon={<SearchOutlined />}
+            onClick={handleSearchClick}
+            style={{ height: "32px" }}
+          >
+            {!isMobile && "Apply"}
+          </Button>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={handleResetClick}
+            style={{ height: "32px" }}
+          >
+            {!isMobile && "Reset"}
+          </Button>
+        </Flex>
+      )}
 
-                        <Popconfirm
-                          title="Delete Role"
-                          description="Are you sure you want to delete this role?"
-                          onConfirm={() => handleDelete(role.roleId || 0)}
-                          okText="Yes"
-                          cancelText="No"
-                          placement="left"
-                        >
-                          {hasPermission('WEBSITE_SETTINGS:DELETE') && (
-                            <Button
-                              type="text"
-                              danger
-                              icon={<DeleteOutlined />}
-                            />
-                          )}
+      {/* Content */}
+      {loading ? (
+        <div style={{ textAlign: "center", padding: "50px" }}>
+          <Spin size="large" />
+        </div>
+      ) : currentViewMode === "table" ? (
+        <Table
+          columns={columns}
+          dataSource={rolesData}
+          rowKey={(record) => record.roleId || record.roleCode}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            onChange: handleTableChange,
+            onShowSizeChange: handleTableChange,
+          }}
+        />
+      ) : (
+        <>
+          <Row gutter={[16, 16]}>
+            {rolesData.map((role, index) => (
+              <Col xs={24} sm={12} md={8} lg={6} key={role.roleId || index}>
+                <Card
+                  title={
+                    <Flex align="center" gap={8}>
+                      <Typography.Text strong>
+                        {role.roleDisplayName}
+                      </Typography.Text>
+                      {role.roleType && (
+                        <Tag color="processing" bordered={false} style={{ margin: 0 }}>
+                          {role.roleType}
+                        </Tag>
+                      )}
+                    </Flex>
+                  }
+                  size={isMobile ? "default" : "small"}
+                  extra={
+                    <Space>
+                      {hasPermission("WEBSITE_SETTINGS:UPDATE") && (
+                        <Button
+                          type="text"
+                          icon={<EditOutlined />}
+                          onClick={() => handleEdit(role)}
+                        />
+                      )}
 
-                        </Popconfirm>
-                      </Space>
-                    }
-                  >
-                    <Flex justify="center">
+                      <Popconfirm
+                        title="Delete Role"
+                        description="Are you sure you want to delete this role?"
+                        onConfirm={() => handleDelete(role.roleId || 0)}
+                        okText="Yes"
+                        cancelText="No"
+                        placement="left"
+                      >
+                        {hasPermission("WEBSITE_SETTINGS:DELETE") && (
+                          <Button type="text" danger icon={<DeleteOutlined />} />
+                        )}
+                      </Popconfirm>
+                    </Space>
+                  }
+                >
+                  <Flex vertical gap="small">
+                    <Flex justify="space-between" align="center">
+                      <span>Status</span>
                       <Tag color={getStatusColor(role.isActive)}>
-                        {getStatusText(role.isActive).toUpperCase()}
+                        {getStatusText(role.isActive)}
                       </Tag>
                     </Flex>
                     {role.roleDescription && (
-                      <div style={{ 
-                        marginTop: 12, 
-                        color: 'rgba(0, 0, 0, 0.45)',
-                        fontSize: '13px',
-                        minHeight: '40px'
-                      }}>
+                      <div
+                        style={{
+                          marginTop: 8,
+                          color: "rgba(0, 0, 0, 0.45)",
+                          fontSize: "13px",
+                          minHeight: "36px",
+                        }}
+                      >
                         {role.roleDescription}
                       </div>
                     )}
-                  </Card>
-                </Col>
-              ))}
-            </Row>
-            {/* Pagination for Card View */}
-            <Flex justify="center" style={{ marginTop: "24px" }}>
-              <Pagination
-                current={pagination.current}
-                pageSize={pagination.pageSize}
-                total={pagination.total}
-                showSizeChanger={!isMobile}
-                showTotal={(total, range) =>
-                  isMobile
-                    ? `${range[0]}-${range[1]} of ${total}`
-                    : `${range[0]}-${range[1]} of ${total} entity operation`
-                }
-                onChange={handleTableChange}
-                onShowSizeChange={handleTableChange}
-                size={isMobile ? "small" : "default"}
-              />
-            </Flex>
-          </>
-        )}
-      </div>
-      {/* Role Modal */}
+                  </Flex>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+          {/* Pagination for Card View */}
+          <Flex justify="center" style={{ marginTop: "24px" }}>
+            <Pagination
+              current={pagination.current}
+              pageSize={pagination.pageSize}
+              total={pagination.total}
+              showSizeChanger={!isMobile}
+              onChange={handleTableChange}
+              onShowSizeChange={handleTableChange}
+              size={isMobile ? "small" : "default"}
+            />
+          </Flex>
+        </>
+      )}
 
+      {/* Role Modal */}
       <AddEditRoleModal
         open={modalOpen}
         onCancel={handleModalCancel}

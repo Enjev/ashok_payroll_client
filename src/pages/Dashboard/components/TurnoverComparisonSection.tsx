@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Card,
   Table,
@@ -10,6 +10,7 @@ import {
   Spin,
   Row,
   Col,
+  Empty,
   message,
 } from "antd";
 import {
@@ -100,6 +101,19 @@ const TurnoverComparisonSection: React.FC = () => {
     fetchData();
   }, [fetchData]);
 
+  // Only display departments with available values
+  const availableDepartmentRows = useMemo(() => {
+    return (data?.departmentRows || []).filter(
+      (row) =>
+        row.month3AddNew > 0 ||
+        row.month3Left > 0 ||
+        row.month2AddNew > 0 ||
+        row.month2Left > 0 ||
+        row.month1AddNew > 0 ||
+        row.month1Left > 0
+    );
+  }, [data?.departmentRows]);
+
   const divisionTotal = data?.divisionTotal;
   const m3 = data?.months?.[0];
   const m2 = data?.months?.[1];
@@ -116,11 +130,11 @@ const TurnoverComparisonSection: React.FC = () => {
     (divisionTotal?.month1Left || 0);
   const netGrowth = total3MJoinings - total3MExits;
 
-  // Grouped columns matching Image layout:
-  // dept. | month3 (add new, left) | month2 (add new, left) | month1 (add new, left)
+  // Grouped columns with proper Capitalized labels:
+  // Dept. | Month 3 (Add New, Left) | Month 2 (Add New, Left) | Month 1 (Add New, Left)
   const columns: any = [
     {
-      title: "dept.",
+      title: "Dept.",
       dataIndex: "departmentName",
       key: "departmentName",
       fixed: "left",
@@ -135,7 +149,7 @@ const TurnoverComparisonSection: React.FC = () => {
       ),
       children: [
         {
-          title: "add new",
+          title: "Add New",
           dataIndex: "month3AddNew",
           key: "month3AddNew",
           align: "center",
@@ -146,7 +160,7 @@ const TurnoverComparisonSection: React.FC = () => {
           ),
         },
         {
-          title: "left",
+          title: "Left",
           dataIndex: "month3Left",
           key: "month3Left",
           align: "center",
@@ -166,7 +180,7 @@ const TurnoverComparisonSection: React.FC = () => {
       ),
       children: [
         {
-          title: "add new",
+          title: "Add New",
           dataIndex: "month2AddNew",
           key: "month2AddNew",
           align: "center",
@@ -177,7 +191,7 @@ const TurnoverComparisonSection: React.FC = () => {
           ),
         },
         {
-          title: "left",
+          title: "Left",
           dataIndex: "month2Left",
           key: "month2Left",
           align: "center",
@@ -197,7 +211,7 @@ const TurnoverComparisonSection: React.FC = () => {
       ),
       children: [
         {
-          title: "add new",
+          title: "Add New",
           dataIndex: "month1AddNew",
           key: "month1AddNew",
           align: "center",
@@ -208,7 +222,7 @@ const TurnoverComparisonSection: React.FC = () => {
           ),
         },
         {
-          title: "left",
+          title: "Left",
           dataIndex: "month1Left",
           key: "month1Left",
           align: "center",
@@ -224,7 +238,7 @@ const TurnoverComparisonSection: React.FC = () => {
 
   return (
     <Card variant="borderless" className="turnover-comparison-card">
-      {/* Header matching Image Reference */}
+      {/* Header with Title Case */}
       <div className="turnover-header">
         <div className="turnover-title-block">
           <div className="turnover-badge-row">
@@ -233,9 +247,9 @@ const TurnoverComparisonSection: React.FC = () => {
             </Tag>
           </div>
           <h3 className="turnover-main-title">
-            man power turnover comparison last 3 months
+            Man Power Turnover Comparison Last 3 Months
           </h3>
-          <p className="turnover-subtitle">branch & division wise</p>
+          <p className="turnover-subtitle">Branch & Division Wise</p>
         </div>
 
         {/* Filter Controls: Month Picker, Branch, Division */}
@@ -267,15 +281,19 @@ const TurnoverComparisonSection: React.FC = () => {
 
           {/* Division Dropdown */}
           <Select
-            placeholder="Select Division"
+            placeholder="All Divisions"
+            allowClear
             value={selectedDivisionId}
             onChange={(val) => setSelectedDivisionId(val)}
             style={{ width: 160 }}
             suffixIcon={<ApartmentOutlined />}
-            options={(data?.divisions || []).map((d) => ({
-              label: d.name,
-              value: d.id,
-            }))}
+            options={[
+              { label: "All Divisions", value: null },
+              ...(data?.divisions || []).map((d) => ({
+                label: d.name,
+                value: d.id,
+              })),
+            ]}
           />
 
           {/* Refresh Button */}
@@ -330,58 +348,76 @@ const TurnoverComparisonSection: React.FC = () => {
           </Col>
         </Row>
 
-        {/* The Turnover Comparison Table matching Image layout */}
+        {/* The Turnover Comparison Table */}
         <div className="turnover-table-wrapper">
-          <Table<DepartmentTurnoverRow>
-            columns={columns}
-            dataSource={data?.departmentRows || []}
-            rowKey={(r) => r.departmentId || r.departmentName}
-            pagination={false}
-            className="turnover-table"
-            bordered
-            summary={() => {
-              if (!divisionTotal) return null;
-              return (
-                <Table.Summary fixed>
-                  <Table.Summary.Row className="turnover-total-row">
-                    <Table.Summary.Cell index={0}>
-                      <span className="total-cell-text">Total</span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={1} align="center">
-                      <span className="turnover-val-bold val-join">
-                        {divisionTotal.month3AddNew}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={2} align="center">
-                      <span className="turnover-val-bold val-exit">
-                        {divisionTotal.month3Left}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={3} align="center">
-                      <span className="turnover-val-bold val-join">
-                        {divisionTotal.month2AddNew}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={4} align="center">
-                      <span className="turnover-val-bold val-exit">
-                        {divisionTotal.month2Left}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={5} align="center">
-                      <span className="turnover-val-bold val-join">
-                        {divisionTotal.month1AddNew}
-                      </span>
-                    </Table.Summary.Cell>
-                    <Table.Summary.Cell index={6} align="center">
-                      <span className="turnover-val-bold val-exit">
-                        {divisionTotal.month1Left}
-                      </span>
-                    </Table.Summary.Cell>
-                  </Table.Summary.Row>
-                </Table.Summary>
-              );
-            }}
-          />
+          {availableDepartmentRows.length === 0 && !loading ? (
+            <div className="empty-turnover-state">
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <div>
+                    <p style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                      No department turnover values available for this period
+                    </p>
+                    <p style={{ fontSize: 12, color: "#94a3b8" }}>
+                      Only departments with available values are displayed.
+                    </p>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+            <Table<DepartmentTurnoverRow>
+              columns={columns}
+              dataSource={availableDepartmentRows}
+              rowKey={(r) => r.departmentId || r.departmentName}
+              pagination={false}
+              className="turnover-table"
+              bordered
+              summary={() => {
+                if (!divisionTotal || availableDepartmentRows.length === 0) return null;
+                return (
+                  <Table.Summary fixed>
+                    <Table.Summary.Row className="turnover-total-row">
+                      <Table.Summary.Cell index={0}>
+                        <span className="total-cell-text">Total</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={1} align="center">
+                        <span className="turnover-val-bold val-join">
+                          {divisionTotal.month3AddNew}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={2} align="center">
+                        <span className="turnover-val-bold val-exit">
+                          {divisionTotal.month3Left}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={3} align="center">
+                        <span className="turnover-val-bold val-join">
+                          {divisionTotal.month2AddNew}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={4} align="center">
+                        <span className="turnover-val-bold val-exit">
+                          {divisionTotal.month2Left}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={5} align="center">
+                        <span className="turnover-val-bold val-join">
+                          {divisionTotal.month1AddNew}
+                        </span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={6} align="center">
+                        <span className="turnover-val-bold val-exit">
+                          {divisionTotal.month1Left}
+                        </span>
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  </Table.Summary>
+                );
+              }}
+            />
+          )}
         </div>
       </Spin>
     </Card>

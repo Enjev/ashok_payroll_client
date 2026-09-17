@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex } from 'antd';
-import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined, DollarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ResignationApprovals.css';
 import { superAdmin } from '../../../../services/api.services';
@@ -648,6 +648,16 @@ const ResignationApprovals: React.FC = () => {
               style={{ padding: isMobile ? 0 : undefined }}
             >
               {!isMobile && "Reject"}
+            </Button>
+          )}
+          {record.status === 'APPROVED' && (
+            <Button
+              className="btn-settle"
+              icon={<DollarOutlined />}
+              onClick={() => navigate(`/employee/${record.empNo}/exit-process/${record.id}/settlement`)}
+              style={{ padding: isMobile ? 0 : undefined, background: '#1890ff', color: 'white', borderColor: '#1890ff' }}
+            >
+              {!isMobile && "Process Settlement"}
             </Button>
           )}
         </Space>

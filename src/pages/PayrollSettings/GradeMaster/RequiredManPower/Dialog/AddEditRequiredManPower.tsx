@@ -16,14 +16,16 @@ export interface RequiredManPowerData {
   manPowerNeeded?: number;
   weekoffManPower?: number;
   absentees?: number;
+  isActive?: boolean;
   status?: number;
 }
 
 interface AddEditRequiredManPowerProps {
   open: boolean;
   onCancel: () => void;
-  onSuccess: (data: RequiredManPowerData) => void;
+  onSuccess: (data?: RequiredManPowerData) => void;
   editData?: RequiredManPowerData | null;
+  existingRecords?: RequiredManPowerData[];
 }
 
 const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
@@ -31,6 +33,7 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
   onCancel,
   onSuccess,
   editData,
+  existingRecords,
 }) => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -56,10 +59,10 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
       ]);
 
       if (divRes.status === "fulfilled") {
-        setDivisions(extractArray(divRes.value).map(d => ({ id: d.lookupId, name: d.lookupValue })));
+        setDivisions(extractArray(divRes.value).map((d: any) => ({ id: d.lookupId, name: d.lookupValue })));
       }
       if (deptRes.status === "fulfilled") {
-        setDepartments(extractArray(deptRes.value).map(d => ({ id: d.lookupId, name: d.lookupValue })));
+        setDepartments(extractArray(deptRes.value).map((d: any) => ({ id: d.lookupId, name: d.lookupValue })));
       }
       if (shiftRes.status === "fulfilled") {
         const shiftData = shiftRes.value;
@@ -77,7 +80,7 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
       if (editData) {
         form.setFieldsValue({
           ...editData,
-          isActive: editData.status === 1,
+          isActive: editData.isActive !== undefined ? editData.isActive : editData.status === 1,
         });
       } else {
         form.resetFields();
@@ -89,33 +92,48 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
-      const selectedDivision = divisions.find((d) => d.id === values.divisionId);
-      const selectedDept = departments.find((d) => d.id === values.departmentId);
-      const selectedShift = shifts.find((s: any) => s.shiftId === values.shiftId);
+      // Duplicate check on frontend (pre-validation)
+      if (existingRecords) {
+        const isDuplicate = existingRecords.some(
+          (record) =>
+            record.divisionId === values.divisionId &&
+            record.departmentId === values.departmentId &&
+            record.shiftId === values.shiftId &&
+            record.id !== editData?.id
+        );
+        if (isDuplicate) {
+          toastService.error("A record with the same Division, Department, and Shift already exists.");
+          setLoading(false);
+          return;
+        }
+      }
 
-      const payload: RequiredManPowerData = {
-        id: editData?.id,
+      const payload = {
         divisionId: values.divisionId,
-        divisionName: selectedDivision?.name,
         departmentId: values.departmentId,
-        departmentName: selectedDept?.name,
         shiftId: values.shiftId,
-        shiftName: selectedShift?.shiftName,
         manPowerNeeded: values.manPowerNeeded,
         weekoffManPower: values.weekoffManPower,
         absentees: values.absentees,
-        status: values.isActive ? 1 : 0,
+        isActive: values.isActive ?? true,
       };
 
-      // Mock save to backend, replacing it with local state return
-      setTimeout(() => {
-        toastService.success(editData ? "Updated successfully" : "Added successfully");
-        onSuccess(payload);
-        setLoading(false);
-      }, 500);
+      if (editData?.id) {
+        await superAdmin.updateRequiredManPower(editData.id, payload);
+        toastService.success("Required Man Power updated successfully");
+      } else {
+        await superAdmin.createRequiredManPower(payload);
+        toastService.success("Required Man Power added successfully");
+      }
 
+      onSuccess();
     } catch (error: any) {
-      toastService.error("Operation failed");
+      const errMsg =
+        error?.response?.data?.message ||
+        error?.message ||
+        "Operation failed";
+      toastService.error(errMsg);
+    } finally {
       setLoading(false);
     }
   };

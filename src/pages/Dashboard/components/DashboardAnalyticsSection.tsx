@@ -75,10 +75,24 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
     }
   }, []);
 
-  // Initial fetch and on mount
+  // Initial fetch and whenever selectedMonth or globalDimension changes
   useEffect(() => {
-    fetchAllCards(globalDimension);
-  }, [fetchAllCards]);
+    let dateParam: string | undefined;
+    if (selectedMonth && selectedMonth.isValid()) {
+      const today = dayjs();
+      if (selectedMonth.isSame(today, "month") && selectedMonth.isSame(today, "year")) {
+        // For current month, previous day is yesterday
+        dateParam = today.subtract(1, "day").format("YYYY-MM-DD");
+      } else if (selectedMonth.isAfter(today, "month")) {
+        // If future month selected, cap to yesterday
+        dateParam = today.subtract(1, "day").format("YYYY-MM-DD");
+      } else {
+        // For a past month, use the last day of that month
+        dateParam = selectedMonth.endOf("month").format("YYYY-MM-DD");
+      }
+    }
+    fetchAllCards(globalDimension, dateParam);
+  }, [selectedMonth, globalDimension, fetchAllCards]);
 
   // Handle Global Filter Change (Updates all 8 cards simultaneously)
   const handleGlobalDimensionChange = (newDimension: string) => {
@@ -90,8 +104,8 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
     });
     setCardDimensions(updatedDimensions);
 
-    // Fetch all 8 cards with the new dimension
-    fetchAllCards(newDimension);
+    // Fetch all 8 cards with the new dimension, preserving referenceDate
+    fetchAllCards(newDimension, referenceDate || undefined);
   };
 
   // Handle Individual Card Dropdown Change (Updates ONLY that specific card)

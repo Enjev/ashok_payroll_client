@@ -412,7 +412,7 @@ const EarnedLeave: React.FC = () => {
     },
     {
       title: (
-        <Tooltip title="Calculated from Present + On Duty + Holiday + Working + Half Day">
+        <Tooltip title="Calculated from Present, On-Duty, and Holiday Worked">
           <span style={{ cursor: "help" }}>Total Working Days</span>
         </Tooltip>
       ),

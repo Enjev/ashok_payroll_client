@@ -270,7 +270,8 @@ const InitiateWorkerPromotion: React.FC = () => {
     } catch (err: any) {
       if (err.errorFields) return; // Validation failed
       console.error(err);
-      toastService.error(err.response?.data?.message || 'Failed to submit promotion request.');
+      const errorMsg = typeof err === 'string' ? err : err?.response?.data?.message || err?.message || 'Failed to submit promotion request.';
+      toastService.error(errorMsg);
     } finally {
       setSubmitting(false);
     }
@@ -658,11 +659,27 @@ const InitiateWorkerPromotion: React.FC = () => {
                       </Text>
                     </Col>
                     <Col span={12}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Current Grade & Skill</Text>
-                      <div>
-                        <Tag color="cyan">{analytics?.currentGradeName || analytics?.candidate?.currentGradeName || selectedWorkerRecord?.gradeAssigned || 'Unassigned'}</Tag>
-                        <Tag color="blue">{analytics?.currentSkill || analytics?.candidate?.currentSkill || 'Trainee'}</Tag>
-                      </div>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Current Skill & Grade Metrics</Text>
+                      {(() => {
+                        const gradeName = analytics?.currentGradeName || analytics?.candidate?.currentGradeName || selectedWorkerRecord?.gradeAssigned;
+                        const currentGradeObj = workGrades.find((g: any) => (g.grade || g.gradeName) === gradeName);
+                        const currentCapacity = analytics?.candidate?.workCapacityName || currentGradeObj?.workCapacityName || 'Standard';
+                        const currentEfficiency = analytics?.candidate?.efficiency ?? currentGradeObj?.efficiency ?? 80;
+                        return (
+                          <Flex align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                            <Tag color="blue" style={{ margin: 0 }}>{analytics?.currentSkill || analytics?.candidate?.currentSkill || 'Trainee'}</Tag>
+                            <Tag color="cyan" style={{ margin: 0 }}>{gradeName || 'Unassigned'}</Tag>
+                            <Divider type="vertical" style={{ margin: 0 }} />
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              Capacity: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
+                            </Text>
+                            <Divider type="vertical" style={{ margin: 0 }} />
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              Efficiency: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
+                            </Text>
+                          </Flex>
+                        );
+                      })()}
                     </Col>
                     <Col span={12}>
                       <Text type="secondary" style={{ fontSize: 12 }}>Current Wage</Text>

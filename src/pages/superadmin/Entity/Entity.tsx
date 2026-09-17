@@ -36,15 +36,17 @@ import toastService from "../../../utils/toastService";
 import "./Entity.css";
 import AddEditEntityModal from "./dialogs/AddEditEntityModal";
 import { usePermissions } from "../../../hooks/usePermission";
+import { usePageTitle } from "../../../hooks/usePageTitle";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
 
 const Entity: React.FC = () => {
-
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
+  usePageTitle("Entities");
+
   const isMobile = !screens.md; // Mobile when screen is smaller than md (768px)
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
@@ -65,13 +67,16 @@ const Entity: React.FC = () => {
 
   // Entity data interface
   interface EntityData {
-    entityId: number; // Changed from id to entityId to match backend
-    entityCode: string; // Add entityCode
+    entityId: number;
+    entityCode: string;
     entityName: string;
     status: any;
     createdAt?: string;
     updatedAt?: string;
   }
+
+  const isEntityActive = (status: any) =>
+    status === 1 || status === "1" || status === "A" || status === "Y" || status === "Active" || status === true;
 
   useEffect(() => {
     if (hasPermission("WEBSITE_SETTINGS:VIEW_ALL")) { fetchEntities(); }
@@ -98,7 +103,6 @@ const Entity: React.FC = () => {
         const currentPage = (response.data.currentPage || 0) + 1;
         const pageSize = response.data.pageSize || size;
 
-        // Map backend fields to frontend EntityData interface
         const mappedEntities: EntityData[] = resultData.map((apiEntity: any) => ({
           entityId: apiEntity.entityId,
           entityCode: apiEntity.entityCode,
@@ -128,11 +132,17 @@ const Entity: React.FC = () => {
 
   // Handle pagination change
   const handleTableChange = (page: number, pageSize?: number) => {
-    fetchEntities(page, pageSize || pagination.pageSize, searchText.trim());
+    const size = pageSize ?? pagination.pageSize;
+    fetchEntities(page, size, searchText.trim());
   };
 
   const handleSearchClick = () => {
-    fetchEntities(1, pagination.pageSize, searchText.trim());
+    const trimmed = searchText.trim();
+    if (!trimmed) {
+      toastService.error("Enter at least one character");
+      return;
+    }
+    fetchEntities(1, pagination.pageSize, trimmed);
   };
 
   const handleResetClick = () => {
@@ -161,7 +171,7 @@ const Entity: React.FC = () => {
 
       if (response.status) {
         toastService.success(response.message || "Entity deleted successfully");
-        fetchEntities(pagination.current, pagination.pageSize);
+        fetchEntities(pagination.current, pagination.pageSize, searchText.trim());
       } else {
         toastService.error(response.errmessage || "Failed to delete entity");
       }
@@ -171,8 +181,7 @@ const Entity: React.FC = () => {
   };
 
   const handleModalSave = () => {
-    // Refresh the entities data after save, maintaining current pagination
-    fetchEntities(pagination.current, pagination.pageSize);
+    fetchEntities(pagination.current, pagination.pageSize, searchText.trim());
   };
 
   const handleModalCancel = () => {
@@ -192,11 +201,10 @@ const Entity: React.FC = () => {
       dataIndex: "status",
       key: "status",
       render: (status: any) => {
-        // Handle different possible status values
-        const isActive = status === 1 || status === "1" || status === "A" || status === "Y" || status === "Active" || status === true;
+        const active = isEntityActive(status);
         return (
-          <Tag color={isActive ? "success" : "error"}>
-            {isActive ? "Active" : "Inactive"}
+          <Tag color={active ? "success" : "error"}>
+            {active ? "Active" : "Inactive"}
           </Tag>
         );
       },
@@ -212,7 +220,6 @@ const Entity: React.FC = () => {
               type="text"
               icon={<EditOutlined />}
               onClick={() => handleEdit(Number(record.entityId))}
-              title="Edit Entity"
             />
           )}
           <Popconfirm
@@ -226,9 +233,7 @@ const Entity: React.FC = () => {
               <Button
                 type="text"
                 icon={<DeleteOutlined />}
-                title="Delete Entity"
                 danger
-
               />
             )}
           </Popconfirm>
@@ -240,32 +245,26 @@ const Entity: React.FC = () => {
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
       {/* Header Section */}
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: "24px" }}>
-        <Col xs={24}>
-          {isMobile ? (
-            // Mobile Header Layout
-            <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
-                <span
-                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
-                  onClick={() => navigate("/superadmin/website-settings")}
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
-                {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={handleAdd}
-                    size="small"
-                  >
-                    Add Entity
-                  </Button>
-                )}
-              </Flex>
-
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate("/superadmin/website-settings")}
+                style={{
+                  cursor: "pointer",
+                  color: "black",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "16px",
+                  fontWeight: 500,
+                }}
+              >
+                <ArrowLeftOutlined /> Back
+              </span>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>
+                <Title level={2} style={{ margin: 0 }}>
                   Entities
                 </Title>
                 <Breadcrumb
@@ -291,50 +290,9 @@ const Entity: React.FC = () => {
                 />
               </div>
             </Flex>
-          ) : (
-            // Desktop Header Layout
-            <Flex
-              justify="space-between"
-              align="center"
-              wrap="wrap"
-              gap="middle"
-            >
-              <Flex align="center" gap="large">
-                <span
-                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: 500, color: "#000" }}
-                  onClick={() => navigate("/superadmin/website-settings")}
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
-                <div>
-                  <Title level={2} style={{ margin: 0 }}>
-                    Entities
-                  </Title>
-                  <Breadcrumb
-                    style={{ marginTop: "4px" }}
-                    items={[
-                      {
-                        title: <HomeOutlined />,
-                        onClick: () => navigate("/"),
-                      },
-                      {
-                        title: (
-                          <>
-                            <SettingOutlined />
-                            <span>Settings</span>
-                          </>
-                        ),
-                        onClick: () => navigate("/superadmin/website-settings"),
-                      },
-                      {
-                        title: "Entities",
-                      },
-                    ]}
-                  />
-                </div>
-              </Flex>
 
-              <Flex gap="middle" align="center" wrap="wrap">
+            <Flex align="center" gap="middle">
+              {!isMobile && (
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -347,152 +305,131 @@ const Entity: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={handleAdd}
-                  >
-                    Add New Entity
-                  </Button>
-                )}
-              </Flex>
+              )}
+              {hasPermission('WEBSITE_SETTINGS:CREATE') && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={handleAdd}
+                >
+                  Add Entity
+                </Button>
+              )}
             </Flex>
-          )}
+          </Flex>
         </Col>
       </Row>
 
-      <Flex gap="small" style={{ marginBottom: 16 }}>
-        {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
-          <>
-            <Input
-              placeholder="Search"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={handleSearchClick}
-              allowClear
-            />
-            <Button
-              type="primary"
-              icon={<SearchOutlined />}
-              onClick={handleSearchClick}
-            >
-              {!isMobile && "Apply"}
-            </Button>
-            <Button icon={<ReloadOutlined />} onClick={handleResetClick}>
-              {!isMobile && "Reset"}
-            </Button>
-          </>
-        )}
-      </Flex>
+      {/* Search bar section */}
+      {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
+        <Flex gap="small" style={{ marginBottom: 16 }}>
+          <Input
+            placeholder="Search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            onPressEnter={handleSearchClick}
+            allowClear
+            style={{ height: "32px" }}
+          />
+          <Button
+            type="primary"
+            icon={<SearchOutlined />}
+            onClick={handleSearchClick}
+            style={{ height: "32px" }}
+          >
+            {!isMobile && "Apply"}
+          </Button>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={handleResetClick}
+            style={{ height: "32px" }}
+          >
+            {!isMobile && "Reset"}
+          </Button>
+        </Flex>
+      )}
 
       {/* Content Section */}
-      <div>
-        {loading ? (
-          <div style={{ textAlign: "center", padding: "50px" }}>
-            <Spin size="large" />
-          </div>
-        ) : currentViewMode === "table" ? (
-          /* Ant Design Table View - Desktop Only */
-          <Table
-            columns={columns}
-            dataSource={entitiesData}
-            rowKey="entityId"
-            pagination={{
-              current: pagination.current,
-              pageSize: pagination.pageSize,
-              total: pagination.total,
-              showSizeChanger: true,
-              showQuickJumper: false,
-              showTotal: (total, range) =>
-                `${range[0]}-${range[1]} of ${total} entities`,
-              onChange: handleTableChange,
-              onShowSizeChange: handleTableChange,
-            }}
-            size="middle"
-            scroll={{ x: "max-content" }}
-          />
-        ) : (
-          /* Ant Design Card View - Mobile & Desktop */
-          <>
-            <Row gutter={[16, 16]}>
-              {entitiesData.map((entity) => (
-                <Col xs={24} sm={12} md={8} lg={6} xl={4} key={entity.entityId}>
-                  <Card
-                    title={entity.entityName}
-                    size={isMobile ? "default" : "small"}
-                    extra={
-                      <Space>
-                        {hasPermission('WEBSITE_SETTINGS:UPDATE') && (
+      {loading ? (
+        <div style={{ textAlign: "center", padding: "50px" }}>
+          <Spin size="large" />
+        </div>
+      ) : currentViewMode === "table" ? (
+        <Table
+          columns={columns}
+          dataSource={entitiesData}
+          rowKey="entityId"
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            onChange: handleTableChange,
+            onShowSizeChange: handleTableChange,
+          }}
+        />
+      ) : (
+        <>
+          <Row gutter={[16, 16]}>
+            {entitiesData.map((entity) => (
+              <Col xs={24} sm={12} md={8} lg={6} key={entity.entityId}>
+                <Card
+                  title={entity.entityName}
+                  size={isMobile ? "default" : "small"}
+                  extra={
+                    <Space>
+                      {hasPermission('WEBSITE_SETTINGS:UPDATE') && (
+                        <Button
+                          type="text"
+                          icon={<EditOutlined />}
+                          onClick={() => handleEdit(Number(entity.entityId))}
+                        />
+                      )}
+                      <Popconfirm
+                        title="Are you sure you want to delete this entity?"
+                        onConfirm={() => handleDelete(Number(entity.entityId))}
+                        okText="Yes"
+                        cancelText="No"
+                        placement="left"
+                      >
+                        {hasPermission('WEBSITE_SETTINGS:DELETE') && (
                           <Button
                             type="text"
-                            icon={<EditOutlined />}
-                            onClick={() => handleEdit(Number(entity.entityId))}
-                            title="Edit Entity"
-                            size={isMobile ? "small" : "middle"}
+                            icon={<DeleteOutlined />}
+                            danger
                           />
                         )}
-                        <Popconfirm
-                          title="Are you sure you want to delete this entity?"
-                          onConfirm={() => handleDelete(Number(entity.entityId))}
-                          okText="Yes"
-                          cancelText="No"
-                          placement="left"
-                        >
-                          {hasPermission('WEBSITE_SETTINGS:DELETE') && (
-                            <Button
-                              type="text"
-                              icon={<DeleteOutlined />}
-                              onClick={(e) => e.stopPropagation()}
-                              title="Delete Entity"
-                              danger
-                              size={isMobile ? "small" : "middle"}
-                            />
-                          )}
-                        </Popconfirm>
-                      </Space>
-                    }
-                    style={{ height: "100%" }}
-                  >
-                    <Flex vertical gap="small">
-                      <div>
-                        <strong>Status:</strong>{" "}
-                        <Tag
-                          color={(entity.status === 1 || entity.status === "1" || entity.status === "A" || entity.status === "Y" || entity.status === "Active" || entity.status === true) ? "success" : "error"}
-                          style={{
-                            fontSize: isMobile ? "12px" : "11px",
-                            padding: isMobile ? "4px 8px" : "2px 6px",
-                          }}
-                        >
-                          {(entity.status === 1 || entity.status === "1" || entity.status === "A" || entity.status === "Y" || entity.status === "Active" || entity.status === true) ? "Active" : "Inactive"}
-                        </Tag>
-                      </div>
+                      </Popconfirm>
+                    </Space>
+                  }
+                >
+                  <Flex vertical gap="small">
+                    <Flex justify="space-between" align="center">
+                      <span>Status</span>
+                      <Tag color={isEntityActive(entity.status) ? "success" : "error"}>
+                        {isEntityActive(entity.status) ? "Active" : "Inactive"}
+                      </Tag>
                     </Flex>
-                  </Card>
-                </Col>
-              ))}
-            </Row>
+                  </Flex>
+                </Card>
+              </Col>
+            ))}
+          </Row>
 
-            {/* Pagination for Card View */}
-            <Flex justify="center" style={{ marginTop: "24px" }}>
-              <Pagination
-                current={pagination.current}
-                pageSize={pagination.pageSize}
-                total={pagination.total}
-                showSizeChanger={!isMobile}
-                showTotal={(total, range) =>
-                  isMobile
-                    ? `${range[0]}-${range[1]} of ${total}`
-                    : `${range[0]}-${range[1]} of ${total} entities`
-                }
-                onChange={handleTableChange}
-                onShowSizeChange={handleTableChange}
-                size={isMobile ? "small" : "default"}
-              />
-            </Flex>
-          </>
-        )}
-      </div>
+          {/* Pagination for Card View */}
+          <Flex justify="center" style={{ marginTop: "24px" }}>
+            <Pagination
+              current={pagination.current}
+              pageSize={pagination.pageSize}
+              total={pagination.total}
+              showSizeChanger={!isMobile}
+              onChange={handleTableChange}
+              onShowSizeChange={handleTableChange}
+              size={isMobile ? "small" : "default"}
+            />
+          </Flex>
+        </>
+      )}
 
       {/* Entity Modal */}
       <AddEditEntityModal

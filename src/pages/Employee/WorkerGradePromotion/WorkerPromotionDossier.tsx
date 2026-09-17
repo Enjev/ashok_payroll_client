@@ -218,8 +218,8 @@ const WorkerPromotionDossier: React.FC = () => {
                   <div style={{ background: '#ecfdf5', padding: 16, borderRadius: 8, border: '1px solid #a7f3d0' }}>
                     <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', color: '#047857' }}>Proposed Grade & Skill</Text>
                     <div style={{ marginTop: 8 }}>
-                      <Tag color="success">{promotion.proposedGradeName}</Tag>
-                      <Tag color="green">{promotion.proposedSkill}</Tag>
+                      <Text type="secondary" style={{ fontSize: 11, marginRight: 8, color: '#047857' }}>Skill:</Text>
+                      <Tag color="green" style={{ margin: 0 }}>{promotion.proposedSkill}</Tag>
                     </div>
                     <div style={{ marginTop: 10, fontWeight: 700, color: '#047857', fontSize: 16 }}>
                       ₹{promotion.proposedTotalSalary?.toLocaleString() || 0} / day
@@ -230,16 +230,43 @@ const WorkerPromotionDossier: React.FC = () => {
                       )}
                     </div>
                     <Divider style={{ margin: '12px 0 8px 0', borderColor: '#a7f3d0' }} />
-                    <Row gutter={12}>
-                      <Col span={12}>
-                        <Text type="secondary" style={{ fontSize: 11, color: '#047857', display: 'block' }}>Capacity</Text>
-                        <Text strong style={{ fontSize: 13, color: '#065f46' }}>{proposedCapacity}</Text>
-                      </Col>
-                      <Col span={12}>
-                        <Text type="secondary" style={{ fontSize: 11, color: '#047857', display: 'block' }}>Efficiency Benchmark</Text>
-                        <Text strong style={{ fontSize: 13, color: '#059669' }}>{proposedEfficiency}%</Text>
-                      </Col>
-                    </Row>
+                    
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <Row gutter={12} align="middle">
+                        <Col span={8}>
+                          <Text type="secondary" style={{ fontSize: 10, display: 'block', color: '#047857', marginBottom: 2 }}>Grade</Text>
+                          <Tag color="success" style={{ margin: 0, width: '100%', textAlign: 'center' }}>{promotion.proposedGradeName}</Tag>
+                        </Col>
+                        <Col span={8}>
+                          <Text type="secondary" style={{ fontSize: 10, display: 'block', color: '#047857', marginBottom: 2 }}>Capacity</Text>
+                          <Text strong style={{ fontSize: 13, color: '#065f46' }}>{proposedCapacity}</Text>
+                        </Col>
+                        <Col span={8}>
+                          <Text type="secondary" style={{ fontSize: 10, display: 'block', color: '#047857', marginBottom: 2 }}>Efficiency</Text>
+                          <Text strong style={{ fontSize: 13, color: '#059669' }}>{proposedEfficiency}%</Text>
+                        </Col>
+                      </Row>
+
+                      {promotion.additionalProposedGradeIds?.map((id: number, idx: number) => {
+                        const gObj = workGrades.find((g: any) => (g.workGradeId || g.id) === id);
+                        const cap = gObj?.workCapacityName || 'Standard';
+                        const eff = gObj?.efficiency ?? 90;
+                        const gName = promotion.additionalProposedGradeNames?.[idx] || '';
+                        return (
+                          <Row gutter={12} align="middle" key={idx}>
+                            <Col span={8}>
+                              <Tag color="success" style={{ margin: 0, width: '100%', textAlign: 'center' }}>{gName}</Tag>
+                            </Col>
+                            <Col span={8}>
+                              <Text strong style={{ fontSize: 13, color: '#065f46' }}>{cap}</Text>
+                            </Col>
+                            <Col span={8}>
+                              <Text strong style={{ fontSize: 13, color: '#059669' }}>{eff}%</Text>
+                            </Col>
+                          </Row>
+                        );
+                      })}
+                    </div>
                   </div>
                 </Col>
               </Row>
@@ -255,11 +282,17 @@ const WorkerPromotionDossier: React.FC = () => {
 
         <Steps
           current={
-            promotion.status === 'APPROVED'
-              ? 4
-              : promotion.status === 'REJECTED'
-              ? promotion.currentLevel - 1
-              : promotion.currentLevel - 1
+            promotion.status === 'APPROVED' ? 4
+            : promotion.status === 'REJECTED' ? (
+                promotion.mdActionAt ? 3
+                : promotion.gmActionAt ? 2
+                : promotion.managerActionAt ? 1
+                : 0
+              )
+            : promotion.status === 'PENDING_MD' ? 3
+            : promotion.status === 'PENDING_GM' ? 2
+            : promotion.status === 'PENDING_MANAGER' ? 1
+            : Math.max(0, promotion.currentLevel - 1)
           }
           status={
             promotion.status === 'REJECTED'
@@ -280,6 +313,11 @@ const WorkerPromotionDossier: React.FC = () => {
                     {dayjs(promotion.supervisorActionAt).format('DD MMM, HH:mm')}
                   </div>
                 )}
+                {promotion.supervisorNotes && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#334155', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <strong>Note:</strong> {promotion.supervisorNotes}
+                  </div>
+                )}
               </div>
             }
           />
@@ -293,6 +331,11 @@ const WorkerPromotionDossier: React.FC = () => {
                     {dayjs(promotion.managerActionAt).format('DD MMM, HH:mm')}
                   </div>
                 )}
+                {promotion.managerNotes && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#334155', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <strong>Note:</strong> {promotion.managerNotes}
+                  </div>
+                )}
               </div>
             }
           />
@@ -304,6 +347,11 @@ const WorkerPromotionDossier: React.FC = () => {
                 {promotion.gmActionAt && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
                     {dayjs(promotion.gmActionAt).format('DD MMM, HH:mm')}
+                  </div>
+                )}
+                {promotion.gmNotes && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#334155', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <strong>Note:</strong> {promotion.gmNotes}
                   </div>
                 )}
               </div>
@@ -379,7 +427,7 @@ const WorkerPromotionDossier: React.FC = () => {
               <div className="stat-pill-value" style={{ color: '#059669', fontSize: 24 }}>
                 {promotion.avgEfficiency90d?.toFixed(1)}%
               </div>
-              <div className="stat-pill-label">Efficiency Target</div>
+              <div className="stat-pill-label">Efficiency</div>
             </div>
           </Col>
           <Col xs={12} md={6}>
