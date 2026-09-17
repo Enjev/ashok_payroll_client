@@ -400,7 +400,7 @@ const WorkerPromotionDossier: React.FC = () => {
               <div className="stat-pill-value" style={{ color: '#059669', fontSize: 24 }}>
                 {promotion.avgEfficiency90d?.toFixed(1)}%
               </div>
-              <div className="stat-pill-label">Efficiency Target</div>
+              <div className="stat-pill-label">Efficiency</div>
             </div>
           </Col>
           <Col xs={12} md={6}>
