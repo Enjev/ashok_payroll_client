@@ -97,7 +97,7 @@ interface PromotionRecord {
   recommendationStatus: string;
 
   // Workflow
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: string;
   currentLevel: number; // 1 = Supervisor, 2 = Manager, 3 = GM, 4 = MD
 
   // Rejection Details
@@ -474,13 +474,18 @@ const WorkerGradePromotion: React.FC = () => {
 
   // Level Badge Helper
   const renderLevelBadge = (level: number, status: string) => {
+    let effectiveLevel = level;
+    if (status === 'PENDING_MANAGER') effectiveLevel = 2;
+    else if (status === 'PENDING_GM') effectiveLevel = 3;
+    else if (status === 'PENDING_MD') effectiveLevel = 4;
+
     if (status === 'APPROVED') {
       return <Tag color="success" icon={<CheckCircleOutlined />}>MD Approved</Tag>;
     }
     if (status === 'REJECTED') {
       return <Tag color="error" icon={<CloseCircleOutlined />}>Rejected</Tag>;
     }
-    switch (level) {
+    switch (effectiveLevel) {
       case 1:
         return <Tag color="orange" icon={<ClockCircleOutlined />}>L1: Supervisor Review</Tag>;
       case 2:
@@ -619,7 +624,7 @@ const WorkerGradePromotion: React.FC = () => {
               if (record.status === 'REJECTED') {
                 return <Tag color="error">Rejected</Tag>;
               }
-              if (record.managerActionAt || record.managerNotes || record.currentLevel > 2) {
+              if (record.managerActionAt || record.managerNotes || record.currentLevel > 2 || record.status === 'PENDING_GM' || record.status === 'PENDING_MD' || record.status === 'APPROVED') {
                 return (
                   <Tooltip
                     title={
@@ -670,7 +675,7 @@ const WorkerGradePromotion: React.FC = () => {
               if (record.status === 'REJECTED') {
                 return <Tag color="error">Rejected</Tag>;
               }
-              if (record.gmActionAt || record.gmNotes || record.currentLevel > 3) {
+              if (record.gmActionAt || record.gmNotes || record.currentLevel > 3 || record.status === 'PENDING_MD' || record.status === 'APPROVED') {
                 return (
                   <Tooltip
                     title={
@@ -721,34 +726,25 @@ const WorkerGradePromotion: React.FC = () => {
               <Flex gap={8} justify="center" align="center">
                 <Tooltip title="View 90-Day Dossier & Timeline">
                   <Button
-                    type="text"
+                    type="primary"
                     size="small"
-                    icon={<EyeOutlined style={{ color: '#2563eb', fontSize: 16 }} />}
+                    style={{ 
+                      background: '#0ea5e9', 
+                      borderColor: '#0ea5e9',
+                      borderRadius: '6px',
+                      padding: '4px 16px',
+                      fontWeight: 600,
+                      boxShadow: '0 2px 4px rgba(14, 165, 233, 0.2)'
+                    }}
+                    icon={<SafetyCertificateOutlined />}
                     onClick={() => {
                       navigate(`/employee/worker-promotion/dossier/${record.id}`);
                     }}
-                  />
+                  >
+                    Review
+                  </Button>
                 </Tooltip>
-                {record.currentLevel === 4 && (record.status === 'PENDING' || record.status?.startsWith('PENDING_')) && (
-                  <Tooltip title="MD Final Approval">
-                    <Button
-                      size="small"
-                      type="primary"
-                      style={{ 
-                        background: '#16a34a', 
-                        borderColor: '#16a34a',
-                        borderRadius: '6px',
-                        padding: '4px 16px',
-                        fontWeight: 600,
-                        boxShadow: '0 2px 4px rgba(22, 163, 74, 0.2)'
-                      }}
-                      icon={<CheckOutlined />}
-                      onClick={() => openSignoffModal(record, 'MD')}
-                    >
-                      Approve
-                    </Button>
-                  </Tooltip>
-                )}
+
                 {record.status === 'APPROVED' && (
                   <Tag color="success" icon={<CheckCircleOutlined />}>MD Approved</Tag>
                 )}
@@ -1092,13 +1088,29 @@ const WorkerGradePromotion: React.FC = () => {
                       Tenure: {analytics.tenureText || (analytics.candidate?.tenureMonths !== undefined ? `${analytics.candidate.tenureMonths} mos (${analytics.candidate.tenureDays || 0} days)` : 'N/A')}
                     </Text>
                   </Col>
-                  <Col span={12}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Current Grade & Skill</Text>
-                    <div>
-                      <Tag color="cyan">{analytics.currentGradeName || analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
-                      <Tag color="blue">{analytics.currentSkill || analytics.candidate?.currentSkill || 'Trainee'}</Tag>
-                    </div>
-                  </Col>
+                    <Col span={12}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Current Skill & Grade Metrics</Text>
+                      {(() => {
+                        const gradeName = analytics.currentGradeName || analytics.candidate?.currentGradeName;
+                        const currentGradeObj = workGrades.find((g: any) => (g.grade || g.gradeName) === gradeName);
+                        const currentCapacity = analytics.candidate?.workCapacityName || currentGradeObj?.workCapacityName || 'Standard';
+                        const currentEfficiency = analytics.candidate?.efficiency ?? currentGradeObj?.efficiency ?? 80;
+                        return (
+                          <Flex align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                            <Tag color="blue" style={{ margin: 0 }}>{analytics.currentSkill || analytics.candidate?.currentSkill || 'Trainee'}</Tag>
+                            <Tag color="cyan" style={{ margin: 0 }}>{analytics.currentGradeName || analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
+                            <Divider type="vertical" style={{ margin: 0 }} />
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              Capacity: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
+                            </Text>
+                            <Divider type="vertical" style={{ margin: 0 }} />
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              Efficiency: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
+                            </Text>
+                          </Flex>
+                        );
+                      })()}
+                    </Col>
                   <Col span={12}>
                     <Text type="secondary" style={{ fontSize: 12 }}>Current Wage</Text>
                     <div>
@@ -1271,44 +1283,86 @@ const WorkerGradePromotion: React.FC = () => {
         {signoffRecord && (
           <div style={{ marginTop: 14 }}>
             {/* Candidate Summary Box */}
-            <div
-              style={{
-                background: '#f8fafc',
-                padding: '12px 16px',
-                borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                marginBottom: 16
-              }}
-            >
-              <Row gutter={[12, 8]}>
-                <Col span={12}>
-                  <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>
-                    Worker Candidate
-                  </Text>
-                  <div>
-                    <Text strong style={{ fontSize: 14, color: '#0f172a' }}>
-                      {signoffRecord.empName}
-                    </Text>{' '}
-                    <Text code>{signoffRecord.empNo}</Text>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ marginBottom: 12 }}>
+                <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>
+                  Worker Candidate
+                </Text>
+                <div>
+                  <Text strong style={{ fontSize: 14, color: '#0f172a' }}>
+                    {signoffRecord.empName}
+                  </Text>{' '}
+                  <Text code>{signoffRecord.empNo}</Text>
+                  <span style={{ fontSize: 12, color: '#64748b', marginLeft: 8 }}>
                     {signoffRecord.departmentName}
-                  </div>
-                </Col>
-                <Col span={12}>
-                  <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase' }}>
-                    Grade Transition
-                  </Text>
-                  <div style={{ marginTop: 2 }}>
-                    <Tag color="cyan">{signoffRecord.currentGradeName || 'Current'}</Tag>
-                    <span style={{ margin: '0 4px', color: '#94a3b8' }}>&rarr;</span>
-                    <Tag color="green">{signoffRecord.proposedGradeName}</Tag>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#059669', fontWeight: 600, marginTop: 4 }}>
-                    Proposed: ₹{signoffRecord.proposedTotalSalary?.toLocaleString() || 0} / day
-                  </div>
-                </Col>
-              </Row>
+                  </span>
+                </div>
+              </div>
+              
+              {(() => {
+                const currentGradeObj = workGrades.find(
+                  (g: any) => (g.workGradeId || g.id) === signoffRecord.currentGradeId
+                );
+                const proposedGradeObj = workGrades.find(
+                  (g: any) => (g.workGradeId || g.id) === signoffRecord.proposedGradeId
+                );
+
+                const currentCapacity = (signoffRecord as any).currentWorkCapacityName || currentGradeObj?.workCapacityName || 'Standard';
+                const currentEfficiency = (signoffRecord as any).currentEfficiency ?? currentGradeObj?.efficiency ?? 80;
+
+                const proposedCapacity = (signoffRecord as any).proposedWorkCapacityName || proposedGradeObj?.workCapacityName || 'Standard';
+                const proposedEfficiency = (signoffRecord as any).proposedEfficiency ?? proposedGradeObj?.efficiency ?? 90;
+
+                return (
+                  <Row gutter={[12, 12]}>
+                    <Col span={12}>
+                      <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                        <Text type="secondary" style={{ fontSize: 10, textTransform: 'uppercase' }}>Current Skill & Grade Metrics</Text>
+                        <Flex align="center" gap="small" style={{ marginTop: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                          <Tag color="blue" style={{ margin: 0 }}>{signoffRecord.currentSkill || 'Trainee'}</Tag>
+                          <Tag color="cyan" style={{ margin: 0 }}>{signoffRecord.currentGradeName || 'Unassigned'}</Tag>
+                          <Divider type="vertical" style={{ margin: 0 }} />
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            Cap: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
+                          </Text>
+                          <Divider type="vertical" style={{ margin: 0 }} />
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            Eff: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
+                          </Text>
+                        </Flex>
+                        <div style={{ fontWeight: 700, color: '#334155', fontSize: 14 }}>
+                          ₹{signoffRecord.currentTotalSalary?.toLocaleString() || 0} / day
+                        </div>
+                      </div>
+                    </Col>
+                    <Col span={12}>
+                      <div style={{ background: '#ecfdf5', padding: 12, borderRadius: 8, border: '1px solid #a7f3d0' }}>
+                        <Text type="secondary" style={{ fontSize: 10, textTransform: 'uppercase', color: '#047857' }}>Proposed Skill & Grade Metrics</Text>
+                        <Flex align="center" gap="small" style={{ marginTop: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                          <Tag color="green" style={{ margin: 0 }}>{signoffRecord.proposedSkill}</Tag>
+                          <Tag color="success" style={{ margin: 0 }}>{signoffRecord.proposedGradeName}</Tag>
+                          <Divider type="vertical" style={{ margin: 0 }} />
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            Cap: <Text strong style={{ color: '#1e293b' }}>{proposedCapacity}</Text>
+                          </Text>
+                          <Divider type="vertical" style={{ margin: 0 }} />
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            Eff: <Text strong style={{ color: '#059669' }}>{proposedEfficiency}%</Text>
+                          </Text>
+                        </Flex>
+                        <div style={{ fontWeight: 700, color: '#047857', fontSize: 14 }}>
+                          ₹{signoffRecord.proposedTotalSalary?.toLocaleString() || 0} / day
+                          {signoffRecord.proposedIncrement > 0 && (
+                            <span style={{ fontSize: 11, fontWeight: 500, color: '#059669', marginLeft: 4 }}>
+                              (+₹{signoffRecord.proposedIncrement})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </Col>
+                  </Row>
+                );
+              })()}
             </div>
 
             {/* 90-Day Attendance Stat Card */}

@@ -255,11 +255,17 @@ const WorkerPromotionDossier: React.FC = () => {
 
         <Steps
           current={
-            promotion.status === 'APPROVED'
-              ? 4
-              : promotion.status === 'REJECTED'
-              ? promotion.currentLevel - 1
-              : promotion.currentLevel - 1
+            promotion.status === 'APPROVED' ? 4
+            : promotion.status === 'REJECTED' ? (
+                promotion.mdActionAt ? 3
+                : promotion.gmActionAt ? 2
+                : promotion.managerActionAt ? 1
+                : 0
+              )
+            : promotion.status === 'PENDING_MD' ? 3
+            : promotion.status === 'PENDING_GM' ? 2
+            : promotion.status === 'PENDING_MANAGER' ? 1
+            : Math.max(0, promotion.currentLevel - 1)
           }
           status={
             promotion.status === 'REJECTED'
@@ -280,6 +286,11 @@ const WorkerPromotionDossier: React.FC = () => {
                     {dayjs(promotion.supervisorActionAt).format('DD MMM, HH:mm')}
                   </div>
                 )}
+                {promotion.supervisorNotes && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#334155', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <strong>Note:</strong> {promotion.supervisorNotes}
+                  </div>
+                )}
               </div>
             }
           />
@@ -293,6 +304,11 @@ const WorkerPromotionDossier: React.FC = () => {
                     {dayjs(promotion.managerActionAt).format('DD MMM, HH:mm')}
                   </div>
                 )}
+                {promotion.managerNotes && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#334155', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <strong>Note:</strong> {promotion.managerNotes}
+                  </div>
+                )}
               </div>
             }
           />
@@ -304,6 +320,11 @@ const WorkerPromotionDossier: React.FC = () => {
                 {promotion.gmActionAt && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
                     {dayjs(promotion.gmActionAt).format('DD MMM, HH:mm')}
+                  </div>
+                )}
+                {promotion.gmNotes && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#334155', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <strong>Note:</strong> {promotion.gmNotes}
                   </div>
                 )}
               </div>
