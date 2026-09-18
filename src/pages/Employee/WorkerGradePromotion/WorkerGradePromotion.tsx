@@ -197,7 +197,11 @@ const WorkerGradePromotion: React.FC = () => {
   const [signoffRejectReason, setSignoffRejectReason] = useState('');
   const [isRejectMode, setIsRejectMode] = useState(false);
 
-  // Form Watchers
+  // Optimistic overrides — persists across fetchPromotions refetches until the
+  // backend list response confirms the new status.
+  const [optimisticOverrides, setOptimisticOverrides] = useState<Map<number, Partial<PromotionRecord>>>(new Map());
+
+  // Form WatchersDM Signed
   const watchedEmpNo = Form.useWatch('empNo', createForm);
   const watchedSkill = Form.useWatch('proposedSkill', createForm);
   const watchedGradeId = Form.useWatch('proposedGradeId', createForm);
@@ -210,6 +214,17 @@ const WorkerGradePromotion: React.FC = () => {
     if (!selectedDiv) return departments;
     return departments.filter((d) => !d.parentId || d.parentId === selectedDiv);
   }, [departments, selectedDiv]);
+
+  // Merge raw API data with optimistic overrides so the table always shows the
+  // correct sign-off state even while fetchPromotions is in-flight or returns
+  // stale field values (e.g. managerActionAt missing from list endpoint).
+  const mergedPromotions = useMemo(() => {
+    if (optimisticOverrides.size === 0) return promotions;
+    return promotions.map((p) => {
+      const override = optimisticOverrides.get(p.id);
+      return override ? { ...p, ...override } : p;
+    });
+  }, [promotions, optimisticOverrides]);
 
   // Extract Helper
   const extractApiData = (res: any) => {
@@ -283,11 +298,32 @@ const WorkerGradePromotion: React.FC = () => {
       };
       const res = await superAdmin.searchWorkerPromotions(searchText, 'PENDING', page - 1, size, filters);
       if (res && res.data) {
-        setPromotions(res.data.content || []);
+        const freshContent: PromotionRecord[] = res.data.content || [];
+        setPromotions(freshContent);
         setPagination({
           current: (res.data.page ?? 0) + 1,
           pageSize: res.data.size ?? size,
           total: res.data.totalElements ?? 0
+        });
+        // Clear overrides for records where the API has now caught up
+        // (i.e., backend status matches or exceeds what we optimistically set)
+        setOptimisticOverrides((prev) => {
+          if (prev.size === 0) return prev;
+          const next = new Map(prev);
+          freshContent.forEach((record) => {
+            const override = next.get(record.id);
+            if (!override) return;
+            const apiStatus = record.status;
+            const overrideStatus = override.status;
+            // If the API is now returning the updated status (or higher), clear the override
+            const statusOrder = ['PENDING_DM', 'PENDING_GM', 'PENDING_MD', 'APPROVED', 'REJECTED'];
+            const apiIdx = statusOrder.indexOf(apiStatus);
+            const overrideIdx = statusOrder.indexOf(overrideStatus as string);
+            if (apiIdx >= overrideIdx) {
+              next.delete(record.id);
+            }
+          });
+          return next;
         });
       }
     } catch (err: any) {
@@ -426,36 +462,64 @@ const WorkerGradePromotion: React.FC = () => {
       return;
     }
 
-    const isFinalApproval = signoffRole === 'MD' || signoffRecord.currentLevel === 4;
+    // Capture all needed values BEFORE clearing state
+    const recordId = signoffRecord.id;
+    const capturedRole = signoffRole;
+    const capturedNotes = signoffNotes;
+    const capturedRejectReason = signoffRejectReason;
+    const isFinalApproval = capturedRole === 'MD' || signoffRecord.currentLevel === 4;
 
+    // INSTANT optimistic override applied BEFORE the API await.
+    // The UI updates immediately when user clicks - zero delay.
+    // If the API fails, we revert the override below.
+    const now = new Date().toISOString();
+    let patch: Partial<PromotionRecord> = {};
+    if (action === 'APPROVE') {
+      if (capturedRole === 'DM') {
+        patch = { status: 'PENDING_GM', currentLevel: 3, managerActionAt: now, managerNotes: capturedNotes || undefined };
+      } else if (capturedRole === 'GM') {
+        patch = { status: 'PENDING_MD', currentLevel: 4, gmActionAt: now, gmNotes: capturedNotes || undefined };
+      } else if (capturedRole === 'MD' || isFinalApproval) {
+        patch = { status: 'APPROVED', mdActionAt: now, mdNotes: capturedNotes || undefined };
+      }
+    } else {
+      patch = { status: 'REJECTED' };
+    }
+    setOptimisticOverrides((prev) => new Map(prev).set(recordId, patch));
+
+    // Close modal instantly - user sees the result with zero wait
+    setIsSignoffModalOpen(false);
+    setSignoffRecord(null);
+    setSignoffNotes('');
+    setSignoffRejectReason('');
+    setIsRejectMode(false);
+
+    // Fire the API call in the background
     setProcessingAction(true);
     try {
-      const payload = {
+      await superAdmin.processWorkerPromotionAction(recordId, {
         action,
-        notes: signoffNotes,
-        rejectionReason: action === 'REJECT' ? signoffRejectReason : undefined
-      };
-
-      await superAdmin.processWorkerPromotionAction(signoffRecord.id, payload);
+        notes: capturedNotes,
+        rejectionReason: action === 'REJECT' ? capturedRejectReason : undefined,
+      });
       toastService.success(
         `Promotion request ${
           action === 'APPROVE'
-            ? isFinalApproval
-              ? 'approved'
-              : 'signed off & endorsed'
+            ? isFinalApproval ? 'approved' : 'signed off & endorsed'
             : 'rejected'
         } successfully!`
       );
-      setIsSignoffModalOpen(false);
-      setSignoffRecord(null);
-      setSignoffNotes('');
-      setSignoffRejectReason('');
-      setIsRejectMode(false);
       fetchSummary();
       fetchPromotions(pagination.current, pagination.pageSize);
     } catch (err: any) {
       console.error('Sign-off error:', err);
       toastService.error(typeof err === 'string' ? err : 'Failed to process promotion action');
+      // Revert override so table goes back to its pre-signoff state
+      setOptimisticOverrides((prev) => {
+        const next = new Map(prev);
+        next.delete(recordId);
+        return next;
+      });
     } finally {
       setProcessingAction(false);
     }
@@ -999,7 +1063,7 @@ const WorkerGradePromotion: React.FC = () => {
         <Table
           rowKey="id"
           columns={columns}
-          dataSource={promotions}
+          dataSource={mergedPromotions}
           loading={loading}
           pagination={{
             current: pagination.current,
