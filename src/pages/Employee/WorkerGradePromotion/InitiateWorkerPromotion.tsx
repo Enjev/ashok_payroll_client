@@ -665,19 +665,38 @@ const InitiateWorkerPromotion: React.FC = () => {
                         const currentGradeObj = workGrades.find((g: any) => (g.grade || g.gradeName) === gradeName);
                         const currentCapacity = analytics?.candidate?.workCapacityName || currentGradeObj?.workCapacityName || 'Standard';
                         const currentEfficiency = analytics?.candidate?.efficiency ?? currentGradeObj?.efficiency ?? 80;
+                        const additionalGradeNames: string[] = analytics?.currentAdditionalGradeNames || [];
                         return (
-                          <Flex align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                            <Tag color="blue" style={{ margin: 0 }}>{analytics?.currentSkill || analytics?.candidate?.currentSkill || 'Trainee'}</Tag>
-                            <Tag color="cyan" style={{ margin: 0 }}>{gradeName || 'Unassigned'}</Tag>
-                            <Divider type="vertical" style={{ margin: 0 }} />
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              Capacity: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
-                            </Text>
-                            <Divider type="vertical" style={{ margin: 0 }} />
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              Efficiency: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
-                            </Text>
-                          </Flex>
+                          <>
+                            <Flex align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                              <Tag color="blue" style={{ margin: 0 }}>{analytics?.currentSkill || analytics?.candidate?.currentSkill || 'Trainee'}</Tag>
+                              <Tag color="cyan" style={{ margin: 0 }}>{gradeName || 'Unassigned'}</Tag>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                Capacity: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
+                              </Text>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                Efficiency: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
+                              </Text>
+                            </Flex>
+                            {additionalGradeNames.map((name: string) => {
+                              const addGradeObj = workGrades.find((g: any) => (g.grade || g.gradeName) === name);
+                              return (
+                                <Flex key={name} align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                                  <Tag color="cyan" style={{ margin: 0 }}>{name}</Tag>
+                                  <Divider type="vertical" style={{ margin: 0 }} />
+                                  <Text type="secondary" style={{ fontSize: 12 }}>
+                                    Capacity: <Text strong style={{ color: '#1e293b' }}>{addGradeObj?.workCapacityName || 'Standard'}</Text>
+                                  </Text>
+                                  <Divider type="vertical" style={{ margin: 0 }} />
+                                  <Text type="secondary" style={{ fontSize: 12 }}>
+                                    Efficiency: <Text strong style={{ color: '#0284c7' }}>{addGradeObj?.efficiency ?? 80}%</Text>
+                                  </Text>
+                                </Flex>
+                              );
+                            })}
+                          </>
                         );
                       })()}
                     </Col>
