@@ -17,7 +17,6 @@ import {
   TeamOutlined,
   ReloadOutlined,
   ApartmentOutlined,
-  ShopOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
   CheckCircleOutlined,
@@ -91,7 +90,11 @@ export interface ShiftTableRow extends ShiftManpowerItem {
   shiftCount?: number;
 }
 
-const ShiftManpowerSection: React.FC = () => {
+interface ShiftManpowerSectionProps {
+  enabled?: boolean;
+}
+
+const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = true }) => {
   // Filters state
   const [dateMode, setDateMode] = useState<"previous_day" | "today" | "custom">("previous_day");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
@@ -99,6 +102,7 @@ const ShiftManpowerSection: React.FC = () => {
   const [selectedDivisionId, setSelectedDivisionId] = useState<number | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<ShiftManpowerData | null>(null);
 
   // Compute effective date string (YYYY-MM-DD)
@@ -125,6 +129,7 @@ const ShiftManpowerSection: React.FC = () => {
 
       const resData = response?.data || response;
       setData(resData);
+      setHasLoaded(true);
     } catch (err: any) {
       console.error("Failed to fetch shift manpower analytics", err);
       message.error("Failed to fetch shift manpower analytics");
@@ -134,8 +139,10 @@ const ShiftManpowerSection: React.FC = () => {
   }, [getEffectiveDate, selectedBranchId, selectedDivisionId]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (enabled) {
+      fetchData();
+    }
+  }, [enabled, fetchData]);
 
   const handleDateModeChange = (mode: "previous_day" | "today" | "custom") => {
     setDateMode(mode);
@@ -504,7 +511,6 @@ const ShiftManpowerSection: React.FC = () => {
             value={selectedBranchId}
             onChange={(val) => setSelectedBranchId(val)}
             style={{ width: 150 }}
-            suffixIcon={<ShopOutlined />}
             options={[
               { label: "All Branches", value: null },
               ...(data?.branches || []).map((b) => ({ label: b.name, value: b.id })),
@@ -518,7 +524,6 @@ const ShiftManpowerSection: React.FC = () => {
             value={selectedDivisionId}
             onChange={(val) => setSelectedDivisionId(val)}
             style={{ width: 160 }}
-            suffixIcon={<ApartmentOutlined />}
             options={[
               { label: "All Divisions", value: null },
               ...(data?.divisions || []).map((d) => ({
@@ -530,15 +535,19 @@ const ShiftManpowerSection: React.FC = () => {
 
           {/* Refresh button */}
           <Tooltip title="Refresh Manpower Data">
-            <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
+            <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
           </Tooltip>
         </div>
       </div>
 
-      <Spin spinning={loading}>
-        {/* Quick KPI Summary Stat Row - Aggregates across all displayed departments */}
-        {totalSummary && (
-          <Row gutter={[16, 16]} className="manpower-summary-metrics-row">
+      <Spin spinning={loading || !hasLoaded}>
+        {!hasLoaded ? (
+          <div style={{ minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }} />
+        ) : (
+          <>
+            {/* Quick KPI Summary Stat Row - Aggregates across all displayed departments */}
+            {totalSummary && (
+              <Row gutter={[16, 16]} className="manpower-summary-metrics-row">
             <Col xs={12} sm={6} lg={4}>
               <div className="metric-chip-card required-chip">
                 <span className="chip-label">REQUIRED</span>
@@ -692,6 +701,8 @@ const ShiftManpowerSection: React.FC = () => {
             />
           )}
         </div>
+          </>
+        )}
       </Spin>
     </Card>
   );
