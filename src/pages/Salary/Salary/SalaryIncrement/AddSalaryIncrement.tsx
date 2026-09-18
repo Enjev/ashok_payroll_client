@@ -329,7 +329,7 @@ const AddSalaryIncrement: React.FC = () => {
               try {
                 const assRes = await Salary.getCurrentAssignment(emp.empNo);
                 if (assRes && assRes.data) {
-                  currentBaseSalary = assRes.data.basicSalary || 0;
+                  currentBaseSalary = assRes.data.totalSalary || 0;
                 }
               } catch (e) {
                 // Ignore if no current assignment

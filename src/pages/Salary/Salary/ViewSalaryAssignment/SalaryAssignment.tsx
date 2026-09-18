@@ -272,7 +272,7 @@ const SalaryAssignment: React.FC = () => {
       width: "12%",
     },
     {
-      title: "BASIC SALARY",
+      title: "GROSS SALARY",
       dataIndex: "basicSalary",
       key: "basicSalary",
       width: "12%",
@@ -401,7 +401,7 @@ const SalaryAssignment: React.FC = () => {
                 <div><span style={{ color: '#8c8c8c' }}>Dept:</span> {record.department || "N/A"}</div>
                 <div><span style={{ color: '#8c8c8c' }}>Desig:</span> {record.designation || "N/A"}</div>
                 <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
-                  <span style={{ color: '#8c8c8c' }}>Basic Salary: </span>
+                  <span style={{ color: '#8c8c8c' }}>Gross Salary: </span>
                   <span style={{ fontWeight: 600 }}>₹{record.basicSalary?.toFixed(2) || "0.00"}</span>
                 </div>
               </div>
@@ -660,14 +660,9 @@ const SalaryAssignment: React.FC = () => {
 
             <div className="drawer-section">
               <h4>Salary Breakdown</h4>
-              <div className="detail-item">
-                <span className="detail-label">Basic Salary:</span>
-                <span className="detail-value">₹{selectedRecord.basicSalary?.toFixed(2)}</span>
-              </div>
-
+              {/* basicSalary from API is the GROSS total (sum of all variables), not the Basic component */}
               {selectedRecord.variables && selectedRecord.variables.length > 0 && (
                 <div className="allowance-section">
-                  <h5>Salary Variables</h5>
                   {selectedRecord.variables.map((variable) => (
                     <div key={variable.id} className="detail-item sub-item">
                       <span className="detail-label">{variable.variableName}:</span>
@@ -676,6 +671,12 @@ const SalaryAssignment: React.FC = () => {
                       </span>
                     </div>
                   ))}
+                  <div className="detail-item" style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed #f0f0f0' }}>
+                    <span className="detail-label" style={{ fontWeight: 600 }}>Gross Total:</span>
+                    <span className="detail-value" style={{ fontWeight: 600, color: "#16a34a" }}>
+                      ₹{selectedRecord.variables.reduce((sum, v) => sum + (Number(v.amount) || 0), 0).toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>

@@ -186,6 +186,10 @@ const WorkerPromotionDossier: React.FC = () => {
             const currentCapacity = promotion.currentWorkCapacityName || currentGradeObj?.workCapacityName || 'Standard';
             const currentEfficiency = promotion.currentEfficiency ?? currentGradeObj?.efficiency ?? 80;
 
+            const currentAdditionalIds: number[] = promotion.currentAdditionalGradeIds || [];
+            const currentAdditionalNames: string[] =
+              promotion.currentAdditionalGradeNames || analytics?.currentAdditionalGradeNames || [];
+
             const proposedCapacity = promotion.proposedWorkCapacityName || proposedGradeObj?.workCapacityName || 'Standard';
             const proposedEfficiency = promotion.proposedEfficiency ?? proposedGradeObj?.efficiency ?? 90;
 
@@ -212,6 +216,24 @@ const WorkerPromotionDossier: React.FC = () => {
                         <Text strong style={{ fontSize: 13, color: '#0284c7' }}>{currentEfficiency}%</Text>
                       </Col>
                     </Row>
+                    {currentAdditionalNames.map((name: string, idx: number) => {
+                      const addGradeObj = workGrades.find(
+                        (g: any) => (g.workGradeId || g.id) === currentAdditionalIds[idx]
+                      ) || workGrades.find((g: any) => (g.grade || g.gradeName) === name);
+                      return (
+                        <Row gutter={12} align="middle" key={`${name}-${idx}`} style={{ marginTop: 8 }}>
+                          <Col span={12}>
+                            <Tag color="cyan" style={{ margin: 0 }}>{name}</Tag>
+                          </Col>
+                          <Col span={6}>
+                            <Text strong style={{ fontSize: 12, color: '#1e293b' }}>{addGradeObj?.workCapacityName || 'Standard'}</Text>
+                          </Col>
+                          <Col span={6}>
+                            <Text strong style={{ fontSize: 12, color: '#0284c7' }}>{addGradeObj?.efficiency ?? 80}%</Text>
+                          </Col>
+                        </Row>
+                      );
+                    })}
                   </div>
                 </Col>
                 <Col span={12}>

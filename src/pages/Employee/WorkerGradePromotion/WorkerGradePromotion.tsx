@@ -76,6 +76,8 @@ interface PromotionRecord {
   currentBaseSalary: number;
   currentIncrement: number;
   currentTotalSalary: number;
+  currentAdditionalGradeIds?: number[];
+  currentAdditionalGradeNames?: string[];
 
   // Proposed
   proposedGradeId: number;
@@ -631,8 +633,16 @@ const WorkerGradePromotion: React.FC = () => {
       render: (_: any, record: PromotionRecord) => (
         <div>
           <Tag color="cyan">{record.currentGradeName || 'Unassigned'}</Tag>
+          {record.currentAdditionalGradeNames?.map((g: string, i: number) => (
+            <Tag key={i} color="cyan">{g}</Tag>
+          ))}
           <div style={{ fontSize: 12, marginTop: 4 }}>
             Skill: <strong>{record.currentSkill || 'N/A'}</strong>
+            {record.currentAdditionalGradeNames && record.currentAdditionalGradeNames.length > 0 && (
+              <span style={{ color: '#0891b2', marginLeft: 4 }}>
+                (+{record.currentAdditionalGradeNames.length} grades)
+              </span>
+            )}
           </div>
           <div style={{ fontSize: 12, color: '#475569', fontWeight: 600 }}>
             ₹{record.currentTotalSalary ? record.currentTotalSalary.toLocaleString() : '0'}/day
@@ -1162,19 +1172,38 @@ const WorkerGradePromotion: React.FC = () => {
                         const currentGradeObj = workGrades.find((g: any) => (g.grade || g.gradeName) === gradeName);
                         const currentCapacity = analytics.candidate?.workCapacityName || currentGradeObj?.workCapacityName || 'Standard';
                         const currentEfficiency = analytics.candidate?.efficiency ?? currentGradeObj?.efficiency ?? 80;
+                        const additionalGradeNames: string[] = analytics.currentAdditionalGradeNames || [];
                         return (
-                          <Flex align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                            <Tag color="blue" style={{ margin: 0 }}>{analytics.currentSkill || analytics.candidate?.currentSkill || 'Trainee'}</Tag>
-                            <Tag color="cyan" style={{ margin: 0 }}>{analytics.currentGradeName || analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
-                            <Divider type="vertical" style={{ margin: 0 }} />
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              Capacity: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
-                            </Text>
-                            <Divider type="vertical" style={{ margin: 0 }} />
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              Efficiency: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
-                            </Text>
-                          </Flex>
+                          <>
+                            <Flex align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                              <Tag color="blue" style={{ margin: 0 }}>{analytics.currentSkill || analytics.candidate?.currentSkill || 'Trainee'}</Tag>
+                              <Tag color="cyan" style={{ margin: 0 }}>{analytics.currentGradeName || analytics.candidate?.currentGradeName || 'Unassigned'}</Tag>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                Capacity: <Text strong style={{ color: '#1e293b' }}>{currentCapacity}</Text>
+                              </Text>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                Efficiency: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
+                              </Text>
+                            </Flex>
+                            {additionalGradeNames.map((name: string) => {
+                              const addGradeObj = workGrades.find((g: any) => (g.grade || g.gradeName) === name);
+                              return (
+                                <Flex key={name} align="center" gap="small" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                                  <Tag color="cyan" style={{ margin: 0 }}>{name}</Tag>
+                                  <Divider type="vertical" style={{ margin: 0 }} />
+                                  <Text type="secondary" style={{ fontSize: 12 }}>
+                                    Capacity: <Text strong style={{ color: '#1e293b' }}>{addGradeObj?.workCapacityName || 'Standard'}</Text>
+                                  </Text>
+                                  <Divider type="vertical" style={{ margin: 0 }} />
+                                  <Text type="secondary" style={{ fontSize: 12 }}>
+                                    Efficiency: <Text strong style={{ color: '#0284c7' }}>{addGradeObj?.efficiency ?? 80}%</Text>
+                                  </Text>
+                                </Flex>
+                              );
+                            })}
+                          </>
                         );
                       })()}
                     </Col>
@@ -1397,6 +1426,24 @@ const WorkerGradePromotion: React.FC = () => {
                             Eff: <Text strong style={{ color: '#0284c7' }}>{currentEfficiency}%</Text>
                           </Text>
                         </Flex>
+                        {signoffRecord.currentAdditionalGradeNames?.map((name: string, idx: number) => {
+                          const addGradeObj = workGrades.find(
+                            (g: any) => (g.workGradeId || g.id) === signoffRecord.currentAdditionalGradeIds?.[idx]
+                          ) || workGrades.find((g: any) => (g.grade || g.gradeName) === name);
+                          return (
+                            <Flex key={`${name}-${idx}`} align="center" gap="small" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
+                              <Tag color="cyan" style={{ margin: 0 }}>{name}</Tag>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 11 }}>
+                                Cap: <Text strong style={{ color: '#1e293b' }}>{addGradeObj?.workCapacityName || 'Standard'}</Text>
+                              </Text>
+                              <Divider type="vertical" style={{ margin: 0 }} />
+                              <Text type="secondary" style={{ fontSize: 11 }}>
+                                Eff: <Text strong style={{ color: '#0284c7' }}>{addGradeObj?.efficiency ?? 80}%</Text>
+                              </Text>
+                            </Flex>
+                          );
+                        })}
                         <div style={{ fontWeight: 700, color: '#334155', fontSize: 14 }}>
                           ₹{signoffRecord.currentTotalSalary?.toLocaleString() || 0} / day
                         </div>

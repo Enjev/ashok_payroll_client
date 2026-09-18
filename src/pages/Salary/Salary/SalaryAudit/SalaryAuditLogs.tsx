@@ -13,7 +13,7 @@ const { useBreakpoint } = Grid;
 interface AuditLogRecord {
   revType: string;
   assignmentId: number;
-  basicSalary: number;
+  totalSalary: number;
   incrementAmount: number;
   effectiveDate: string;
   effectiveTo: string | null;
@@ -112,9 +112,9 @@ const SalaryAuditLogs: React.FC = () => {
       render: (date: string) => date || "Current",
     },
     {
-      title: "Base Salary",
-      dataIndex: "basicSalary",
-      key: "basicSalary",
+      title: "Total Salary",
+      dataIndex: "totalSalary",
+      key: "totalSalary",
       width: 120,
       render: (val: number) => `₹${(val || 0).toFixed(2)}`,
     },
@@ -156,7 +156,7 @@ const SalaryAuditLogs: React.FC = () => {
               style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
             >
               <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
-                <div><span style={{ color: '#8c8c8c' }}>Basic Salary:</span> <span style={{ fontWeight: 500 }}>₹{record.basicSalary.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
+                <div><span style={{ color: '#8c8c8c' }}>Total Salary:</span> <span style={{ fontWeight: 500 }}>₹{record.totalSalary.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
                 {record.incrementAmount > 0 && (
                   <div><span style={{ color: '#8c8c8c' }}>Increment:</span> <span style={{ color: '#52c41a', fontWeight: 500 }}>+₹{record.incrementAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
                 )}
