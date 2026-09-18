@@ -269,7 +269,7 @@ const Dashboard: React.FC = () => {
           <Row className="table-row" style={{ marginTop: 24 }}>
             <Col span={24}>
               <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-                <span className="card-header-title" style={{ fontSize: 18, fontWeight: 600 }}>Recent Payroll Runs</span>
+                <span className="card-header-title">Recent Payroll Runs</span>
                 <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
                   View all runs {">"}
                 </a>

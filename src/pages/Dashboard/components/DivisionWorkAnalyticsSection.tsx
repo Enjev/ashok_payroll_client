@@ -17,9 +17,7 @@ import {
 import {
   CaretLeftOutlined,
   CaretRightOutlined,
-  BarChartOutlined,
   ReloadOutlined,
-  CalendarOutlined,
 } from "@ant-design/icons";
 
 import dayjs, { Dayjs } from "dayjs";
@@ -542,7 +540,6 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
       <div className="division-analytics-header">
         <div className="division-analytics-title-group">
           <h2 className="division-analytics-main-title">
-            <BarChartOutlined style={{ color: "#2563eb" }} />
             Department-Wise Work Performance & Grade Analytics
           </h2>
           <p className="division-analytics-subtitle">
@@ -557,7 +554,6 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
             onChange={(val) => setFilterType(val)}
             options={DATE_FILTER_OPTIONS}
             style={{ width: 160 }}
-            suffixIcon={<CalendarOutlined />}
           />
 
           {/* Additional Date Input Field for Custom Date */}
@@ -599,7 +595,7 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
           )}
 
           <Tooltip title="Refresh Data">
-            <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
+            <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
           </Tooltip>
         </div>
       </div>

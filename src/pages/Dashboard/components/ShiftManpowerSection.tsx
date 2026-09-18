@@ -17,7 +17,6 @@ import {
   TeamOutlined,
   ReloadOutlined,
   ApartmentOutlined,
-  ShopOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
   CheckCircleOutlined,
@@ -512,7 +511,6 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
             value={selectedBranchId}
             onChange={(val) => setSelectedBranchId(val)}
             style={{ width: 150 }}
-            suffixIcon={<ShopOutlined />}
             options={[
               { label: "All Branches", value: null },
               ...(data?.branches || []).map((b) => ({ label: b.name, value: b.id })),
@@ -526,7 +524,6 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
             value={selectedDivisionId}
             onChange={(val) => setSelectedDivisionId(val)}
             style={{ width: 160 }}
-            suffixIcon={<ApartmentOutlined />}
             options={[
               { label: "All Divisions", value: null },
               ...(data?.divisions || []).map((d) => ({
@@ -538,7 +535,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
 
           {/* Refresh button */}
           <Tooltip title="Refresh Manpower Data">
-            <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
+            <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
           </Tooltip>
         </div>
       </div>

@@ -14,8 +14,6 @@ import {
 import {
   AlertOutlined,
   ReloadOutlined,
-  ApartmentOutlined,
-  ShopOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
   CheckCircleOutlined,
@@ -366,7 +364,6 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
             value={selectedBranchId}
             onChange={(val) => setSelectedBranchId(val)}
             style={{ width: 140 }}
-            suffixIcon={<ShopOutlined />}
             options={[
               { label: "All Branches", value: null },
               ...(data?.branches || []).map((b) => ({ label: b.name, value: b.id })),
@@ -379,7 +376,6 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
             value={selectedDivisionId}
             onChange={(val) => setSelectedDivisionId(val)}
             style={{ width: 160 }}
-            suffixIcon={<ApartmentOutlined />}
             options={(data?.divisions || []).map((d) => ({
               label: d.name,
               value: d.id,
@@ -388,7 +384,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
 
           {/* Refresh button */}
           <Tooltip title="Refresh Recruitment Alert Data">
-            <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
+            <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
           </Tooltip>
         </div>
       </div>

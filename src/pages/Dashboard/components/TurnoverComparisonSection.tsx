@@ -16,8 +16,6 @@ import {
 import {
   UsergroupAddOutlined,
   ReloadOutlined,
-  ApartmentOutlined,
-  ShopOutlined,
   UserAddOutlined,
   UserDeleteOutlined,
   RiseOutlined,
@@ -280,7 +278,6 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
             value={selectedBranchId}
             onChange={(val) => setSelectedBranchId(val)}
             style={{ width: 140 }}
-            suffixIcon={<ShopOutlined />}
             options={[
               { label: "All Branches", value: null },
               ...(data?.branches || []).map((b) => ({ label: b.name, value: b.id })),
@@ -294,7 +291,6 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
             value={selectedDivisionId}
             onChange={(val) => setSelectedDivisionId(val)}
             style={{ width: 160 }}
-            suffixIcon={<ApartmentOutlined />}
             options={[
               { label: "All Divisions", value: null },
               ...(data?.divisions || []).map((d) => ({
@@ -306,7 +302,7 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
 
           {/* Refresh Button */}
           <Tooltip title="Refresh Turnover Data">
-            <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
+            <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
           </Tooltip>
         </div>
       </div>
