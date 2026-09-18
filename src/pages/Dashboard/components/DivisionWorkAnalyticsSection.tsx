@@ -462,7 +462,11 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
   );
 };
 
-const DivisionWorkAnalyticsSection: React.FC = () => {
+interface DivisionWorkAnalyticsSectionProps {
+  enabled?: boolean;
+}
+
+const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> = ({ enabled = true }) => {
   // Filter states
   const [filterType, setFilterType] = useState<string>("previous_day");
 
@@ -472,6 +476,7 @@ const DivisionWorkAnalyticsSection: React.FC = () => {
   const [customYear, setCustomYear] = useState<Dayjs>(dayjs());
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<DivisionWorkAnalyticsData | null>(null);
 
   // Compute startDate & endDate strings based on filterType
@@ -512,6 +517,7 @@ const DivisionWorkAnalyticsSection: React.FC = () => {
         endDate: range.endDate,
       });
       setData(response?.data || response);
+      setHasLoaded(true);
     } catch (err: any) {
       console.error("Failed to load division work analytics", err);
       message.error("Failed to load division & department analytics");
@@ -521,8 +527,10 @@ const DivisionWorkAnalyticsSection: React.FC = () => {
   }, [getDateRange]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (enabled) {
+      fetchData();
+    }
+  }, [enabled, fetchData]);
 
   // Dynamic divisions list from Division Master
   const divisions = data?.divisions || [];
@@ -596,9 +604,11 @@ const DivisionWorkAnalyticsSection: React.FC = () => {
         </div>
       </div>
 
-      <Spin spinning={loading}>
+      <Spin spinning={loading || !hasLoaded}>
         {/* Dynamic Division Cards Grid (Requirements 3, 4, 5, 6, 7) */}
-        {divisions.length === 0 ? (
+        {!hasLoaded ? (
+          <div style={{ minHeight: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }} />
+        ) : divisions.length === 0 ? (
           <Empty description="No active divisions found in Division Master" />
         ) : (
           <Row gutter={[20, 20]} className="division-cards-grid">

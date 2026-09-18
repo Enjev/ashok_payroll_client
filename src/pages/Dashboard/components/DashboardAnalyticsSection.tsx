@@ -32,8 +32,8 @@ interface DashboardAnalyticsSectionProps {
 }
 
 const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ selectedMonth }) => {
-  // Global filter state (default "gender")
-  const [globalDimension, setGlobalDimension] = useState<string>("gender");
+  // Global filter state (default "division")
+  const [globalDimension, setGlobalDimension] = useState<string>("division");
 
   // Chart type: "donut" (initially show donut chart as requested) or "bar"
   const [chartType, setChartType] = useState<"bar" | "donut">("donut");
@@ -42,7 +42,7 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
   const [cardDimensions, setCardDimensions] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     ALL_CARDS.forEach((c) => {
-      initial[c.key] = "gender";
+      initial[c.key] = "division";
     });
     return initial;
   });

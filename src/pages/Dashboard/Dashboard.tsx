@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import "./Dashboard.css";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { useInView } from "../../hooks/useInView";
 import { dashboardService } from "../../services/api.services";
 import DashboardAnalyticsSection from "./components/DashboardAnalyticsSection";
 import DivisionWorkAnalyticsSection from "./components/DivisionWorkAnalyticsSection";
@@ -19,7 +20,14 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs());
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  // Lazy load observers for each section (dynamically call APIs only when reached on scroll)
+  const [divisionRef, isDivisionInView] = useInView({ rootMargin: "80px 0px", threshold: 0.05 });
+  const [shiftRef, isShiftInView] = useInView({ rootMargin: "80px 0px", threshold: 0.05 });
+  const [recruitmentRef, isRecruitmentInView] = useInView({ rootMargin: "80px 0px", threshold: 0.05 });
+  const [turnoverRef, isTurnoverInView] = useInView({ rootMargin: "80px 0px", threshold: 0.05 });
+  const [payrollRef, isPayrollInView] = useInView({ rootMargin: "80px 0px", threshold: 0.05 });
 
   // States for API data
   const [summaryData, setSummaryData] = useState<any>(null);
@@ -64,8 +72,10 @@ const Dashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchDashboardData(selectedMonth);
-  }, [selectedMonth]);
+    if (isPayrollInView) {
+      fetchDashboardData(selectedMonth);
+    }
+  }, [isPayrollInView, selectedMonth]);
 
   const handleMonthChange = (date: dayjs.Dayjs | null) => {
     if (date) {
@@ -151,118 +161,132 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="payroll-dashboard-container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-        <Title level={3} className="dashboard-main-title" style={{ marginBottom: 0 }}>
-          Payroll Overview
-        </Title>
-        <div style={{ display: 'flex', gap: '16px' }}>
+      {/* 1. Workforce & Attendance Analytics - Loads immediately on initial mount */}
+      <DashboardAnalyticsSection selectedMonth={selectedMonth} />
+
+      {/* 2. Department-Wise Work Performance & Grade Analytics - Loads when reached on scroll */}
+      <div ref={divisionRef}>
+        <DivisionWorkAnalyticsSection enabled={isDivisionInView} />
+      </div>
+
+      {/* 3. Shift Manpower - Loads when reached on scroll */}
+      <div ref={shiftRef}>
+        <ShiftManpowerSection enabled={isShiftInView} />
+      </div>
+
+      {/* 4. Recruitment Alert - Loads when reached on scroll */}
+      <div ref={recruitmentRef}>
+        <RecruitmentAlertSection enabled={isRecruitmentInView} />
+      </div>
+
+      {/* 5. Turnover Comparison - Loads when reached on scroll */}
+      <div ref={turnoverRef}>
+        <TurnoverComparisonSection enabled={isTurnoverInView} />
+      </div>
+
+      {/* 6. Payroll Overview - Loads when reached on scroll */}
+      <div ref={payrollRef}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <Title level={3} className="dashboard-main-title" style={{ margin: 0 }}>
+            Payroll Overview
+          </Title>
           <DatePicker 
             picker="month" 
             value={selectedMonth} 
             onChange={handleMonthChange} 
             allowClear={false}
           />
-          </div>
-      </div>
+        </div>
 
-      <Spin spinning={loading}>
-        <DashboardAnalyticsSection selectedMonth={selectedMonth} />
+        <Spin spinning={loading}>
+          <Row gutter={[24, 24]} className="summary-cards-row">
+            {summaryCards.map((card, index) => (
+              <Col xs={24} sm={12} lg={6} key={index}>
+                <Card variant="borderless" className="summary-card">
+                  <div className="summary-card-title">{card.title}</div>
+                  <div className="summary-card-value">{card.value}</div>
+                  <div className="summary-card-footer">{card.footer}</div>
+                </Card>
+              </Col>
+            ))}
+          </Row>
 
-        <DivisionWorkAnalyticsSection />
-
-        <ShiftManpowerSection />
-
-        <RecruitmentAlertSection />
-
-        <TurnoverComparisonSection />
-
-        <Row gutter={[24, 24]} className="summary-cards-row">
-          {summaryCards.map((card, index) => (
-            <Col xs={24} sm={12} lg={6} key={index}>
-              <Card variant="borderless" className="summary-card">
-                <div className="summary-card-title">{card.title}</div>
-                <div className="summary-card-value">{card.value}</div>
-                <div className="summary-card-footer">{card.footer}</div>
+          <Row gutter={[24, 24]} className="charts-row">
+            <Col xs={24} lg={14}>
+              <Card
+                variant="borderless"
+                className="dashboard-card chart-card"
+                title={<span className="card-header-title">Payroll Summary</span>}
+              >
+                <div className="chart-content-wrapper">
+                  <div className="pie-chart-container">
+                    <Pie {...pieConfig} />
+                  </div>
+                  <div className="custom-legend">
+                    {pieData.map((item) => (
+                      <div className="legend-item" key={item.type}>
+                        <div className="legend-label">
+                          <span
+                            className="legend-dot"
+                            style={{ backgroundColor: item.color }}
+                          ></span>
+                          {item.type}
+                        </div>
+                        <div className="legend-value">
+                          ₹ {item.value ? item.value.toLocaleString() : 0}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </Card>
             </Col>
-          ))}
-        </Row>
+            <Col xs={24} lg={10}>
+              <Card
+                variant="borderless"
+                className="dashboard-card deductions-card"
+                title={<span className="card-header-title">Top Deductions</span>}
+              >
+                <List
+                  dataSource={deductionsData}
+                  renderItem={(item) => (
+                    <List.Item className="deduction-list-item">
+                      <span className="deduction-title">{item.title}</span>
+                      <span className="deduction-amount-text">₹ {item.amount ? item.amount.toLocaleString() : 0}</span>
+                    </List.Item>
+                  )}
+                  locale={{ emptyText: "No deductions found" }}
+                />
+                <div className="view-all-link-container">
+                  <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
+                    View all
+                  </a>
+                </div>
+              </Card>
+            </Col>
+          </Row>
 
-        <Row gutter={[24, 24]} className="charts-row">
-          <Col xs={24} lg={14}>
-            <Card
-              variant="borderless"
-              className="dashboard-card chart-card"
-              title={<span className="card-header-title">Payroll Summary</span>}
-            >
-              <div className="chart-content-wrapper">
-                <div className="pie-chart-container">
-                  <Pie {...pieConfig} />
-                </div>
-                <div className="custom-legend">
-                  {pieData.map((item) => (
-                    <div className="legend-item" key={item.type}>
-                      <div className="legend-label">
-                        <span
-                          className="legend-dot"
-                          style={{ backgroundColor: item.color }}
-                        ></span>
-                        {item.type}
-                      </div>
-                      <div className="legend-value">
-                        ₹ {item.value ? item.value.toLocaleString() : 0}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
-          </Col>
-          <Col xs={24} lg={10}>
-            <Card
-              variant="borderless"
-              className="dashboard-card deductions-card"
-              title={<span className="card-header-title">Top Deductions</span>}
-            >
-              <List
-                dataSource={deductionsData}
-                renderItem={(item) => (
-                  <List.Item className="deduction-list-item">
-                    <span className="deduction-title">{item.title}</span>
-                    <span className="deduction-amount-text">₹ {item.amount ? item.amount.toLocaleString() : 0}</span>
-                  </List.Item>
-                )}
-                locale={{ emptyText: "No deductions found" }}
-              />
-              <div className="view-all-link-container">
-                <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
-                  View all
+          <Row className="table-row" style={{ marginTop: 24 }}>
+            <Col span={24}>
+              <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+                <span className="card-header-title" style={{ fontSize: 18, fontWeight: 600 }}>Recent Payroll Runs</span>
+                <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
+                  View all runs {">"}
                 </a>
               </div>
-            </Card>
-          </Col>
-        </Row>
-
-        <Row className="table-row" style={{ marginTop: 24 }}>
-          <Col span={24}>
-            <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-              <span className="card-header-title" style={{ fontSize: 18, fontWeight: 600 }}>Recent Payroll Runs</span>
-              <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
-                View all runs {">"}
-              </a>
-            </div>
-            <Card variant="borderless" className="dashboard-card table-card">
-              <Table
-                rowKey="month"
-                columns={columns}
-                dataSource={tableData}
-                pagination={false}
-                className="recent-payroll-table"
-              />
-            </Card>
-          </Col>
-        </Row>
-      </Spin>
+              <Card variant="borderless" className="dashboard-card table-card">
+                <Table
+                  rowKey="month"
+                  columns={columns}
+                  dataSource={tableData}
+                  pagination={false}
+                  className="recent-payroll-table"
+                />
+              </Card>
+            </Col>
+          </Row>
+        </Spin>
+      </div>
     </div>
   );
 };

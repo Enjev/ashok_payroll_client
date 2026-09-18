@@ -62,13 +62,18 @@ export interface TurnoverComparisonData {
   divisionTotal: DepartmentTurnoverRow | null;
 }
 
-const TurnoverComparisonSection: React.FC = () => {
+interface TurnoverComparisonSectionProps {
+  enabled?: boolean;
+}
+
+const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ enabled = true }) => {
   // Filters
   const [selectedMonth, setSelectedMonth] = useState<Dayjs>(dayjs());
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<number | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<TurnoverComparisonData | null>(null);
 
   // Fetch turnover analytics
@@ -84,6 +89,7 @@ const TurnoverComparisonSection: React.FC = () => {
 
       const resData = response?.data || response;
       setData(resData);
+      setHasLoaded(true);
 
       // Auto-select initial division if not selected yet
       if (selectedDivisionId === null && resData?.selectedDivisionId) {
@@ -98,8 +104,10 @@ const TurnoverComparisonSection: React.FC = () => {
   }, [selectedMonth, selectedBranchId, selectedDivisionId]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (enabled) {
+      fetchData();
+    }
+  }, [enabled, fetchData]);
 
   // Only display departments with available values
   const availableDepartmentRows = useMemo(() => {
@@ -303,9 +311,13 @@ const TurnoverComparisonSection: React.FC = () => {
         </div>
       </div>
 
-      <Spin spinning={loading}>
-        {/* KPI Mini-Cards */}
-        <Row gutter={[16, 16]} className="turnover-kpi-row">
+      <Spin spinning={loading || !hasLoaded}>
+        {!hasLoaded ? (
+          <div style={{ minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }} />
+        ) : (
+          <>
+            {/* KPI Mini-Cards */}
+            <Row gutter={[16, 16]} className="turnover-kpi-row">
           <Col xs={12} sm={8}>
             <div className="turnover-kpi-chip chip-joinings">
               <span className="kpi-label">TOTAL NEW JOINERS (3M)</span>
@@ -419,6 +431,8 @@ const TurnoverComparisonSection: React.FC = () => {
             />
           )}
         </div>
+          </>
+        )}
       </Spin>
     </Card>
   );
