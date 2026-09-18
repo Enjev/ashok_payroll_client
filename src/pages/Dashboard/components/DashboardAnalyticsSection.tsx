@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Row, Col, Select, Typography, Segmented, Tooltip, message } from "antd";
-import { BarChartOutlined, PieChartOutlined, CalendarOutlined, FilterOutlined } from "@ant-design/icons";
+import { Row, Col, Select, Typography, Segmented, Tooltip, message, Dropdown, Button } from "antd";
+import { BarChartOutlined, PieChartOutlined, CalendarOutlined, FilterOutlined, DownOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import DashboardAnalyticsCard, {
   CardAnalyticsData,
@@ -32,8 +32,8 @@ interface DashboardAnalyticsSectionProps {
 }
 
 const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ selectedMonth }) => {
-  // Global filter state (default "gender")
-  const [globalDimension, setGlobalDimension] = useState<string>("gender");
+  // Global filter state (default "division")
+  const [globalDimension, setGlobalDimension] = useState<string>("division");
 
   // Chart type: "donut" (initially show donut chart as requested) or "bar"
   const [chartType, setChartType] = useState<"bar" | "donut">("donut");
@@ -42,7 +42,7 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
   const [cardDimensions, setCardDimensions] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     ALL_CARDS.forEach((c) => {
-      initial[c.key] = "gender";
+      initial[c.key] = "division";
     });
     return initial;
   });
@@ -154,20 +154,29 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
         </div>
 
         <div className="analytics-controls-group">
-          {/* Global Filter Dropdown */}
+          {/* Global Filter Button (Blue Dropdown Button) */}
           <div className="analytics-global-filter">
-            <span className="analytics-filter-label">
-              <FilterOutlined style={{ marginRight: 6 }} />
-              Global Filter:
-            </span>
-            <Select
-              value={globalDimension}
-              onChange={handleGlobalDimensionChange}
-              options={DIMENSION_OPTIONS}
-              className="analytics-global-select"
-              popupMatchSelectWidth={false}
-              dropdownStyle={{ minWidth: 190 }}
-            />
+            <Dropdown
+              menu={{
+                items: DIMENSION_OPTIONS.map((opt) => ({
+                  key: opt.value,
+                  label: opt.label,
+                })),
+                selectable: true,
+                selectedKeys: [globalDimension],
+                onClick: ({ key }) => handleGlobalDimensionChange(key as string),
+              }}
+              trigger={["click"]}
+            >
+              <Button
+                type="primary"
+                icon={<FilterOutlined />}
+                className="analytics-global-filter-btn"
+              >
+                <span>{DIMENSION_OPTIONS.find((o) => o.value === globalDimension)?.label || "Filter"}</span>
+                <DownOutlined style={{ fontSize: 11, marginLeft: 4 }} />
+              </Button>
+            </Dropdown>
           </div>
 
           {/* Chart Style Switcher (Bar Chart default vs Donut Chart design ref) */}

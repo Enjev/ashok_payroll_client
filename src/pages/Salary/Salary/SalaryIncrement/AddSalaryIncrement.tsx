@@ -12,13 +12,21 @@ import {
   Input,
   Row,
   Select,
+  Space,
   Table,
   Typography,
-  Divider,
   Tooltip,
   Switch,
 } from "antd";
-import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
+import {
+  HomeOutlined,
+  SearchOutlined,
+  ArrowLeftOutlined,
+  ReloadOutlined,
+  WarningOutlined,
+  PlusOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import dayjs from "dayjs";
 
@@ -443,34 +451,46 @@ const AddSalaryIncrement: React.FC = () => {
 
   const employeeTableColumns = React.useMemo(() => {
     const baseColumns = [
-      { title: "Employee No", dataIndex: "empNo", key: "empNo", width: 120, fixed: "left" as const },
       {
-        title: "Employee Name",
+        title: "EMPLOYEE NO",
+        dataIndex: "empNo",
+        key: "empNo",
+        width: 130,
+        fixed: "left" as const,
+        render: (text: string) => <span style={{ fontWeight: 500 }}>{text}</span>,
+      },
+      {
+        title: "EMPLOYEE NAME",
         dataIndex: "empName",
         key: "empName",
-        width: 180,
+        width: 190,
         fixed: "left" as const,
         render: (text: string, record: Employee) => (
           <Flex align="center" gap="small">
-            <span>{text}</span>
+            <span style={{ fontWeight: 500 }}>{text}</span>
             {!record.reportingTo && (
               <Tooltip title="Cannot assign increment: Employee has no reporting manager assigned">
                 <WarningOutlined style={{ color: "#faad14" }} />
               </Tooltip>
             )}
           </Flex>
-        )
+        ),
       },
-      { title: "Department", dataIndex: "department", key: "department", width: 150 },
       {
-        title: "Current Salary",
+        title: "DEPARTMENT",
+        dataIndex: "department",
+        key: "department",
+        width: 150,
+      },
+      {
+        title: "CURRENT SALARY",
         dataIndex: "currentBaseSalary",
         key: "currentBaseSalary",
-        width: 130,
-        render: (val: number) => val > 0 ? `₹${val.toFixed(2)}` : "-",
+        width: 140,
+        render: (val: number) => (val > 0 ? `₹${val.toFixed(2)}` : "-"),
       },
       {
-        title: "Increment",
+        title: "INCREMENT",
         dataIndex: "incrementAmount",
         key: "incrementAmount",
         width: 150,
@@ -488,24 +508,34 @@ const AddSalaryIncrement: React.FC = () => {
         ),
       },
       {
-        title: "New Salary",
+        title: "NEW SALARY",
         dataIndex: "newBaseSalary",
         key: "newBaseSalary",
-        width: 130,
-        render: (val: number) => <Typography.Text type="success" strong>₹{(val || 0).toFixed(2)}</Typography.Text>,
+        width: 140,
+        render: (val: number) => (
+          <Typography.Text type="success" strong>
+            ₹{(val || 0).toFixed(2)}
+          </Typography.Text>
+        ),
       },
     ];
 
     const variableColumns = categoryVariables.map((variable: any) => {
       const variableId = variable.variableId || variable.id;
       return {
-        title: variable.variableName || variable.name,
+        title: (variable.variableName || variable.name || "").toUpperCase(),
         dataIndex: `calc_${variableId}`,
         key: `calc_${variableId}`,
         width: 140,
         render: (amount: number, record: Employee) => {
           if (isPercentageMode) {
-            return amount > 0 ? `₹${amount.toFixed(2)}` : "-";
+            return amount > 0 ? (
+              <span style={{ fontWeight: 500, color: "#52c41a" }}>
+                ₹{amount.toFixed(2)}
+              </span>
+            ) : (
+              "-"
+            );
           } else {
             return (
               <Input
@@ -543,18 +573,41 @@ const AddSalaryIncrement: React.FC = () => {
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="flex-start" align="center">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
                 <span onClick={() => navigate(-1)} className="shift-back-link">
                   <ArrowLeftOutlined /> Back
                 </span>
+                <Flex gap="small" align="center" wrap="wrap">
+                  <Button
+                    type="default"
+                    icon={<UnorderedListOutlined />}
+                    onClick={() => navigate("/salary/assignment")}
+                    size="small"
+                  >
+                    View Assigned
+                  </Button>
+                  {canCreate && (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => navigate("/salary/assignment/add")}
+                      size="small"
+                    >
+                      New Salary
+                    </Button>
+                  )}
+                </Flex>
               </Flex>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>Salary Increment</Title>
+                <Title level={3} style={{ margin: 0 }}>
+                  Salary Increment
+                </Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                    { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary")}>Salary</span> },
+                    { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary/assignment")}>Salary Apply</span> },
                     { title: "Salary Increment" },
                   ]}
                 />
@@ -567,93 +620,101 @@ const AddSalaryIncrement: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0 }}>Salary Increment</Title>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Salary Increment
+                  </Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                      { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary")}>Salary</span> },
+                      { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary/assignment")}>Salary Apply</span> },
                       { title: "Salary Increment" },
                     ]}
                   />
                 </div>
               </Flex>
+              <Space wrap>
+                <Button
+                  type="default"
+                  icon={<UnorderedListOutlined />}
+                  onClick={() => navigate("/salary/assignment")}
+                >
+                  View Assigned Employees
+                </Button>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/assignment/add")}
+                  >
+                    New Salary
+                  </Button>
+                )}
+              </Space>
             </Flex>
           )}
         </Col>
       </Row>
 
-      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "24px" } }} title="Bulk Revision Configuration">
+      {/* Filters Section */}
+      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">
-          <Row gutter={[16, 16]} className="uniform-filter-bar">
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="branchId" label="Branch" rules={[{ required: true, message: "Please select a branch" }]} style={{ marginBottom: 0 }}>
-                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
-                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
-                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
-                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="currentCategoryId" label="Current Category" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <Select placeholder="Current Category" allowClear showSearch optionFilterProp="label" options={categoryOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
-                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
-                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6} xl={3}>
-              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-                <Input placeholder="No or Name" prefix={<SearchOutlined />} onPressEnter={() => fetchEmployees(1, pagination.pageSize)} style={{ width: "100%", height: "38px" }} />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Divider style={{ margin: "24px 0" }} dashed />
-          <Row gutter={[16, 16]} className="uniform-filter-bar">
-            <Col xs={24} sm={12} md={8} lg={6} xl={4}>
-              <Form.Item name="effectiveDate" label="Effective From Date" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
-                <DatePicker style={{ width: "100%", height: "38px" }} format="YYYY-MM-DD" />
-              </Form.Item>
-            </Col>
-
-            <Col xs={12} sm={6} md={4} lg={3} xl={2}>
-              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
-                <Button type="primary" onClick={() => fetchEmployees(1, pagination.pageSize)} icon={<SearchOutlined />} loading={loading} disabled={!currentCategoryId || !effectiveDate || !branchId} block style={{ height: "38px" }} title="Apply">
-                  {screens.xl ? "Apply" : null}
-                </Button>
-              </Form.Item>
-            </Col>
-            <Col xs={12} sm={6} md={4} lg={3} xl={2}>
-              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
-                <Button onClick={handleReset} icon={<ReloadOutlined />} block style={{ height: "38px" }} title="Reset Filters">
-                  {screens.xl ? "Reset Filters" : null}
-                </Button>
-              </Form.Item>
-            </Col>
-          </Row>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
+            <Form.Item name="branchId" label="Branch" rules={[{ required: true, message: "Please select a branch" }]} style={{ marginBottom: 0 }}>
+              <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+              <Input
+                placeholder="No or Name"
+                prefix={<SearchOutlined />}
+                onPressEnter={() => fetchEmployees(1, pagination.pageSize)}
+                style={{ width: "100%", height: "32px" }}
+              />
+            </Form.Item>
+            <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+              <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+              <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+              <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="currentCategoryId" label="Current Category" rules={[{ required: true, message: "Please select category" }]} style={{ marginBottom: 0 }}>
+              <Select placeholder="Current Category" allowClear showSearch optionFilterProp="label" options={categoryOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+              <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
+              <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="effectiveDate" label="Effective From Date" rules={[{ required: true, message: "Please select date" }]} style={{ marginBottom: 0 }}>
+              <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
+            </Form.Item>
+            <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+              <Button
+                type="primary"
+                onClick={() => fetchEmployees(1, pagination.pageSize)}
+                icon={<SearchOutlined />}
+                block
+                loading={loading}
+                disabled={!currentCategoryId || !effectiveDate || !branchId}
+              >
+                Apply
+              </Button>
+            </Form.Item>
+            <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+              <Button onClick={handleReset} icon={<ReloadOutlined />} block>
+                Reset
+              </Button>
+            </Form.Item>
+          </div>
         </Form>
       </Card>
 
+      {/* Content Area */}
       <Card
         title={`Employees (${selectedEmployees.length} selected)`}
         extra={
@@ -679,24 +740,30 @@ const AddSalaryIncrement: React.FC = () => {
           columns={employeeTableColumns}
           dataSource={employees}
           rowKey="empNo"
-          size="small"
           loading={loading}
           pagination={{
             ...pagination,
-            onChange: (page: number, pageSize: number) => fetchEmployees(page, pageSize),
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total: number, range: [number, number]) => `${range[0]}-${range[1]} of ${total} records`,
+            onChange: (page: number, pageSize: number) => {
+              setPagination((prev) => ({ ...prev, current: page, pageSize }));
+              fetchEmployees(page, pageSize);
+            },
           }}
           scroll={{ x: 1200, y: 400 }}
         />
-        <Row style={{ marginTop: 24 }} justify="end" gutter={16}>
-          <Col>
-            <Button onClick={() => navigate("/salary/assignment")}>Cancel</Button>
-          </Col>
-          <Col>
-            <Button type="primary" onClick={handleSave} loading={submitting} disabled={selectedEmployees.length === 0}>
-              Submit for Approval ({selectedEmployees.length})
-            </Button>
-          </Col>
-        </Row>
+        <Flex justify="flex-end" gap="middle" style={{ marginTop: 24 }}>
+          <Button onClick={() => navigate("/salary/assignment")}>Cancel</Button>
+          <Button
+            type="primary"
+            onClick={handleSave}
+            loading={submitting}
+            disabled={selectedEmployees.length === 0}
+          >
+            Submit for Approval ({selectedEmployees.length})
+          </Button>
+        </Flex>
       </Card>
     </div>
   );

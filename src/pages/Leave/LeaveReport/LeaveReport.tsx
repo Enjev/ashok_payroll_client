@@ -845,68 +845,45 @@ const LeaveReport: React.FC = () => {
 
       {/* Summary Cards */}
         <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-total">
-                  <AuditOutlined />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Total Requests</Text>
-                  <Text className="stat-value">{summary.total}</Text>
-                </div>
+          <Col xs={12} sm={8} md={4} lg={4}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Requests</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626' }}>{summary.total}</div>
+            </Card>
+          </Col>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Approved</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CheckCircleFilled style={{ color: '#3f8600', fontSize: 20 }} />
+                {summary.approved}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-approved">
-                  <CheckCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Approved</Text>
-                  <Text className="stat-value" style={{ color: '#52c41a' }}>{summary.approved}</Text>
-                </div>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Pending</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ClockCircleFilled style={{ color: '#faad14', fontSize: 20 }} />
+                {summary.pending}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-pending">
-                  <ClockCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Pending</Text>
-                  <Text className="stat-value" style={{ color: '#faad14' }}>{summary.pending}</Text>
-                </div>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Rejected</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CloseCircleFilled style={{ color: '#cf1322', fontSize: 20 }} />
+                {summary.rejected}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-rejected">
-                  <CloseCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Rejected</Text>
-                  <Text className="stat-value" style={{ color: '#f5222d' }}>{summary.rejected}</Text>
-                </div>
-              </div>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-today">
-                  <TeamOutlined />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">On Leave Today</Text>
-                  <Text className="stat-value" style={{ color: '#722ed1' }}>{summary.onLeaveToday}</Text>
-                </div>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>On Leave Today</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <TeamOutlined style={{ color: '#722ed1', fontSize: 20 }} />
+                {summary.onLeaveToday}
               </div>
             </Card>
           </Col>

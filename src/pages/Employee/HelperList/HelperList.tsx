@@ -77,6 +77,10 @@ export const HelperList: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [helpers, setHelpers] = useState<HelperEmployeeRecord[]>([]);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+  });
 
   // Filter States
   const [searchText, setSearchText] = useState("");
@@ -190,8 +194,11 @@ export const HelperList: React.FC = () => {
   }, [departments, selectedDivision]);
 
   // Fetch helpers directly from the backend API: GET /api/v1/helpers
-  const fetchHelpers = async () => {
+  const fetchHelpers = async (resetPage: boolean = false) => {
     setLoading(true);
+    if (resetPage) {
+      setPagination((prev) => ({ ...prev, current: 1 }));
+    }
     try {
       const params: any = {};
       if (searchText.trim()) params.searchTerm = searchText.trim();
@@ -235,6 +242,7 @@ export const HelperList: React.FC = () => {
     setSelectedDesig(null);
     setSelectedSalaryCategory(null);
     setSelectedCertStatus(null);
+    setPagination({ current: 1, pageSize: 10 });
     setLoading(true);
     superAdmin
       .getUnder18Helpers({})
@@ -485,7 +493,7 @@ export const HelperList: React.FC = () => {
               prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={fetchHelpers}
+              onPressEnter={() => fetchHelpers(true)}
               allowClear
               style={{ width: "100%", height: 32 }}
             />
@@ -560,7 +568,7 @@ export const HelperList: React.FC = () => {
             <Button
               type="primary"
               icon={<SearchOutlined />}
-              onClick={fetchHelpers}
+              onClick={() => fetchHelpers(true)}
               loading={loading}
               style={{ height: 32 }}
             >
@@ -585,10 +593,23 @@ export const HelperList: React.FC = () => {
           columns={columns}
           dataSource={helpers}
           pagination={{
-            pageSize: 10,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: helpers.length,
             showSizeChanger: true,
-            pageSizeOptions: ["10", "20", "50"],
+            pageSizeOptions: ["10", "20", "50", "100"],
             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: (page, pageSize) => {
+              setPagination({ current: page, pageSize });
+            },
+          }}
+          onChange={(newPagination) => {
+            if (newPagination.current && newPagination.pageSize) {
+              setPagination({
+                current: newPagination.current,
+                pageSize: newPagination.pageSize,
+              });
+            }
           }}
           size="middle"
           scroll={{ x: "max-content" }}

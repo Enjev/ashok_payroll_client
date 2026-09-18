@@ -276,10 +276,6 @@ const ResignationApprovals: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!approverEmpNo) {
-      toastService.error('Manager ID not found. Please log in again.');
-      return;
-    }
     fetchPendingResignations();
     fetchResignationHistory();
     fetchSubordinates();
@@ -291,14 +287,9 @@ const ResignationApprovals: React.FC = () => {
 
   const fetchPendingResignations = async () => {
     try {
-      if (!approverEmpNo) {
-        toastService.error('Manager ID not found. Please log in again.');
-        return;
-      }
-
       setLoading(true);
-      console.log('Fetching pending resignations for manager:', approverEmpNo);
-      const response = await superAdmin.getPendingResignations(approverEmpNo);
+      console.log('Fetching all pending resignations');
+      const response = await superAdmin.getResignationsByStatus('PENDING_APPROVAL');
       const data = response?.data || response?.result || response || [];
       setResignations(Array.isArray(data) ? data : []);
     } catch (error: any) {
@@ -313,10 +304,6 @@ const ResignationApprovals: React.FC = () => {
 
   const fetchResignationHistory = async () => {
     try {
-      if (!approverEmpNo) {
-        return;
-      }
-
       setHistoryLoading(true);
       const [approvedRes, rejectedRes] = await Promise.allSettled([
         superAdmin.getResignationsByStatus('APPROVED'),
@@ -744,8 +731,9 @@ const ResignationApprovals: React.FC = () => {
 
       {/* ── Filter Card ─────────────────────────────────── */}
       <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
-          <div style={{ width: 100 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* 1. View Mode */}
+          <div style={{ width: 110 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
             <Select
               value={displayMode}
@@ -761,12 +749,14 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
+          {/* 2. Period */}
           <div style={{ width: 260 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Period</div>
             {getDatePicker()}
           </div>
 
-          <div style={{ width: 180 }}>
+          {/* 3. Branch */}
+          <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
             <Select
               placeholder="Select Branch"
@@ -780,36 +770,7 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
-          <div style={{ flex: 1, minWidth: '120px' }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee</div>
-            <Select
-              placeholder="Select employee..."
-              value={selectedEmployeeNo}
-              onChange={(value) => setSelectedEmployeeNo(value)}
-              allowClear
-              showSearch
-              style={{ width: "100%" }}
-              filterOption={(input, option) =>
-                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-              options={employees}
-            />
-          </div>
-
-          <div style={{ width: 160 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
-            <Select
-              placeholder="Select Department"
-              value={selectedDept}
-              onChange={(value) => setSelectedDept(value)}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              options={departments.map(d => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
+          {/* 4. Division */}
           <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
             <Select
@@ -824,6 +785,7 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
+          {/* 5. Designation */}
           <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
             <Select
@@ -835,6 +797,38 @@ const ResignationApprovals: React.FC = () => {
               optionFilterProp="label"
               style={{ width: "100%" }}
               options={designations.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* 6. Department */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
+            <Select
+              placeholder="Select Department"
+              value={selectedDept}
+              onChange={(value) => setSelectedDept(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={departments.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* 7. Search Bar */}
+          <div style={{ flex: 1, minWidth: '180px' }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
+            <Input
+              placeholder="Search employee name or ID..."
+              prefix={<SearchOutlined />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={() => {
+                fetchPendingResignations();
+                fetchResignationHistory();
+              }}
+              allowClear
+              style={{ width: "100%", height: "32px" }}
             />
           </div>
 
