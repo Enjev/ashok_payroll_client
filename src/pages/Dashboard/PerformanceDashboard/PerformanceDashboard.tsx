@@ -1380,74 +1380,68 @@ const PerformanceDashboard: React.FC = () => {
 
       <Divider style={{ margin: "24px 0" }} />
 
-      <Row gutter={[12, 12]} style={{ marginBottom: '24px' }}>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-total">
-            <Statistic 
-              title="Total Logged" 
-              value={totalEmployees} 
-              prefix={<UserOutlined />} 
-            />
+      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Logged</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <UserOutlined style={{ color: '#1890ff', fontSize: 20 }} />
+              {totalEmployees}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-excellent">
-            <Statistic 
-              title="Better Performance" 
-              value={betterCount} 
-              prefix={<CheckCircleOutlined />} 
-              valueStyle={{ color: '#389e0d' }}
-            />
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Better Performance</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircleOutlined style={{ color: '#389e0d', fontSize: 20 }} />
+              {betterCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-good">
-            <Statistic 
-              title="Good Performance" 
-              value={goodCount} 
-              prefix={<InfoCircleOutlined />} 
-              valueStyle={{ color: '#0958d9' }}
-            />
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Good Performance</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <InfoCircleOutlined style={{ color: '#0958d9', fontSize: 20 }} />
+              {goodCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-bad">
-            <Statistic 
-              title="Bad Performance" 
-              value={badCount} 
-              prefix={<CloseCircleOutlined />} 
-              valueStyle={{ color: '#cf1322' }}
-            />
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Bad Performance</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CloseCircleOutlined style={{ color: '#cf1322', fontSize: 20 }} />
+              {badCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-high">
-            <Statistic 
-              title="High Capacity" 
-              value={highCapacityCount} 
-              prefix={<CheckCircleOutlined />} 
-              valueStyle={{ color: '#389e0d' }}
-            />
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>High Capacity</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircleOutlined style={{ color: '#389e0d', fontSize: 20 }} />
+              {highCapacityCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-equal">
-            <Statistic 
-              title="Equal Capacity" 
-              value={equalCapacityCount} 
-              prefix={<InfoCircleOutlined />} 
-              valueStyle={{ color: '#8c8c8c' }}
-            />
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Equal Capacity</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <InfoCircleOutlined style={{ color: '#8c8c8c', fontSize: 20 }} />
+              {equalCapacityCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-low">
-            <Statistic 
-              title="Low Capacity" 
-              value={lowCapacityCount} 
-              prefix={<CloseCircleOutlined />} 
-              valueStyle={{ color: '#cf1322' }}
-            />
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Low Capacity</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CloseCircleOutlined style={{ color: '#cf1322', fontSize: 20 }} />
+              {lowCapacityCount}
+            </div>
           </Card>
         </Col>
       </Row>
