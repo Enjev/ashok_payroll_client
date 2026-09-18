@@ -14,8 +14,6 @@ import {
 import {
   AlertOutlined,
   ReloadOutlined,
-  ApartmentOutlined,
-  ShopOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
   CheckCircleOutlined,
@@ -65,7 +63,11 @@ export interface RecruitmentAlertData {
   divisionTotal: DepartmentRecruitmentItem | null;
 }
 
-const RecruitmentAlertSection: React.FC = () => {
+interface RecruitmentAlertSectionProps {
+  enabled?: boolean;
+}
+
+const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabled = true }) => {
   // Filter states
   const [dateMode, setDateMode] = useState<"previous_day" | "today" | "custom">("previous_day");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
@@ -73,6 +75,7 @@ const RecruitmentAlertSection: React.FC = () => {
   const [selectedDivisionId, setSelectedDivisionId] = useState<number | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<RecruitmentAlertData | null>(null);
 
   // Compute effective date string (YYYY-MM-DD)
@@ -99,6 +102,7 @@ const RecruitmentAlertSection: React.FC = () => {
 
       const resData = response?.data || response;
       setData(resData);
+      setHasLoaded(true);
 
       // Auto-sync initial division selection if not selected yet
       if (selectedDivisionId === null && resData?.selectedDivisionId) {
@@ -113,8 +117,10 @@ const RecruitmentAlertSection: React.FC = () => {
   }, [getEffectiveDate, selectedBranchId, selectedDivisionId]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (enabled) {
+      fetchData();
+    }
+  }, [enabled, fetchData]);
 
   const handleDateModeChange = (mode: "previous_day" | "today" | "custom") => {
     setDateMode(mode);
@@ -358,7 +364,6 @@ const RecruitmentAlertSection: React.FC = () => {
             value={selectedBranchId}
             onChange={(val) => setSelectedBranchId(val)}
             style={{ width: 140 }}
-            suffixIcon={<ShopOutlined />}
             options={[
               { label: "All Branches", value: null },
               ...(data?.branches || []).map((b) => ({ label: b.name, value: b.id })),
@@ -371,7 +376,6 @@ const RecruitmentAlertSection: React.FC = () => {
             value={selectedDivisionId}
             onChange={(val) => setSelectedDivisionId(val)}
             style={{ width: 160 }}
-            suffixIcon={<ApartmentOutlined />}
             options={(data?.divisions || []).map((d) => ({
               label: d.name,
               value: d.id,
@@ -380,14 +384,17 @@ const RecruitmentAlertSection: React.FC = () => {
 
           {/* Refresh button */}
           <Tooltip title="Refresh Recruitment Alert Data">
-            <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
+            <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
           </Tooltip>
         </div>
       </div>
 
-      <Spin spinning={loading}>
-        {/* The Manpower Recruitment Alert Table */}
-        <div className="recruitment-table-wrapper">
+      <Spin spinning={loading || !hasLoaded}>
+        {!hasLoaded ? (
+          <div style={{ minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }} />
+        ) : (
+          /* The Manpower Recruitment Alert Table */
+          <div className="recruitment-table-wrapper">
           {availableDepartmentRows.length === 0 && !loading ? (
             <div className="empty-recruitment-state">
               <Empty
@@ -477,6 +484,7 @@ const RecruitmentAlertSection: React.FC = () => {
             />
           )}
         </div>
+        )}
       </Spin>
     </Card>
   );

@@ -14,6 +14,7 @@ import {
   Divider,
   Spin,
   Upload,
+  Steps,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -21,6 +22,10 @@ import {
   ArrowRightOutlined,
   UserOutlined,
   UploadOutlined,
+  ClockCircleOutlined,
+  CloseOutlined,
+  StopOutlined,
+  FileTextOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
@@ -58,6 +63,8 @@ export const ExitProcess: React.FC = () => {
   const [showOtherReason, setShowOtherReason] = useState(false);
   const [employeeLoading, setEmployeeLoading] = useState(false);
   const [resignationFile, setResignationFile] = useState<File | null>(null);
+  const [resignationData, setResignationData] = useState<any | null>(null);
+  const [isReapplying, setIsReapplying] = useState(false);
   const [employeeSummary, setEmployeeSummary] = useState<{
     empNo: string;
     firstName: string;
@@ -119,6 +126,16 @@ export const ExitProcess: React.FC = () => {
         form.setFieldsValue({
           personalEmailAddress: emailToPrefill,
         });
+
+        try {
+          const resHistory = await superAdmin.getResignationHistory(employeeId);
+          const resignations = resHistory?.data || resHistory?.result || [];
+          if (Array.isArray(resignations) && resignations.length > 0) {
+            setResignationData(resignations[0]);
+          }
+        } catch (e) {
+          console.warn("Failed to fetch resignation history", e);
+        }
       } catch (err: any) {
         toastService.error(err?.message || "Failed to load employee details");
         setEmployeeSummary({
@@ -170,18 +187,38 @@ export const ExitProcess: React.FC = () => {
 
       toastService.success("Exit process initiated successfully");
 
-      // Navigate to Final Settlement Payroll page
-      if (exitId) {
-          navigate(`/employee/${employeeId}/exit-process/${exitId}/settlement`);
-      } else {
-          // Fallback if ID is not immediately available
-          navigate(`/employee/${employeeId}/exit-process`);
-      }
+      // Navigate to Approvals page
+      navigate(`/employee/exitprocess/resignation-approvals`);
     } catch (error: any) {
       console.error("Error:", error);
       toastService.error(error?.message || "Failed to initiate exit process");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const getStatusConfig = (status: string) => {
+    switch (status) {
+      case "PENDING_APPROVAL":
+        return { color: "orange", icon: <ClockCircleOutlined />, label: "Pending Approval" };
+      case "APPROVED":
+        return { color: "green", icon: <CheckCircleOutlined />, label: "Approved" };
+      case "REJECTED":
+        return { color: "red", icon: <CloseOutlined />, label: "Rejected" };
+      case "WITHDRAWN":
+        return { color: "default", icon: <StopOutlined />, label: "Withdrawn" };
+      default:
+        return { color: "blue", icon: <FileTextOutlined />, label: status };
+    }
+  };
+
+  const getProgressStep = (status: string): number => {
+    switch (status) {
+      case "PENDING_APPROVAL": return 1;
+      case "APPROVED": return 2;
+      case "REJECTED": return 2;
+      case "WITHDRAWN": return 0;
+      default: return 0;
     }
   };
 
@@ -210,21 +247,79 @@ export const ExitProcess: React.FC = () => {
 
       <Row gutter={[16, 16]} className="exit-process-content">
         <Col xs={24} lg={14}>
-          <Card className="exit-process-card">
-            <Divider orientation="left" orientationMargin={0}>
-              <Space>
-                <CheckCircleOutlined style={{ color: "#52c41a", fontSize: "18px" }} />
-                <Text strong>Exit Details</Text>
-              </Space>
-            </Divider>
+          {resignationData && !isReapplying ? (
+            <Card className="exit-process-card">
+              <div style={{ textAlign: "center", marginBottom: "32px", marginTop: "24px" }}>
+                <div style={{ fontSize: "48px", color: getStatusConfig(resignationData.status).color, marginBottom: "12px" }}>
+                  {getStatusConfig(resignationData.status).icon}
+                </div>
+                <Title level={3} style={{ margin: 0, marginBottom: "4px" }}>
+                  {getStatusConfig(resignationData.status).label}
+                </Title>
+                <Text type="secondary">
+                  Application submitted on {dayjs(resignationData.createdAt).format("DD MMM YYYY")}
+                </Text>
+              </div>
 
-            <Form
-              form={form}
-              layout="vertical"
-              onFinish={handleProceed}
-              autoComplete="off"
-              className="exit-process-form"
-            >
+              <div style={{ marginBottom: "32px" }}>
+                <Title level={5}>Approval Progress</Title>
+                <Steps
+                  current={getProgressStep(resignationData.status)}
+                  status={resignationData.status === "REJECTED" ? "error" : resignationData.status === "APPROVED" ? "finish" : "process"}
+                  items={[
+                    { title: "Submitted", description: "Resignation submitted" },
+                    { title: "Under Review", description: "Manager is reviewing" },
+                    { title: "Decision", description: resignationData.status === "APPROVED" ? "Approved" : resignationData.status === "REJECTED" ? "Rejected" : "" },
+                  ]}
+                />
+              </div>
+
+              {(resignationData.status === "APPROVED" || resignationData.status === "REJECTED") && (
+                <>
+                  <Divider />
+                  <div>
+                    <Title level={5}>{resignationData.status === "APPROVED" ? "Approval" : "Rejection"} Details</Title>
+                    <Row gutter={16}>
+                      <Col xs={24} md={12}>
+                        <InfoRow label="Approved By" value={resignationData.approverEmpNo || "-"} />
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <InfoRow label="Decision Date" value={resignationData.approvalDate ? dayjs(resignationData.approvalDate).format("DD MMM YYYY") : dayjs(resignationData.updatedAt).format("DD MMM YYYY")} />
+                      </Col>
+                      {resignationData.approverRemarks && (
+                        <Col xs={24}>
+                          <InfoRow label="Comments" value={resignationData.approverRemarks} />
+                        </Col>
+                      )}
+                    </Row>
+                  </div>
+                </>
+              )}
+
+              <div style={{ marginTop: "32px", display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                {(resignationData.status === "REJECTED" || resignationData.status === "WITHDRAWN") && (
+                  <Button type="primary" onClick={() => { setIsReapplying(true); form.resetFields(); }}>
+                    Re-initiate
+                  </Button>
+                )}
+              </div>
+            </Card>
+          ) : (
+            <Card className="exit-process-card">
+              <Divider orientation="left" orientationMargin={0}>
+                <Space>
+                  <CheckCircleOutlined style={{ color: "#52c41a", fontSize: "18px" }} />
+                  <Text strong>{isReapplying ? "Re-initiate Exit Details" : "Exit Details"}</Text>
+                </Space>
+              </Divider>
+
+              <Form
+                form={form}
+                layout="vertical"
+                onFinish={handleProceed}
+                autoComplete="off"
+                className="exit-process-form"
+              >
               <Form.Item
                 label="Last Working Day"
                 name="lastWorkingDay"
@@ -338,6 +433,7 @@ export const ExitProcess: React.FC = () => {
               </Row>
             </Form>
           </Card>
+          )}
         </Col>
 
         <Col xs={24} lg={10}>

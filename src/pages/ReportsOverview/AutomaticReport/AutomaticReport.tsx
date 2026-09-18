@@ -665,71 +665,122 @@ const AutomaticReport: React.FC = () => {
     return (
         <div className="automatic-report-container">
             {/* Header */}
-            <Row justify="space-between" align="middle" className="automatic-report-header" gutter={[16, 16]}>
-                <Col>
-                    <Flex align="center" gap="large">
-                        <span onClick={() => navigate('/reports')} className="shift-back-link-desktop">
-                            <ArrowLeftOutlined /> Back
-                        </span>
-                        <div>
-                            <Title level={2} style={{ margin: 0 }}>
-                                Biometric Report
-                            </Title>
-                            <Breadcrumb
-                                style={{ marginTop: '4px' }}
-                                items={[
-                                    { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                    { title: 'Reports', onClick: () => navigate('/reports') },
-                                    { title: 'Biometric Report' },
-                                ]}
-                            />
-                        </div>
-                    </Flex>
-                </Col>
-
-                {/* Top Right Grouping & Export Controls matching Image 3 */}
-                <Col>
-                    <Space size="middle" wrap>
-                        <Select
-                            value={selectedReportType}
-                            onChange={(val) => setSelectedReportType(val)}
-                            style={{ width: 230 }}
-                            options={[
-                                { value: 'division_dept', label: 'Group by Division & Department...' },
-                                { value: 'shift', label: 'Group by Shift' },
-                                { value: 'category', label: 'Group by Salary Category' },
-                            ]}
-                        />
-                        <Button
-                            type="primary"
-                            icon={<FilePdfOutlined />}
-                            onClick={handleDownloadPDF}
-                            loading={exportingPdf}
-                            disabled={data.length === 0}
-                        >
-                            Export PDF
-                        </Button>
-                        <Button
-                            icon={<DownloadOutlined />}
-                            onClick={handleDownloadExcel}
-                            disabled={data.length === 0}
-                        >
-                            Excel
-                        </Button>
-                    </Space>
+            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+                <Col span={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span onClick={() => navigate('/reports')} className="shift-back-link">
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <Space size="small" wrap>
+                                    <Select
+                                        value={selectedReportType}
+                                        onChange={(val) => setSelectedReportType(val)}
+                                        style={{ width: 180 }}
+                                        size="small"
+                                        options={[
+                                            { value: 'division_dept', label: 'Group by Div & Dept' },
+                                            { value: 'shift', label: 'Group by Shift' },
+                                            { value: 'category', label: 'Group by Category' },
+                                        ]}
+                                    />
+                                    <Button
+                                        type="primary"
+                                        icon={<FilePdfOutlined />}
+                                        onClick={handleDownloadPDF}
+                                        loading={exportingPdf}
+                                        disabled={data.length === 0}
+                                        size="small"
+                                    >
+                                        PDF
+                                    </Button>
+                                    <Button
+                                        icon={<DownloadOutlined />}
+                                        onClick={handleDownloadExcel}
+                                        disabled={data.length === 0}
+                                        size="small"
+                                    >
+                                        Excel
+                                    </Button>
+                                </Space>
+                            </Flex>
+                            <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                                    Biometric Report
+                                </Title>
+                                <Breadcrumb
+                                    style={{ marginTop: '4px' }}
+                                    items={[
+                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                        { title: 'Reports', onClick: () => navigate('/reports') },
+                                        { title: 'Biometric Report' },
+                                    ]}
+                                />
+                            </div>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span onClick={() => navigate('/reports')} className="shift-back-link-desktop">
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Biometric Report
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: '4px' }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports', onClick: () => navigate('/reports') },
+                                            { title: 'Biometric Report' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                            <Space size="middle" wrap>
+                                <Select
+                                    value={selectedReportType}
+                                    onChange={(val) => setSelectedReportType(val)}
+                                    style={{ width: 230 }}
+                                    options={[
+                                        { value: 'division_dept', label: 'Group by Division & Department...' },
+                                        { value: 'shift', label: 'Group by Shift' },
+                                        { value: 'category', label: 'Group by Salary Category' },
+                                    ]}
+                                />
+                                <Button
+                                    type="primary"
+                                    icon={<FilePdfOutlined />}
+                                    onClick={handleDownloadPDF}
+                                    loading={exportingPdf}
+                                    disabled={data.length === 0}
+                                >
+                                    Export PDF
+                                </Button>
+                                <Button
+                                    icon={<DownloadOutlined />}
+                                    onClick={handleDownloadExcel}
+                                    disabled={data.length === 0}
+                                >
+                                    Excel
+                                </Button>
+                            </Space>
+                        </Flex>
+                    )}
                 </Col>
             </Row>
 
-            {/* Filter Card matching Attendance Register layout (Image 2) */}
+            {/* Filter Card */}
             <Card variant="borderless" className="automatic-filter-card" style={{ marginBottom: 24 }}>
-                <Row gutter={[12, 12]}>
-                    {/* Row 1: View Mode, Select Period, Branch, Division, Shift, Department */}
-                    <Col xs={24} sm={12} md={4} lg={4}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>View Mode</div>
                         <Select
                             value={viewMode}
                             onChange={(value) => setViewMode(value)}
-                            style={{ width: '100%' }}
+                            style={{ width: 120 }}
                             options={[
                                 { value: 'daily', label: 'Daily' },
                                 { value: 'weekly', label: 'Weekly' },
@@ -738,35 +789,35 @@ const AutomaticReport: React.FC = () => {
                                 { value: 'custom', label: 'Custom' },
                             ]}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={12} md={5} lg={5}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Select Period</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Select Period</div>
                         {getDatePicker()}
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={12} md={4} lg={4}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Branch</div>
                         <Select
                             placeholder="All Branches"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedBranch}
                             onChange={(v) => setSelectedBranch(v ?? undefined)}
                             options={branches.map((b) => ({ label: b.name, value: b.id }))}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={12} md={4} lg={4}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Division</div>
                         <Select
                             placeholder="All Divisions"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedDivision}
                             onChange={(v) => {
                                 setSelectedDivision(v ?? undefined);
@@ -774,67 +825,66 @@ const AutomaticReport: React.FC = () => {
                             }}
                             options={divisions.map((d) => ({ label: d.name, value: d.id }))}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={12} md={3} lg={3}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Shift</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Shift</div>
                         <Select
                             placeholder="All Shifts"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedShift}
                             onChange={(v) => setSelectedShift(v ?? undefined)}
                             options={shifts.map((s) => ({ label: s.name, value: s.id }))}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={12} md={4} lg={4}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Department</div>
                         <Select
                             placeholder="All Departments"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedDepartment}
                             onChange={(v) => setSelectedDepartment(v ?? undefined)}
                             options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
                         />
-                    </Col>
+                    </div>
 
-                    {/* Row 2: Designation, Salary Category, Search, Apply, Reset */}
-                    <Col xs={24} sm={12} md={4} lg={4}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Designation</div>
                         <Select
                             placeholder="All Designations"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedDesignation}
                             onChange={(v) => setSelectedDesignation(v ?? undefined)}
                             options={designations.map((d) => ({ label: d.name, value: d.id }))}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={12} md={4} lg={4}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Salary Category</div>
                         <Select
                             placeholder="All Categories"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedCategory}
                             onChange={(v) => setSelectedCategory(v ?? undefined)}
                             options={categories.map((c) => ({ label: c.name, value: c.id }))}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={16} md={11} lg={11}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
+                    <div style={{ flex: 1 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
                         <Input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
@@ -842,31 +892,21 @@ const AutomaticReport: React.FC = () => {
                             prefix={<SearchOutlined />}
                             placeholder="Search employee name or ID..."
                             allowClear
-                            style={{ width: '100%' }}
+                            style={{ width: '100%', height: '32px' }}
                         />
-                    </Col>
+                    </div>
 
-                    <Col xs={24} sm={8} md={5} lg={5} style={{ display: 'flex', alignItems: 'flex-end' }}>
-                        <Space style={{ width: '100%' }}>
-                            <Button
-                                type="primary"
-                                icon={<SearchOutlined />}
-                                onClick={fetchData}
-                                loading={loading}
-                                style={{ minWidth: 90 }}
-                            >
+                    <div>
+                        <Space>
+                            <Button type="primary" icon={<SearchOutlined />} onClick={fetchData} loading={loading}>
                                 Apply
                             </Button>
-                            <Button
-                                icon={<ReloadOutlined />}
-                                onClick={handleReset}
-                                style={{ minWidth: 90 }}
-                            >
+                            <Button icon={<ReloadOutlined />} onClick={handleReset}>
                                 Reset
                             </Button>
                         </Space>
-                    </Col>
-                </Row>
+                    </div>
+                </div>
             </Card>
 
             {/* Metrics Cards */}
