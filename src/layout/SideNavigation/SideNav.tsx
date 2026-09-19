@@ -37,7 +37,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
   const [openKeys, setOpenKeys] = useState<string[]>([]);
 
   const { hasAnyPermission, hasPermission } = usePermissions();
-  const { overtimeCount, leaveCount, permissionCount } = useApprovalBadges();
+  const { leaveCount, permissionCount } = useApprovalBadges();
 
   const getMenuItems = () => {
     const baseItems = [];
@@ -138,14 +138,12 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       overtimeChildren.push({ key: "/overtime", label: "My Overtime", path: "/overtime" });
     }
     if (hasPermission('OVERTIME:APPROVE')) {
+      // No pending-count badge here. The count came from a context that fetched once on mount and
+      // was never refreshed after an approve/reject, so it sat on the last number it happened to
+      // see — showing "1" against an empty queue.
       overtimeChildren.push({
         key: "/overtime/approvals",
-        label: overtimeCount > 0 ? (
-          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Overtime Approvals">Overtime Approvals</span>
-            <Badge count={overtimeCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
-          </div>
-        ) : "Overtime Approvals",
+        label: "Overtime Approvals",
         path: "/overtime/approvals"
       });
     }
@@ -162,12 +160,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       baseItems.push({
         key: "/overtime-module",
         icon: <ClockCircleOutlined />,
-        label: overtimeCount > 0 && !openKeys.includes("/overtime-module") ? (
-          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Overtime">Overtime</span>
-            <Badge count={overtimeCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
-          </div>
-        ) : "Overtime",
+        label: "Overtime",
         children: overtimeChildren,
       });
     }

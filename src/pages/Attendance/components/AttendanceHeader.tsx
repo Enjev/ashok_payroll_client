@@ -8,6 +8,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService } from "../../../services/api.services";
+import { formatWireTime } from "../../../utils/timeFormat";
 
 const { Text, Title } = Typography;
 
@@ -50,10 +51,7 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = () => {
             if (rosterRes?.data) {
                 const r = rosterRes.data;
                 setShiftName(r.shiftName || "—");
-                // Format "HH:mm:ss" to "HH:mm AM/PM"
-                const fmt = (t: string) =>
-                    t ? dayjs(`2000-01-01T${t}`).format("hh:mm A") : "—";
-                setShiftTime(`${fmt(r.shiftStartTime)} - ${fmt(r.shiftEndTime)}`);
+                setShiftTime(`${formatWireTime(r.shiftStartTime)} - ${formatWireTime(r.shiftEndTime)}`);
             }
         } catch {
             // No roster assigned — silently ignore

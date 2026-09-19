@@ -106,3 +106,31 @@
   background-color: #fafafa;
   font-weight: 600;
 }
+
+/* ── Re-aggregate icon ────────────────────────────────────────────────────
+   Icon-only and borderless, so it does not read as an empty button next to the
+   labelled Finalize action. Colour and hover state carry the affordance. */
+/* Sized to match the small Finalize button sitting beside it.
+   Previously this was a text button with free padding and a 16px glyph next to a 24px
+   size="small" button, so the two controls had different heights and the pair read as
+   misaligned. A fixed 24px box with a centred 14px glyph lines them up exactly. */
+.reaggregate-icon-btn {
+    color: #1677ff;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reaggregate-icon-btn:hover {
+    color: #0958d9;
+    background: #e6f4ff;
+}
+
+.reaggregate-icon-btn .anticon {
+    font-size: 14px;
+    line-height: 1;
+}

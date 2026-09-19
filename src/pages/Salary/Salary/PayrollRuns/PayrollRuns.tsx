@@ -497,7 +497,7 @@ const PayrollRuns: React.FC = () => {
           <Text style={{ fontSize: 12 }}>{r.triggeredBy ?? "—"}</Text>
           <br />
           <Text type="secondary" style={{ fontSize: 11 }}>
-            {r.triggeredAt ? dayjs(r.triggeredAt).format("DD MMM YYYY HH:mm") : "—"}
+            {r.triggeredAt ? dayjs(r.triggeredAt).format("DD MMM YYYY hh:mm A") : "—"}
           </Text>
         </div>
       ),
@@ -512,7 +512,7 @@ const PayrollRuns: React.FC = () => {
             <Text style={{ fontSize: 12 }}>{r.approvedBy}</Text>
             <br />
             <Text type="secondary" style={{ fontSize: 11 }}>
-              {dayjs(r.approvedAt).format("DD MMM YYYY HH:mm")}
+              {dayjs(r.approvedAt).format("DD MMM YYYY hh:mm A")}
             </Text>
           </div>
         ) : (
@@ -1115,14 +1115,14 @@ const PayrollRuns: React.FC = () => {
               <Descriptions.Item label="Triggered By">{selectedRun.triggeredBy ?? "—"}</Descriptions.Item>
               <Descriptions.Item label="Triggered At">
                 {selectedRun.triggeredAt
-                  ? dayjs(selectedRun.triggeredAt).format("DD MMM YYYY, HH:mm")
+                  ? dayjs(selectedRun.triggeredAt).format("DD MMM YYYY, hh:mm A")
                   : "—"}
               </Descriptions.Item>
               {selectedRun.approvedBy && (
                 <>
                   <Descriptions.Item label="Approved By">{selectedRun.approvedBy}</Descriptions.Item>
                   <Descriptions.Item label="Approved At">
-                    {dayjs(selectedRun.approvedAt).format("DD MMM YYYY, HH:mm")}
+                    {dayjs(selectedRun.approvedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
                 </>
               )}
@@ -1130,7 +1130,7 @@ const PayrollRuns: React.FC = () => {
                 <>
                   <Descriptions.Item label="Published By">{selectedRun.publishedBy}</Descriptions.Item>
                   <Descriptions.Item label="Published At">
-                    {dayjs(selectedRun.publishedAt).format("DD MMM YYYY, HH:mm")}
+                    {dayjs(selectedRun.publishedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
                 </>
               )}
@@ -1138,7 +1138,7 @@ const PayrollRuns: React.FC = () => {
                 <>
                   <Descriptions.Item label="Reverted By">{selectedRun.revertedBy}</Descriptions.Item>
                   <Descriptions.Item label="Reverted At">
-                    {dayjs(selectedRun.revertedAt).format("DD MMM YYYY, HH:mm")}
+                    {dayjs(selectedRun.revertedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
                 </>
               )}

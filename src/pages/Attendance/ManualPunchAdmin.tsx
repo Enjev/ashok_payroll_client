@@ -14,6 +14,7 @@ import {
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import { formatWireTime } from "../../utils/timeFormat";
 
 /** Statuses that describe time actually spent at work, and so take an in/out pair. */
 const TIMED_STATUSES = ["PRESENT", "HALF_DAY", "HALF_DAY_LEAVE", "HALF_DAY_ON_DUTY",
@@ -44,8 +45,7 @@ interface PunchRecord {
 }
 
 // ── Helpers ────────────────────────────────────────────────────
-const fmt12 = (t: string | null | undefined) =>
-    t ? dayjs(`2000-01-01T${t}`).format("hh:mm A") : "—";
+const fmt12 = (t: string | null | undefined) => formatWireTime(t);
 
 // ─────────────────────────────────────────────────────────────────────────────
 

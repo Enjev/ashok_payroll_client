@@ -56,6 +56,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
+import { formatWireTime } from "../../utils/timeFormat";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -325,12 +326,8 @@ const AttendanceRegister: React.FC = () => {
         empId: item.empNo,
         empName: item.empName || item.empNo,
         shift: item.shiftName || "—",
-        inTime: item.firstInTime
-            ? dayjs(`2000-01-01T${item.firstInTime}`).format("hh:mm A")
-            : "—",
-        outTime: item.lastOutTime
-            ? dayjs(`2000-01-01T${item.lastOutTime}`).format("hh:mm A")
-            : "—",
+        inTime: formatWireTime(item.firstInTime),
+        outTime: formatWireTime(item.lastOutTime),
         totalHours:
             item.totalWorkHours != null ? `${item.totalWorkHours.toFixed(1)} h` : "0 h",
         status: item.isLateEntry && item.status === "PRESENT" ? "LATE" : item.status,

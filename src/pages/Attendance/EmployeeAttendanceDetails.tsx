@@ -46,12 +46,12 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { attendanceService, superAdmin } from '../../services/api.services';
 import { usePermissions } from '../../hooks/usePermission';
+import { formatWireTime } from "../../utils/timeFormat";
 
 const { Text, Title } = Typography;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-const fmt12 = (t: string | null | undefined) =>
-    t ? dayjs(`2000-01-01T${t}`).format('hh:mm A') : '—';
+const fmt12 = (t: string | null | undefined) => formatWireTime(t);
 
 const getStatusMeta = (status: string, isLate?: boolean) => {
     if (isLate && status === 'PRESENT') {

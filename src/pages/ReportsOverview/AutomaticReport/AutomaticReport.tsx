@@ -476,7 +476,7 @@ const AutomaticReport: React.FC = () => {
             doc.setTextColor(100, 116, 139);
             const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
             const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
-            doc.text(`Period: ${dateStr} | Generated: ${dayjs().format('YYYY-MM-DD HH:mm')}`, 14, 32);
+            doc.text(`Period: ${dateStr} | Generated: ${dayjs().format('YYYY-MM-DD hh:mm A')}`, 14, 32);
 
             // Grouping Logic matching Work Validation Report
             const groupedData = data.reduce((acc, curr) => {
@@ -545,7 +545,7 @@ const AutomaticReport: React.FC = () => {
                         r.division,
                         r.department,
                         r.shiftName || '-',
-                        r.punchTime ? dayjs(r.punchTime).format('YYYY-MM-DD HH:mm:ss') : '-',
+                        r.punchTime ? dayjs(r.punchTime).format('YYYY-MM-DD hh:mm:ss A') : '-',
                         r.punchDirection || '-',
                         r.deviceName || 'Biometric Device'
                     ]),
@@ -642,7 +642,7 @@ const AutomaticReport: React.FC = () => {
                     salaryCategory: r.salaryCategory,
                     division: r.division,
                     department: r.department,
-                    punchTime: r.punchTime ? dayjs(r.punchTime).format('YYYY-MM-DD HH:mm:ss') : '-',
+                    punchTime: r.punchTime ? dayjs(r.punchTime).format('YYYY-MM-DD hh:mm:ss A') : '-',
                     punchDirection: r.punchDirection,
                     deviceName: r.deviceName || 'Biometric Device',
                 });

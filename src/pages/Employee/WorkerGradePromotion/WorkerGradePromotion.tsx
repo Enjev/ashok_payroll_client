@@ -708,7 +708,7 @@ const WorkerGradePromotion: React.FC = () => {
                       <div>
                         <div><strong>DM Signed Off</strong></div>
                         {record.managerName && <div>By: {record.managerName}</div>}
-                        {record.managerActionAt && <div>At: {dayjs(record.managerActionAt).format('DD MMM YYYY, HH:mm')}</div>}
+                        {record.managerActionAt && <div>At: {dayjs(record.managerActionAt).format('DD MMM YYYY, hh:mm A')}</div>}
                         {record.managerNotes && <div>Notes: {record.managerNotes}</div>}
                       </div>
                     }
@@ -759,7 +759,7 @@ const WorkerGradePromotion: React.FC = () => {
                       <div>
                         <div><strong>GM Signed Off</strong></div>
                         {record.gmName && <div>By: {record.gmName}</div>}
-                        {record.gmActionAt && <div>At: {dayjs(record.gmActionAt).format('DD MMM YYYY, HH:mm')}</div>}
+                        {record.gmActionAt && <div>At: {dayjs(record.gmActionAt).format('DD MMM YYYY, hh:mm A')}</div>}
                         {record.gmNotes && <div>Notes: {record.gmNotes}</div>}
                       </div>
                     }
