@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Breadcrumb,
@@ -125,17 +125,8 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const [submitting, setSubmitting] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<any>(null);
 
-  // ── Master-data cache ──────────────────────────────────────────────────────
-  // Avoids re-fetching food rules, travel rules, reward rules, and attendance
-  // summaries on every pagination page change. Invalidated when variable or
-  // pay-month changes.
-  const masterDataCacheKey = useRef<string | null>(null);
-  const cachedFoodRules = useRef<any[]>([]);
-  const cachedRuleEmpRateMap = useRef<Map<string, number>>(new Map());
-  const cachedCatRuleRateMap = useRef<Map<number, number>>(new Map());
-  const cachedRewardRules = useRef<any[]>([]);
-  const cachedEmpAttendanceMap = useRef<Map<string, any>>(new Map());
-  const cachedEmpLeaveMap = useRef<Map<string, number>>(new Map());
+  // Master-variable amounts (mess/bus/reward) are calculated by the backend
+  // preview API — no client-side rule/attendance cache is needed anymore.
 
   useEffect(() => {
     // Fetch lookups and variables at start
@@ -241,153 +232,8 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     }
   };
 
-  /**
-   * Fetches and caches master data needed for amount calculations.
-   * Cache is keyed by `variableId-payMonth`. On a cache hit the function
-   * returns immediately, making pagination page-changes free of extra API calls.
-   *
-   * Issue #1 (N+1): travel-rule emp-no calls are batched in groups of BATCH_SIZE
-   * instead of firing all in parallel at once.
-   */
-  const fetchAndCacheMasterData = async (
-    values: any,
-    isMessFee: boolean,
-    isBusFee: boolean,
-    isAttendanceIncentive: boolean,
-    cacheKey: string,
-    emps: any[]
-  ) => {
-    // 1. Fetch missing attendance summaries FIRST (independent of global cacheKey)
-    if (isMessFee || isBusFee || isAttendanceIncentive) {
-      try {
-        const selPayMonth = values.payMonth || dayjs();
-        const year = selPayMonth.year();
-        const month = selPayMonth.month() + 1;
-
-        // If payMonth changed, clear the attendance map!
-        if (masterDataCacheKey.current !== cacheKey) {
-            cachedEmpAttendanceMap.current.clear();
-            cachedEmpLeaveMap.current.clear();
-        }
-
-        const missingEmpNos = emps
-            .map((e: any) => String(e.empNo).trim())
-            .filter((empNo) => !cachedEmpAttendanceMap.current.has(empNo));
-
-        if (missingEmpNos.length > 0) {
-           const promises = missingEmpNos.map(empNo => 
-               superAdmin.getMonthlyAttendanceSummaryForEmployee(empNo, year, month)
-           );
-           const results = await Promise.all(promises);
-           results.forEach((res, idx) => {
-               const empNoStr = missingEmpNos[idx];
-               if (res?.data) {
-                   const s = res.data;
-                   cachedEmpAttendanceMap.current.set(empNoStr, s);
-                   const leaves = (Number(s.leaveDays) || 0) + (Number(s.absentDays) || 0);
-                   cachedEmpLeaveMap.current.set(empNoStr, leaves);
-               } else {
-                   cachedEmpAttendanceMap.current.set(empNoStr, null);
-               }
-           });
-        }
-      } catch (e) {
-        console.warn("[MasterData] Failed to fetch monthly attendance summaries", e);
-      }
-    }
-
-    if (masterDataCacheKey.current === cacheKey) return; // cache hit – skip
-
-    // ── Optimistic lock: claim the cache key IMMEDIATELY before any async work.
-    // This prevents a second concurrent caller (e.g. React StrictMode double-invoke
-    // or rapid pagination clicks) from seeing a null key and starting a duplicate
-    // fetch that cancels the in-flight request.
-    masterDataCacheKey.current = cacheKey;
-
-    // Reset all cache buckets before populating
-    cachedFoodRules.current = [];
-    cachedRuleEmpRateMap.current = new Map();
-    cachedCatRuleRateMap.current = new Map();
-    cachedRewardRules.current = [];
-    // Attendance maps are managed above outside the lock
-
-
-    try {
-
-    // 1. Mess Fee – food deduction master rules
-    if (isMessFee) {
-      try {
-        const fdRes = await superAdmin.searchFoodDeductions("", 0, 200);
-        cachedFoodRules.current = fdRes?.data?.content || fdRes?.data || [];
-      } catch (e) {
-        console.warn("[MasterData] Failed to fetch food deductions", e);
-      }
-    }
-
-    // 2. Bus Fee – travel deduction rules + per-employee rate mapping
-    //    N+1 mitigation: requests are batched in groups of 5 instead of
-    //    firing one request per rule all at once.
-    if (isBusFee) {
-      try {
-        const tdRes = await superAdmin.searchTravelDeductions("", 0, 200);
-        const travelRules: any[] = tdRes?.data?.content || tdRes?.data || [];
-        const activeRules = travelRules.filter((r: any) => r.status !== 0);
-
-        // Populate category-rate map synchronously (no extra API calls)
-        activeRules.forEach((rule: any) => {
-          const rate = Number(rule.deductionAmountPerDay || 0);
-          if (rule.salaryCategory?.id && !cachedCatRuleRateMap.current.has(rule.salaryCategory.id)) {
-            cachedCatRuleRateMap.current.set(rule.salaryCategory.id, rate);
-          }
-          if (rule.salaryCategoryId && !cachedCatRuleRateMap.current.has(rule.salaryCategoryId)) {
-            cachedCatRuleRateMap.current.set(rule.salaryCategoryId, rate);
-          }
-        });
-
-        // Fetch assigned emp nos in batches of 5 (N+1 mitigation)
-        const BATCH_SIZE = 5;
-        for (let i = 0; i < activeRules.length; i += BATCH_SIZE) {
-          const batch = activeRules.slice(i, i + BATCH_SIZE);
-          await Promise.all(
-            batch.map(async (rule: any) => {
-              const rate = Number(rule.deductionAmountPerDay || 0);
-              try {
-                const empNosRes = await superAdmin.getAssignedEmpNosForTravelDeduction(rule.id);
-                const empNos = empNosRes?.data || empNosRes || [];
-                if (Array.isArray(empNos)) {
-                  empNos.forEach((eno: string) =>
-                    cachedRuleEmpRateMap.current.set(String(eno).trim(), rate)
-                  );
-                }
-              } catch (err) {
-                console.warn(`[MasterData] Failed to fetch emp nos for travel rule ${rule.id}`, err);
-              }
-            })
-          );
-        }
-      } catch (e) {
-        console.warn("[MasterData] Failed to fetch travel deductions", e);
-      }
-    }
-
-    // 3. Attendance Incentive – reward rules
-    if (isAttendanceIncentive) {
-      try {
-        const arRes = await superAdmin.searchAttendanceRewards("", 0, 200);
-        cachedRewardRules.current = arRes?.data?.content || arRes?.data || [];
-      } catch (e) {
-        console.warn("[MasterData] Failed to fetch attendance rewards", e);
-      }
-    }
-
-    } catch (unexpectedError) {
-      // If anything throws outside the individual try/catch blocks, reset the
-      // optimistic lock so the next call can retry instead of silently returning
-      // a stale/empty cache.
-      console.warn("[MasterData] Unexpected error during fetch, resetting cache key", unexpectedError);
-      masterDataCacheKey.current = null;
-    }
-  };
+  // Master-variable amount calculation moved to the backend
+  // (GET /api/v1/salary/allowance-deduction/assign-preview).
 
   const fetchEmployees = async (page = 1, pageSize = 10) => {
     // Validate mandatory filters: Branch, Salary Category, Variable Type, Variable Name
@@ -399,6 +245,59 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     setLoading(true);
     try {
       const values = filterForm.getFieldsValue();
+      const selectedVar =
+        categoryVariables.find((v: any) => (v.variableId || v.id) === values.variableName) ||
+        allVariables.find((v) => v.id === values.variableName);
+      const displayVarName = selectedVar?.variableName || (values.variableName ? String(values.variableName) : "-");
+      const payMonthStr = values.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM");
+      const effectiveFromDate = values.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01");
+
+      // ── Master variables (Mess Fee / Bus Fee / Attendance Reward) ──────────
+      // Amounts are calculated on the BACKEND from master rules + the monthly
+      // attendance summary. The API applies the same employee filters and returns
+      // only eligible employees (amount > 0), already paginated.
+      if (isMasterVariable) {
+        const response = await Salary.getAssignPreview({
+          page: page - 1,
+          size: pageSize,
+          sortBy: "empNo",
+          sortDir: "asc",
+          searchTerm: values.searchTerm || undefined,
+          departmentId: values.departmentId,
+          designationId: values.designationId,
+          divisionId: values.divisionId,
+          branchId: values.branchId,
+          categoryId: values.salaryCategoryId,
+          gender: values.gender,
+          accommodationId: values.accommodation,
+          variableId: Number(selectedVariableId),
+          payMonth: payMonthStr,
+        });
+
+        const data = response?.data;
+        const content = (data?.content || []).map((row: any) => ({
+          ...row,
+          variableName: displayVarName,
+          variableId: selectedVariableId,
+          effectiveFromDate,
+          payMonth: payMonthStr,
+        }));
+
+        setEmployees(content);
+        setAppliedFilters(values);
+        setPagination({
+          current: (data?.currentPage || 0) + 1,
+          pageSize: data?.pageSize || pageSize,
+          total: data?.totalElements || 0,
+        });
+        if (content.length === 0) {
+          toastService.info("No eligible employees found for this allowance/deduction.");
+        }
+        setSelectedEmployees([]);
+        return;
+      }
+
+      // ── Other variables: manual amount, plain employee list ─────────────────
       const response = await superAdmin.getAllEmployees({
         gridProperties: { pageNumber: page, pageSize },
         search: { searchTerm: values.searchTerm || "" },
@@ -412,208 +311,33 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         variableName: values.variableName,
         accommodation: values.accommodation,
         accommodationId: values.accommodation,
-        effectiveFromDate: values.payMonth?.format("YYYY-MM-01"),
+        effectiveFromDate,
       });
 
       if (response.status && response.data) {
         const dataContent = response.data.content || [];
         if (dataContent.length === 0) {
-           toastService.info("No employees found matching your filters.");
+          toastService.info("No employees found matching your filters.");
         }
 
-        const selectedVar = 
-          categoryVariables.find((v: any) => (v.variableId || v.id) === values.variableName) ||
-          allVariables.find((v) => v.id === values.variableName);
-        const displayVarName = selectedVar?.variableName || (values.variableName ? String(values.variableName) : "-");
-        const normVarName = (selectedVar?.variableName || "").trim().toLowerCase();
-
-        const isMessFee = normVarName.includes("mess fee") || normVarName.includes("food deduction");
-        const isBusFee = normVarName.includes("bus fee") || normVarName.includes("travel fee") || normVarName.includes("travel deduction");
-        const isAttendanceIncentive = normVarName.includes("attendance incentive") || normVarName.includes("attendance reward");
-
-        // Fetch and cache master data (rates, attendance summaries).
-        // On a cache hit this is a no-op — safe to call on every page change.
-        const masterKey = `${values.variableName}-${values.payMonth?.format("YYYY-MM") ?? "current"}`;
-        await fetchAndCacheMasterData(values, isMessFee, isBusFee, isAttendanceIncentive, masterKey, dataContent);
-
-        // Pull resolved values from cache refs (Maps are passed by reference, so
-        // getEmpAmount will always read the latest populated data)
-        const foodRules = cachedFoodRules.current;
-        const ruleEmpRateMap = cachedRuleEmpRateMap.current;
-        const rewardRules = cachedRewardRules.current;
-        const empAttendanceMap = cachedEmpAttendanceMap.current;
-        const empLeaveMap = cachedEmpLeaveMap.current;
-
-        // Check if master rules are configured for the selected category/employees
-        if (isMessFee) {
-          const hasFoodRuleForCategory = foodRules.some(
-            (r: any) =>
-              (r.status === 1 || r.status === undefined) &&
-              (r.salaryCategoryId === values.salaryCategoryId || r.salaryCategory?.id === values.salaryCategoryId)
-          );
-          if (!hasFoodRuleForCategory) {
-            toastService.warning("No Food Deduction settings configured for this salary category.");
-            setEmployees([]);
-            setSelectedEmployees([]);
-            setPagination((prev) => ({ ...prev, total: 0 }));
-            return;
-          }
-        }
-
-        if (isBusFee) {
-          const anyHasTravelRoute = dataContent.some((e: any) =>
-            ruleEmpRateMap.has(String(e.empNo).trim())
-          );
-          if (!anyHasTravelRoute) {
-            toastService.warning("No Travel Deduction routes assigned for the selected employees.");
-            setEmployees([]);
-            setSelectedEmployees([]);
-            setPagination((prev) => ({ ...prev, total: 0 }));
-            return;
-          }
-        }
-
-        if (isAttendanceIncentive) {
-          const hasRewardRuleForCategory = rewardRules.some(
-            (r: any) =>
-              (r.status === 1 || r.status === undefined) &&
-              (r.salaryCategoryId === values.salaryCategoryId || r.salaryCategory?.id === values.salaryCategoryId)
-          );
-          if (!hasRewardRuleForCategory) {
-            toastService.warning("No Attendance Reward settings configured for this salary category.");
-            setEmployees([]);
-            setSelectedEmployees([]);
-            setPagination((prev) => ({ ...prev, total: 0 }));
-            return;
-          }
-        }
-
-        // Helper calculations per employee
-        const getEmpAmount = (emp: any) => {
-          if (isMessFee) {
-            const empCatId = emp.jobDetail?.salaryCategoryId || emp.salaryCategoryId || emp.categoryId;
-            const empAccomId = emp.jobDetail?.accommodationId ?? emp.accommodationId;
-            const empAccom = (empAccomId || emp.accommodation) ? 1 : 0;
-            // STRICT MATCH: Only matching salary category AND accommodation (NO fallback to other categories)
-            const rule = foodRules.find(
-              (r: any) =>
-                (r.status === 1 || r.status === undefined) &&
-                (r.salaryCategoryId === empCatId || r.salaryCategory?.id === empCatId) &&
-                (r.accommodationProvided === undefined ||
-                 r.accommodationProvided === empAccom ||
-                 (empAccomId != null && (r.accommodationProvided === empAccomId || Number(r.accommodationProvided) === Number(empAccomId))))
-            );
-            if (!rule) return { amount: 0, detail: "No food deduction settings for category & accommodation" };
-
-            const dailyRate = Number(rule.deductionAmountPerDay || 0);
-            if (dailyRate <= 0) return { amount: 0, detail: "Daily rate is 0" };
-
-            const empNoStr = String(emp.empNo).trim();
-            const attend = empAttendanceMap.get(empNoStr);
-
-            if (!attend) {
-              return { amount: 0, detail: "⚠ No attendance data for this month" };
-            }
-
-            const presentDays = (Number(attend.presentDays) || 0) + (Number(attend.holidayWorkedDays) || 0);
-            let deductDays = 0;
-
-            const deductOnPresent = rule.deductOnPresent !== undefined ? rule.deductOnPresent : 1;
-            if (deductOnPresent === 1) {
-              deductDays += presentDays;
-            }
-            if (rule.deductOnAbsent === 1) {
-              deductDays += (Number(attend?.absentDays) || 0);
-            }
-
-            const total = Math.round(dailyRate * deductDays * 100) / 100;
-            return {
-              amount: total,
-              detail: `${deductDays} days × ₹${dailyRate.toFixed(2)}/day`
-            };
-          }
-
-          if (isBusFee) {
-            const empNoStr = String(emp.empNo).trim();
-            // STRICT MATCH: ONLY employees with an assigned travel route (NO category fallback)
-            if (!ruleEmpRateMap.has(empNoStr)) {
-              return { amount: 0, detail: "No travel route assigned" };
-            }
-            const dailyRate = ruleEmpRateMap.get(empNoStr) ?? 0;
-            if (dailyRate <= 0) return { amount: 0, detail: "Travel daily rate is 0" };
-
-            const attend = empAttendanceMap.get(empNoStr);
-            if (!attend) {
-              return { amount: 0, detail: "⚠ No attendance data for this month" };
-            }
-            const presentDays = (Number(attend.presentDays) || 0) + (Number(attend.holidayWorkedDays) || 0);
-            const total = Math.round(dailyRate * presentDays * 100) / 100;
-
-            return {
-              amount: total,
-              detail: `${presentDays} days × ₹${dailyRate.toFixed(2)}/day`
-            };
-          }
-
-          if (isAttendanceIncentive) {
-            const empNoStr = String(emp.empNo).trim();
-            const empLeaves = empLeaveMap.get(empNoStr) ?? 0;
-            const empCatId = emp.jobDetail?.salaryCategoryId || emp.salaryCategoryId || emp.categoryId;
-            // STRICT MATCH: Only matching salary category (NO fallback to other categories)
-            const rule = rewardRules.find(
-              (r: any) =>
-                (r.status === 1 || r.status === undefined) &&
-                (r.salaryCategoryId === empCatId || r.salaryCategory?.id === empCatId) &&
-                empLeaves >= Number(r.minLeaves) &&
-                empLeaves <= Number(r.maxLeaves)
-            );
-            const reward = rule ? Number(rule.rewardAmount || 0) : 0;
-            return {
-              amount: reward,
-              detail: rule ? `Rule (${rule.minLeaves}-${rule.maxLeaves} leaves, emp had ${empLeaves})` : `Leaves: ${empLeaves} (No reward)`
-            };
-          }
-
-          const parsed = values.amount !== undefined && values.amount !== "" ? parseFloat(values.amount) : "-";
-          return {
-            amount: parsed,
-            detail: undefined
-          };
-        };
-
-        // Add Variable Name, Amount, and Effective From Date to each employee
-        let employeesWithFilters = dataContent.map((emp: any) => {
-          const calc = getEmpAmount(emp);
-          return {
-            ...emp,
-            department: emp.department || emp.jobDetail?.department || "-",
-            variableName: displayVarName,
-            variableId: selectedVar?.id || values.variableName,
-            amount: typeof calc === "object" ? calc.amount : calc,
-            calculationDetail: typeof calc === "object" ? calc.detail : undefined,
-            effectiveFromDate: values.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01"),
-            payMonth: values.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM"),
-          };
-        });
-
-        // If master variable, filter out non-applicable / 0-amount employees completely
-        if (isMasterVariable) {
-          employeesWithFilters = employeesWithFilters.filter((emp: any) => {
-            const amt = typeof emp.amount === "number" ? emp.amount : parseFloat(emp.amount);
-            return !isNaN(amt) && amt > 0;
-          });
-
-          if (employeesWithFilters.length === 0) {
-            toastService.info("No eligible employees found for this allowance/deduction.");
-          }
-        }
+        const parsed = values.amount !== undefined && values.amount !== "" ? parseFloat(values.amount) : "-";
+        const employeesWithFilters = dataContent.map((emp: any) => ({
+          ...emp,
+          department: emp.department || emp.jobDetail?.department || "-",
+          variableName: displayVarName,
+          variableId: selectedVar?.id || values.variableName,
+          amount: parsed,
+          calculationDetail: undefined,
+          effectiveFromDate,
+          payMonth: payMonthStr,
+        }));
 
         setEmployees(employeesWithFilters);
         setAppliedFilters(values);
         setPagination({
           current: (response.data.currentPage || 0) + 1,
           pageSize: response.data.pageSize || pageSize,
-          total: isMasterVariable ? employeesWithFilters.length : (response.data.totalElements || 0),
+          total: response.data.totalElements || 0,
         });
       } else {
         setEmployees([]);
@@ -635,8 +359,6 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     setSelectedEmployees([]);
     setCategoryVariables([]);
     setPagination({ current: 1, pageSize: 10, total: 0 });
-    // Invalidate master-data cache so next search starts fresh
-    masterDataCacheKey.current = null;
   };
 
   const handleSalaryCategoryChange = () => {
@@ -644,14 +366,12 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     filterForm.setFieldValue("variableType", undefined);
     filterForm.setFieldValue("variableName", undefined);
     filterForm.setFieldValue("amount", undefined);
-    masterDataCacheKey.current = null;
   };
 
   const handleVariableTypeChange = () => {
     // Reset variable name selection when type changes
     filterForm.setFieldValue("variableName", undefined);
     filterForm.setFieldValue("amount", undefined);
-    masterDataCacheKey.current = null;
   };
 
   const handleVariableNameChange = (val: any) => {
@@ -670,8 +390,6 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     if (isMaster) {
       filterForm.setFieldValue("amount", undefined);
     }
-    // Invalidate cache whenever the user picks a different variable
-    masterDataCacheKey.current = null;
   };
 
   const handleSave = async () => {
