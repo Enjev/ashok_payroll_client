@@ -187,6 +187,7 @@ const WorkerGradePromotion: React.FC = () => {
   // - WORKER_PROMOTION:REVIEW: displays DM and GM review columns
   // - WORKER_PROMOTION:APPROVE: displays MD approval / action column
   // - canViewAll / superadmin: displays all columns
+  const showSupervisorColumn = canReview || canViewAll;
   const showDMColumn = canReview || canViewAll;
   const showGMColumn = canReview || canViewAll;
   const showMDColumn = canApprove || canViewAll;
@@ -194,7 +195,7 @@ const WorkerGradePromotion: React.FC = () => {
   // Sign-off Modal State
   const [isSignoffModalOpen, setIsSignoffModalOpen] = useState(false);
   const [signoffRecord, setSignoffRecord] = useState<PromotionRecord | null>(null);
-  const [signoffRole, setSignoffRole] = useState<'DM' | 'GM' | 'MD' | null>(null);
+  const [signoffRole, setSignoffRole] = useState<'SUPERVISOR' | 'DM' | 'GM' | 'MD' | null>(null);
   const [signoffNotes, setSignoffNotes] = useState('');
   const [signoffRejectReason, setSignoffRejectReason] = useState('');
   const [isRejectMode, setIsRejectMode] = useState(false);
@@ -448,9 +449,14 @@ const WorkerGradePromotion: React.FC = () => {
   };
 
   // Open Sign-off Modal
-  const openSignoffModal = (record: PromotionRecord, role?: 'DM' | 'GM' | 'MD') => {
+  //
+  // The role is derived from the record's own level, never from which column was clicked. The
+  // caller used to be able to pass a role, so signing off from the GM column on a request that
+  // was still at L1 opened a "GM" modal while the server recorded the supervisor.
+  const openSignoffModal = (record: PromotionRecord) => {
+    const level = record.currentLevel ?? 1;
     setSignoffRecord(record);
-    setSignoffRole(role || (record.currentLevel === 4 ? 'MD' : record.currentLevel === 3 ? 'GM' : 'DM'));
+    setSignoffRole(level === 4 ? 'MD' : level === 3 ? 'GM' : level === 2 ? 'DM' : 'SUPERVISOR');
     setSignoffNotes('');
     setSignoffRejectReason('');
     setIsRejectMode(false);
@@ -466,10 +472,12 @@ const WorkerGradePromotion: React.FC = () => {
 
     // Capture all needed values BEFORE clearing state
     const recordId = signoffRecord.id;
-    const capturedRole = signoffRole;
     const capturedNotes = signoffNotes;
     const capturedRejectReason = signoffRejectReason;
-    const isFinalApproval = capturedRole === 'MD' || signoffRecord.currentLevel === 4;
+    // The record's level drives everything: which field the note lands in, what the row
+    // becomes, and what we assert to the server.
+    const capturedLevel = signoffRecord.currentLevel ?? 1;
+    const isFinalApproval = capturedLevel === 4;
 
     // INSTANT optimistic override applied BEFORE the API await.
     // The UI updates immediately when user clicks - zero delay.
@@ -477,11 +485,13 @@ const WorkerGradePromotion: React.FC = () => {
     const now = new Date().toISOString();
     let patch: Partial<PromotionRecord> = {};
     if (action === 'APPROVE') {
-      if (capturedRole === 'DM') {
+      if (capturedLevel === 1) {
+        patch = { status: 'PENDING_MANAGER', currentLevel: 2, supervisorActionAt: now, supervisorNotes: capturedNotes || undefined };
+      } else if (capturedLevel === 2) {
         patch = { status: 'PENDING_GM', currentLevel: 3, managerActionAt: now, managerNotes: capturedNotes || undefined };
-      } else if (capturedRole === 'GM') {
+      } else if (capturedLevel === 3) {
         patch = { status: 'PENDING_MD', currentLevel: 4, gmActionAt: now, gmNotes: capturedNotes || undefined };
-      } else if (capturedRole === 'MD' || isFinalApproval) {
+      } else {
         patch = { status: 'APPROVED', mdActionAt: now, mdNotes: capturedNotes || undefined };
       }
     } else {
@@ -503,6 +513,9 @@ const WorkerGradePromotion: React.FC = () => {
         action,
         notes: capturedNotes,
         rejectionReason: action === 'REJECT' ? capturedRejectReason : undefined,
+        // Asserted so the server refuses the action outright if this screen is stale and the
+        // request has moved on, rather than filing the note under the wrong level.
+        level: capturedLevel,
       });
       toastService.success(
         `Promotion request ${
@@ -555,7 +568,7 @@ const WorkerGradePromotion: React.FC = () => {
       case 1:
         return <Tag color="orange" icon={<ClockCircleOutlined />}>L1: Supervisor Review</Tag>;
       case 2:
-        return <Tag color="blue" icon={<ClockCircleOutlined />}>L2: Manager Review</Tag>;
+        return <Tag color="blue" icon={<ClockCircleOutlined />}>L2: HOD Review</Tag>;
       case 3:
         return <Tag color="purple" icon={<ClockCircleOutlined />}>L3: GM Review</Tag>;
       case 4:
@@ -563,6 +576,87 @@ const WorkerGradePromotion: React.FC = () => {
       default:
         return <Tag color="default">Level {level}</Tag>;
     }
+  };
+
+  // ── One renderer for every approval level ────────────────────────────────────
+  // Each level column used to decide for itself whether to offer a Sign-off button, and each
+  // got it wrong the same way: the fallback rendered a button whenever the record had not yet
+  // moved PAST that level. So a request sitting at L1 showed a Sign-off under HOD *and* GM, and
+  // clicking either one recorded the click against whatever level the record actually was on.
+  // A cell now offers its button only when the record is standing exactly on that level.
+  const LEVEL_META: Record<number, { label: string; full: string; pendingStatus: string; colour: string }> = {
+    1: { label: 'Supervisor', full: 'Supervisor',                pendingStatus: 'PENDING_SUPERVISOR', colour: '#0d9488' },
+    2: { label: 'HOD',        full: 'Head of the Department',    pendingStatus: 'PENDING_MANAGER',    colour: '#2563eb' },
+    3: { label: 'GM',         full: 'General Manager',           pendingStatus: 'PENDING_GM',         colour: '#7c3aed' },
+    4: { label: 'MD',         full: 'Managing Director',         pendingStatus: 'PENDING_MD',         colour: '#16a34a' },
+  };
+
+  const levelSignoff = (level: number, record: PromotionRecord) => {
+    switch (level) {
+      case 1: return { by: record.supervisorName || record.supervisorEmpNo, at: record.supervisorActionAt, notes: record.supervisorNotes };
+      case 2: return { by: record.managerName    || record.managerEmpNo,    at: record.managerActionAt,    notes: record.managerNotes };
+      case 3: return { by: record.gmName         || record.gmEmpNo,         at: record.gmActionAt,         notes: record.gmNotes };
+      default: return { by: record.mdName        || record.mdEmpNo,         at: record.mdActionAt,         notes: record.mdNotes };
+    }
+  };
+
+  const renderLevelCell = (level: number, record: PromotionRecord) => {
+    const meta = LEVEL_META[level];
+    const signoff = levelSignoff(level, record);
+    const currentLevel = record.currentLevel ?? 1;
+    const isDone = record.status === 'APPROVED' || currentLevel > level || !!signoff.at;
+
+    if (isDone) {
+      return (
+        <Tooltip
+          title={
+            <div>
+              <div><strong>{meta.full} signed off</strong></div>
+              {signoff.by && <div>By: {signoff.by}</div>}
+              {signoff.at && <div>At: {dayjs(signoff.at).format('DD MMM YYYY, hh:mm A')}</div>}
+              {signoff.notes && <div>Notes: {signoff.notes}</div>}
+            </div>
+          }
+        >
+          <Tag color="success" icon={<CheckCircleOutlined />}>{meta.label} Signed</Tag>
+        </Tooltip>
+      );
+    }
+
+    if (record.status === 'REJECTED') {
+      return <Tag color="error">Rejected</Tag>;
+    }
+
+    // Standing exactly on this level — this is the only cell that may act.
+    if (currentLevel === level && record.status === meta.pendingStatus) {
+      return (
+        <Tooltip title={`${meta.full} sign-off`}>
+          <Button
+            type="primary"
+            size="small"
+            style={{
+              background: meta.colour,
+              borderColor: meta.colour,
+              borderRadius: '6px',
+              padding: '4px 16px',
+              fontWeight: 600,
+            }}
+            icon={<SafetyCertificateOutlined />}
+            onClick={() => openSignoffModal(record)}
+          >
+            Sign-off
+          </Button>
+        </Tooltip>
+      );
+    }
+
+    // Not this level's turn yet: say whose turn it is rather than offering a button.
+    const waitingOn = LEVEL_META[currentLevel]?.label ?? `L${currentLevel}`;
+    return (
+      <Tooltip title={`Waiting on ${LEVEL_META[currentLevel]?.full ?? `level ${currentLevel}`} first — levels cannot be skipped`}>
+        <Tag color="default">Awaiting {waitingOn}</Tag>
+      </Tooltip>
+    );
   };
 
   // Worthiness Score Pill
@@ -691,105 +785,43 @@ const WorkerGradePromotion: React.FC = () => {
         </div>
       )
     },
+    ...(showSupervisorColumn
+      ? [
+          {
+            title: 'Supervisor',
+            key: 'supervisorReview',
+            align: 'center' as const,
+            render: (_: any, record: PromotionRecord) => renderLevelCell(1, record)
+          }
+        ]
+      : []),
     ...(showDMColumn
       ? [
           {
-            title: 'DM Review',
+            // Renamed from "DM" — the business calls this role the Head of the Department.
+            // The full title lives in the header tooltip and in every sign-off tooltip.
+            title: (
+              <Tooltip title="Head of the Department">
+                <span>HOD Review</span>
+              </Tooltip>
+            ),
             key: 'dmReview',
             align: 'center' as const,
-            render: (_: any, record: PromotionRecord) => {
-              if (record.status === 'REJECTED') {
-                return <Tag color="error">Rejected</Tag>;
-              }
-              if (record.managerActionAt || record.managerNotes || record.currentLevel > 2 || record.status === 'PENDING_GM' || record.status === 'PENDING_MD' || record.status === 'APPROVED') {
-                return (
-                  <Tooltip
-                    title={
-                      <div>
-                        <div><strong>DM Signed Off</strong></div>
-                        {record.managerName && <div>By: {record.managerName}</div>}
-                        {record.managerActionAt && <div>At: {dayjs(record.managerActionAt).format('DD MMM YYYY, hh:mm A')}</div>}
-                        {record.managerNotes && <div>Notes: {record.managerNotes}</div>}
-                      </div>
-                    }
-                  >
-                    <Tag color="success" icon={<CheckCircleOutlined />}>DM Signed</Tag>
-                  </Tooltip>
-                );
-              }
-              if (record.status === 'APPROVED') {
-                return <Tag color="success" icon={<CheckCircleOutlined />}>Approved</Tag>;
-              }
-              return (
-                <Button
-                  type="primary"
-                  size="small"
-                  style={{ 
-                    background: '#2563eb', 
-                    borderColor: '#2563eb',
-                    borderRadius: '6px',
-                    padding: '4px 16px',
-                    fontWeight: 600,
-                    boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)'
-                  }}
-                  icon={<SafetyCertificateOutlined />}
-                  onClick={() => openSignoffModal(record, 'DM')}
-                >
-                  Sign-off
-                </Button>
-              );
-            }
+            render: (_: any, record: PromotionRecord) => renderLevelCell(2, record)
           }
         ]
       : []),
     ...(showGMColumn
       ? [
           {
-            title: 'GM Review',
+            title: (
+              <Tooltip title="General Manager">
+                <span>GM Review</span>
+              </Tooltip>
+            ),
             key: 'gmReview',
             align: 'center' as const,
-            render: (_: any, record: PromotionRecord) => {
-              if (record.status === 'REJECTED') {
-                return <Tag color="error">Rejected</Tag>;
-              }
-              if (record.gmActionAt || record.gmNotes || record.currentLevel > 3 || record.status === 'PENDING_MD' || record.status === 'APPROVED') {
-                return (
-                  <Tooltip
-                    title={
-                      <div>
-                        <div><strong>GM Signed Off</strong></div>
-                        {record.gmName && <div>By: {record.gmName}</div>}
-                        {record.gmActionAt && <div>At: {dayjs(record.gmActionAt).format('DD MMM YYYY, hh:mm A')}</div>}
-                        {record.gmNotes && <div>Notes: {record.gmNotes}</div>}
-                      </div>
-                    }
-                  >
-                    <Tag color="success" icon={<CheckCircleOutlined />}>GM Signed</Tag>
-                  </Tooltip>
-                );
-              }
-              if (record.status === 'APPROVED') {
-                return <Tag color="success" icon={<CheckCircleOutlined />}>Approved</Tag>;
-              }
-              return (
-                <Button
-                  type="primary"
-                  size="small"
-                  style={{ 
-                    background: '#7c3aed', 
-                    borderColor: '#7c3aed',
-                    borderRadius: '6px',
-                    padding: '4px 16px',
-                    fontWeight: 600,
-                    boxShadow: '0 2px 4px rgba(124, 58, 237, 0.2)'
-                  }}
-                  icon={<SafetyCertificateOutlined />}
-                  onClick={() => openSignoffModal(record, 'GM')}
-                >
-                  Sign-off
-                </Button>
-              );
-            }
+            render: (_: any, record: PromotionRecord) => renderLevelCell(3, record)
           }
         ]
       : []),
@@ -1352,16 +1384,16 @@ const WorkerGradePromotion: React.FC = () => {
           <Flex align="center" gap="small">
             <SafetyCertificateOutlined
               style={{
-                color: signoffRole === 'MD' || (!signoffRole && signoffRecord?.currentLevel === 4) ? '#16a34a' : '#2563eb',
+                color: LEVEL_META[signoffRecord?.currentLevel ?? 1]?.colour ?? '#2563eb',
                 fontSize: 18
               }}
             />
             <span style={{ fontSize: 16, fontWeight: 700 }}>
-              {signoffRole === 'DM' || (!signoffRole && signoffRecord?.currentLevel === 2)
-                ? 'Department Manager (L2) Review'
-                : signoffRole === 'GM' || (!signoffRole && signoffRecord?.currentLevel === 3)
-                ? 'General Manager (L3) Review'
-                : 'Managing Director (L4) Final Approval'}
+              {/* Title follows the record's own level, so it can never announce a level the
+                  reviewer is not actually acting at. */}
+              {(signoffRecord?.currentLevel ?? 1) === 4
+                ? 'Managing Director (L4) Final Approval'
+                : `${LEVEL_META[signoffRecord?.currentLevel ?? 1]?.full ?? 'Reviewer'} (L${signoffRecord?.currentLevel ?? 1}) Review`}
             </span>
           </Flex>
         }
@@ -1547,51 +1579,38 @@ const WorkerGradePromotion: React.FC = () => {
               </Row>
             </div>
 
-            {/* Prior Reviewers Justification Notes */}
-            {signoffRecord.supervisorNotes && (
-              <div
-                style={{
-                  background: '#fefce8',
-                  border: '1px solid #fef08a',
-                  borderRadius: 6,
-                  padding: '8px 12px',
-                  fontSize: 12,
-                  marginBottom: 10
-                }}
-              >
-                <strong>Supervisor Justification:</strong> {signoffRecord.supervisorNotes}
-              </div>
-            )}
-            {signoffRole !== 'DM' && signoffRecord.managerNotes && (
-              <div
-                style={{
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  borderRadius: 6,
-                  padding: '8px 12px',
-                  fontSize: 12,
-                  marginBottom: 10
-                }}
-              >
-                <strong>DM Comments ({signoffRecord.managerName || 'Manager'}):</strong>{' '}
-                {signoffRecord.managerNotes}
-              </div>
-            )}
-            {signoffRole === 'MD' && signoffRecord.gmNotes && (
-              <div
-                style={{
-                  background: '#f5f3ff',
-                  border: '1px solid #ddd6fe',
-                  borderRadius: 6,
-                  padding: '8px 12px',
-                  fontSize: 12,
-                  marginBottom: 10
-                }}
-              >
-                <strong>GM Comments ({signoffRecord.gmName || 'GM'}):</strong>{' '}
-                {signoffRecord.gmNotes}
-              </div>
-            )}
+            {/* Every level already decided, in order.
+                This used to be three hand-written conditions that between them hid earlier
+                remarks from later reviewers — the supervisor's justification never reached the
+                GM or the MD, which is the "missing data" in the review screen. Driving it off
+                the level list means each reviewer sees every note recorded before them. */}
+            {[1, 2, 3].filter((lvl) => lvl < (signoffRecord.currentLevel ?? 1)).map((lvl) => {
+              const prior = levelSignoff(lvl, signoffRecord);
+              if (!prior.notes) return null;
+              const palette: Record<number, { bg: string; border: string }> = {
+                1: { bg: '#fefce8', border: '#fef08a' },
+                2: { bg: '#f0fdf4', border: '#bbf7d0' },
+                3: { bg: '#f5f3ff', border: '#ddd6fe' },
+              };
+              return (
+                <div
+                  key={lvl}
+                  style={{
+                    background: palette[lvl].bg,
+                    border: `1px solid ${palette[lvl].border}`,
+                    borderRadius: 6,
+                    padding: '8px 12px',
+                    fontSize: 12,
+                    marginBottom: 10
+                  }}
+                >
+                  <strong>
+                    {LEVEL_META[lvl].full} (L{lvl}){prior.by ? ` — ${prior.by}` : ''}:
+                  </strong>{' '}
+                  {prior.notes}
+                </div>
+              );
+            })}
 
             {/* Sign-off Comments / Notes */}
             <div style={{ marginBottom: 14 }}>

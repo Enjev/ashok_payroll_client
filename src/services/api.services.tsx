@@ -3313,6 +3313,33 @@ const Salary = {
     }
   },
 
+  // Server-side preview of mess fee / bus fee / attendance reward per employee.
+  // The backend calculates the amount from master rules + the monthly attendance
+  // summary and returns ONLY eligible employees (amount > 0), already paginated.
+  getAssignPreview: async (params: {
+    page?: number;
+    size?: number;
+    sortBy?: string;
+    sortDir?: string;
+    searchTerm?: string;
+    departmentId?: number | null;
+    designationId?: number | null;
+    divisionId?: number | null;
+    branchId?: number | null;
+    categoryId?: number | null;
+    gender?: string;
+    accommodationId?: number | null;
+    variableId: number;
+    payMonth: string;
+  }) => {
+    try {
+      const response = await api.get("salary/allowance-deduction/assign-preview", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch assign preview";
+    }
+  },
+
   getAssignmentById: async (assignmentId: number) => {
     try {
       const response = await api.get(`salary/allowance-deduction/assignments/${assignmentId}`);

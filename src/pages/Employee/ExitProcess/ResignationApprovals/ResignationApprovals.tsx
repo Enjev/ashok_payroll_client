@@ -449,7 +449,6 @@ const ResignationApprovals: React.FC = () => {
               }
             >
               <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
-                <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
                 <div><span style={{ color: '#8c8c8c' }}>Applied:</span> {dayjs(record.createdAt).format("DD MMM YYYY")}</div>
                 <div><span style={{ color: '#8c8c8c' }}>Last Working:</span> <Tag style={{ marginInlineEnd: 0 }}>{dayjs(record.lastWorkingDay).format("DD MMM YYYY")}</Tag></div>
                 <div><span style={{ color: '#8c8c8c' }}>Department:</span> {record.department}</div>
@@ -548,17 +547,14 @@ const ResignationApprovals: React.FC = () => {
   };
 
   const columns = [
-    {
-      title: 'Emp ID',
-      dataIndex: 'empNo',
-      key: 'empNo',
-      width: 100,
-    },
+    // The employee number is not shown in the list — people identify a resignation by who it
+    // belongs to, and the number was taking the leading column (and the first thing to get
+    // clipped on a narrow screen). It remains on the detail view for support lookups.
     {
       title: 'Employee Name',
       dataIndex: 'employeeName',
       key: 'employeeName',
-      width: 150,
+      width: 200,
     },
     {
       title: 'Designation',
