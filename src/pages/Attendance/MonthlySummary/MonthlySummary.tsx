@@ -11,8 +11,8 @@ import {
   Typography,
   Space,
   Tag,
-  message,
   Popconfirm,
+  Modal,
   Breadcrumb,
   Flex,
   Tooltip,
@@ -31,14 +31,51 @@ import {
   CheckOutlined,
   ReloadOutlined,
   SearchOutlined,
+  FilePdfOutlined,
+  FileExcelOutlined,
+  ExclamationCircleOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import { attendanceService, superAdmin } from "../../../services/api.services";
+import { attendanceService, superAdmin, payrollCalculationService } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
+import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import "./MonthlySummary.css";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
+
+/**
+ * The attendance codes this screen reports, in register order.
+ *
+ * `AN` (anomaly) and `-` (no record) appear in the register legend but are deliberately absent
+ * here: the monthly-summary endpoint does not return either count, and deriving them from the
+ * remaining fields would print a number that is not the thing it claims to be. An employee with
+ * unresolved anomalies is already surfaced by the BLOCKED status tag, which is the actionable
+ * signal anyway.
+ */
+const ATTENDANCE_CODE_COLUMNS: {
+  code: string;
+  label: string;
+  field: keyof MonthlySummaryData;
+  color: string;
+}[] = [
+  { code: "P",  label: "Present",                     field: "presentDays",       color: "green"  },
+  { code: "HD", label: "Half day",                    field: "halfDayCount",      color: "gold"   },
+  { code: "A",  label: "Absent",                      field: "absentDays",        color: "red"    },
+  { code: "WO", label: "Week off",                    field: "weekOffDays",       color: "default"},
+  { code: "NH", label: "National / declared holiday", field: "holidayDays",       color: "blue"   },
+  { code: "HW", label: "Holiday worked",              field: "holidayWorkedDays", color: "purple" },
+  { code: "L",  label: "Leave",                       field: "leaveDays",         color: "orange" },
+  { code: "OD", label: "On duty",                     field: "onDutyDays",        color: "cyan"   },
+];
+
+/**
+ * Day counts arrive as floats because a half day is 0.5, so a whole number would otherwise
+ * render as "24.0". Trim the noise but keep a genuine half.
+ */
+const formatDayCount = (val: number): string =>
+  Number.isInteger(val) ? String(val) : String(Number(val.toFixed(1)));
 
 interface MonthlySummaryData {
   monthlySummaryId: number;
@@ -83,6 +120,7 @@ export const MonthlySummary: React.FC = () => {
   const [data, setData] = useState<MonthlySummaryData[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'month'));
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [exporting, setExporting] = useState<"pdf" | "csv" | null>(null);
 
   // Lookup lists
   const [branches, setBranches] = useState<any[]>([]);
@@ -236,7 +274,7 @@ export const MonthlySummary: React.FC = () => {
 
       setData(enriched);
     } catch (err: any) {
-      message.error(err || "Failed to fetch summaries");
+      toastService.error(err || "Failed to fetch summaries");
       setData([]);
     } finally {
       setLoading(false);
@@ -330,11 +368,11 @@ export const MonthlySummary: React.FC = () => {
       const monthNum = selectedMonth.month() + 1;
       const res = await attendanceService.consolidateMonthlySummariesAll(year, monthNum);
       if (res && res.status) {
-        message.success(res.message || "Consolidation successful");
+        toastService.success(res.message || "Consolidation successful");
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      message.error(err || "Failed to consolidate attendance");
+      toastService.error(err || "Failed to consolidate attendance");
       setLoading(false);
     }
   };
@@ -346,11 +384,11 @@ export const MonthlySummary: React.FC = () => {
       const monthNum = selectedMonth.month() + 1;
       const res = await attendanceService.consolidateMonthlySummaryOne(empNo, year, monthNum);
       if (res && res.status) {
-        message.success(res.message || `Consolidated for ${empNo}`);
+        toastService.success(res.message || `Consolidated for ${empNo}`);
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      message.error(err || "Failed to consolidate employee");
+      toastService.error(err || "Failed to consolidate employee");
       setLoading(false);
     }
   };
@@ -363,14 +401,14 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.finalizeAllMonthlySummaries(year, monthNum);
       if (res && res.status) {
         if (res.data && res.data.length > 0) {
-          message.warning(`Finalized successfully, but skipped ${res.data.length} employees due to unresolved anomalies.`);
+          toastService.warning(`Finalized successfully, but skipped ${res.data.length} employees due to unresolved anomalies.`);
         } else {
-          message.success(res.message || "All DRAFT records finalized");
+          toastService.success(res.message || "All DRAFT records finalized");
         }
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      message.error(err || "Failed to finalize attendance");
+      toastService.error(err || "Failed to finalize attendance");
       setLoading(false);
     }
   };
@@ -380,13 +418,98 @@ export const MonthlySummary: React.FC = () => {
     try {
       const res = await attendanceService.finalizeMonthlySummary(id);
       if (res && res.status) {
-        message.success("Record finalized successfully");
+        toastService.success("Record finalized successfully");
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      message.error(err || "Failed to finalize record");
+      toastService.error(err || "Failed to finalize record");
       setLoading(false);
     }
+  };
+
+  /**
+   * Download the day-by-day attendance register for the month on screen.
+   *
+   * This is the export that used to live on its own "Monthly Register (PDF)" page. The register
+   * endpoint takes a date range plus an optional employee list, so the month is expanded to its
+   * first and last day and the CURRENTLY FILTERED employees are passed through — the file matches
+   * what the table shows rather than some other population.
+   *
+   * When nothing is filtered the employee list is omitted, which asks the server for every active
+   * employee. That is the whole muster roll, and deliberately not the same thing as "the rows that
+   * happen to be consolidated": an unfiltered export is the full register for the month.
+   *
+   * The list goes in the query string, so a very long one would overflow the request line and come
+   * back as an opaque 400. Rather than let that happen, a large filtered set asks for a narrower
+   * filter.
+   */
+  const MAX_EXPLICIT_EMP_NOS = 200;
+
+  const handleExportRegister = async (format: "pdf" | "csv") => {
+    const isNarrowed = displayedData.length !== data.length;
+    const empNos = isNarrowed ? displayedData.map((d) => d.empNo) : undefined;
+
+    if (isNarrowed && empNos!.length === 0) {
+      toastService.warning("No employees match the current filter — nothing to export.");
+      return;
+    }
+    if (empNos && empNos.length > MAX_EXPLICIT_EMP_NOS) {
+      toastService.warning(
+        `Too many employees to export as one filtered file (${empNos.length}). ` +
+        `Narrow the filter, or reset it to export the full register.`,
+      );
+      return;
+    }
+
+    const from = selectedMonth.startOf("month").format("YYYY-MM-DD");
+    const to = selectedMonth.endOf("month").format("YYYY-MM-DD");
+
+    setExporting(format);
+    try {
+      const response = await payrollCalculationService.downloadAttendanceRegister(
+        from, to, empNos, format,
+      );
+      const who = empNos?.length === 1 ? empNos[0] : "All";
+      downloadBlobResponse(response, `Attendance-Register_${who}_${from}_to_${to}.${format}`);
+      toastService.success(`Attendance register downloaded (${format.toUpperCase()})`);
+    } catch (err: any) {
+      toastService.error(
+        typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`,
+      );
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  /**
+   * Ask before reverting, in a dialog centred on the screen.
+   *
+   * This was a Popconfirm anchored to the row button. In a table that scrolls sideways the bubble
+   * ended up pinned to the viewport edge, half over the data it was asking about — and reverting a
+   * finalized month is a payroll-affecting action that deserves the reader's full attention rather
+   * than a tooltip they can dismiss by clicking anywhere.
+   */
+  const confirmRevertOne = (record: MonthlySummaryData) => {
+    Modal.confirm({
+      title: "Revert this month to draft?",
+      icon: <ExclamationCircleOutlined style={{ color: "#faad14" }} />,
+      content: (
+        <>
+          <p style={{ marginTop: 0 }}>
+            <strong>{record.empNo}</strong> — {record.empName}, {selectedMonth.format("MMMM YYYY")}
+          </p>
+          <p style={{ marginBottom: 0 }}>
+            Reverting unlocks the record so it can be re-consolidated. It will be refused if a
+            payroll run already exists for this month — revert the payroll run first.
+          </p>
+        </>
+      ),
+      okText: "Revert to draft",
+      okType: "danger",
+      cancelText: "Cancel",
+      centered: true,
+      onOk: () => handleUnfinalizeOne(record.monthlySummaryId),
+    });
   };
 
   const handleUnfinalizeOne = async (id: number) => {
@@ -394,11 +517,11 @@ export const MonthlySummary: React.FC = () => {
     try {
       const res = await attendanceService.unfinalizeMonthlySummary(id);
       if (res && res.status) {
-        message.success("Record reverted to DRAFT");
+        toastService.success("Record reverted to DRAFT");
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      message.error(err || "Failed to unfinalize record");
+      toastService.error(err || "Failed to revert the record to draft");
       setLoading(false);
     }
   };
@@ -423,37 +546,39 @@ export const MonthlySummary: React.FC = () => {
       key: "branchName",
       width: 150,
     },
-    {
-      title: "Present",
-      dataIndex: "presentDays",
-      key: "presentDays",
+    // One column per attendance code, in the same order and colour as the register legend, so a
+    // reader moving between the register and this screen sees the same vocabulary. A zero is
+    // rendered as muted text rather than a tag: with nine numeric columns, nine tags per row is
+    // noise, and only the non-zero counts are worth the eye.
+    ...ATTENDANCE_CODE_COLUMNS.map(({ code, label, field, color }) => ({
+      title: (
+        <Tooltip title={label}>
+          <span>{code}</span>
+        </Tooltip>
+      ),
+      dataIndex: field,
+      key: field,
       align: "center" as const,
-      width: 90,
-      render: (val: number) => <Tag color="green">{val}</Tag>,
-    },
+      width: 68,
+      render: (val: number) =>
+        val > 0
+          ? <Tag color={color} style={{ marginInlineEnd: 0 }}>{formatDayCount(val)}</Tag>
+          : <span style={{ color: "#bfbfbf" }}>0</span>,
+    })),
     {
-      title: "Absent",
-      dataIndex: "absentDays",
-      key: "absentDays",
-      align: "center" as const,
-      width: 90,
-      render: (val: number) => val > 0 ? <Tag color="red">{val}</Tag> : val,
-    },
-    {
-      title: "Leave",
-      dataIndex: "leaveDays",
-      key: "leaveDays",
-      align: "center" as const,
-      width: 90,
-      render: (val: number) => val > 0 ? <Tag color="blue">{val}</Tag> : val,
-    },
-    {
-      title: "LOP",
+      title: (
+        <Tooltip title="Loss of pay days">
+          <span>LOP</span>
+        </Tooltip>
+      ),
       dataIndex: "lopDays",
       key: "lopDays",
       align: "center" as const,
-      width: 90,
-      render: (val: number) => val > 0 ? <Tag color="volcano">{val}</Tag> : val,
+      width: 72,
+      render: (val: number) =>
+        val > 0
+          ? <Tag color="volcano" style={{ marginInlineEnd: 0 }}>{formatDayCount(val)}</Tag>
+          : <span style={{ color: "#bfbfbf" }}>0</span>,
     },
     {
       title: "Status",
@@ -470,25 +595,36 @@ export const MonthlySummary: React.FC = () => {
     {
       title: "Action",
       key: "action",
-      width: 200,
+      width: 190,
+      align: "center" as const,
+      // Pinned right: it is the last column of a table that scrolls sideways, and an action you
+      // cannot see is an action you cannot take.
+      fixed: "right" as const,
       render: (_: any, record: MonthlySummaryData) => (
-        <Space>
+        <Space size="small">
           {record.status === "FINALIZED" ? (
-            <Popconfirm
-              title="Revert to DRAFT?"
-              description="This allows re-consolidation. Will fail if payroll is already run."
-              onConfirm={() => handleUnfinalizeOne(record.monthlySummaryId)}
+            <Button
+              size="small"
+              type="dashed"
+              danger
+              icon={<UndoOutlined />}
+              onClick={() => confirmRevertOne(record)}
             >
-              <Button size="small" type="dashed" danger icon={<UndoOutlined />}>
-                Unfinalize
-              </Button>
-            </Popconfirm>
+              Revert
+            </Button>
           ) : (
             <>
+              {/* A bordered button here read as an empty box sitting next to Finalize, because it
+                  carries an icon and no label. type="text" drops the button chrome so it reads as
+                  the clickable icon it is, while keeping the real button semantics — focusable,
+                  keyboard-activatable and announced to a screen reader via aria-label. */}
               <Tooltip title="Re-aggregate from daily records">
-                <Button 
-                  size="small" 
-                  icon={<SyncOutlined />} 
+                <Button
+                  type="text"
+                  size="small"
+                  className="reaggregate-icon-btn"
+                  aria-label={`Re-aggregate ${record.empNo} from daily records`}
+                  icon={<SyncOutlined />}
                   onClick={() => handleConsolidateOne(record.empNo)}
                 />
               </Tooltip>
@@ -571,6 +707,25 @@ export const MonthlySummary: React.FC = () => {
                     Finalize All
                   </Button>
                 </Popconfirm>
+                {/* Icon-only here: with labels these two push the action row onto a third line. */}
+                <Tooltip title="Download the register for this month as PDF">
+                  <Button
+                    size="small"
+                    icon={<FilePdfOutlined />}
+                    loading={exporting === "pdf"}
+                    onClick={() => handleExportRegister("pdf")}
+                    aria-label="Download the monthly attendance register as PDF"
+                  />
+                </Tooltip>
+                <Tooltip title="Download the register for this month as CSV for Excel">
+                  <Button
+                    size="small"
+                    icon={<FileExcelOutlined />}
+                    loading={exporting === "csv"}
+                    onClick={() => handleExportRegister("csv")}
+                    aria-label="Download the monthly attendance register as CSV for Excel"
+                  />
+                </Tooltip>
               </Flex>
             </Flex>
           ) : (
@@ -622,6 +777,26 @@ export const MonthlySummary: React.FC = () => {
                     Finalize All
                   </Button>
                 </Popconfirm>
+                <Tooltip title="Download the day-by-day register for this month — one employee per page">
+                  <Button
+                    icon={<FilePdfOutlined />}
+                    loading={exporting === "pdf"}
+                    onClick={() => handleExportRegister("pdf")}
+                    aria-label="Download the monthly attendance register as PDF"
+                  >
+                    PDF
+                  </Button>
+                </Tooltip>
+                <Tooltip title="Download for Excel — one row per employee per day">
+                  <Button
+                    icon={<FileExcelOutlined />}
+                    loading={exporting === "csv"}
+                    onClick={() => handleExportRegister("csv")}
+                    aria-label="Download the monthly attendance register as CSV for Excel"
+                  >
+                    Excel (CSV)
+                  </Button>
+                </Tooltip>
               </Space>
             </Flex>
           )}
@@ -800,6 +975,23 @@ export const MonthlySummary: React.FC = () => {
 
       {/* Main Table Card */}
       <Card className="table-card">
+        {/* The column headers are abbreviations; this spells them out once, in column order. */}
+        <Flex wrap="wrap" gap="small" align="center" style={{ marginBottom: 16 }}>
+          {ATTENDANCE_CODE_COLUMNS.map(({ code, label, color }) => (
+            <Tag key={code} color={color} style={{ marginInlineEnd: 0 }}>
+              <strong>{code}</strong> {label}
+            </Tag>
+          ))}
+          <Tag color="volcano" style={{ marginInlineEnd: 0 }}><strong>LOP</strong> Loss of pay</Tag>
+        </Flex>
+        {/* What the export will contain is not obvious from the buttons alone: with a filter on it
+            follows the table, without one it is the whole mill — which can be more rows than are
+            listed here, since only consolidated employees appear in this summary. */}
+        <Text type="secondary" style={{ display: "block", marginBottom: 16, fontSize: 12 }}>
+          {displayedData.length !== data.length
+            ? `PDF / Excel will export the ${displayedData.length} filtered employee${displayedData.length === 1 ? "" : "s"} for ${selectedMonth.format("MMMM YYYY")}, one employee per page.`
+            : `PDF / Excel will export the full register for ${selectedMonth.format("MMMM YYYY")} — every active employee, one per page. Filter first to export a subset.`}
+        </Text>
         <Table
           columns={columns}
           dataSource={displayedData}
@@ -807,7 +999,7 @@ export const MonthlySummary: React.FC = () => {
           loading={loading}
           pagination={{ pageSize: 50, showSizeChanger: true }}
           size="middle"
-          scroll={{ x: 1000 }}
+          scroll={{ x: 1500 }}
         />
       </Card>
     </div>

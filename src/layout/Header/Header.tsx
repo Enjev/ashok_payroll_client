@@ -21,7 +21,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../route/AppContext";
 import "./Header.css";
 import WarningDialog from "../../components/WarningDialog";
-import logo from "../../assets/logo/Rubesh logo.png";
+import logo from "../../assets/logo/ashok_logo_landscape.png";
 import toastService from "../../utils/toastService";
 import NotificationDrawer from "../../components/Notification/NotificationDrawer";
 import { useNotifications } from "../../contexts/NotificationContext";

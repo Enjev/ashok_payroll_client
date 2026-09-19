@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Table, Tag, Spin, Empty } from "antd";
 import dayjs from "dayjs";
 import { attendanceService } from "../../../services/api.services";
+import { formatWireTime } from "../../../utils/timeFormat";
 
 interface AttendanceTableProps {
     empNo?: string;
@@ -46,12 +47,8 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                 key: item.summaryId || idx,
                 date: item.attendDate,
                 shift: item.shiftName || "—",
-                inTime: item.firstInTime
-                    ? dayjs(`2000-01-01T${item.firstInTime}`).format("hh:mm A")
-                    : "—",
-                outTime: item.lastOutTime
-                    ? dayjs(`2000-01-01T${item.lastOutTime}`).format("hh:mm A")
-                    : "—",
+                inTime: formatWireTime(item.firstInTime),
+                outTime: formatWireTime(item.lastOutTime),
                 totalHours: item.totalWorkHours != null ? `${item.totalWorkHours.toFixed(1)} h` : "—",
                 status: item.status,
                 isLate: item.isLateEntry,

@@ -43,6 +43,7 @@ import { attendanceService, superAdmin } from "../../services/api.services";
 import { useAuth } from "../../route/AppContext";
 import "./AttendanceDecide.css";
 import customParseFormat from "dayjs/plugin/customParseFormat";
+import { formatWireTime } from "../../utils/timeFormat";
 
 dayjs.extend(customParseFormat);
 
@@ -398,7 +399,7 @@ export const AttendanceDecide: React.FC = () => {
       
       if (modalMode === "APPROVE") {
         await attendanceService.approveDecideRecord(editingRecord.decideId, values.adminRemarks);
-        message.success("Record reviewed and approved successfully!");
+        message.success("Record approved. Any OT is now awaiting sign-off in Overtime Approvals.");
       } else {
         message.success("Edit saved. An admin can now review and approve the record.");
       }
@@ -641,8 +642,8 @@ export const AttendanceDecide: React.FC = () => {
         
         return (
           <>
-            <div>IN: {inTime ? dayjs(`2000-01-01T${inTime}`).format("hh:mm A") : "—"}</div>
-            <div>OUT: {outTime ? dayjs(`2000-01-01T${outTime}`).format("hh:mm A") : "—"}</div>
+            <div>IN: {formatWireTime(inTime)}</div>
+            <div>OUT: {formatWireTime(outTime)}</div>
           </>
         );
       },
@@ -658,6 +659,39 @@ export const AttendanceDecide: React.FC = () => {
           </span>
         );
       }
+    },
+    {
+      // Approving a correction does not make its OT payable — it raises the minutes into Overtime
+      // Approvals. Without this column an admin has no way to tell that the OT they signed off is
+      // still sitting in someone else's queue.
+      title: "OT Approval",
+      key: "otApproval",
+      render: (_: any, r: any) => {
+        const status: string | null = r.otApprovalStatus || null;
+        if (!status) {
+          const ot = r.decision === "PENDING" ? r.originalOtMins : (r.decidedOtMins ?? r.originalOtMins);
+          return ot > 0 && r.decision === "PENDING"
+            ? <Tooltip title="Approving this correction will send the OT to Overtime Approvals"><Tag>NOT RAISED</Tag></Tooltip>
+            : <span style={{ color: "#bfbfbf" }}>—</span>;
+        }
+        const colors: Record<string, string> = {
+          PENDING: "gold",
+          APPROVED: "green",
+          REJECTED: "red",
+          WITHDRAWN: "default",
+        };
+        const tips: Record<string, string> = {
+          PENDING: "Waiting in Overtime Approvals — these minutes are not payable yet",
+          APPROVED: `Approved in Overtime Approvals — ${r.otApprovedMins || 0} min(s) now on the register`,
+          REJECTED: "Rejected in Overtime Approvals — not payable",
+          WITHDRAWN: "Withdrawn — the correction removed or reverted this OT",
+        };
+        return (
+          <Tooltip title={tips[status] || status}>
+            <Tag color={colors[status] || "default"}>{status}</Tag>
+          </Tooltip>
+        );
+      },
     },
     {
       title: "Shift",
@@ -1064,10 +1098,10 @@ export const AttendanceDecide: React.FC = () => {
             <div className="original-time-box">
               <Row gutter={16}>
                 <Col span={12}>
-                  <Text strong>Original In:</Text> {editingRecord.originalInTime ? dayjs(`2000-01-01T${editingRecord.originalInTime}`).format("hh:mm A") : "Missing"}
+                  <Text strong>Original In:</Text> {formatWireTime(editingRecord.originalInTime, { fallback: "Missing" })}
                 </Col>
                 <Col span={12}>
-                  <Text strong>Original Out:</Text> {editingRecord.originalOutTime ? dayjs(`2000-01-01T${editingRecord.originalOutTime}`).format("hh:mm A") : "Missing"}
+                  <Text strong>Original Out:</Text> {formatWireTime(editingRecord.originalOutTime, { fallback: "Missing" })}
                 </Col>
               </Row>
               <div style={{ marginTop: 8 }}>
@@ -1076,24 +1110,47 @@ export const AttendanceDecide: React.FC = () => {
                   {editingRecord.flagType.replace(/_/g, " ")}
                 </Tag>
               </div>
+              {editingRecord.otApprovalStatus && (
+                <div style={{ marginTop: 8 }}>
+                  <Text strong>OT approval:</Text>{" "}
+                  <Tag color={editingRecord.otApprovalStatus === "APPROVED" ? "green" : editingRecord.otApprovalStatus === "REJECTED" ? "red" : "gold"}>
+                    {editingRecord.otApprovalStatus}
+                  </Tag>
+                  {editingRecord.otApprovalStatus === "APPROVED" && (
+                    <Text type="secondary"> ({editingRecord.otApprovedMins || 0} mins on the register)</Text>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                <ClockCircleOutlined /> OT decided here is a claim, not a payable entry. Approving this
+                correction raises the minutes in <Text strong>Overtime &rarr; Overtime Approvals</Text>;
+                the attendance register stays at 0 OT until an overtime approver signs it off.
+              </Text>
             </div>
 
             <Form form={form} layout="vertical">
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Item name="decidedInTime" label="New Punch In">
-                    <TimePicker format="HH:mm:ss" style={{ width: "100%" }} />
+                    <TimePicker format="hh:mm:ss A" use12Hours style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
                   <Form.Item name="decidedOutTime" label="New Punch Out">
-                    <TimePicker format="HH:mm:ss" style={{ width: "100%" }} />
+                    <TimePicker format="hh:mm:ss A" use12Hours style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
+                  <Form.Item
+                    name="decidedOtMins"
+                    label="OT Mins to claim (0 to remove)"
+                    extra="Sent to Overtime Approvals — not payable until approved there."
+                  >
                     <InputNumber min={0} style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
@@ -1137,10 +1194,21 @@ export const AttendanceDecide: React.FC = () => {
           Are you sure you want to {quickActionType.toLowerCase()} this record?
           {quickActionType === "APPROVE"
             ? (quickActionRecordId && records.find(r => r.decideId === quickActionRecordId)?.decision === "EDITED"
-              ? " The edited values will be applied to the register."
-              : " Original values will be kept.")
-            : " It will be hidden from the register."}
+              ? " The edited punch times and status will be applied to the register."
+              : " Original punch times and status will be kept.")
+            : " It will be hidden from the register, and any OT on the day will not be paid."}
         </p>
+        {quickActionType === "APPROVE" && (() => {
+          const rec = records.find(r => r.decideId === quickActionRecordId);
+          const ot = rec ? (rec.decidedOtMins ?? rec.originalOtMins ?? 0) : 0;
+          if (!ot) return null;
+          return (
+            <p style={{ color: "#8c8c8c" }}>
+              The {ot} OT min(s) on this day will be raised in <Text strong>Overtime Approvals</Text> and
+              stay off the register until an overtime approver signs them off.
+            </p>
+          );
+        })()}
         <Input.TextArea
           rows={3}
           placeholder="Optional remarks..."
@@ -1162,7 +1230,11 @@ export const AttendanceDecide: React.FC = () => {
         <Form form={bulkForm} layout="vertical">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
+              <Form.Item
+                name="decidedOtMins"
+                label="OT Mins to claim (0 to remove)"
+                extra="Each record's OT is raised separately in Overtime Approvals."
+              >
                 <InputNumber min={0} style={{ width: "100%" }} />
               </Form.Item>
             </Col>

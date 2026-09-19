@@ -28,6 +28,7 @@ import {
     Select,
     DatePicker,
     Tabs,
+    Tooltip,
     Card,
     Avatar,
     Space,
@@ -64,7 +65,9 @@ interface OvertimeApprovalRow {
     otMinutes: number;
     otRateMultiplier: number;
     comments: string;
+    reason: string;
     status: string;
+    source: string;
     createdDateTime: string;
 }
 
@@ -201,7 +204,9 @@ const OvertimeApprovals: React.FC = () => {
             otMinutes: row.otMinutes,
             otRateMultiplier: row.otRateMultiplier,
             comments: row.comments,
+            reason: row.reason,
             status: row.status,
+            source: row.source || "EMPLOYEE_REQUEST",
             createdDateTime: row.createdDateTime,
         }));
 
@@ -388,6 +393,22 @@ const OvertimeApprovals: React.FC = () => {
             render: (mins: number) => <Tag color="blue">{formatDuration(mins)}</Tag>,
         },
         {
+            // An approver needs to know whether the employee asked for this or whether HR raised it
+            // off a corrected punch record — approving the latter is what puts the minutes on the
+            // attendance register and into the OT payout.
+            title: "Raised by",
+            dataIndex: "source",
+            width: 150,
+            render: (source: string) =>
+                source === "ATTENDANCE_CORRECTION" ? (
+                    <Tooltip title="Raised by the Attendance Correction page. Approving it writes these minutes onto the attendance register, which is what the OT payout bills.">
+                        <Tag color="purple">Attendance correction</Tag>
+                    </Tooltip>
+                ) : (
+                    <Tag>Employee request</Tag>
+                ),
+        },
+        {
             title: "Multiplier",
             dataIndex: "otRateMultiplier",
             width: 100,
@@ -410,6 +431,10 @@ const OvertimeApprovals: React.FC = () => {
             key: "action",
             width: 180,
             fixed: "right" as const,
+            // Pending queue only. On History every row is already decided, so the per-row render
+            // returned nothing and the column was left as an empty 180px strip headed ACTION —
+            // and, being fixed right, it sat on top of the Comments text.
+            hidden: activeTab === "history",
             render: (_: any, record: OvertimeApprovalRow) => {
                 if (record.status !== "PENDING") return null;
                 return (
@@ -434,7 +459,7 @@ const OvertimeApprovals: React.FC = () => {
                 );
             },
         },
-    ];
+    ].filter(col => !col.hidden);
 
     const getDatePicker = () => {
         switch (displayMode) {
@@ -756,16 +781,14 @@ const OvertimeApprovals: React.FC = () => {
                 </div>
             ) : (
                 viewMode === "table" ? (
-                    <div style={{ overflowX: "auto" }}>
-                        <Table
-                            rowKey="key"
-                            columns={columns}
-                            dataSource={filteredApprovals}
-                            pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items` }}
-                            size="small"
-                            scroll={{ x: "max-content" }}
-                        />
-                    </div>
+                    <Table
+                        rowKey="key"
+                        columns={columns}
+                        dataSource={filteredApprovals}
+                        pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items` }}
+                        size="small"
+                        scroll={{ x: "max-content" }}
+                    />
                 ) : (
                     renderCardView(filteredApprovals)
                 )

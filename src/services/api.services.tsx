@@ -5131,7 +5131,7 @@ const attendanceService = {
       const response = await api.post(`attendance/monthly-summary/unfinalize/${monthlySummaryId}`);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to unfinalize attendance";
+      throw error.response?.data?.message || "Failed to revert attendance to draft";
     }
   },
 };

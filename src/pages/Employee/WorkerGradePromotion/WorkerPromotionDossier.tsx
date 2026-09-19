@@ -332,7 +332,7 @@ const WorkerPromotionDossier: React.FC = () => {
                 <div>{promotion.supervisorName || promotion.supervisorEmpNo || 'Reporting Mgr 1'}</div>
                 {promotion.supervisorActionAt && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
-                    {dayjs(promotion.supervisorActionAt).format('DD MMM, HH:mm')}
+                    {dayjs(promotion.supervisorActionAt).format('DD MMM, hh:mm A')}
                   </div>
                 )}
                 {promotion.supervisorNotes && (
@@ -350,7 +350,7 @@ const WorkerPromotionDossier: React.FC = () => {
                 <div>{promotion.managerName || promotion.managerEmpNo || 'Dept Manager'}</div>
                 {promotion.managerActionAt && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
-                    {dayjs(promotion.managerActionAt).format('DD MMM, HH:mm')}
+                    {dayjs(promotion.managerActionAt).format('DD MMM, hh:mm A')}
                   </div>
                 )}
                 {promotion.managerNotes && (
@@ -368,7 +368,7 @@ const WorkerPromotionDossier: React.FC = () => {
                 <div>{promotion.gmName || promotion.gmEmpNo || 'General Manager'}</div>
                 {promotion.gmActionAt && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
-                    {dayjs(promotion.gmActionAt).format('DD MMM, HH:mm')}
+                    {dayjs(promotion.gmActionAt).format('DD MMM, hh:mm A')}
                   </div>
                 )}
                 {promotion.gmNotes && (
@@ -386,7 +386,7 @@ const WorkerPromotionDossier: React.FC = () => {
                 <div>{promotion.mdName || promotion.mdEmpNo || 'Managing Director'}</div>
                 {promotion.mdActionAt && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
-                    {dayjs(promotion.mdActionAt).format('DD MMM, HH:mm')}
+                    {dayjs(promotion.mdActionAt).format('DD MMM, hh:mm A')}
                   </div>
                 )}
               </div>

@@ -410,7 +410,7 @@ const UnregisteredPunches: React.FC = () => {
                 {r.resolvedEmployeeName || r.resolvedEmpNo}
               </Text>
               <div style={{ color: "#8c8c8c", fontSize: "11px" }}>
-                By: {r.resolvedBy} on {dayjs(r.resolvedAt).format("DD/MM/YY HH:mm")}
+                By: {r.resolvedBy} on {dayjs(r.resolvedAt).format("DD/MM/YY hh:mm A")}
               </div>
             </div>
           );

@@ -536,7 +536,7 @@ const ResignationApprovals: React.FC = () => {
           <div><strong>Name:</strong> {record.employeeName}</div>
           <div><strong>Designation:</strong> {record.designation}</div>
           <div><strong>Department:</strong> {record.department}</div>
-          <div><strong>Applied On:</strong> {dayjs(record.createdAt).format('DD/MM/YYYY HH:mm')}</div>
+          <div><strong>Applied On:</strong> {dayjs(record.createdAt).format('DD/MM/YYYY hh:mm A')}</div>
           <div><strong>Last Working Day:</strong> {dayjs(record.lastWorkingDay).format('DD/MM/YYYY')}</div>
           <div style={{ gridColumn: '1 / -1' }}>
             <strong>Reason for Exit:</strong> <span style={{ textTransform: 'capitalize' }}>{record.reasonForExit ? record.reasonForExit.replace(/_/g, ' ') : ''}</span>

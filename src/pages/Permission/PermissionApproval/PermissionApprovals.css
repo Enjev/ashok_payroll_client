@@ -1,5 +1,11 @@
-/* Ensure action buttons fit and align left in table cell */
-.ant-table-cell .ant-btn {
+/* Ensure action buttons fit and align left in table cell.
+   SCOPED DELIBERATELY. CRA imports every page stylesheet into one global bundle, so while these
+   two selectors were bare they styled every AntD table in the application: each cell button was
+   forced to a 70px minimum with its content pushed left, and `text-align: left !important` beat
+   the per-column `align` that other screens set, so columns declared centre or right rendered
+   left regardless. Both rules are specific to this screen's layout — keep them behind the page
+   class. */
+.permission-approvals-page .ant-table-cell .ant-btn {
   margin-right: 4px;
   min-width: 70px;
   padding-left: 0;
@@ -9,7 +15,8 @@
 }
 
 /* Left align the Action column header and cell */
-th.ant-table-cell, td.ant-table-cell {
+.permission-approvals-page th.ant-table-cell,
+.permission-approvals-page td.ant-table-cell {
   text-align: left !important;
 }
 /* ── Main Container ────────────────────────── */
