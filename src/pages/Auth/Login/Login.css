@@ -233,6 +233,14 @@ html {
   text-align: center;
 }
 
+.form-logo {
+  display: block;
+  width: 150px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 28px;
+}
+
 .form-header h2,
 .form-header .ant-typography {
   font-size: 2rem;
@@ -514,4 +522,4 @@ html {
 .otp-resend-btn:hover {
   opacity: 0.85;
   text-decoration: underline !important;
-}
+}
