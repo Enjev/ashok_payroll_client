@@ -67,21 +67,28 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     return <Alert message="Error" description={error} type="error" showIcon style={{ marginTop: 16 }} />;
   }
 
-  const basicSalary = Number(assignment?.basicSalary) || 0;
   const variables = assignment?.variables || [];
-  
+
+  // basicSalary from API is the GROSS total (sum of all variables), NOT the Basic component.
+  // Extract actual Basic and DA from the variables array.
+  const basicComponent = variables.find((v: any) => v.variableName && v.variableName.toUpperCase() === "BASIC");
+  const basicAmount = basicComponent ? (Number(basicComponent.amount) || 0) : 0;
+
   const daComponent = variables.find((v: any) => v.variableName && v.variableName.toUpperCase() === "DA");
   const daAmount = daComponent ? (Number(daComponent.amount) || 0) : 0;
-  const basicPlusDa = basicSalary + daAmount;
-  
-  const remainingVariables = variables.filter((v: any) => !v.variableName || v.variableName.toUpperCase() !== "DA");
-  const totalAllowances = remainingVariables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
-  const totalVariables = daAmount + totalAllowances;
-  
+  const basicPlusDa = basicAmount + daAmount;
+
+  // Allowances = all variables except Basic and DA
+  const allowanceVariables = variables.filter((v: any) => {
+    const name = (v.variableName || "").toUpperCase();
+    return name !== "BASIC" && name !== "DA";
+  });
+  const totalAllowances = allowanceVariables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
+
   const grossSalary = basicPlusDa + totalAllowances;
   const netSalary = Number(assignment?.netSalary) || grossSalary;
   const annualCtc = grossSalary * 12;
-  const hasSalary = !!assignment && (basicSalary > 0 || variables.length > 0 || grossSalary > 0);
+  const hasSalary = !!assignment && (basicAmount > 0 || variables.length > 0 || grossSalary > 0);
 
   if (!hasSalary) {
     return (
@@ -165,7 +172,7 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
           <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center", border: "1px solid #f1f5f9" }}>
             <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13 }}>Basic + DA</Text>
             <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{basicPlusDa.toLocaleString()}</Title>
-            <Text type="secondary" style={{ fontSize: 12 }}>Basic: ₹{basicSalary.toLocaleString()} + DA: ₹{daAmount.toLocaleString()}</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>Basic: ₹{basicAmount.toLocaleString()} + DA: ₹{daAmount.toLocaleString()}</Text>
           </div>
         </Col>
         <Col xs={24} sm={12} md={6}>
@@ -199,12 +206,7 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
           </Title>
 
           <div style={{ marginTop: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px dashed #e2e8f0" }}>
-              <Text strong>Basic + DA (Basic: ₹{basicSalary.toLocaleString()} + DA: ₹{daAmount.toLocaleString()})</Text>
-              <Text strong>₹{basicPlusDa.toLocaleString()}</Text>
-            </div>
-
-            {remainingVariables.map((v: any, idx: number) => (
+            {variables.map((v: any, idx: number) => (
               <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px dashed #f1f5f9" }}>
                 <Text>{v.variableName || `Component #${v.variableId}`}</Text>
                 <Text>₹{(Number(v.amount) || 0).toLocaleString()}</Text>

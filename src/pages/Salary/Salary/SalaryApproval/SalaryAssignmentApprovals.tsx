@@ -45,7 +45,7 @@ interface SalaryAssignmentRecord {
   empName: string;
   department: string;
   designation: string;
-  basicSalary: number;
+  totalSalary: number;
   effectiveFromDate?: string;
   status: string | number;
   variables?: any[];
@@ -125,7 +125,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
         empName: emp.empName || emp.employeeName || emp.name || "N/A",
         department: emp.departmentName || emp.department || "N/A",
         designation: emp.designationName || emp.designation || "N/A",
-        basicSalary: emp.basicSalary || 0,
+        totalSalary: emp.totalSalary || 0,
         effectiveFromDate: emp.effectiveDate || emp.effectiveFromDate || "-",
         status: emp.status || "PENDING_APPROVAL",
         variables: emp.variables || [],
@@ -301,9 +301,9 @@ const SalaryAssignmentApprovals: React.FC = () => {
     { title: "Department", dataIndex: "department", key: "department", width: "12%" },
     { title: "Designation", dataIndex: "designation", key: "designation", width: "12%" },
     {
-      title: "Proposed Basic",
-      dataIndex: "basicSalary",
-      key: "basicSalary",
+      title: "Proposed Total",
+      dataIndex: "totalSalary",
+      key: "totalSalary",
       width: "12%",
       render: (amount: number) => `₹${amount?.toFixed(2) || "0.00"}`,
     },
@@ -412,7 +412,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
                 <div><span style={{ color: '#8c8c8c' }}>Desig:</span> {record.designation}</div>
                 <div><span style={{ color: '#8c8c8c' }}>Effective:</span> {record.effectiveFromDate}</div>
                 <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
-                  <span style={{ color: '#8c8c8c' }}>Proposed Basic:</span> <Typography.Text strong>₹{record.basicSalary?.toFixed(2) || "0.00"}</Typography.Text>
+                  <span style={{ color: '#8c8c8c' }}>Proposed Total:</span> <Typography.Text strong>₹{record.totalSalary?.toFixed(2) || "0.00"}</Typography.Text>
                 </div>
               </div>
             </Card>
@@ -680,8 +680,8 @@ const SalaryAssignmentApprovals: React.FC = () => {
               <Descriptions.Item label="Department">{detailsRecord.department}</Descriptions.Item>
               <Descriptions.Item label="Designation">{detailsRecord.designation}</Descriptions.Item>
               <Descriptions.Item label="Effective From">{detailsRecord.effectiveFromDate}</Descriptions.Item>
-              <Descriptions.Item label="Basic Salary">
-                <Typography.Text strong>₹{detailsRecord.basicSalary?.toFixed(2) || "0.00"}</Typography.Text>
+              <Descriptions.Item label="Total Salary">
+                <Typography.Text strong>₹{detailsRecord.totalSalary?.toFixed(2) || "0.00"}</Typography.Text>
               </Descriptions.Item>
             </Descriptions>
 
@@ -713,7 +713,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
                     total += Number(amount) || 0;
                   });
                 } else {
-                  total = detailsRecord.basicSalary || 0;
+                  total = detailsRecord.totalSalary || 0;
                 }
                 return (
                   <Table.Summary.Row>
