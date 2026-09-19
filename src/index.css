@@ -663,6 +663,58 @@ html {
     color: #222 !important;
 }
 
+/* ── Wide tables scroll inside themselves instead of bleeding out ──────────
+   Ant Design leaves .ant-table-content at overflow-x: visible, and a table with
+   no scroll.x renders table-layout: auto. As soon as the columns' widths add up
+   to more than the container, the table simply grew past its own card: the page
+   picked up the scrollbar, the card clipped the sides, and the first and last
+   columns ended up half-visible with no obvious way to reach them.
+
+   Making the table's own scroll container carry the overflow gives every table
+   a bottom scrollbar of its own, whether or not the page that renders it passed
+   a scroll prop.
+
+   Only .ant-table-content is touched, and that is deliberate. It is the single
+   element holding both header and body when no scroll prop is set, so the two
+   scroll together and stay aligned. A table using scroll={{ y }} instead splits
+   them into .ant-table-header and .ant-table-body, and Ant Design pins the
+   body's overflow-x to keep the columns lined up with the header — forcing that
+   to auto would let the body slide sideways underneath a header that stayed
+   put. ViewDaywiseOvertimeModal is exactly that shape, so the body is left to
+   Ant Design. */
+.ant-table-wrapper {
+    max-width: 100%;
+}
+
+.ant-table-wrapper .ant-table-content {
+    overflow-x: auto;
+}
+
+/* A wide table's scrollbar has to be visible to be discoverable — an overlay
+   scrollbar that only appears mid-gesture is no help when the cue you need is
+   "there are more columns this way". */
+.ant-table-content::-webkit-scrollbar,
+.ant-table-body::-webkit-scrollbar {
+    height: 8px;
+}
+
+.ant-table-content::-webkit-scrollbar-track,
+.ant-table-body::-webkit-scrollbar-track {
+    background: #f1f4f8;
+    border-radius: 4px;
+}
+
+.ant-table-content::-webkit-scrollbar-thumb,
+.ant-table-body::-webkit-scrollbar-thumb {
+    background: #c3ccd9;
+    border-radius: 4px;
+}
+
+.ant-table-content::-webkit-scrollbar-thumb:hover,
+.ant-table-body::-webkit-scrollbar-thumb:hover {
+    background: #a9b4c4;
+}
+
 /* Ant Design Card */
 .ant-card {
     border-radius: 12px !important;

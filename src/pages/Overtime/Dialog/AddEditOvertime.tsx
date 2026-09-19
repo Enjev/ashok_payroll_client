@@ -246,7 +246,8 @@ const AddEditOvertime: React.FC<AddEditOvertimeProps> = ({ open, onSave, onCance
                         >
                             <TimePicker
                                 style={{ width: "100%" }}
-                                format="HH:mm"
+                                format="hh:mm A"
+                                use12Hours
                                 onChange={handleTimeChange}
                             />
                         </Form.Item>
@@ -273,7 +274,8 @@ const AddEditOvertime: React.FC<AddEditOvertimeProps> = ({ open, onSave, onCance
                         >
                             <TimePicker
                                 style={{ width: "100%" }}
-                                format="HH:mm"
+                                format="hh:mm A"
+                                use12Hours
                                 onChange={handleTimeChange}
                             />
                         </Form.Item>

@@ -502,7 +502,7 @@ const CronJobs: React.FC = () => {
       key: "startedAt",
       render: (startedAt: string) => (
         <Text style={{ fontSize: 12 }}>
-          {startedAt ? dayjs(startedAt).format("YYYY-MM-DD HH:mm:ss") : "-"}
+          {startedAt ? dayjs(startedAt).format("YYYY-MM-DD hh:mm:ss A") : "-"}
         </Text>
       ),
     },
@@ -631,7 +631,7 @@ const CronJobs: React.FC = () => {
               valueStyle={{ color: healthData?.status === "RUNNING" ? "#1890ff" : healthData?.status === "DEGRADED" ? "#faad14" : "#52c41a" }}
             />
             <Text type="secondary" style={{ fontSize: 12 }}>
-              Server Time: {healthData?.serverTime ? dayjs(healthData.serverTime).format("HH:mm:ss") : dayjs().format("HH:mm:ss")}
+              Server Time: {healthData?.serverTime ? dayjs(healthData.serverTime).format("hh:mm:ss A") : dayjs().format("hh:mm:ss A")}
             </Text>
           </Card>
         </Col>
@@ -906,7 +906,7 @@ const CronJobs: React.FC = () => {
                         <Text type="secondary" style={{ fontSize: 12 }}>Last Run At:</Text>
                         <div>
                           <Text strong style={{ fontSize: 13 }}>
-                            {dayjs(dateSummary.startedAt).format("YYYY-MM-DD HH:mm:ss")}
+                            {dayjs(dateSummary.startedAt).format("YYYY-MM-DD hh:mm:ss A")}
                           </Text>
                         </div>
                       </Col>
@@ -1315,7 +1315,7 @@ const CronJobs: React.FC = () => {
               <Col span={12}>
                 <Text type="secondary">Started At:</Text>
                 <div>
-                  <Text>{dayjs(selectedRun.startedAt).format("YYYY-MM-DD HH:mm:ss")}</Text>
+                  <Text>{dayjs(selectedRun.startedAt).format("YYYY-MM-DD hh:mm:ss A")}</Text>
                 </div>
               </Col>
 
@@ -1324,7 +1324,7 @@ const CronJobs: React.FC = () => {
                 <div>
                   <Text>
                     {selectedRun.finishedAt
-                      ? dayjs(selectedRun.finishedAt).format("YYYY-MM-DD HH:mm:ss")
+                      ? dayjs(selectedRun.finishedAt).format("YYYY-MM-DD hh:mm:ss A")
                       : "Still Running..."}
                   </Text>
                 </div>
@@ -1553,7 +1553,7 @@ const CronJobs: React.FC = () => {
                   <Text type="secondary" style={{ fontSize: 12 }}>Started At:</Text>
                   <div>
                     <Text style={{ fontSize: 12 }}>
-                      {activeProgressRun.startedAt ? dayjs(activeProgressRun.startedAt).format("HH:mm:ss") : "-"}
+                      {activeProgressRun.startedAt ? dayjs(activeProgressRun.startedAt).format("hh:mm:ss A") : "-"}
                     </Text>
                   </div>
                 </Col>
@@ -1562,7 +1562,7 @@ const CronJobs: React.FC = () => {
                   <Text type="secondary" style={{ fontSize: 12 }}>Finished At:</Text>
                   <div>
                     <Text style={{ fontSize: 12 }}>
-                      {activeProgressRun.finishedAt ? dayjs(activeProgressRun.finishedAt).format("HH:mm:ss") : "In Progress..."}
+                      {activeProgressRun.finishedAt ? dayjs(activeProgressRun.finishedAt).format("hh:mm:ss A") : "In Progress..."}
                     </Text>
                   </div>
                 </Col>

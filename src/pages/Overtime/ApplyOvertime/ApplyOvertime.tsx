@@ -173,7 +173,8 @@ const ApplyOvertime: React.FC = () => {
                             >
                                 <TimePicker
                                     style={{ width: "100%" }}
-                                    format="HH:mm"
+                                    format="hh:mm A"
+                                    use12Hours
                                     onChange={handleTimeChange}
                                 />
                             </Form.Item>
@@ -200,7 +201,8 @@ const ApplyOvertime: React.FC = () => {
                             >
                                 <TimePicker
                                     style={{ width: "100%" }}
-                                    format="HH:mm"
+                                    format="hh:mm A"
+                                    use12Hours
                                     onChange={handleTimeChange}
                                 />
                             </Form.Item>

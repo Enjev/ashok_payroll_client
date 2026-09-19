@@ -96,7 +96,7 @@ const SalaryAuditLogs: React.FC = () => {
       dataIndex: "revisionDate",
       key: "revisionDate",
       width: 150,
-      render: (date: string) => (date ? dayjs(date).format("YYYY-MM-DD HH:mm:ss") : "-"),
+      render: (date: string) => (date ? dayjs(date).format("YYYY-MM-DD hh:mm:ss A") : "-"),
     },
     {
       title: "Effective From",
@@ -165,7 +165,7 @@ const SalaryAuditLogs: React.FC = () => {
                 {record.approvedBy && (
                   <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
                     <div><span style={{ color: '#8c8c8c' }}>Approved By:</span> {record.approvedBy}</div>
-                    <div><span style={{ color: '#8c8c8c' }}>Approved At:</span> {record.approvedAt ? dayjs(record.approvedAt).format("YYYY-MM-DD HH:mm") : "-"}</div>
+                    <div><span style={{ color: '#8c8c8c' }}>Approved At:</span> {record.approvedAt ? dayjs(record.approvedAt).format("YYYY-MM-DD hh:mm A") : "-"}</div>
                   </div>
                 )}
               </div>

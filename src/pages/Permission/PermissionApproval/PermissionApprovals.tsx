@@ -595,7 +595,7 @@ const PermissionApprovals: React.FC = () => {
   const isLoading = activeTab === 'pending' ? loading : historyLoading;
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+    <div className="permission-approvals-page" style={{ padding: isMobile ? "16px" : "24px" }}>
       {/* ── Header ──────────────────────────────── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col xs={24}>
@@ -815,16 +815,14 @@ const PermissionApprovals: React.FC = () => {
         </div>
       ) : (
         viewMode === "table" ? (
-          <div style={{ overflowX: "auto" }}>
-            <Table
-              rowKey="key"
-              columns={columns}
-              dataSource={filteredApprovals}
-              pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total: number, range: number[]) => `${range[0]}-${range[1]} of ${total} items` }}
-              size="small"
-              scroll={{ x: "max-content" }}
-            />
-          </div>
+          <Table
+            rowKey="key"
+            columns={columns}
+            dataSource={filteredApprovals}
+            pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total: number, range: number[]) => `${range[0]}-${range[1]} of ${total} items` }}
+            size="small"
+            scroll={{ x: "max-content" }}
+          />
         ) : (
           renderCardView(filteredApprovals)
         )
