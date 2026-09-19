@@ -551,7 +551,11 @@ const WorkerPromotionDossier: React.FC = () => {
                       { title: 'Date', dataIndex: 'logDate', key: 'logDate' },
                       { title: 'Title', dataIndex: 'title', key: 'title' },
                       { title: 'Description', dataIndex: 'description', key: 'description' },
-                      { title: 'Logged By', dataIndex: 'managerEmpNo', key: 'managerEmpNo' }
+                      {
+                        title: 'Logged By',
+                        key: 'loggedBy',
+                        render: (_: any, row: any) => row.managerName || row.managerEmpNo || '-'
+                      }
                     ]}
                   />
                 )
@@ -569,7 +573,11 @@ const WorkerPromotionDossier: React.FC = () => {
                       { title: 'Date', dataIndex: 'logDate', key: 'logDate' },
                       { title: 'Title', dataIndex: 'title', key: 'title' },
                       { title: 'Description', dataIndex: 'description', key: 'description' },
-                      { title: 'Logged By', dataIndex: 'managerEmpNo', key: 'managerEmpNo' }
+                      {
+                        title: 'Logged By',
+                        key: 'loggedBy',
+                        render: (_: any, row: any) => row.managerName || row.managerEmpNo || '-'
+                      }
                     ]}
                   />
                 )
