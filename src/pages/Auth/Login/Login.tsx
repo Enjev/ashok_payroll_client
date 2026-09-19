@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import "./Login.css";
 import logoFull from "../../../assets/logo/logo.png";
 import logo from "../../../assets/logo/jeevan-tech-logo.svg";
+import ashokLogo from "../../../assets/logo/ashok_logo.svg";
 import { Form, Input, Button, Typography } from "antd";
 import {
   UserOutlined,
@@ -193,7 +194,8 @@ const LoginScreen: React.FC = () => {
         setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {
         modalRef.current?.classList.remove("login-modal--animating");
-        toastService.error("Invalid Credentials Try again");
+        // API responded without an access token (e.g. 200 with status: "error")
+        toastService.error(response?.message || "Invalid Credentials. Try again.");
       }
     } catch (error: any) {
       modalRef.current?.classList.remove("login-modal--animating");
@@ -205,8 +207,8 @@ const LoginScreen: React.FC = () => {
         const serverMessage = error.response.data?.message;
 
         if (status === 401) {
-          // Always show Invalid Credentials for 401 to avoid confusing server messages
-          toastService.error("Invalid Credentials. Please try again.");
+          // Surface the backend's own message (e.g. "Invalid username or password")
+          toastService.error(serverMessage || "Invalid Credentials. Please try again.");
         } else if (serverMessage) {
           toastService.error(serverMessage);
         } else {
@@ -281,15 +283,14 @@ const LoginScreen: React.FC = () => {
 
         setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {
-        toastService.error("Invalid OTP. Try again.");
+        // API responded without an access token (e.g. 200 with status: "error")
+        toastService.error(response?.message || "Invalid OTP. Try again.");
       }
     } catch (error: any) {
       console.error("OTP Verification error:", error);
-      if (error?.response?.data?.message) {
-        toastService.error(error.response.data.message);
-      } else {
-        toastService.error("Invalid OTP. Try again.");
-      }
+      const serverMessage = error?.response?.data?.message;
+      // Surface the backend's own message (e.g. "Invalid or expired OTP")
+      toastService.error(serverMessage || "Invalid OTP. Try again.");
     }
   };
 
@@ -376,6 +377,11 @@ const LoginScreen: React.FC = () => {
             </div>
 
             <div className="form-header" style={{ textAlign: "center" }}>
+              <img
+                src={ashokLogo}
+                alt="Ashok Textile Mills Pvt Ltd"
+                className="form-logo"
+              />
               <Typography.Title level={2} style={{ marginBottom: 8, color: "var(--text-primary)", textAlign: "center" }}>
                 {isOtpStep ? "Two-Factor Authentication" : "Welcome Back"}
               </Typography.Title>

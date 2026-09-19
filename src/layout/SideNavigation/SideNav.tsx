@@ -20,7 +20,7 @@ import {
   CustomerServiceOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
-import logo from "../../assets/logo/ashok-logo.png";
+import logo from "../../assets/logo/ashok_logo_landscape.png";
 const { Sider } = Layout;
 
 interface SideNavProps {
