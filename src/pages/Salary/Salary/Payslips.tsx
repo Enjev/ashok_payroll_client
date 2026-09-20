@@ -13,7 +13,6 @@ import {
   Tag,
   Drawer,
   Divider,
-  message,
   Flex,
   Breadcrumb,
   Grid
@@ -28,6 +27,7 @@ import {
   ReloadOutlined
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
+import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
@@ -179,7 +179,7 @@ const Payslips: React.FC = () => {
         setPayslips([]);
       }
     } catch (_err: any) {
-      message.error("Failed to load payslips");
+      toastService.error("Failed to load payslips");
     } finally {
       setLoading(false);
     }
@@ -204,7 +204,7 @@ const Payslips: React.FC = () => {
         setDrawerVisible(true);
       }
     } catch (err) {
-      message.error("Failed to fetch payslip details");
+      toastService.error("Failed to fetch payslip details");
     }
   };
 
@@ -221,21 +221,21 @@ const Payslips: React.FC = () => {
    */
   const handleDownloadWageSlip = async (empNo?: string, payMonth?: string) => {
     if (!empNo || !payMonth) {
-      message.error("This payslip is missing its employee or month, so it cannot be downloaded.");
+      toastService.error("This payslip is missing its employee or month, so it cannot be downloaded.");
       return;
     }
     const month = dayjs(payMonth).format("YYYY-MM");
     setDownloading(empNo);
-    message.loading({ content: "Generating wage slip...", key: "slip" });
+    const toastId = toastService.loading("Generating wage slip...");
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, month);
       downloadBlobResponse(response, `Wage-Slip_${empNo}_${month}.pdf`);
-      message.success({ content: "Wage slip downloaded", key: "slip" });
+      toastService.resolve(toastId, "Wage slip downloaded");
     } catch (err: any) {
-      message.error({
-        content: typeof err === "string" ? err : "Failed to download the wage slip",
-        key: "slip",
-      });
+      toastService.reject(
+        toastId,
+        typeof err === "string" ? err : "Failed to download the wage slip",
+      );
     } finally {
       setDownloading(null);
     }

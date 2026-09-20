@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Card, Spin, Empty, Typography, Row, Col, Alert, Table, Button, DatePicker, message } from "antd";
+import { Card, Spin, Empty, Typography, Row, Col, Alert, Table, Button, DatePicker } from "antd";
 import { DownloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { employeeTabsService } from "../../../../../services/api.services";
 import dayjs from "dayjs";
+import toastService from "../../../../../utils/toastService";
 
 const { Title } = Typography;
 
@@ -42,9 +43,9 @@ const PayslipsTab: React.FC<PayslipsTabProps> = ({ empNo }) => {
       setError(null);
       const data = await employeeTabsService.getSinglePayslip(empNo, selectedMonth);
       if (!data) {
-        message.info(`There is no payslip for this employee in the selected month (${selectedMonth})`);
+        toastService.info(`There is no payslip for this employee in the selected month (${selectedMonth})`);
       } else {
-        message.success(`Payslip data retrieved for ${selectedMonth}! Integration with jsPDF required for download.`);
+        toastService.success(`Payslip data retrieved for ${selectedMonth}! Integration with jsPDF required for download.`);
       }
     } catch (err: any) {
       setError(`Failed to fetch payslip for ${selectedMonth}`);

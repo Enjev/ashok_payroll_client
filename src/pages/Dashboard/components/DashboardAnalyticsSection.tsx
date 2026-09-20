@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Row, Col, Select, Typography, Segmented, Tooltip, message, Dropdown, Button } from "antd";
+import { Row, Col, Select, Typography, Segmented, Tooltip, Dropdown, Button } from "antd";
 import { BarChartOutlined, PieChartOutlined, CalendarOutlined, FilterOutlined, DownOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import DashboardAnalyticsCard, {
@@ -7,6 +7,7 @@ import DashboardAnalyticsCard, {
   DIMENSION_OPTIONS,
 } from "./DashboardAnalyticsCard";
 import { dashboardService } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 
@@ -69,7 +70,7 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
       }
     } catch (err) {
       console.error("Failed to load dashboard analytics cards:", err);
-      message.error("Failed to load workforce analytics cards");
+      toastService.error("Failed to load workforce analytics cards");
     } finally {
       setGlobalLoading(false);
     }
@@ -131,7 +132,7 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
       }));
     } catch (err) {
       console.error(`Failed to update card ${cardKey}:`, err);
-      message.error("Failed to update card data");
+      toastService.error("Failed to update card data");
     } finally {
       setCardLoadingMap((prev) => ({ ...prev, [cardKey]: false }));
     }

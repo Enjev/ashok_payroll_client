@@ -4,6 +4,32 @@ import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
 import type { ManualAttendanceRequest, WorkValidationParams } from "../types";
 
 /**
+ * Pulls the server's reason out of a failed **blob** download.
+ *
+ * With `responseType: "blob"` axios does not parse the body, so `error.response.data` is a Blob
+ * and the usual `error.response.data.message` is always `undefined` — the endpoint can return a
+ * perfectly clear JSON error ("PDF rendering service is not reachable at ...") and the caller can
+ * still only say "download failed". Reading the Blob back as text recovers it.
+ *
+ * `fallback` is used when the body is absent, is not JSON (a proxy error page, a truncated
+ * stream), or carries no `message`.
+ */
+export const blobErrorMessage = async (error: any, fallback: string): Promise<string> => {
+  const body = error?.response?.data;
+  if (body instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await body.text());
+      if (parsed?.message) return parsed.message;
+    } catch {
+      // Not JSON — keep the fallback.
+    }
+  } else if (typeof body?.message === "string") {
+    return body.message;
+  }
+  return fallback;
+};
+
+/**
  * Auth Service (Login, Logout, Register)
  */
 const authService = {
@@ -3178,21 +3204,7 @@ const superAdmin = {
       });
       return response;
     } catch (error: any) {
-      // With responseType "blob" a JSON error body arrives as a Blob, so
-      // error.response.data.message is undefined — read it back as text.
-      const body = error.response?.data;
-      let message = "Failed to download the report";
-      if (body instanceof Blob) {
-        try {
-          const parsed = JSON.parse(await body.text());
-          if (parsed?.message) message = parsed.message;
-        } catch {
-          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
-        }
-      } else if (typeof body?.message === "string") {
-        message = body.message;
-      }
-      throw message;
+      throw await blobErrorMessage(error, "Failed to download the report");
     }
   },
 
@@ -3230,22 +3242,7 @@ const superAdmin = {
       });
       return response;
     } catch (error: any) {
-      // With responseType "blob" a JSON error body arrives as a Blob, so
-      // error.response.data.message is undefined — read the blob back as text
-      // and recover the real message from it.
-      const body = error.response?.data;
-      let message = "Failed to download the export archive";
-      if (body instanceof Blob) {
-        try {
-          const parsed = JSON.parse(await body.text());
-          if (parsed?.message) message = parsed.message;
-        } catch {
-          // Not JSON (a proxy error page, a truncated stream) — keep the generic message.
-        }
-      } else if (body?.message) {
-        message = body.message;
-      }
-      throw message;
+      throw await blobErrorMessage(error, "Failed to download the export archive");
     }
   }
 
@@ -5371,17 +5368,30 @@ const payrollCalculationService = {
     toDate: string,
     empNos: string[] | undefined,
     format: "pdf" | "csv",
+    // Which printable shape of the register. GRID is the A4 landscape muster roll that gets
+    // signed; DETAILED is A4 portrait, one page per employee with the punch times. Only
+    // meaningful for the PDF — the CSV has a single long form. Omitted => GRID.
+    layout?: "GRID" | "DETAILED",
   ) => {
     try {
       return await api.get(`reports/attendance-register/${format}`, {
-        params: { fromDate, toDate, ...(empNos && empNos.length ? { empNos } : {}) },
+        params: {
+          fromDate,
+          toDate,
+          ...(empNos && empNos.length ? { empNos } : {}),
+          ...(layout ? { layout } : {}),
+        },
         paramsSerializer: { indexes: null },
         responseType: "blob",
         headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
       });
     } catch (error: any) {
-      throw error.response?.data?.message
-        || `Failed to download the attendance register (${format})`;
+      // A blob response hides the server's message; recover it so the toast can name the
+      // actual cause rather than just reporting that the download failed.
+      throw await blobErrorMessage(
+        error,
+        `Failed to download the attendance register (${format})`,
+      );
     }
   },
 

@@ -557,17 +557,16 @@ const InitiateWorkerPromotion: React.FC = () => {
           </Card>
         )}
 
-        {hasSearched && (
+        {/* The picker collapses once a worker is chosen.
+            It used to stay open above the selected worker's form, so the page kept offering a
+            choice that had already been made and pushed the form the user actually needed below
+            the fold. "Change Worker" clears the selection, which brings this back. */}
+        {hasSearched && !selectedEmpNo && (
           <Card variant="borderless" className="table-card" style={{ marginBottom: 24 }}>
             <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
               <Title level={5} style={{ margin: 0, fontWeight: 600, color: '#0f172a' }}>
                 Eligible Workers ({employeePagination.total})
               </Title>
-              {selectedEmpNo && (
-                <Tag color="success" style={{ padding: '2px 8px' }}>
-                  Selected: <Text strong style={{ color: '#15803d' }}>{selectedEmpNo}</Text>
-                </Tag>
-              )}
             </Flex>
             <Table
               size="small"

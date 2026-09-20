@@ -14,12 +14,12 @@ import {
   Grid,
   Popconfirm,
   Flex,
-  message,
   Modal,
 } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, PlusOutlined, SaveOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -45,7 +45,7 @@ const ManageLoanTypes: React.FC = () => {
       const res = await superAdmin.getCommonLookups("LOAN_TYPE");
       setLoanTypes(res?.data || res || []);
     } catch (err) {
-      message.error("Failed to fetch loan types");
+      toastService.error("Failed to fetch loan types");
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ const ManageLoanTypes: React.FC = () => {
           lookupValue: values.name,
           isActive: true
         });
-        message.success("Loan type updated successfully!");
+        toastService.success("Loan type updated successfully!");
         setEditingId(null);
       } else {
         // Add mode
@@ -73,12 +73,12 @@ const ManageLoanTypes: React.FC = () => {
           lookupValue: values.name,
           isActive: true
         });
-        message.success("New loan type added successfully!");
+        toastService.success("New loan type added successfully!");
       }
       form.resetFields();
       fetchLoanTypes();
     } catch (err: any) {
-      message.error(err?.message || "Failed to save loan type");
+      toastService.error(err?.message || "Failed to save loan type");
     }
   };
 
@@ -97,7 +97,7 @@ const ManageLoanTypes: React.FC = () => {
   const handleDelete = async (id: number) => {
     try {
       await superAdmin.deleteCommonLookup(id);
-      message.success("Loan type deleted successfully!");
+      toastService.success("Loan type deleted successfully!");
       if (editingId === id) {
         handleCancelEdit();
       }

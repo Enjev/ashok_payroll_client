@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Table, Tabs, Button, Card, Typography, Select, Tag, message, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch, Grid } from "antd";
+import { Table, Tabs, Button, Card, Typography, Select, Tag, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch, Grid } from "antd";
+import toastService from "../../../utils/toastService";
 import { employeeTabsService, superAdmin } from "../../../services/api.services";
 import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -109,7 +110,7 @@ const ItApprovals: React.FC = () => {
       const data = res?.data || res || [];
       setDeclarations(Array.isArray(data) ? data : []);
     } catch (err) {
-      message.error("Failed to load IT Declarations");
+      toastService.error("Failed to load IT Declarations");
     } finally {
       setLoadingDec(false);
     }
@@ -122,7 +123,7 @@ const ItApprovals: React.FC = () => {
       const data = res?.data || res || [];
       setPoiList(Array.isArray(data) ? data : []);
     } catch (err) {
-      message.error("Failed to load POI documents");
+      toastService.error("Failed to load POI documents");
     } finally {
       setLoadingPoi(false);
     }
@@ -131,40 +132,40 @@ const ItApprovals: React.FC = () => {
   const handleApproveDec = async (id: number) => {
     try {
       await employeeTabsService.approveItDeclaration(id);
-      message.success("Declaration approved!");
+      toastService.success("Declaration approved!");
       fetchDeclarations();
     } catch (err: any) {
-      message.error(err || "Failed to approve");
+      toastService.error(err || "Failed to approve");
     }
   };
 
   const handleRejectDec = async (id: number) => {
     try {
       await employeeTabsService.rejectItDeclaration(id);
-      message.success("Declaration rejected and unlocked!");
+      toastService.success("Declaration rejected and unlocked!");
       fetchDeclarations();
     } catch (err: any) {
-      message.error(err || "Failed to reject");
+      toastService.error(err || "Failed to reject");
     }
   };
 
   const handleVerifyPoi = async (id: number) => {
     try {
       await employeeTabsService.verifyPoi(id);
-      message.success("POI verified!");
+      toastService.success("POI verified!");
       fetchPoi();
     } catch (err: any) {
-      message.error(err || "Failed to verify");
+      toastService.error(err || "Failed to verify");
     }
   };
 
   const handleRejectPoi = async (id: number) => {
     try {
       await employeeTabsService.rejectPoi(id);
-      message.success("POI rejected!");
+      toastService.success("POI rejected!");
       fetchPoi();
     } catch (err: any) {
-      message.error(err || "Failed to reject");
+      toastService.error(err || "Failed to reject");
     }
   };
 

@@ -14,7 +14,6 @@ import {
   Select,
   Typography,
   Grid,
-  message,
   Descriptions,
   Radio,
   Tag,
@@ -25,6 +24,7 @@ import { ArrowLeftOutlined, HomeOutlined, SaveOutlined } from "@ant-design/icons
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { Salary } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -59,10 +59,10 @@ const RecordManualPayment: React.FC = () => {
         setLoanDetails(found);
         form.setFieldValue("amount", found.emiAmount);
       } else {
-        message.error("Loan details not found");
+        toastService.error("Loan details not found");
       }
     } catch (_err) {
-      message.error("Failed to load loan details");
+      toastService.error("Failed to load loan details");
     } finally {
       setFetchingLoan(false);
     }
@@ -94,10 +94,10 @@ const RecordManualPayment: React.FC = () => {
 
       await Salary.recordManualRepayment(id, payload);
 
-      message.success("Manual repayment recorded successfully!");
+      toastService.success("Manual repayment recorded successfully!");
       navigate("/salary/loans");
     } catch (error: any) {
-      message.error(error?.message || "Failed to record manual repayment");
+      toastService.error(error?.message || "Failed to record manual repayment");
     } finally {
       setLoading(false);
     }

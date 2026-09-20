@@ -18,7 +18,6 @@ import {
   Space,
   Statistic,
   Spin,
-  message,
   Tooltip,
   Checkbox,
   Grid,
@@ -42,6 +41,7 @@ import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import { useAuth } from "../../route/AppContext";
 import "./AttendanceDecide.css";
+import toastService from "../../utils/toastService";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { formatWireTime } from "../../utils/timeFormat";
 
@@ -234,7 +234,7 @@ export const AttendanceDecide: React.FC = () => {
       setRecords(data.map((r: any) => ({ ...r, key: r.decideId })));
       setSelectedRowKeys([]);
     } catch (err: any) {
-      message.error(err || "Failed to fetch decide records.");
+      toastService.error(err || "Failed to fetch decide records.");
     } finally {
       setLoading(false);
     }
@@ -304,20 +304,20 @@ export const AttendanceDecide: React.FC = () => {
   const handleApprove = async (id: number, remarks?: string) => {
     try {
       await attendanceService.approveDecideRecord(id, remarks);
-      message.success("Record approved successfully");
+      toastService.success("Record approved successfully");
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to approve record");
+      toastService.error(err || "Failed to approve record");
     }
   };
 
   const handleReject = async (id: number, remarks?: string) => {
     try {
       await attendanceService.rejectDecideRecord(id, remarks);
-      message.success("Record rejected successfully");
+      toastService.success("Record rejected successfully");
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to reject record");
+      toastService.error(err || "Failed to reject record");
     }
   };
 
@@ -327,16 +327,16 @@ export const AttendanceDecide: React.FC = () => {
     // Prevent bulk approving missing punch records
     const brokenSelected = records.filter(r => selectedRowKeys.includes(r.decideId) && r.flagType && r.flagType.includes("MISSED"));
     if (brokenSelected.length > 0) {
-      message.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
+      toastService.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
       return;
     }
 
     try {
       await attendanceService.bulkApproveDecide({ decideIds: selectedRowKeys as number[] });
-      message.success(`Bulk approved ${selectedRowKeys.length} records`);
+      toastService.success(`Bulk approved ${selectedRowKeys.length} records`);
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to bulk approve");
+      toastService.error(err || "Failed to bulk approve");
     }
   };
 
@@ -344,20 +344,20 @@ export const AttendanceDecide: React.FC = () => {
     if (!selectedRowKeys.length) return;
     try {
       await attendanceService.bulkRejectDecide({ decideIds: selectedRowKeys as number[] });
-      message.success(`Bulk rejected ${selectedRowKeys.length} records`);
+      toastService.success(`Bulk rejected ${selectedRowKeys.length} records`);
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to bulk reject");
+      toastService.error(err || "Failed to bulk reject");
     }
   };
 
   const handleRevert = async (id: number) => {
     try {
       await attendanceService.revertDecideRecord(id);
-      message.success("Record reverted to pending successfully");
+      toastService.success("Record reverted to pending successfully");
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to revert record");
+      toastService.error(err || "Failed to revert record");
     }
   };
 
@@ -399,16 +399,16 @@ export const AttendanceDecide: React.FC = () => {
       
       if (modalMode === "APPROVE") {
         await attendanceService.approveDecideRecord(editingRecord.decideId, values.adminRemarks);
-        message.success("Record approved. Any OT is now awaiting sign-off in Overtime Approvals.");
+        toastService.success("Record approved. Any OT is now awaiting sign-off in Overtime Approvals.");
       } else {
-        message.success("Edit saved. An admin can now review and approve the record.");
+        toastService.success("Edit saved. An admin can now review and approve the record.");
       }
       
       setIsModalVisible(false);
       fetchRecords();
     } catch (err: any) {
       if (err.errorFields) return; // validation error
-      message.error(err || "Failed to edit record");
+      toastService.error(err || "Failed to edit record");
     } finally {
       setModalLoading(false);
     }
@@ -431,12 +431,12 @@ export const AttendanceDecide: React.FC = () => {
       };
       
       await attendanceService.bulkEditDecide(payload);
-      message.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
+      toastService.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
       setIsBulkEditModalVisible(false);
       fetchRecords();
     } catch (err: any) {
       if (err.errorFields) return;
-      message.error(err || "Failed to bulk edit records");
+      toastService.error(err || "Failed to bulk edit records");
     }
   };
 
@@ -453,15 +453,15 @@ export const AttendanceDecide: React.FC = () => {
     try {
       if (quickActionType === "APPROVE") {
         await attendanceService.approveDecideRecord(quickActionRecordId, quickActionRemarks);
-        message.success("Record approved successfully");
+        toastService.success("Record approved successfully");
       } else {
         await attendanceService.rejectDecideRecord(quickActionRecordId, quickActionRemarks);
-        message.success("Record rejected successfully");
+        toastService.success("Record rejected successfully");
       }
       setIsQuickActionModalVisible(false);
       fetchRecords();
     } catch (err: any) {
-      message.error(err || `Failed to ${quickActionType.toLowerCase()} record`);
+      toastService.error(err || `Failed to ${quickActionType.toLowerCase()} record`);
     } finally {
       setQuickActionLoading(false);
     }

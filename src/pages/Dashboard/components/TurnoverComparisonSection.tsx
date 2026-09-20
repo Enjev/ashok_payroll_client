@@ -11,7 +11,6 @@ import {
   Row,
   Col,
   Empty,
-  message,
 } from "antd";
 import {
   UsergroupAddOutlined,
@@ -24,6 +23,7 @@ import {
 import dayjs, { Dayjs } from "dayjs";
 import { dashboardService } from "../../../services/api.services";
 import "./TurnoverComparisonSection.css";
+import toastService from "../../../utils/toastService";
 
 export interface MonthMeta {
   monthKey: string;
@@ -95,7 +95,7 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
       }
     } catch (err: any) {
       console.error("Failed to fetch turnover comparison analytics", err);
-      message.error("Failed to fetch manpower turnover comparison");
+      toastService.error("Failed to fetch manpower turnover comparison");
     } finally {
       setLoading(false);
     }

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space, Tooltip, message } from "antd";
+import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space, Tooltip } from "antd";
 import { useNavigate } from "react-router-dom";
 import { DollarOutlined, PlusOutlined, EditOutlined, CalendarOutlined, DownloadOutlined } from "@ant-design/icons";
 import { employeeTabsService } from "../../../../../services/api.services";
+import toastService from "../../../../../utils/toastService";
 
 const { Title, Text } = Typography;
 
@@ -39,9 +40,9 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
   };
 
   const handleDownloadSalaryCertificate = async () => {
+    const toastId = toastService.loading("Generating Salary Certificate...");
     try {
       setDownloading(true);
-      message.loading({ content: "Generating Salary Certificate...", key: "salary-cert" });
       const blob = await employeeTabsService.downloadSalaryCertificate(empNo);
       const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
       const link = document.createElement("a");
@@ -51,9 +52,9 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      message.success({ content: "Salary certificate downloaded successfully", key: "salary-cert" });
+      toastService.resolve(toastId, "Salary certificate downloaded successfully");
     } catch (err: any) {
-      message.error({ content: err?.message || err || "Failed to download salary certificate", key: "salary-cert" });
+      toastService.reject(toastId, err?.message || err || "Failed to download salary certificate");
     } finally {
       setDownloading(false);
     }

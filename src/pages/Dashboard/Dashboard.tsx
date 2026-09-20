@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Card, Row, Col, Typography, Table, List, Button, DatePicker, message, Spin } from "antd";
+import { Card, Row, Col, Typography, Table, List, Button, DatePicker, Spin } from "antd";
 import { Pie } from "@ant-design/plots";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -12,6 +12,7 @@ import DivisionWorkAnalyticsSection from "./components/DivisionWorkAnalyticsSect
 import ShiftManpowerSection from "./components/ShiftManpowerSection";
 import RecruitmentAlertSection from "./components/RecruitmentAlertSection";
 import TurnoverComparisonSection from "./components/TurnoverComparisonSection";
+import toastService from "../../utils/toastService";
 
 const { Title, Text } = Typography;
 
@@ -65,7 +66,7 @@ const Dashboard: React.FC = () => {
       setDeductionsData(deductions?.data || deductions || []);
       setTableData(runs?.data || runs || []);
     } catch (error) {
-      message.error("Failed to fetch dashboard data");
+      toastService.error("Failed to fetch dashboard data");
     } finally {
       setLoading(false);
     }
