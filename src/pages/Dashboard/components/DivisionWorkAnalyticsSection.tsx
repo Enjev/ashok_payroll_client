@@ -12,7 +12,6 @@ import {
   Empty,
   DatePicker,
   Segmented,
-  message,
 } from "antd";
 import {
   CaretLeftOutlined,
@@ -23,6 +22,7 @@ import {
 import dayjs, { Dayjs } from "dayjs";
 import { dashboardService } from "../../../services/api.services";
 import "./DivisionWorkAnalyticsSection.css";
+import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 
@@ -518,7 +518,7 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
       setHasLoaded(true);
     } catch (err: any) {
       console.error("Failed to load division work analytics", err);
-      message.error("Failed to load division & department analytics");
+      toastService.error("Failed to load division & department analytics");
     } finally {
       setLoading(false);
     }

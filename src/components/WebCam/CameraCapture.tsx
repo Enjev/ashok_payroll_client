@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import Webcam from 'react-webcam';
-import { Button, Space, message, Spin } from 'antd';
+import { Button, Space, Spin } from 'antd';
 import { CameraOutlined, UndoOutlined } from '@ant-design/icons';
 import './CameraCapture.css';
+import toastService from '../../utils/toastService';
 
 interface CameraCaptureProps {
   onCapture: (file: File) => void;
@@ -22,10 +23,10 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
       if (imageSrc) {
         setCapturedImage(imageSrc);
       } else {
-        message.error('Failed to capture photo');
+        toastService.error('Failed to capture photo');
       }
     } catch (error) {
-      message.error('Error capturing photo');
+      toastService.error('Error capturing photo');
       console.error(error);
     } finally {
       setLoading(false);
@@ -41,10 +42,10 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onCance
         const blob = await res.blob();
         const file = new File([blob], `camera-photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
         onCapture(file);
-        message.success('Photo captured successfully');
+        toastService.success('Photo captured successfully');
       }
     } catch (error) {
-      message.error('Failed to process photo');
+      toastService.error('Failed to process photo');
       console.error(error);
     } finally {
       setLoading(false);

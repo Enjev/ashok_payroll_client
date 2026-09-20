@@ -9,7 +9,6 @@ import {
   Tooltip,
   Spin,
   Empty,
-  message,
 } from "antd";
 import {
   AlertOutlined,
@@ -23,6 +22,7 @@ import {
 import dayjs, { Dayjs } from "dayjs";
 import { dashboardService } from "../../../services/api.services";
 import "./RecruitmentAlertSection.css";
+import toastService from "../../../utils/toastService";
 
 export interface FilterOption {
   id: number;
@@ -110,7 +110,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       }
     } catch (err: any) {
       console.error("Failed to fetch recruitment alert analytics", err);
-      message.error("Failed to fetch recruitment alert analytics");
+      toastService.error("Failed to fetch recruitment alert analytics");
     } finally {
       setLoading(false);
     }

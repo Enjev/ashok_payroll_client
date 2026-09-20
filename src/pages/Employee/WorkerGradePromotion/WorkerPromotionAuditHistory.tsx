@@ -44,7 +44,11 @@ const WorkerPromotionAuditHistory: React.FC = () => {
 
   // Filters
   const [searchText, setSearchText] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState<string>('');
+  // This screen is the audit *history*, so it defaults to requests that have actually been
+  // settled. 'DECIDED' is a pseudo-status the search query expands to APPROVED or REJECTED;
+  // an empty status would pull in requests still moving through the levels.
+  const DECIDED_ONLY = 'DECIDED';
+  const [selectedStatus, setSelectedStatus] = useState<string>(DECIDED_ONLY);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
@@ -127,7 +131,9 @@ const WorkerPromotionAuditHistory: React.FC = () => {
 
   useEffect(() => {
     fetchLookups();
-    fetchHistory(1, 10, '', '', null, null, null);
+    // DECIDED_ONLY, not '' — passing an empty status positionally overrode the state default and
+    // pulled in-flight requests into the history.
+    fetchHistory(1, 10, '', DECIDED_ONLY, null, null, null);
   }, []);
 
   const handleSearch = () => {
@@ -136,11 +142,11 @@ const WorkerPromotionAuditHistory: React.FC = () => {
 
   const handleReset = () => {
     setSearchText('');
-    setSelectedStatus('');
+    setSelectedStatus(DECIDED_ONLY);
     setSelectedBranch(null);
     setSelectedDiv(null);
     setSelectedDept(null);
-    fetchHistory(1, pagination.pageSize, '', '', null, null, null);
+    fetchHistory(1, pagination.pageSize, '', DECIDED_ONLY, null, null, null);
   };
 
   const handleTableChange = (pag: any) => {
@@ -198,27 +204,44 @@ const WorkerPromotionAuditHistory: React.FC = () => {
       }
     },
     {
-      title: 'Workflow Detail / Reason',
-      key: 'actionedBy',
+      // Just the final decision, as "<who> : <why>".
+      //
+      // This column used to carry the whole workflow state and was headed "Workflow Detail /
+      // Reason", which meant it sometimes showed a level rather than a reason. A history only
+      // ever holds settled requests, so the one thing worth reading is who settled it and why.
+      // Long reasons are clipped to a single line and the full text is on hover — a wrapped
+      // paragraph here pushes every other row out of alignment.
+      title: 'Reason',
+      key: 'reason',
+      width: 260,
       render: (_: any, record: any) => {
-        if (record.status === 'REJECTED') {
-          return (
-            <div>
-              <div style={{ fontSize: 12, color: '#dc2626', fontWeight: 500 }}>
-                Rejected by: {record.rejectedBy || 'Approver'}
-              </div>
-              {record.rejectionReason && (
-                <div style={{ fontSize: 11, color: '#b91c1c', marginTop: 2 }}>
-                  "{record.rejectionReason}"
-                </div>
-              )}
-            </div>
-          );
-        }
-        if (record.status === 'APPROVED') {
-          return <Text type="success" style={{ fontSize: 12, fontWeight: 500 }}>Approved by MD</Text>;
-        }
-        return <Text type="secondary" style={{ fontSize: 12 }}>Level {record.currentLevel} Pending Review</Text>;
+        const rejected = record.status === 'REJECTED';
+        const who = rejected
+          ? (record.rejectedByName || record.rejectedBy || 'Approver')
+          : (record.mdName || record.mdEmpNo || 'MD');
+        const why = rejected
+          ? (record.rejectionReason || 'No reason recorded')
+          : (record.mdNotes || 'Approved');
+        const line = `${who} : ${why}`;
+
+        return (
+          <Tooltip title={line}>
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: rejected ? '#dc2626' : '#15803d',
+                display: 'block',
+                maxWidth: 240,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {line}
+            </Text>
+          </Tooltip>
+        );
       }
     },
     {
@@ -231,7 +254,10 @@ const WorkerPromotionAuditHistory: React.FC = () => {
             type="text"
             size="small"
             icon={<EyeOutlined style={{ color: '#2563eb', fontSize: 16 }} />}
-            onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`)}
+            onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`,
+                              // Tell the dossier it was opened from here, so its breadcrumb
+                              // shows the trail actually taken rather than assuming the queue.
+                              { state: { from: 'audit-history' } })}
           />
         </Tooltip>
       )
@@ -352,10 +378,9 @@ const WorkerPromotionAuditHistory: React.FC = () => {
               className="w-100"
               allowClear
               value={selectedStatus || undefined}
-              onChange={(val) => setSelectedStatus(val || '')}
+              onChange={(val) => setSelectedStatus(val || DECIDED_ONLY)}
               options={[
-                { label: 'All Status', value: '' },
-                { label: 'Pending', value: 'PENDING' },
+                { label: 'Approved & Rejected', value: DECIDED_ONLY },
                 { label: 'Approved', value: 'APPROVED' },
                 { label: 'Rejected', value: 'REJECTED' }
               ]}

@@ -11,7 +11,6 @@ import {
   Tag,
   Space,
   Typography,
-  message,
   Tabs,
   Popconfirm,
   Badge,
@@ -23,6 +22,7 @@ import {
   Grid,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
+import toastService from "../../../utils/toastService";
 import {
   SearchOutlined,
   ReloadOutlined,
@@ -225,7 +225,7 @@ const PaymentDistribution: React.FC = () => {
   const fetchPendingCandidates = async () => {
     if (!earningsType) {
       setEarningsTypeError(true);
-      message.error("Please select an Earnings Type. It is mandatory to fetch payment records.");
+      toastService.error("Please select an Earnings Type. It is mandatory to fetch payment records.");
       return;
     }
 
@@ -250,11 +250,11 @@ const PaymentDistribution: React.FC = () => {
       setSelectedRowKeys([]);
       setHasAppliedFilters(true);
       if (data.length === 0) {
-        message.info("No pending payout records found for the selected filter criteria.");
+        toastService.info("No pending payout records found for the selected filter criteria.");
       }
     } catch (err: any) {
       console.error("Failed to fetch pending candidates", err);
-      message.error(typeof err === "string" ? err : "Failed to load candidate records");
+      toastService.error(typeof err === "string" ? err : "Failed to load candidate records");
     } finally {
       setLoadingPending(false);
     }
@@ -283,7 +283,7 @@ const PaymentDistribution: React.FC = () => {
       });
     } catch (err: any) {
       console.error("Failed to fetch history", err);
-      message.error("Failed to load distribution history");
+      toastService.error("Failed to load distribution history");
     } finally {
       setLoadingHistory(false);
     }
@@ -359,7 +359,7 @@ const PaymentDistribution: React.FC = () => {
   // Handle Save in Pending tab
   const handleSaveSelected = async () => {
     if (selectedRows.length === 0) {
-      message.warning("Please select at least one employee record to save");
+      toastService.warning("Please select at least one employee record to save");
       return;
     }
 
@@ -378,13 +378,13 @@ const PaymentDistribution: React.FC = () => {
       };
 
       const res = await paymentDistributionService.saveDistribution(payload);
-      message.success(res?.message || `Successfully distributed payment for ${selectedRows.length} record(s)`);
+      toastService.success(res?.message || `Successfully distributed payment for ${selectedRows.length} record(s)`);
       setSelectedRowKeys([]);
       // Refresh pending candidates: saved records will be automatically excluded!
       fetchPendingCandidates();
     } catch (err: any) {
       console.error("Save distribution error", err);
-      message.error(typeof err === "string" ? err : "Failed to save payment distribution");
+      toastService.error(typeof err === "string" ? err : "Failed to save payment distribution");
     } finally {
       setSaving(false);
     }
@@ -395,14 +395,14 @@ const PaymentDistribution: React.FC = () => {
     setDeletingId(id);
     try {
       await paymentDistributionService.deleteDistribution(id);
-      message.success("Record removed from History and restored to Pending Distribution with status PENDING");
+      toastService.success("Record removed from History and restored to Pending Distribution with status PENDING");
       fetchHistory(historyPagination.current, historyPagination.pageSize);
       if (hasAppliedFilters && earningsType) {
         fetchPendingCandidates();
       }
     } catch (err: any) {
       console.error("Failed to delete distribution record", err);
-      message.error(typeof err === "string" ? err : "Failed to delete payment record");
+      toastService.error(typeof err === "string" ? err : "Failed to delete payment record");
     } finally {
       setDeletingId(null);
     }
@@ -411,13 +411,13 @@ const PaymentDistribution: React.FC = () => {
   // Handle Bulk Delete from Distribution History
   const handleBulkDeleteHistory = async () => {
     if (selectedHistoryRowKeys.length === 0) {
-      message.warning("Please select at least one record to delete");
+      toastService.warning("Please select at least one record to delete");
       return;
     }
     setDeletingBulk(true);
     try {
       await paymentDistributionService.deleteBulkDistribution(selectedHistoryRowKeys);
-      message.success(`Successfully deleted ${selectedHistoryRowKeys.length} record(s) and restored to Pending Distribution`);
+      toastService.success(`Successfully deleted ${selectedHistoryRowKeys.length} record(s) and restored to Pending Distribution`);
       setSelectedHistoryRowKeys([]);
       fetchHistory(historyPagination.current, historyPagination.pageSize);
       if (hasAppliedFilters && earningsType) {
@@ -425,7 +425,7 @@ const PaymentDistribution: React.FC = () => {
       }
     } catch (err: any) {
       console.error("Failed to bulk delete distribution records", err);
-      message.error(typeof err === "string" ? err : "Failed to delete selected records");
+      toastService.error(typeof err === "string" ? err : "Failed to delete selected records");
     } finally {
       setDeletingBulk(false);
     }

@@ -11,7 +11,6 @@ import {
   Typography,
   Space,
   Tag,
-  Popconfirm,
   Modal,
   Breadcrumb,
   Flex,
@@ -21,6 +20,9 @@ import {
 } from "antd";
 import {
   SyncOutlined,
+  ProfileOutlined,
+  TableOutlined,
+  DownloadOutlined,
   CheckCircleOutlined,
   UndoOutlined,
   HomeOutlined,
@@ -31,8 +33,6 @@ import {
   CheckOutlined,
   ReloadOutlined,
   SearchOutlined,
-  FilePdfOutlined,
-  FileExcelOutlined,
   ExclamationCircleOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -54,6 +54,15 @@ const { useBreakpoint } = Grid;
  * unresolved anomalies is already surfaced by the BLOCKED status tag, which is the actionable
  * signal anyway.
  */
+/**
+ * Which printable shape of the register to ask the server for.
+ *
+ * `GRID` is the A4 landscape muster roll — a row per employee, a column per day — and is the
+ * document the mill signs and files. `DETAILED` is A4 portrait, one page per employee, with each
+ * day's punch times. Same data, same filters; the server picks the template from this.
+ */
+type RegisterLayout = "GRID" | "DETAILED";
+
 const ATTENDANCE_CODE_COLUMNS: {
   code: string;
   label: string;
@@ -120,7 +129,40 @@ export const MonthlySummary: React.FC = () => {
   const [data, setData] = useState<MonthlySummaryData[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'month'));
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
-  const [exporting, setExporting] = useState<"pdf" | "csv" | null>(null);
+  // PDF is the only export this screen offers. The register's CSV endpoint still exists and is
+  // still used by the Attendance Register report page; it is just not an option here.
+  //
+  // This holds the LAYOUT being built rather than a plain boolean, because the chooser shows both
+  // layouts as buttons side by side: a shared boolean put a spinner on both of them at once, so
+  // picking one looked like it had started both.
+  const [exporting, setExporting] = useState<RegisterLayout | null>(null);
+  const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
+
+  /**
+   * Ask before a bulk action, in a dialog centred on the screen.
+   *
+   * These were Popconfirms anchored to their buttons. The buttons have since moved twice, and each
+   * time the bubble opened somewhere new — once against the edge of the viewport — which is the
+   * problem with anchoring a confirmation to a control whose position is still being decided. An
+   * anchored bubble is also easy to dismiss by accident, and these actions rewrite every
+   * employee's month. A centred modal is independent of where the button sits, makes the choice
+   * deliberate, and puts OK/Cancel in the same place every time.
+   */
+  const confirmBulkAction = (
+    title: string,
+    content: string,
+    okText: string,
+    onOk: () => void,
+  ) => {
+    Modal.confirm({
+      title,
+      content,
+      okText,
+      cancelText: "Cancel",
+      centered: true,
+      onOk,
+    });
+  };
 
   // Lookup lists
   const [branches, setBranches] = useState<any[]>([]);
@@ -428,7 +470,13 @@ export const MonthlySummary: React.FC = () => {
   };
 
   /**
-   * Download the day-by-day attendance register for the month on screen.
+   * Download the attendance register for the month on screen, as the printed muster grid: one row
+   * per employee, one column per day of the month.
+   *
+   * PDF is the only format offered here. There was an "Excel (CSV)" button beside it; it was
+   * removed because this screen's job is to produce the register the mill signs, and that is a
+   * printed document. The `/reports/attendance-register/csv` endpoint is untouched and is still
+   * offered by the Attendance Register report page, which is where a spreadsheet belongs.
    *
    * This is the export that used to live on its own "Monthly Register (PDF)" page. The register
    * endpoint takes a date range plus an optional employee list, so the month is expanded to its
@@ -445,7 +493,8 @@ export const MonthlySummary: React.FC = () => {
    */
   const MAX_EXPLICIT_EMP_NOS = 200;
 
-  const handleExportRegister = async (format: "pdf" | "csv") => {
+  const handleExportRegister = async (layout: RegisterLayout) => {
+    const format = "pdf" as const;
     const isNarrowed = displayedData.length !== data.length;
     const empNos = isNarrowed ? displayedData.map((d) => d.empNo) : undefined;
 
@@ -464,20 +513,30 @@ export const MonthlySummary: React.FC = () => {
     const from = selectedMonth.startOf("month").format("YYYY-MM-DD");
     const to = selectedMonth.endOf("month").format("YYYY-MM-DD");
 
-    setExporting(format);
+    // The layout, not just "busy": the chooser needs to know WHICH option to spin.
+    setExporting(layout);
     try {
       const response = await payrollCalculationService.downloadAttendanceRegister(
-        from, to, empNos, format,
+        from, to, empNos, format, layout,
       );
       const who = empNos?.length === 1 ? empNos[0] : "All";
-      downloadBlobResponse(response, `Attendance-Register_${who}_${from}_to_${to}.${format}`);
-      toastService.success(`Attendance register downloaded (${format.toUpperCase()})`);
+      const shape = layout === "DETAILED" ? "Detailed" : "Muster";
+      downloadBlobResponse(
+        response,
+        `Attendance-Register-${shape}_${who}_${from}_to_${to}.${format}`,
+      );
+      toastService.success(
+        layout === "DETAILED"
+          ? "Detailed register downloaded (one page per employee)"
+          : "Muster grid downloaded",
+      );
     } catch (err: any) {
       toastService.error(
-        typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`,
+        typeof err === "string" ? err : "Failed to download the register PDF",
       );
     } finally {
       setExporting(null);
+      setIsDownloadModalOpen(false);
     }
   };
 
@@ -628,21 +687,24 @@ export const MonthlySummary: React.FC = () => {
                   onClick={() => handleConsolidateOne(record.empNo)}
                 />
               </Tooltip>
-              <Popconfirm
-                title="Finalize Record?"
-                description="This locks the record for payroll."
-                onConfirm={() => handleFinalizeOne(record.monthlySummaryId)}
+              {/* Centred, like every other confirm on this page — an anchored bubble on a row in a
+                  sideways-scrolling table lands wherever the scroll happens to be. */}
+              <Button
+                size="small"
+                type="primary"
+                icon={<CheckCircleOutlined />}
                 disabled={record.unresolvedActionCount > 0}
+                onClick={() =>
+                  confirmBulkAction(
+                    "Finalize this record?",
+                    `${record.empNo} — ${record.empName}. This locks the record for payroll.`,
+                    "Finalize",
+                    () => handleFinalizeOne(record.monthlySummaryId),
+                  )
+                }
               >
-                <Button 
-                  size="small" 
-                  type="primary" 
-                  icon={<CheckCircleOutlined />}
-                  disabled={record.unresolvedActionCount > 0}
-                >
-                  Finalize
-                </Button>
-              </Popconfirm>
+                Finalize
+              </Button>
             </>
           )}
         </Space>
@@ -672,8 +734,13 @@ export const MonthlySummary: React.FC = () => {
                       size="small"
                     />
                   </div>
-                  <Button icon={<SyncOutlined />} onClick={() => fetchSummaries(selectedMonth)} size="small">
-                    Refresh
+                  <Button
+                    icon={<DownloadOutlined />}
+                    size="small"
+                    loading={exporting !== null}
+                    onClick={() => setIsDownloadModalOpen(true)}
+                  >
+                    Download
                   </Button>
                 </Space>
               </Flex>
@@ -688,45 +755,6 @@ export const MonthlySummary: React.FC = () => {
                   ]}
                 />
               </div>
-              <Flex justify="flex-start" gap="small" wrap="wrap">
-                <Popconfirm
-                  title="Consolidate all employees?"
-                  description="This aggregates daily records for all active employees. Takes a few seconds."
-                  onConfirm={handleConsolidateAll}
-                >
-                  <Button type="default" icon={<CalculatorOutlined />} loading={loading} size="small">
-                    Consolidate All
-                  </Button>
-                </Popconfirm>
-                <Popconfirm
-                  title="Finalize all DRAFT records?"
-                  description="This locks all DRAFT records for payroll. Employees with unresolved anomalies will be skipped."
-                  onConfirm={handleFinalizeAll}
-                >
-                  <Button type="primary" icon={<CheckCircleOutlined />} loading={loading} size="small">
-                    Finalize All
-                  </Button>
-                </Popconfirm>
-                {/* Icon-only here: with labels these two push the action row onto a third line. */}
-                <Tooltip title="Download the register for this month as PDF">
-                  <Button
-                    size="small"
-                    icon={<FilePdfOutlined />}
-                    loading={exporting === "pdf"}
-                    onClick={() => handleExportRegister("pdf")}
-                    aria-label="Download the monthly attendance register as PDF"
-                  />
-                </Tooltip>
-                <Tooltip title="Download the register for this month as CSV for Excel">
-                  <Button
-                    size="small"
-                    icon={<FileExcelOutlined />}
-                    loading={exporting === "csv"}
-                    onClick={() => handleExportRegister("csv")}
-                    aria-label="Download the monthly attendance register as CSV for Excel"
-                  />
-                </Tooltip>
-              </Flex>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
@@ -746,7 +774,11 @@ export const MonthlySummary: React.FC = () => {
                   />
                 </div>
               </Flex>
-              <Space size="middle">
+              {/* The month and the download sit side by side at page level: one chooses the
+                  period the whole page reports on, the other exports that whole period. Neither
+                  acts on the rows the filters happen to select, which is why they are up here
+                  rather than in the filter card. */}
+              <Flex align="center" gap="small" wrap="wrap">
                 <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
                   <Text strong style={{ color: "#334155" }}>Month:</Text>
                   <DatePicker 
@@ -756,48 +788,16 @@ export const MonthlySummary: React.FC = () => {
                     allowClear={false}
                   />
                 </div>
-                <Button icon={<SyncOutlined />} onClick={() => fetchSummaries(selectedMonth)}>
-                  Refresh
-                </Button>
-                <Popconfirm
-                  title="Consolidate all employees?"
-                  description="This aggregates daily records for all active employees. Takes a few seconds."
-                  onConfirm={handleConsolidateAll}
-                >
-                  <Button type="default" icon={<CalculatorOutlined />} loading={loading}>
-                    Consolidate All
-                  </Button>
-                </Popconfirm>
-                <Popconfirm
-                  title="Finalize all DRAFT records?"
-                  description="This locks all DRAFT records for payroll. Employees with unresolved anomalies will be skipped."
-                  onConfirm={handleFinalizeAll}
-                >
-                  <Button type="primary" icon={<CheckCircleOutlined />} loading={loading}>
-                    Finalize All
-                  </Button>
-                </Popconfirm>
-                <Tooltip title="Download the day-by-day register for this month — one employee per page">
+                <Tooltip title="Download this month's register as a printable A4 PDF">
                   <Button
-                    icon={<FilePdfOutlined />}
-                    loading={exporting === "pdf"}
-                    onClick={() => handleExportRegister("pdf")}
-                    aria-label="Download the monthly attendance register as PDF"
+                    icon={<DownloadOutlined />}
+                    loading={exporting !== null}
+                    onClick={() => setIsDownloadModalOpen(true)}
                   >
-                    PDF
+                    Download Report
                   </Button>
                 </Tooltip>
-                <Tooltip title="Download for Excel — one row per employee per day">
-                  <Button
-                    icon={<FileExcelOutlined />}
-                    loading={exporting === "csv"}
-                    onClick={() => handleExportRegister("csv")}
-                    aria-label="Download the monthly attendance register as CSV for Excel"
-                  >
-                    Excel (CSV)
-                  </Button>
-                </Tooltip>
-              </Space>
+              </Flex>
             </Flex>
           )}
         </Col>
@@ -961,17 +961,88 @@ export const MonthlySummary: React.FC = () => {
             />
           </div>
 
-          {/* Actions */}
+          {/* Apply and Reset only — the two controls that act on the filters beside them.
+              Consolidate and Finalize act on the table's rows, so they sit above the table; the
+              download covers the whole month, so it sits in the header.
+
+              Apply doubles as the refresh: it re-runs the fetch for the selected month with the
+              current filters, which is exactly what the old separate Refresh button did. Two
+              controls that reload the same data only invite the question of how they differ. */}
           <div className="filter-actions">
-            <Button icon={<CheckOutlined />} type="primary" onClick={handleApplyFilters}>
-              Apply
-            </Button>
-            <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-              Reset
-            </Button>
+            <Tooltip title="Apply the filters above and reload this month">
+              <Button icon={<CheckOutlined />} type="primary" onClick={handleApplyFilters}>
+                Apply
+              </Button>
+            </Tooltip>
+            <Tooltip title="Clear all filters and reload">
+              <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
+                Reset
+              </Button>
+            </Tooltip>
           </div>
         </div>
       </Card>
+
+      {/* Choose which printable shape of the register to download.
+          Both layouts are the same data and both are A4 — the grid is landscape because ~31 day
+          columns cannot fit portrait, the detail is portrait because a single employee's month
+          reads down the page. Each option carries an icon so the shape is recognisable before
+          reading the words. */}
+      <Modal
+        title="Download monthly report"
+        open={isDownloadModalOpen}
+        onCancel={() => setIsDownloadModalOpen(false)}
+        footer={null}
+        centered
+        width={560}
+      >
+        <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
+          Both reports cover <Text strong>{selectedMonth.format("MMMM YYYY")}</Text> and honour the
+          filters above. Choose the shape you need.
+        </Text>
+
+        <Flex vertical gap="middle">
+          <Button
+            block
+            size="large"
+            style={{ height: "auto", padding: "14px 16px", textAlign: "left" }}
+            loading={exporting === "GRID"}
+            disabled={exporting !== null && exporting !== "GRID"}
+            onClick={() => handleExportRegister("GRID")}
+          >
+            <Flex align="flex-start" gap="middle">
+              <TableOutlined style={{ fontSize: 22, color: "#2563eb", marginTop: 2 }} />
+              <div style={{ whiteSpace: "normal" }}>
+                <div style={{ fontWeight: 600 }}>Muster grid</div>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  A4 landscape. One row per employee, one column per day, a short code in each box —
+                  the register that gets signed and filed.
+                </Text>
+              </div>
+            </Flex>
+          </Button>
+
+          <Button
+            block
+            size="large"
+            style={{ height: "auto", padding: "14px 16px", textAlign: "left" }}
+            loading={exporting === "DETAILED"}
+            disabled={exporting !== null && exporting !== "DETAILED"}
+            onClick={() => handleExportRegister("DETAILED")}
+          >
+            <Flex align="flex-start" gap="middle">
+              <ProfileOutlined style={{ fontSize: 22, color: "#7c3aed", marginTop: 2 }} />
+              <div style={{ whiteSpace: "normal" }}>
+                <div style={{ fontWeight: 600 }}>Detailed register</div>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  A4 portrait, one page per employee. Days run down the page with each day's in and
+                  out times and hours — for reviewing or disputing one person's month.
+                </Text>
+              </div>
+            </Flex>
+          </Button>
+        </Flex>
+      </Modal>
 
       {/* Main Table Card */}
       <Card className="table-card">
@@ -984,14 +1055,57 @@ export const MonthlySummary: React.FC = () => {
           ))}
           <Tag color="volcano" style={{ marginInlineEnd: 0 }}><strong>LOP</strong> Loss of pay</Tag>
         </Flex>
-        {/* What the export will contain is not obvious from the buttons alone: with a filter on it
-            follows the table, without one it is the whole mill — which can be more rows than are
-            listed here, since only consolidated employees appear in this summary. */}
-        <Text type="secondary" style={{ display: "block", marginBottom: 16, fontSize: 12 }}>
-          {displayedData.length !== data.length
-            ? `PDF / Excel will export the ${displayedData.length} filtered employee${displayedData.length === 1 ? "" : "s"} for ${selectedMonth.format("MMMM YYYY")}, one employee per page.`
-            : `PDF / Excel will export the full register for ${selectedMonth.format("MMMM YYYY")} — every active employee, one per page. Filter first to export a subset.`}
-        </Text>
+        {/* The bulk actions sit here, immediately above the rows they rewrite: consolidating and
+            finalizing change what this table shows, so the table is the thing to be looking at
+            when pressing them. Both ask for confirmation first — they are month-wide and, in
+            Finalize's case, not casually undone.
+
+            The note on the left says what the header's download will contain, which is not
+            obvious from the button alone: with a filter on it follows the table, without one it is
+            the whole mill — which can be more rows than are listed here, since only consolidated
+            employees appear in this summary. */}
+        <Flex justify="space-between" align="center" wrap="wrap" gap="small" style={{ marginBottom: 16 }}>
+          <Text type="secondary" style={{ fontSize: 12, flex: "1 1 320px" }}>
+            {displayedData.length !== data.length
+              ? `PDF will export the ${displayedData.length} filtered employee${displayedData.length === 1 ? "" : "s"} for ${selectedMonth.format("MMMM YYYY")}, one row per employee.`
+              : `PDF will export the full register for ${selectedMonth.format("MMMM YYYY")} — every active employee, one row each. Filter first to export a subset.`}
+          </Text>
+          <Space wrap>
+            <Tooltip title="Aggregate daily records into this month's summary for the selected employees">
+              <Button
+                icon={<CalculatorOutlined />}
+                loading={loading}
+                onClick={() =>
+                  confirmBulkAction(
+                    "Consolidate all employees?",
+                    "This aggregates daily records for all active employees. Takes a few seconds.",
+                    "Consolidate",
+                    handleConsolidateAll,
+                  )
+                }
+              >
+                Consolidate All
+              </Button>
+            </Tooltip>
+            <Tooltip title="Lock all DRAFT records for payroll — employees with unresolved anomalies are skipped">
+              <Button
+                type="primary"
+                icon={<CheckCircleOutlined />}
+                loading={loading}
+                onClick={() =>
+                  confirmBulkAction(
+                    "Finalize all DRAFT records?",
+                    "This locks all DRAFT records for payroll. Employees with unresolved anomalies will be skipped.",
+                    "Finalize",
+                    handleFinalizeAll,
+                  )
+                }
+              >
+                Finalize All
+              </Button>
+            </Tooltip>
+          </Space>
+        </Flex>
         <Table
           columns={columns}
           dataSource={displayedData}

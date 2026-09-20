@@ -16,11 +16,11 @@ import {
   Space,
   Typography,
   Grid,
-  message,
 } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, SaveOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin, Salary } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -98,10 +98,10 @@ const RecordLoan: React.FC = () => {
 
       await Salary.createLoan(payload);
 
-      message.success("Loan recorded successfully!");
+      toastService.success("Loan recorded successfully!");
       navigate("/salary/loans");
     } catch (error: any) {
-      message.error(error?.message || "Failed to record loan");
+      toastService.error(error?.message || "Failed to record loan");
     } finally {
       setLoading(false);
     }

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Drawer, Form, InputNumber, Button, Row, Col, Typography, message, Space, Spin, Select, Input, Upload, Table, Divider } from "antd";
+import { Drawer, Form, InputNumber, Button, Row, Col, Typography, Space, Spin, Select, Input, Upload, Table, Divider } from "antd";
 import { UploadOutlined, DeleteOutlined } from "@ant-design/icons";
 import { employeeTabsService } from "../../services/api.services";
+import toastService from "../../utils/toastService";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -38,7 +39,7 @@ const ReleasePoiDrawer: React.FC<ReleasePoiDrawerProps> = ({ visible, onClose, e
       }
       setPoiList(listData);
     } catch (err: any) {
-      message.error("Failed to load existing POI documents.");
+      toastService.error("Failed to load existing POI documents.");
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,7 @@ const ReleasePoiDrawer: React.FC<ReleasePoiDrawerProps> = ({ visible, onClose, e
     try {
       await form.validateFields();
       if (fileList.length === 0) {
-        message.warning("Please select a file to upload.");
+        toastService.warning("Please select a file to upload.");
         return;
       }
 
@@ -65,13 +66,13 @@ const ReleasePoiDrawer: React.FC<ReleasePoiDrawerProps> = ({ visible, onClose, e
         file
       );
 
-      message.success("Document uploaded successfully!");
+      toastService.success("Document uploaded successfully!");
       form.resetFields();
       setFileList([]);
       fetchPoiList(); // Refresh list
     } catch (err: any) {
       if (!err.errorFields) {
-        message.error(err || "Failed to upload document");
+        toastService.error(err || "Failed to upload document");
       }
     } finally {
       setUploading(false);

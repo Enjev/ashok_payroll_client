@@ -49,7 +49,7 @@ import dayjs from "dayjs";
 import "./SalaryCalculation.css";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
-import { message } from "antd";
+import toastService from "../../../../utils/toastService";
 
 const { Title, Text } = Typography;
 
@@ -172,9 +172,9 @@ const SalaryCalculation: React.FC = () => {
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, payMonth);
       downloadBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
-      message.success(`Wage slip downloaded for ${empNo}`);
+      toastService.success(`Wage slip downloaded for ${empNo}`);
     } catch (err: any) {
-      message.error(typeof err === "string" ? err : "Failed to download the payslip");
+      toastService.error(typeof err === "string" ? err : "Failed to download the payslip");
     } finally {
       setDownloadingSlip(null);
     }
@@ -260,7 +260,7 @@ const SalaryCalculation: React.FC = () => {
         attempts++;
         if (attempts > MAX_ATTEMPTS) {
           stopPolling();
-          message.warning(
+          toastService.warning(
             `Payroll run #${runId} is still processing after 10 minutes. It is safe to leave this ` +
             `page — check Salary > Payroll Runs for the outcome.`
           );
@@ -277,10 +277,10 @@ const SalaryCalculation: React.FC = () => {
             stopPolling();
             writeActiveRun(null); // nothing left to resume
             if (run.status === "COMPUTED") {
-              message.success(`Payroll run #${runId} computed successfully — ready for approval.`);
+              toastService.success(`Payroll run #${runId} computed successfully — ready for approval.`);
               fetchProcessedStatus();
             } else if (run.status === "FAILED") {
-              message.error(
+              toastService.error(
                 `Payroll run #${runId} failed. Open Salary > Payroll Runs to see the reason.`
               );
             }
@@ -323,12 +323,12 @@ const SalaryCalculation: React.FC = () => {
           // It finished while we were away — show the outcome and stop tracking it.
           writeActiveRun(null);
           if (run.status === "COMPUTED") {
-            message.success(`Payroll run #${run.id} finished while you were away — ready for approval.`);
+            toastService.success(`Payroll run #${run.id} finished while you were away — ready for approval.`);
             fetchProcessedStatus();
           }
         } else {
           attachToRun(marker.id, marker.payMonth, marker.startedAt);
-          message.info(`Reconnected to payroll run #${marker.id}, still processing…`);
+          toastService.info(`Reconnected to payroll run #${marker.id}, still processing…`);
         }
       } catch {
         writeActiveRun(null); // the run is gone or unreachable; do not keep retrying forever
@@ -496,7 +496,7 @@ const SalaryCalculation: React.FC = () => {
       setCalculated(false);
       await fetchProcessedStatus();
     } catch (_error) {
-      message.error("Failed to load employees");
+      toastService.error("Failed to load employees");
     } finally {
       setLoadingEmployees(false);
     }
@@ -683,10 +683,10 @@ const SalaryCalculation: React.FC = () => {
         });
         setEmployees(updatedEmployees);
         setCalculated(true);
-        message.success("Calculation preview updated for " + res.data.length + " employee(s)");
+        toastService.success("Calculation preview updated for " + res.data.length + " employee(s)");
       }
     } catch (err: any) {
-      message.error(err.toString() || "Calculation failed");
+      toastService.error(err.toString() || "Calculation failed");
     } finally {
       setCalculating(false);
     }
@@ -710,14 +710,14 @@ const SalaryCalculation: React.FC = () => {
 
         setSelectedRowKeys([]);
         setCalculated(false);
-        message.info(
+        toastService.info(
           `Payroll run #${run.id} started. You can leave this page — progress will be here when you return.`
         );
       } else {
-        message.error(res?.message || "Failed to create payroll run");
+        toastService.error(res?.message || "Failed to create payroll run");
       }
     } catch (err: any) {
-      message.error(err.toString() || "Processing failed");
+      toastService.error(err.toString() || "Processing failed");
     } finally {
       setSaving(false);
     }

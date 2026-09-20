@@ -11,7 +11,6 @@ import {
   Row,
   Col,
   Empty,
-  message,
 } from "antd";
 import {
   TeamOutlined,
@@ -24,6 +23,7 @@ import {
 import dayjs, { Dayjs } from "dayjs";
 import { dashboardService } from "../../../services/api.services";
 import "./ShiftManpowerSection.css";
+import toastService from "../../../utils/toastService";
 
 export interface FilterOption {
   id: number;
@@ -132,7 +132,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       setHasLoaded(true);
     } catch (err: any) {
       console.error("Failed to fetch shift manpower analytics", err);
-      message.error("Failed to fetch shift manpower analytics");
+      toastService.error("Failed to fetch shift manpower analytics");
     } finally {
       setLoading(false);
     }

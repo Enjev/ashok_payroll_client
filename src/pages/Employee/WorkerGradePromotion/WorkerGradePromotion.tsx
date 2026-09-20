@@ -106,6 +106,9 @@ interface PromotionRecord {
   rejectionReason?: string;
   rejectedBy?: string;
   rejectedAt?: string;
+  // Level that rejected (1-4). Recorded by the server; never infer it from the
+  // ...ActionAt timestamps — a rejecting level does not stamp its own timestamp.
+  rejectedAtLevel?: number;
 
   // 4-Level Timeline
   supervisorEmpNo?: string;
@@ -183,14 +186,18 @@ const WorkerGradePromotion: React.FC = () => {
   const canApprove = hasPermission('WORKER_PROMOTION:APPROVE');
   const canViewAll = hasPermission('WORKER_PROMOTION:VIEW_ALL') || hasPermission('WEBSITE_SETTINGS:VIEW_ALL');
 
-  // Column Visibility strictly based on permissions:
-  // - WORKER_PROMOTION:REVIEW: displays DM and GM review columns
-  // - WORKER_PROMOTION:APPROVE: displays MD approval / action column
-  // - canViewAll / superadmin: displays all columns
-  const showSupervisorColumn = canReview || canViewAll;
-  const showDMColumn = canReview || canViewAll;
-  const showGMColumn = canReview || canViewAll;
-  const showMDColumn = canApprove || canViewAll;
+  // There used to be four per-level review columns (Supervisor / HOD / GM / MD), each gated by
+  // its own flag. They are now a single Action column: "Workflow Stage" already says where the
+  // request is standing, and who signed / when / with what notes is all on the dossier page, so
+  // four columns repeated one fact and buried the one button that mattered.
+  //
+  // Column visibility still follows the same permissions as before:
+  // - WORKER_PROMOTION:REVIEW  -> may sign off at the three review levels (L1-L3)
+  // - WORKER_PROMOTION:APPROVE -> may give the MD's final approval (L4)
+  // - canViewAll / superadmin  -> may do either
+  const showActionColumn = canReview || canApprove || canViewAll;
+  const canSignOffAtLevel = (level: number) =>
+    level === 4 ? canApprove || canViewAll : canReview || canViewAll;
 
   // Sign-off Modal State
   const [isSignoffModalOpen, setIsSignoffModalOpen] = useState(false);
@@ -578,17 +585,15 @@ const WorkerGradePromotion: React.FC = () => {
     }
   };
 
-  // ── One renderer for every approval level ────────────────────────────────────
-  // Each level column used to decide for itself whether to offer a Sign-off button, and each
-  // got it wrong the same way: the fallback rendered a button whenever the record had not yet
-  // moved PAST that level. So a request sitting at L1 showed a Sign-off under HOD *and* GM, and
-  // clicking either one recorded the click against whatever level the record actually was on.
-  // A cell now offers its button only when the record is standing exactly on that level.
-  const LEVEL_META: Record<number, { label: string; full: string; pendingStatus: string; colour: string }> = {
-    1: { label: 'Supervisor', full: 'Supervisor',                pendingStatus: 'PENDING_SUPERVISOR', colour: '#0d9488' },
-    2: { label: 'HOD',        full: 'Head of the Department',    pendingStatus: 'PENDING_MANAGER',    colour: '#2563eb' },
-    3: { label: 'GM',         full: 'General Manager',           pendingStatus: 'PENDING_GM',         colour: '#7c3aed' },
-    4: { label: 'MD',         full: 'Managing Director',         pendingStatus: 'PENDING_MD',         colour: '#16a34a' },
+  // ── The four approval levels ─────────────────────────────────────────────────
+  // `action` is the label on the single Sign-off button. It names the role being asked to sign
+  // so the reviewer can tell at a glance that the button is theirs, now that the button no
+  // longer sits under a column headed with that role's name.
+  const LEVEL_META: Record<number, { label: string; full: string; action: string; pendingStatus: string; colour: string }> = {
+    1: { label: 'Supervisor', full: 'Supervisor',             action: 'Supervisor Sign-off', pendingStatus: 'PENDING_SUPERVISOR', colour: '#0d9488' },
+    2: { label: 'HOD',        full: 'Head of the Department', action: 'HOD Sign-off',        pendingStatus: 'PENDING_MANAGER',    colour: '#2563eb' },
+    3: { label: 'GM',         full: 'General Manager',        action: 'GM Sign-off',         pendingStatus: 'PENDING_GM',         colour: '#7c3aed' },
+    4: { label: 'MD',         full: 'Managing Director',      action: 'MD Approve',          pendingStatus: 'PENDING_MD',         colour: '#16a34a' },
   };
 
   const levelSignoff = (level: number, record: PromotionRecord) => {
@@ -600,62 +605,69 @@ const WorkerGradePromotion: React.FC = () => {
     }
   };
 
-  const renderLevelCell = (level: number, record: PromotionRecord) => {
-    const meta = LEVEL_META[level];
-    const signoff = levelSignoff(level, record);
+  // ── The one Action cell ──────────────────────────────────────────────────────
+  // Offers the Sign-off button for the level the record is standing on and nothing else, so a
+  // reviewer can never fire an action at a level the request has not reached. The level itself
+  // is never passed anywhere: openSignoffModal reads record.currentLevel, and the server
+  // re-validates it, so the button cannot misfile a note under the wrong role.
+  //
+  // Everything the three removed review columns used to show — who signed, when, and their
+  // notes — lives on the dossier behind the Review button, and the Workflow Stage column says
+  // which level is being waited on.
+  const renderActionCell = (record: PromotionRecord) => {
     const currentLevel = record.currentLevel ?? 1;
-    const isDone = record.status === 'APPROVED' || currentLevel > level || !!signoff.at;
+    const meta = LEVEL_META[currentLevel];
+    const isStandingHere = !!meta && record.status === meta.pendingStatus;
 
-    if (isDone) {
-      return (
-        <Tooltip
-          title={
-            <div>
-              <div><strong>{meta.full} signed off</strong></div>
-              {signoff.by && <div>By: {signoff.by}</div>}
-              {signoff.at && <div>At: {dayjs(signoff.at).format('DD MMM YYYY, hh:mm A')}</div>}
-              {signoff.notes && <div>Notes: {signoff.notes}</div>}
-            </div>
-          }
-        >
-          <Tag color="success" icon={<CheckCircleOutlined />}>{meta.label} Signed</Tag>
-        </Tooltip>
-      );
-    }
+    return (
+      <Flex gap={8} justify="center" align="center" wrap="wrap">
+        {isStandingHere && canSignOffAtLevel(currentLevel) && (
+          <Tooltip title={`${meta.full} (L${currentLevel}) sign-off`}>
+            <Button
+              type="primary"
+              size="small"
+              style={{
+                background: meta.colour,
+                borderColor: meta.colour,
+                borderRadius: '6px',
+                padding: '4px 16px',
+                fontWeight: 600,
+              }}
+              icon={<SafetyCertificateOutlined />}
+              onClick={() => openSignoffModal(record)}
+            >
+              {meta.action}
+            </Button>
+          </Tooltip>
+        )}
 
-    if (record.status === 'REJECTED') {
-      return <Tag color="error">Rejected</Tag>;
-    }
-
-    // Standing exactly on this level — this is the only cell that may act.
-    if (currentLevel === level && record.status === meta.pendingStatus) {
-      return (
-        <Tooltip title={`${meta.full} sign-off`}>
+        <Tooltip title="View 90-Day Dossier & Timeline — who signed off, when, and their notes">
           <Button
             type="primary"
             size="small"
             style={{
-              background: meta.colour,
-              borderColor: meta.colour,
+              background: '#0ea5e9',
+              borderColor: '#0ea5e9',
               borderRadius: '6px',
               padding: '4px 16px',
               fontWeight: 600,
+              boxShadow: '0 2px 4px rgba(14, 165, 233, 0.2)'
             }}
-            icon={<SafetyCertificateOutlined />}
-            onClick={() => openSignoffModal(record)}
+            icon={<EyeOutlined />}
+            onClick={() => navigate(`/employee/worker-promotion/dossier/${record.id}`)}
           >
-            Sign-off
+            Review
           </Button>
         </Tooltip>
-      );
-    }
 
-    // Not this level's turn yet: say whose turn it is rather than offering a button.
-    const waitingOn = LEVEL_META[currentLevel]?.label ?? `L${currentLevel}`;
-    return (
-      <Tooltip title={`Waiting on ${LEVEL_META[currentLevel]?.full ?? `level ${currentLevel}`} first — levels cannot be skipped`}>
-        <Tag color="default">Awaiting {waitingOn}</Tag>
-      </Tooltip>
+        {/* A finished request has nothing left to sign — show its outcome instead. */}
+        {record.status === 'APPROVED' && (
+          <Tag color="success" icon={<CheckCircleOutlined />} style={{ margin: 0 }}>Approved</Tag>
+        )}
+        {record.status === 'REJECTED' && (
+          <Tag color="error" icon={<CloseCircleOutlined />} style={{ margin: 0 }}>Rejected</Tag>
+        )}
+      </Flex>
     );
   };
 
@@ -785,83 +797,13 @@ const WorkerGradePromotion: React.FC = () => {
         </div>
       )
     },
-    ...(showSupervisorColumn
+    ...(showActionColumn
       ? [
           {
-            title: 'Supervisor',
-            key: 'supervisorReview',
-            align: 'center' as const,
-            render: (_: any, record: PromotionRecord) => renderLevelCell(1, record)
-          }
-        ]
-      : []),
-    ...(showDMColumn
-      ? [
-          {
-            // Renamed from "DM" — the business calls this role the Head of the Department.
-            // The full title lives in the header tooltip and in every sign-off tooltip.
-            title: (
-              <Tooltip title="Head of the Department">
-                <span>HOD Review</span>
-              </Tooltip>
-            ),
-            key: 'dmReview',
-            align: 'center' as const,
-            render: (_: any, record: PromotionRecord) => renderLevelCell(2, record)
-          }
-        ]
-      : []),
-    ...(showGMColumn
-      ? [
-          {
-            title: (
-              <Tooltip title="General Manager">
-                <span>GM Review</span>
-              </Tooltip>
-            ),
-            key: 'gmReview',
-            align: 'center' as const,
-            render: (_: any, record: PromotionRecord) => renderLevelCell(3, record)
-          }
-        ]
-      : []),
-    ...(showMDColumn
-      ? [
-          {
-            title: 'MD Action',
+            title: 'Action',
             key: 'action',
             align: 'center' as const,
-            render: (_: any, record: PromotionRecord) => (
-              <Flex gap={8} justify="center" align="center">
-                <Tooltip title="View 90-Day Dossier & Timeline">
-                  <Button
-                    type="primary"
-                    size="small"
-                    style={{ 
-                      background: '#0ea5e9', 
-                      borderColor: '#0ea5e9',
-                      borderRadius: '6px',
-                      padding: '4px 16px',
-                      fontWeight: 600,
-                      boxShadow: '0 2px 4px rgba(14, 165, 233, 0.2)'
-                    }}
-                    icon={<SafetyCertificateOutlined />}
-                    onClick={() => {
-                      navigate(`/employee/worker-promotion/dossier/${record.id}`);
-                    }}
-                  >
-                    Review
-                  </Button>
-                </Tooltip>
-
-                {record.status === 'APPROVED' && (
-                  <Tag color="success" icon={<CheckCircleOutlined />}>MD Approved</Tag>
-                )}
-                {record.status === 'REJECTED' && (
-                  <Tag color="error" icon={<CloseCircleOutlined />}>Rejected</Tag>
-                )}
-              </Flex>
-            )
+            render: (_: any, record: PromotionRecord) => renderActionCell(record)
           }
         ]
       : [])

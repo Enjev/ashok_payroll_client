@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Col, Row, Typography, Tag, Divider, Steps, Alert, Button, Flex, Modal, Input, Breadcrumb, Spin, Tabs, Table } from 'antd';
 import { SafetyCertificateOutlined, LineChartOutlined, CloseOutlined, CheckOutlined, HomeOutlined, ArrowLeftOutlined } from '@ant-design/icons';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
@@ -11,9 +11,54 @@ const { Text, Title, Paragraph } = Typography;
 const { Step } = Steps;
 const { TextArea } = Input;
 
+/**
+ * The dossier renders the promotion response loosely (many optional analytics fields), so the
+ * payload stays `any`. These are the workflow fields the screen reasons about, named here so
+ * the rejection-level logic below is type-checked rather than a bag of untyped lookups.
+ */
+interface PromotionWorkflowFields {
+  status: string;
+  currentLevel: number;
+  /**
+   * The level (1-4) that rejected the request, straight from the server.
+   *
+   * Null on requests created before the column existed and never backfilled; the caller falls
+   * back to timestamp inference for those, and only for those.
+   */
+  rejectedAtLevel?: number | null;
+  supervisorActionAt?: string | null;
+  managerActionAt?: string | null;
+  gmActionAt?: string | null;
+  mdActionAt?: string | null;
+}
+
+/**
+ * Which 0-based Steps index carries the error marker for a rejected request.
+ *
+ * Rejecting does not advance current_level and a rejecting level never stamps its own
+ * ...ActionAt, so the timestamps only ever say which levels APPROVED. Reading them — which is
+ * what this screen used to do — lands the marker on the last level that signed off, i.e. always
+ * one below the level that actually rejected: an MD rejection at L4 showed up as "L3 rejected".
+ * rejectedAtLevel is the recorded answer; the timestamp walk survives only for legacy rows that
+ * have no value for it.
+ */
+const rejectedStepIndex = (p: PromotionWorkflowFields): number => {
+  if (p.rejectedAtLevel) return Math.max(0, p.rejectedAtLevel - 1);
+  if (p.mdActionAt) return 3;
+  if (p.gmActionAt) return 3;   // the GM signed, so the request was standing at L4 (index 3)
+  if (p.managerActionAt) return 2;
+  if (p.supervisorActionAt) return 1;
+  return 0;
+};
+
 const WorkerPromotionDossier: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  // Where the user came from, so the breadcrumb shows the trail actually taken. The dossier is
+  // reachable from the approvals queue and from Audit History, and it used to claim the queue
+  // either way.
+  const location = useLocation();
+  const cameFromAuditHistory = (location.state as { from?: string } | null)?.from === 'audit-history';
 
   const [promotion, setPromotion] = useState<any>(null);
   const [analytics, setAnalytics] = useState<any>(null);
@@ -64,8 +109,11 @@ const WorkerPromotionDossier: React.FC = () => {
     }
   };
 
-  const renderLevelBadge = (level: number, status: string) => {
-    if (status === 'REJECTED') return <Tag color="error">Rejected at L{level}</Tag>;
+  // `level` is the record's current level; `rejectedAtLevel` is what actually rejected. They
+  // agree for anything rejected after the column was added (rejecting never advances the level),
+  // but legacy rows may carry no rejectedAtLevel at all, hence the fallback.
+  const renderLevelBadge = (level: number, status: string, rejectedAtLevel?: number | null) => {
+    if (status === 'REJECTED') return <Tag color="error">Rejected at L{rejectedAtLevel ?? level}</Tag>;
     if (status === 'APPROVED') return <Tag color="success">Approved (L4)</Tag>;
     
     switch (level) {
@@ -93,7 +141,11 @@ const WorkerPromotionDossier: React.FC = () => {
       };
 
       await superAdmin.processWorkerPromotionAction(promotion.id, payload);
-      toastService.success(`Promotion successfully ${action.toLowerCase()}d!`);
+      // Not `${action.toLowerCase()}d` — that suffix happens to work for "approve" but turns
+      // "reject" into "rejectd".
+      toastService.success(
+        action === 'APPROVE' ? 'Promotion approved successfully' : 'Promotion rejected successfully'
+      );
       
       if (action === 'REJECT') {
         setIsRejectModalOpen(false);
@@ -106,17 +158,60 @@ const WorkerPromotionDossier: React.FC = () => {
     }
   };
 
+  // The page frame — back link, title, breadcrumb — is rendered in every state.
+  //
+  // Loading used to return a bare centred spinner INSTEAD of the page, so opening a dossier blanked
+  // the whole viewport: the heading and breadcrumb vanished and then reappeared, which read as a
+  // full page reload and left no way back while it loaded. Only the body swaps now.
+  const pageHeader = (
+    <Row className="header-row" style={{ marginBottom: 24 }}>
+      <Col span={24}>
+        <Flex align="center" gap="large">
+          <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+            <ArrowLeftOutlined /> Back
+          </span>
+          <div>
+            <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
+              Worker Promotion Dossier #{promotion?.id ?? id}
+            </Title>
+            <Breadcrumb
+              className="breadcrumb-nav"
+              items={[
+                { title: <a onClick={() => navigate('/')}><HomeOutlined /></a> },
+                { title: <a onClick={() => navigate('/employee')}>Employees</a> },
+                { title: <a onClick={() => navigate('/employee/worker-promotion')}>Worker Promotion</a> },
+                ...(cameFromAuditHistory
+                  ? [{ title: <a onClick={() => navigate('/employee/worker-promotion/audit-history')}>Audit History</a> }]
+                  : []),
+                { title: 'Dossier' }
+              ]}
+            />
+          </div>
+          <div style={{ marginLeft: 'auto' }}>
+            {promotion && renderLevelBadge(promotion.currentLevel, promotion.status, promotion.rejectedAtLevel)}
+          </div>
+        </Flex>
+      </Col>
+    </Row>
+  );
+
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '100px 0' }}>
-        <Spin size="large" tip="Loading Dossier..." />
+      <div className="worker-promotion-container">
+        {pageHeader}
+        <Card>
+          <div style={{ textAlign: 'center', padding: '80px 0' }}>
+            <Spin size="large" tip="Loading Dossier..." />
+          </div>
+        </Card>
       </div>
     );
   }
 
   if (!promotion) {
     return (
-      <div style={{ padding: 24 }}>
+      <div className="worker-promotion-container">
+        {pageHeader}
         <Alert type="error" message="Promotion not found" description="The requested promotion dossier could not be found." />
       </div>
     );
@@ -124,33 +219,7 @@ const WorkerPromotionDossier: React.FC = () => {
 
   return (
     <div className="worker-promotion-container">
-      {/* Header */}
-      <Row className="header-row" style={{ marginBottom: 24 }}>
-        <Col span={24}>
-          <Flex align="center" gap="large">
-            <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
-              <ArrowLeftOutlined /> Back
-            </span>
-            <div>
-              <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
-                Worker Promotion Dossier #{promotion.id}
-              </Title>
-              <Breadcrumb
-                className="breadcrumb-nav"
-                items={[
-                  { title: <a onClick={() => navigate('/')}><HomeOutlined /></a> },
-                  { title: <a onClick={() => navigate('/employee')}>Employees</a> },
-                  { title: <a onClick={() => navigate('/employee/worker-promotion')}>Worker Promotion</a> },
-                  { title: 'Dossier' }
-                ]}
-              />
-            </div>
-            <div style={{ marginLeft: 'auto' }}>
-              {renderLevelBadge(promotion.currentLevel, promotion.status)}
-            </div>
-          </Flex>
-        </Col>
-      </Row>
+      {pageHeader}
 
       <Card>
         {/* Candidate & Promotion Comparison Card */}
@@ -305,12 +374,7 @@ const WorkerPromotionDossier: React.FC = () => {
         <Steps
           current={
             promotion.status === 'APPROVED' ? 4
-            : promotion.status === 'REJECTED' ? (
-                promotion.mdActionAt ? 3
-                : promotion.gmActionAt ? 2
-                : promotion.managerActionAt ? 1
-                : 0
-              )
+            : promotion.status === 'REJECTED' ? rejectedStepIndex(promotion)
             : promotion.status === 'PENDING_MD' ? 3
             : promotion.status === 'PENDING_GM' ? 2
             : promotion.status === 'PENDING_MANAGER' ? 1
@@ -394,37 +458,22 @@ const WorkerPromotionDossier: React.FC = () => {
           />
         </Steps>
 
-        {/* Notes Log for each level */}
-        <div style={{ marginBottom: 24 }}>
-          {promotion.supervisorNotes && (
-            <div className="timeline-note-box">
-              <strong>Supervisor Justification:</strong> {promotion.supervisorNotes}
-            </div>
-          )}
-          {promotion.managerNotes && (
-            <div className="timeline-note-box">
-              <strong>Manager Comments:</strong> {promotion.managerNotes}
-            </div>
-          )}
-          {promotion.gmNotes && (
-            <div className="timeline-note-box">
-              <strong>GM Comments:</strong> {promotion.gmNotes}
-            </div>
-          )}
-          {promotion.mdNotes && (
-            <div className="timeline-note-box">
-              <strong>MD Comments:</strong> {promotion.mdNotes}
-            </div>
-          )}
-          {promotion.rejectionReason && (
-            <Alert
-              type="error"
-              message={`Rejected by ${promotion.rejectedBy || 'Reviewer'}`}
-              description={promotion.rejectionReason}
-              style={{ marginTop: 12 }}
-            />
-          )}
-        </div>
+        {/* The per-level notes are not repeated here — each Step above already shows its own
+            reviewer's note inline. The rejection reason is NOT shown anywhere else, though, so it
+            has to live here: commenting this block out took the reason off the screen entirely,
+            leaving a dossier that said "Rejected at L4" without ever saying why. */}
+        {promotion.rejectionReason && (
+          <Alert
+            type="error"
+            showIcon
+            message={
+              `Rejected by ${promotion.rejectedByName || promotion.rejectedBy || 'Reviewer'}` +
+              (promotion.rejectedAtLevel ? ` at L${promotion.rejectedAtLevel}` : '')
+            }
+            description={promotion.rejectionReason}
+            style={{ marginBottom: 24 }}
+          />
+        )}
 
         {/* 90-Day Evidence Metrics */}
         <Title level={5} style={{ marginBottom: 16 }}>

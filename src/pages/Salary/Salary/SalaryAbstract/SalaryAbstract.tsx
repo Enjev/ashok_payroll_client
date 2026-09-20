@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Card, Table, Button, DatePicker, Select, Row, Col, Typography, Space, Flex,
-  Breadcrumb, message, Alert, Statistic, Tooltip, Segmented, Form, Input, Empty, Grid,
+  Breadcrumb, Alert, Statistic, Tooltip, Segmented, Form, Input, Empty, Grid,
 } from "antd";
 import {
   ArrowLeftOutlined, HomeOutlined, DownloadOutlined, FilePdfOutlined,
@@ -10,6 +10,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
@@ -111,7 +112,7 @@ const SalaryAbstract: React.FC = () => {
           }))
         );
       } catch (error: any) {
-        message.warning("Failed to load some filter options");
+        toastService.warning("Failed to load some filter options");
       }
     };
     fetchLookups();
@@ -142,7 +143,7 @@ const SalaryAbstract: React.FC = () => {
       setData(res?.data ?? res);
       setSearched(true);
     } catch (err: any) {
-      message.error(typeof err === "string" ? err : "Failed to load the salary abstract");
+      toastService.error(typeof err === "string" ? err : "Failed to load the salary abstract");
       setData(null);
       setSearched(true);
     } finally {
@@ -158,9 +159,9 @@ const SalaryAbstract: React.FC = () => {
         monthStr(), "DEPARTMENT", format, filters
       );
       downloadBlobResponse(response, `Salary-Abstract_DEPARTMENT_${monthStr()}.${format}`);
-      message.success(`Salary abstract downloaded (${format.toUpperCase()})`);
+      toastService.success(`Salary abstract downloaded (${format.toUpperCase()})`);
     } catch (err: any) {
-      message.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
+      toastService.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
     } finally {
       setDownloading(null);
     }

@@ -19,7 +19,6 @@ import {
   Dropdown,
   Popconfirm,
   Tooltip,
-  message,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -39,6 +38,7 @@ import dayjs from "dayjs";
 import { superAdmin, Salary } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./Loans.css";
+import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -99,7 +99,7 @@ const Loans: React.FC = () => {
       setLoans(data.content || []);
       setTotalElements(data.totalElements || 0);
     } catch (err) {
-      message.error("Failed to fetch loans");
+      toastService.error("Failed to fetch loans");
     } finally {
       setLoading(false);
     }
@@ -164,10 +164,10 @@ const Loans: React.FC = () => {
   const handleCloseLoan = async (loanId: number) => {
     try {
       await Salary.closeLoan(loanId);
-      message.success("Loan closed successfully");
+      toastService.success("Loan closed successfully");
       fetchLoans(currentPage, pageSize);
     } catch (err) {
-      message.error("Failed to close loan");
+      toastService.error("Failed to close loan");
     }
   };
 
@@ -177,7 +177,7 @@ const Loans: React.FC = () => {
       const res = await Salary.getLoanSchedule(loanId);
       setSchedule(res?.data || res || []);
     } catch (err) {
-      message.error("Failed to fetch loan schedule");
+      toastService.error("Failed to fetch loan schedule");
     } finally {
       setScheduleLoading(false);
     }
