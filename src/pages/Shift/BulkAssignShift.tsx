@@ -9,7 +9,7 @@ import type { ColumnsType } from "antd/es/table";
 import {
     SearchOutlined,
     CheckCircleOutlined, WarningOutlined, HomeOutlined,
-    ArrowLeftOutlined, TeamOutlined
+    ArrowLeftOutlined, TeamOutlined, ReloadOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
@@ -65,6 +65,7 @@ const BulkAssignShift: React.FC = () => {
     const [pagination, setPagination] = useState({
         current: 1,
         pageSize: 10,
+        total: 0,
     });
 
     // Submission state
@@ -163,12 +164,12 @@ const BulkAssignShift: React.FC = () => {
         }
     };
 
-    const fetchEmployees = async () => {
+    const fetchEmployees = async (page: number = 1, size: number = pagination.pageSize) => {
         setLoading(true);
         try {
             const values = filterForm.getFieldsValue();
             const request = {
-                gridProperties: { pageNumber: 1, pageSize: 5000 },
+                gridProperties: { pageNumber: page, pageSize: size },
                 search: { searchTerm: values.searchTerm || "" },
                 departmentId: values.departmentId,
                 designationId: values.designationId,
@@ -180,16 +181,23 @@ const BulkAssignShift: React.FC = () => {
             const res = await superAdmin.getAllEmployees(request);
             if (res?.data?.content) {
                 setEmployees(res.data.content);
+                setPagination(prev => ({ ...prev, current: page, pageSize: size, total: res.data.totalElements || 0 }));
             } else {
                 setEmployees([]);
+                setPagination(prev => ({ ...prev, current: page, pageSize: size, total: 0 }));
             }
-            setSelectedRowKeys([]);
-            setPagination(prev => ({ ...prev, current: 1 }));
+            // Do not clear selectedRowKeys here so they persist across pages
         } catch (err: any) {
             toastService.error(typeof err === "string" ? err : "Failed to fetch employees");
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleResetFilters = () => {
+        filterForm.resetFields();
+        setSelectedRowKeys([]);
+        fetchEmployees(1, 10);
     };
 
     const handleFormSubmit = async () => {
@@ -213,44 +221,21 @@ const BulkAssignShift: React.FC = () => {
         const effectiveTo = values.effectiveTo ? values.effectiveTo.format("YYYY-MM-DD") : null;
 
         setSubmitting(true);
-        setTotalToProcess(selectedRowKeys.length);
-        setProgress(0);
 
-        let successCount = 0;
-        let failCount = 0;
-
-        for (const empNo of selectedRowKeys) {
-            const emp = employees.find(e => e.empNo === empNo);
-            if (!emp?.branchId) {
-                failCount++;
-                setProgress(prev => prev + 1);
-                continue;
-            }
-            try {
-                await shiftRosterService.createRoster({
-                    empNo: empNo as string,
-                    shiftId: values.shiftId,
-                    branchId: emp.branchId,
-                    effectiveFrom: effectiveFrom,
-                    effectiveTo: effectiveTo,
-                });
-                successCount++;
-            } catch (_err) {
-                failCount++;
-            }
-            setProgress(prev => prev + 1);
-        }
-
-        setSubmitting(false);
-        setConfirmVisible(false);
-
-        if (failCount === 0) {
-            toastService.success(`Successfully assigned shift to all ${successCount} employees.`);
+        try {
+            await shiftRosterService.bulkCreateRoster({
+                shiftId: values.shiftId,
+                effectiveFrom: effectiveFrom,
+                effectiveTo: effectiveTo,
+                empNos: selectedRowKeys as string[]
+            });
+            toastService.success(`Successfully assigned shift to ${selectedRowKeys.length} employees.`);
             setTimeout(() => navigate("/shift/roster"), 1000);
-        } else {
-            toastService.warning(`Assigned shift to ${successCount} employees. ${failCount} failed.`);
-            setSelectedRowKeys([]);
-            fetchEmployees();
+        } catch (err: any) {
+            toastService.error(err || "Failed to bulk assign shift");
+        } finally {
+            setSubmitting(false);
+            setConfirmVisible(false);
         }
     };
 
@@ -295,9 +280,9 @@ const BulkAssignShift: React.FC = () => {
 
             <Card style={{ marginBottom: 24 }}>
                 <Form form={filterForm} layout="vertical">
-                    <Row gutter={16} align="bottom">
-                        <Col span={3}>
-                            <Form.Item name="branchId" label="Branch">
+                    <Row gutter={[16, 16]} align="bottom">
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
+                            <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
                                 <Select
                                     placeholder="Branch"
                                     allowClear
@@ -308,55 +293,8 @@ const BulkAssignShift: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={4}>
-                            <Form.Item name="searchTerm" label="Search Employee">
-                                <Input 
-                                    placeholder="Emp No or Name" 
-                                    prefix={<SearchOutlined />} 
-                                    onPressEnter={fetchEmployees} 
-                                    allowClear 
-                                    style={{ height: "32px" }}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={4}>
-                            <Form.Item name="departmentId" label="Department">
-                                <Select
-                                    placeholder="Department"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
-                                    options={departments.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={4}>
-                            <Form.Item name="designationId" label="Designation">
-                                <Select
-                                    placeholder="Designation"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
-                                    options={designations.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="categoryId" label="Salary Category">
-                                <Select
-                                    placeholder="Category"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
-                                    options={categories.map(c => ({ label: c.name, value: c.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={4}>
-                            <Form.Item name="divisionId" label="Division">
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
+                            <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
                                 <Select
                                     placeholder="Division"
                                     allowClear
@@ -367,11 +305,63 @@ const BulkAssignShift: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col span={2}>
-                            <Form.Item>
-                                <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} block loading={loading}>
-                                    Filter
-                                </Button>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
+                            <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+                                <Select
+                                    placeholder="Department"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
+                                    options={departments.map(d => ({ label: d.name, value: d.id }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
+                            <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                                <Select
+                                    placeholder="Designation"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
+                                    options={designations.map(d => ({ label: d.name, value: d.id }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
+                            <Form.Item name="categoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+                                <Select
+                                    placeholder="Category"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
+                                    options={categories.map(c => ({ label: c.name, value: c.id }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
+                            <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                                <Input 
+                                    placeholder="Emp No or Name" 
+                                    prefix={<SearchOutlined />} 
+                                    onPressEnter={() => fetchEmployees(1)} 
+                                    allowClear 
+                                    style={{ height: "32px" }}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
+                            <Form.Item style={{ marginBottom: 0 }}>
+                                <Space>
+                                    <Button type="primary" onClick={() => fetchEmployees(1)} icon={<SearchOutlined />} loading={loading}>
+                                        Apply
+                                    </Button>
+                                    <Button onClick={handleResetFilters} icon={<ReloadOutlined />}>
+                                        Reset
+                                    </Button>
+                                </Space>
                             </Form.Item>
                         </Col>
                     </Row>
@@ -387,31 +377,10 @@ const BulkAssignShift: React.FC = () => {
                                     <TeamOutlined style={{ color: "#1890ff" }} />
                                     <span>Select Employees (Without Shift)</span>
                                 </Flex>
-                                {employees.length > 0 && (
-                                    <Space size="middle">
-                                        <span style={{ fontSize: 13, fontWeight: "normal", color: "#8c8c8c" }}>
-                                            {selectedRowKeys.length > 0 ? `${selectedRowKeys.length} of ` : ""}{employees.length} unassigned employee{employees.length > 1 ? "s" : ""}
-                                        </span>
-                                        {selectedRowKeys.length < employees.length ? (
-                                            <Button
-                                                type="link"
-                                                size="small"
-                                                style={{ padding: 0 }}
-                                                onClick={() => setSelectedRowKeys(employees.map(e => e.empNo))}
-                                            >
-                                                Select All ({employees.length})
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                type="link"
-                                                size="small"
-                                                style={{ padding: 0 }}
-                                                onClick={() => setSelectedRowKeys([])}
-                                            >
-                                                Clear Selection
-                                            </Button>
-                                        )}
-                                    </Space>
+                                {pagination.total > 0 && (
+                                    <span style={{ fontSize: 13, fontWeight: "normal", color: "#8c8c8c" }}>
+                                        {selectedRowKeys.length > 0 ? `${selectedRowKeys.length} of ` : ""}{pagination.total} unassigned employee{pagination.total > 1 ? "s" : ""}
+                                    </span>
                                 )}
                             </Flex>
                         }
@@ -435,20 +404,12 @@ const BulkAssignShift: React.FC = () => {
                             pagination={{
                                 current: pagination.current,
                                 pageSize: pagination.pageSize,
+                                total: pagination.total,
                                 showSizeChanger: true,
                                 pageSizeOptions: ["10", "20", "50", "100"],
                                 showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
                                 onChange: (page, newPageSize) => {
-                                    setPagination({
-                                        current: page,
-                                        pageSize: newPageSize,
-                                    });
-                                },
-                                onShowSizeChange: (_current, newSize) => {
-                                    setPagination({
-                                        current: 1,
-                                        pageSize: newSize,
-                                    });
+                                    fetchEmployees(page, newPageSize);
                                 },
                             }}
                             scroll={{ x: 'max-content', y: 400 }}

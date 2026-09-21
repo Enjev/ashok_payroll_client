@@ -507,6 +507,43 @@ const superAdmin = {
     }
   },
 
+  // Get only employee IDs for bulk selection
+  getFilteredEmployeeIds: async (request: any) => {
+    try {
+      const {
+        search, departmentId, designationId, branchId,
+        divisionId, categoryId, gender, status,
+        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedShiftOnly, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
+      } = request;
+      const effectiveAccommodationId = accommodationId || accommodation;
+      const params = new URLSearchParams({
+        ...(search?.searchTerm && { searchTerm: search.searchTerm }),
+        ...(departmentId && { departmentId: String(departmentId) }),
+        ...(designationId && { designationId: String(designationId) }),
+        ...(branchId && { branchId: String(branchId) }),
+        ...(divisionId && { divisionId: String(divisionId) }),
+        ...(categoryId && { categoryId: String(categoryId) }),
+        ...(gender && { gender: String(gender) }),
+        ...(status && { status: String(status) }),
+        ...(countryId && { countryId: String(countryId) }),
+        ...(stateId && { stateId: String(stateId) }),
+        ...(districtId && { districtId: String(districtId) }),
+        ...(effectiveAccommodationId && { accommodationId: String(effectiveAccommodationId) }),
+        ...(shiftId && { shiftId: String(shiftId) }),
+        ...(unassignedShiftOnly && { unassignedShiftOnly: 'true' }),
+        ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
+        ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
+        ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
+        ...(unassignedTravelDeductionRuleId && { unassignedTravelDeductionRuleId: String(unassignedTravelDeductionRuleId) }),
+        ...(unassignedTravelDeductionOnly && { unassignedTravelDeductionOnly: 'true' }),
+      });
+      const response = await api.get(`employees/ids?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch employee IDs";
+    }
+  },
+
   // Quick employee search for dropdowns/autocomplete
   searchEmployeesQuick: async (query: string, deptId?: number | null, desigId?: number | null, branchId?: number | null, limit: number = 20) => {
     try {
@@ -4454,7 +4491,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; salaryCategoryId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -4478,6 +4515,15 @@ const shiftRosterService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to assign shift";
+    }
+  },
+
+  bulkCreateRoster: async (data: any) => {
+    try {
+      const response = await api.post("shifts/roster/bulk", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk assign shift";
     }
   },
 

@@ -115,6 +115,8 @@ const ShiftRoster: React.FC = () => {
     const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
     const [shifts, setShifts] = useState<any[]>([]);
     const [selectedShift, setSelectedShift] = useState<number | null>(null);
+    const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
+    const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
     // Live search timeout
@@ -127,6 +129,7 @@ const ShiftRoster: React.FC = () => {
         shiftId: null as number | null,
         deptId: null as number | null,
         designationId: null as number | null,
+        salaryCategoryId: null as number | null,
         searchTerm: ""
     });
 
@@ -141,13 +144,14 @@ const ShiftRoster: React.FC = () => {
 
     const fetchDropdowns = async () => {
         try {
-            const [branchRes, deptRes, desgRes, shiftRes, divRes] = await Promise.all([
+            const [branchRes, deptRes, desgRes, shiftRes, divRes, catRes] = await Promise.all([
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
                 // Active shifts only — filtering by a retired shift would return rows nobody can act on.
                 superAdmin.getActiveShiftList(),
-                superAdmin.getCommonLookups("DIV")
+                superAdmin.getCommonLookups("DIV"),
+                superAdmin.getAllCategories()
             ]);
 
             const branchList = branchRes.data?.result || branchRes.data || branchRes || [];
@@ -155,6 +159,7 @@ const ShiftRoster: React.FC = () => {
             const desgList = desgRes.data?.result || desgRes.data || desgRes || [];
             const shiftList = shiftRes?.data?.result || shiftRes?.data || shiftRes || [];
             const divList = divRes.data?.result || divRes.data || divRes || [];
+            const catList = catRes?.data?.content || catRes?.data || catRes || [];
 
             setBranches(Array.isArray(branchList) ? branchList.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })) : []);
             setDivisions(Array.isArray(divList) ? divList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
@@ -170,6 +175,10 @@ const ShiftRoster: React.FC = () => {
                 code: sh.shiftCode,
                 isRotational: sh.isRotational
             })).filter((sh: any) => sh.id != null) : []);
+            setSalaryCategories(Array.isArray(catList) ? catList.map((c: any) => ({
+                id: c.categoryId ?? c.id,
+                name: c.categoryName ?? c.name
+            })).filter((c: any) => c.id != null) : []);
         } catch (_error) {
             // Silently fail - filters will be empty
         }
@@ -191,6 +200,7 @@ const ShiftRoster: React.FC = () => {
                 shiftId: appliedFilters.shiftId || undefined,
                 deptId: appliedFilters.deptId || undefined,
                 designationId: appliedFilters.designationId || undefined,
+                salaryCategoryId: appliedFilters.salaryCategoryId || undefined,
                 page: page - 1,
                 size: size,
                 sortBy: 'createdDateTime',
@@ -242,6 +252,7 @@ const ShiftRoster: React.FC = () => {
             shiftId: selectedShift,
             deptId: selectedDept,
             designationId: selectedDesignation,
+            salaryCategoryId: selectedSalaryCategory,
             searchTerm: searchText // Sync search as well just in case
         }));
         setPagination(prev => ({ ...prev, current: 1 }));
@@ -254,12 +265,14 @@ const ShiftRoster: React.FC = () => {
         setSelectedShift(null);
         setSelectedDept(null);
         setSelectedDesignation(null);
+        setSelectedSalaryCategory(null);
         setAppliedFilters({
             branchId: null,
             divisionId: null,
             shiftId: null,
             deptId: null,
             designationId: null,
+            salaryCategoryId: null,
             searchTerm: ""
         });
         setPagination(prev => ({ ...prev, current: 1 }));
@@ -293,15 +306,15 @@ const ShiftRoster: React.FC = () => {
 
     const columns = [
         {
-            title: 'Employee',
+            title: 'EMP ID',
+            dataIndex: 'empNo',
+            key: 'empNo',
+            width: 120,
+        },
+        {
+            title: 'NAME',
             dataIndex: 'empName',
             key: 'empName',
-            render: (text: string, record: any) => (
-                <div>
-                    <div>{text}</div>
-                    <small className="shift-text-muted">{record.empNo}</small>
-                </div>
-            )
         },
         {
             title: 'Shift',
@@ -610,7 +623,23 @@ const ShiftRoster: React.FC = () => {
                         </Select>
                     </div>
 
-                    {/* 6. Search Employee (Searchbar) */}
+                    {/* 6. Salary Category */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Salary Category</div>
+                        <Select 
+                            placeholder="Select Category" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="children" 
+                            value={selectedSalaryCategory} 
+                            onChange={(val) => setSelectedSalaryCategory(val)}
+                        >
+                            {salaryCategories.map(c => <Option key={c.id} value={c.id}>{c.name}</Option>)}
+                        </Select>
+                    </div>
+
+                    {/* 7. Search Employee (Searchbar) */}
                     <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
                         <div className="shift-filter-label">Search Employee</div>
                         <Input
