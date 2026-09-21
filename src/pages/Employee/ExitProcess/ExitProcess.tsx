@@ -15,6 +15,9 @@ import {
   Spin,
   Upload,
   Steps,
+  Grid,
+  Breadcrumb,
+  Flex,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -26,15 +29,18 @@ import {
   CloseOutlined,
   StopOutlined,
   FileTextOutlined,
+  HomeOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import "./ExitProcess.css";
+import "../../Shift/Shift.css";
 import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 const InfoRow = ({ label, value }: { label: string; value: any }) => (
   <Row style={{ marginBottom: 12 }}>
@@ -57,6 +63,8 @@ const exitReasonOptions = [
 
 export const ExitProcess: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { employeeId } = useParams<{ employeeId: string }>();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -227,21 +235,54 @@ export const ExitProcess: React.FC = () => {
   };
 
   return (
-    <div className="exit-process-container">
-      <Row gutter={[16, 16]} className="exit-process-header">
-        <Col flex="auto" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <Button
-            type="text"
-            icon={<ArrowLeftOutlined />}
-            onClick={handleCancel}
-            className="exit-process-back-btn"
-            style={{ fontSize: "16px", fontWeight: 500 }}
-          >
-          </Button>
-          <Divider type="vertical" style={{ height: "24px", margin: 0 }} />
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            Employee Exit Process
-          </Typography.Title>
+    <div className={`exit-process-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span 
+                  onClick={handleCancel} 
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                <Title level={3} className="shift-title">Employee Exit Process</Title>
+                <Breadcrumb
+                  className="shift-breadcrumb-pointer"
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Employee", onClick: () => navigate("/employee") },
+                    { title: "Exit Process" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={handleCancel} 
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="shift-title">Employee Exit Process</Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employee", onClick: () => navigate("/employee") },
+                      { title: "Exit Process" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

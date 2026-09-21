@@ -986,8 +986,9 @@ const PaymentDistribution: React.FC = () => {
                 onClick={handleSearch}
                 loading={loadingPending || loadingHistory}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}

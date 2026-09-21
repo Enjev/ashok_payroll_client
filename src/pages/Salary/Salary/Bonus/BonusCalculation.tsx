@@ -826,8 +826,9 @@ const BonusCalculation: React.FC = () => {
                 onClick={handleSearch}
                 loading={loading}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}

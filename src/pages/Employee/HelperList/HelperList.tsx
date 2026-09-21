@@ -16,7 +16,6 @@ import {
   Select,
   Tooltip,
   Empty,
-  Spin,
 } from "antd";
 import {
   EyeOutlined,
@@ -80,6 +79,7 @@ export const HelperList: React.FC = () => {
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
+    total: 0,
   });
 
   // Filter States
@@ -107,7 +107,7 @@ export const HelperList: React.FC = () => {
   useEffect(() => {
     if (!permissionsLoading && hasPermission("EMPLOYEE:VIEW_ALL")) {
       fetchLookups();
-      fetchHelpers();
+      fetchHelpers(1, 10);
     }
   }, [permissionsLoading]);
 
@@ -194,31 +194,70 @@ export const HelperList: React.FC = () => {
   }, [departments, selectedDivision]);
 
   // Fetch helpers directly from the backend API: GET /api/v1/helpers
-  const fetchHelpers = async (resetPage: boolean = false) => {
-    setLoading(true);
-    if (resetPage) {
-      setPagination((prev) => ({ ...prev, current: 1 }));
+  const fetchHelpers = async (
+    page: number = pagination.current,
+    pageSize: number = pagination.pageSize,
+    overrideFilters?: {
+      searchText?: string;
+      selectedDept?: number | null;
+      selectedBranch?: number | null;
+      selectedDivision?: number | null;
+      selectedDesig?: number | null;
+      selectedSalaryCategory?: number | null;
+      selectedCertStatus?: string | null;
     }
+  ) => {
+    setLoading(true);
     try {
-      const params: any = {};
-      if (searchText.trim()) params.searchTerm = searchText.trim();
-      if (selectedDept !== null) params.departmentId = selectedDept;
-      if (selectedBranch !== null) params.branchId = selectedBranch;
-      if (selectedDivision !== null) params.divisionId = selectedDivision;
-      if (selectedDesig !== null) params.designationId = selectedDesig;
-      if (selectedSalaryCategory !== null) params.salaryCategoryId = selectedSalaryCategory;
-      if (selectedCertStatus !== null) params.certificateStatus = selectedCertStatus;
+      const currentSearch = overrideFilters ? (overrideFilters.searchText ?? "") : searchText;
+      const currentDept = overrideFilters ? overrideFilters.selectedDept : selectedDept;
+      const currentBranch = overrideFilters ? overrideFilters.selectedBranch : selectedBranch;
+      const currentDiv = overrideFilters ? overrideFilters.selectedDivision : selectedDivision;
+      const currentDesig = overrideFilters ? overrideFilters.selectedDesig : selectedDesig;
+      const currentSalaryCat = overrideFilters ? overrideFilters.selectedSalaryCategory : selectedSalaryCategory;
+      const currentCertStatus = overrideFilters ? overrideFilters.selectedCertStatus : selectedCertStatus;
+
+      const params: any = {
+        page: page - 1, // 0-based for backend
+        size: pageSize,
+      };
+      if (currentSearch.trim()) params.searchTerm = currentSearch.trim();
+      if (currentDept !== null && currentDept !== undefined) params.departmentId = currentDept;
+      if (currentBranch !== null && currentBranch !== undefined) params.branchId = currentBranch;
+      if (currentDiv !== null && currentDiv !== undefined) params.divisionId = currentDiv;
+      if (currentDesig !== null && currentDesig !== undefined) params.designationId = currentDesig;
+      if (currentSalaryCat !== null && currentSalaryCat !== undefined) params.salaryCategoryId = currentSalaryCat;
+      if (currentCertStatus !== null && currentCertStatus !== undefined) params.certificateStatus = currentCertStatus;
 
       const response = await superAdmin.getUnder18Helpers(params);
 
-      if (response?.status && Array.isArray(response.data)) {
-        setHelpers(response.data);
+      if (response?.status && response.data) {
+        if (Array.isArray(response.data)) {
+          setHelpers(response.data);
+          setPagination({
+            current: page,
+            pageSize,
+            total: response.data.length,
+          });
+        } else if (response.data.content && Array.isArray(response.data.content)) {
+          setHelpers(response.data.content);
+          setPagination({
+            current: (response.data.page ?? (page - 1)) + 1,
+            pageSize: response.data.size ?? pageSize,
+            total: response.data.totalElements ?? 0,
+          });
+        } else {
+          setHelpers([]);
+          setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
+        }
       } else {
         setHelpers([]);
+        setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
       }
     } catch (error: any) {
       toastService.error(error?.message || "Failed to load adolescent list from backend");
       setHelpers([]);
+      setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setLoading(false);
     }
@@ -242,17 +281,15 @@ export const HelperList: React.FC = () => {
     setSelectedDesig(null);
     setSelectedSalaryCategory(null);
     setSelectedCertStatus(null);
-    setPagination({ current: 1, pageSize: 10 });
-    setLoading(true);
-    superAdmin
-      .getUnder18Helpers({})
-      .then((res: any) => {
-        if (res?.status && Array.isArray(res.data)) {
-          setHelpers(res.data);
-        }
-      })
-      .catch(() => { })
-      .finally(() => setLoading(false));
+    fetchHelpers(1, pagination.pageSize, {
+      searchText: "",
+      selectedDept: null,
+      selectedBranch: null,
+      selectedDivision: null,
+      selectedDesig: null,
+      selectedSalaryCategory: null,
+      selectedCertStatus: null,
+    });
   };
 
   // Calculate renewal days count (difference between expiry date and current date).
@@ -493,7 +530,7 @@ export const HelperList: React.FC = () => {
               prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={() => fetchHelpers(true)}
+              onPressEnter={() => fetchHelpers(1, pagination.pageSize)}
               allowClear
               style={{ width: "100%", height: 32 }}
             />
@@ -568,7 +605,7 @@ export const HelperList: React.FC = () => {
             <Button
               type="primary"
               icon={<SearchOutlined />}
-              onClick={() => fetchHelpers(true)}
+              onClick={() => fetchHelpers(1, pagination.pageSize)}
               loading={loading}
               style={{ height: 32 }}
             >
@@ -582,47 +619,37 @@ export const HelperList: React.FC = () => {
       </Card>
 
       {/* Helpers Table matching Employee page layout */}
-      {loading ? (
-        <div style={{ textAlign: "center", padding: 50 }}>
-          <Spin size="large" />
-        </div>
-      ) : (
-        <Table<HelperEmployeeRecord>
-          className="helper-table"
-          rowKey="empNo"
-          columns={columns}
-          dataSource={helpers}
-          pagination={{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: helpers.length,
-            showSizeChanger: true,
-            pageSizeOptions: ["10", "20", "50", "100"],
-            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
-            onChange: (page, pageSize) => {
-              setPagination({ current: page, pageSize });
-            },
-          }}
-          onChange={(newPagination) => {
-            if (newPagination.current && newPagination.pageSize) {
-              setPagination({
-                current: newPagination.current,
-                pageSize: newPagination.pageSize,
-              });
-            }
-          }}
-          size="middle"
-          scroll={{ x: "max-content" }}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No adolescent employees (< 18 years) found in the database matching the criteria."
-              />
-            ),
-          }}
-        />
-      )}
+      <Table<HelperEmployeeRecord>
+        className="helper-table"
+        rowKey="empNo"
+        columns={columns}
+        dataSource={helpers}
+        loading={loading}
+        pagination={{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "20", "50", "100"],
+          showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+          onChange: (page, pageSize) => {
+            fetchHelpers(page, pageSize);
+          },
+          onShowSizeChange: (_current, size) => {
+            fetchHelpers(1, size);
+          },
+        }}
+        size="middle"
+        scroll={{ x: "max-content" }}
+        locale={{
+          emptyText: (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="No adolescent employees (< 18 years) found in the database matching the criteria."
+            />
+          ),
+        }}
+      />
 
       {/* View Certificate Modal */}
       <ViewCertificateModal
@@ -636,7 +663,7 @@ export const HelperList: React.FC = () => {
       <EditCertificateModal
         open={isEditModalOpen}
         onCancel={() => setIsEditModalOpen(false)}
-        onSuccess={fetchHelpers}
+        onSuccess={() => fetchHelpers(pagination.current, pagination.pageSize)}
         employee={selectedEmployee}
       />
     </div>

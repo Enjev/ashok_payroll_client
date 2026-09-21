@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Input, Breadcrumb, Flex, Space,
-    Modal, Alert, Progress, AutoComplete, Checkbox
+    Modal, Alert, Progress, AutoComplete, Checkbox, Grid
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -14,8 +14,10 @@ import {
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import "../Shift/Shift.css";
 
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 interface EmployeeRecord {
     empNo: string;
@@ -28,6 +30,8 @@ interface EmployeeRecord {
 
 const BulkManualPunchAdmin: React.FC = () => {
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
     const [form] = Form.useForm();
     const [filterForm] = Form.useForm();
     const attendanceStatus = Form.useWatch("status", form);
@@ -238,24 +242,26 @@ const BulkManualPunchAdmin: React.FC = () => {
     ];
 
     return (
-        <div style={{ padding: 24 }}>
+        <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
             {/* Header */}
-            <Row style={{ marginBottom: 24 }}>
-                <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <span 
-                                onClick={() => navigate("/attendance/manual-punch")} 
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
+            <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                <Col xs={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span 
+                                    onClick={() => navigate("/attendance/manual-punch")} 
+                                    className="shift-back-link"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                            </Flex>
                             <div>
-                                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} className="shift-title">
                                     Bulk Manual Attendance
                                 </Title>
                                 <Breadcrumb
-                                    style={{ marginTop: 4 }}
+                                    className="shift-breadcrumb-pointer"
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                                         { title: "Attendance", onClick: () => navigate("/attendance") },
@@ -265,103 +271,118 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </div>
                         </Flex>
-                    </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span 
+                                    onClick={() => navigate("/attendance/manual-punch")} 
+                                    className="shift-back-link-desktop"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} className="shift-title">
+                                        Bulk Manual Attendance
+                                    </Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Attendance", onClick: () => navigate("/attendance") },
+                                            { title: "Manual Attendance", onClick: () => navigate("/attendance/manual-punch") },
+                                            { title: "Bulk" },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    )}
                 </Col>
             </Row>
 
             <Card style={{ marginBottom: 24 }}>
                 <Form form={filterForm} layout="vertical">
-                    <Row gutter={16} align="bottom">
-                        <Col span={3}>
-                            <Form.Item name="branchId" label="Branch">
-                                <Select
-                                    placeholder="Branch"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={branches.map(b => ({ label: b.name, value: b.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="divisionId" label="Division">
-                                <Select
-                                    placeholder="Division"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={divisions.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="shiftId" label="Shift">
-                                <Select
-                                    placeholder="Shift"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={shifts.map(s => ({ label: s.name, value: s.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="departmentId" label="Department">
-                                <Select
-                                    placeholder="Department"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={departments.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="designationId" label="Designation">
-                                <Select
-                                    placeholder="Designation"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={designations.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="searchTerm" label="Search Employee">
-                                <Input 
-                                    placeholder="Emp No or Name" 
-                                    prefix={<SearchOutlined />} 
-                                    onPressEnter={fetchEmployees} 
-                                    allowClear 
-                                    style={{ height: '32px' }}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="categoryId" label="Salary Category">
-                                <Select
-                                    placeholder="Salary Category"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={categories.map(c => ({ label: c.name, value: c.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item>
-                                <Flex gap="small">
-                                    <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} loading={loading} style={{ flex: 1, padding: 0 }}>
-                                        Filter
-                                    </Button>
-                                    <Button onClick={() => { filterForm.resetFields(); fetchEmployees(); }} icon={<ReloadOutlined />} style={{ flex: 1, padding: 0 }}>
-                                        Reset
-                                    </Button>
-                                </Flex>
-                            </Form.Item>
-                        </Col>
-                    </Row>
+                    <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" }}>
+                        <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0, minWidth: 120, flex: "1 1 120px" }}>
+                            <Select
+                                placeholder="Branch"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={branches.map(b => ({ label: b.name, value: b.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0, minWidth: 120, flex: "1 1 120px" }}>
+                            <Select
+                                placeholder="Division"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={divisions.map(d => ({ label: d.name, value: d.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="shiftId" label="Shift" style={{ marginBottom: 0, minWidth: 110, flex: "1 1 110px" }}>
+                            <Select
+                                placeholder="Shift"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={shifts.map(s => ({ label: s.name, value: s.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0, minWidth: 130, flex: "1 1 130px" }}>
+                            <Select
+                                placeholder="Department"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={departments.map(d => ({ label: d.name, value: d.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0, minWidth: 130, flex: "1 1 130px" }}>
+                            <Select
+                                placeholder="Designation"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={designations.map(d => ({ label: d.name, value: d.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="searchTerm" label={<span style={{ whiteSpace: "nowrap" }}>Search Employee</span>} style={{ marginBottom: 0, minWidth: 160, flex: "1 1 160px" }}>
+                            <Input 
+                                placeholder="Emp No or Name" 
+                                prefix={<SearchOutlined />} 
+                                onPressEnter={fetchEmployees} 
+                                allowClear 
+                                style={{ height: '32px', width: "100%" }}
+                            />
+                        </Form.Item>
+                        <Form.Item name="categoryId" label={<span style={{ whiteSpace: "nowrap" }}>Salary Category</span>} style={{ marginBottom: 0, minWidth: 130, flex: "1 1 130px" }}>
+                            <Select
+                                placeholder="Salary Category"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={categories.map(c => ({ label: c.name, value: c.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item style={{ marginBottom: 0, flex: "0 0 auto" }}>
+                            <Flex gap="small">
+                                <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} loading={loading} style={{ height: 32, padding: "0 16px" }}>
+                                    Apply
+                                </Button>
+                                <Button onClick={() => { filterForm.resetFields(); fetchEmployees(); }} icon={<ReloadOutlined />} style={{ height: 32, padding: "0 16px" }}>
+                                    Reset
+                                </Button>
+                            </Flex>
+                        </Form.Item>
+                    </div>
                 </Form>
             </Card>
 

@@ -495,8 +495,9 @@ const Payslips: React.FC = () => {
                 onClick={() => fetchPayslips()}
                 loading={loading}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}

@@ -6,6 +6,7 @@ import ApplyPermission from "./ApplyPermission/ApplyPermission";
 import PermissionHistory from "./PermissionHistory/PermissionHistory";
 import PermissionApprovals from "./PermissionApproval/PermissionApprovals";
 import "./PermissionManagement.css";
+import "../Shift/Shift.css";
 import { usePermissions } from "../../hooks/usePermission";
 
 const { Title } = Typography;
@@ -39,9 +40,12 @@ const PermissionManagement: React.FC = () => {
   ];
 
   return (
-    <div className={`permission-management-container ${isMobile ? "mobile" : ""}`}>
+    <div
+      className={`permission-management-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}
+      style={{ padding: isMobile ? 16 : 24, background: "#ffffff", minHeight: "100vh" }}
+    >
       {/* Header */}
-      <Row gutter={[16, 16]} align="middle" className="permission-management-header-row">
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
@@ -66,12 +70,11 @@ const PermissionManagement: React.FC = () => {
                 )}
               </Flex>
               <div>
-                                <Title level={3} className="permission-management-title">
+                <Title level={3} className="shift-title">
                   Permission / On-Duty Management
                 </Title>
                 <Breadcrumb
-                  className="permission-management-breadcrumb"
-                  style={{ justifyContent: "center" }}
+                  className="shift-breadcrumb-pointer"
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Permission Management" },
@@ -89,11 +92,11 @@ const PermissionManagement: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} className="permission-management-title">
+                  <Title level={2} className="shift-title">
                     Permission / On-Duty Management
                   </Title>
                   <Breadcrumb
-                    className="permission-management-breadcrumb"
+                    className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Permission Management" },

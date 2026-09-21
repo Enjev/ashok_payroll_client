@@ -987,8 +987,9 @@ const PayrollRuns: React.FC = () => {
                 onClick={fetchRuns}
                 loading={loading}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}
