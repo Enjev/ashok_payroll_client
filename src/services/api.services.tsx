@@ -1713,6 +1713,18 @@ const superAdmin = {
     }
   },
 
+  // Enable/disable the login OTP (2FA) step for an employee's user account.
+  toggleUser2Fa: async (empNo: string, enable: boolean) => {
+    try {
+      const response = await api.put(`employees/${empNo}/two-factor`, null, {
+        params: { enable },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update two-factor authentication";
+    }
+  },
+
   adminChangePassword: async (userId: number, password: string) => {
     try {
       const response = await api.post(`users/${userId}/password`, { newPassword: password });
