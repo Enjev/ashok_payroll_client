@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { Breadcrumb, Button, Card, Col, Flex, Form, Grid, Row, Table, Typography, Tag, Space, Select, Switch } from "antd";
-import { ArrowLeftOutlined, HomeOutlined, SearchOutlined, HistoryOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import dayjs from "dayjs";
 import { useEffect } from "react";
+import "../../../Shift/Shift.css";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -75,6 +76,11 @@ const SalaryAuditLogs: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleReset = () => {
+    form.resetFields();
+    setAuditLogs([]);
   };
 
   const columns = [
@@ -177,8 +183,8 @@ const SalaryAuditLogs: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+    <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
@@ -198,11 +204,11 @@ const SalaryAuditLogs: React.FC = () => {
                 </Space>
               </Flex>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  <HistoryOutlined style={{ marginRight: 8 }} /> Salary Audit Logs
+                <Title level={3} className="shift-title">
+                  Salary Audit Logs
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: 4 }}
+                  className="shift-breadcrumb-pointer"
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Salary", onClick: () => navigate("/salary") },
@@ -219,11 +225,11 @@ const SalaryAuditLogs: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0 }}>
-                    <HistoryOutlined style={{ marginRight: 8 }} /> Salary Audit Logs
+                  <Title level={2} className="shift-title">
+                    Salary Audit Logs
                   </Title>
                   <Breadcrumb
-                    style={{ marginTop: 4 }}
+                    className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Salary", onClick: () => navigate("/salary") },
@@ -279,10 +285,25 @@ const SalaryAuditLogs: React.FC = () => {
                   ))}
                 </Select>
               </Form.Item>
-              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
-                <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch} loading={loading} block>
-                  View Logs
-                </Button>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Actions</span>} style={{ marginBottom: 0 }}>
+                <Space wrap>
+                  <Button
+                    type="primary"
+                    icon={<SearchOutlined />}
+                    onClick={handleSearch}
+                    loading={loading}
+                    style={{ height: "32px" }}
+                  >
+                    Apply
+                  </Button>
+                  <Button
+                    icon={<ReloadOutlined />}
+                    onClick={handleReset}
+                    style={{ height: "32px" }}
+                  >
+                    Reset
+                  </Button>
+                </Space>
               </Form.Item>
           </div>
         </Form>

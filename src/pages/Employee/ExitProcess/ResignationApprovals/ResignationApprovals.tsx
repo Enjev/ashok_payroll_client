@@ -547,11 +547,14 @@ const ResignationApprovals: React.FC = () => {
   };
 
   const columns = [
-    // The employee number is not shown in the list — people identify a resignation by who it
-    // belongs to, and the number was taking the leading column (and the first thing to get
-    // clipped on a narrow screen). It remains on the detail view for support lookups.
     {
-      title: 'Employee Name',
+      title: 'EMP ID',
+      dataIndex: 'empNo',
+      key: 'empNo',
+      width: 110,
+    },
+    {
+      title: 'NAME',
       dataIndex: 'employeeName',
       key: 'employeeName',
       width: 200,

@@ -17,6 +17,7 @@ import {
   Avatar,
   Space,
   Tag,
+  Grid,
 } from "antd";
 import {
   HomeOutlined,
@@ -25,19 +26,25 @@ import {
   SaveOutlined,
   TeamOutlined,
   ArrowLeftOutlined,
+  SearchOutlined,
+  ReloadOutlined,
 } from "@ant-design/icons";
 import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEditReportingTo";
 import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import dayjs from "dayjs";
+import "../../Shift/Shift.css";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 const Promotion: React.FC = () => {
   usePageTitle("Employee Promotion");
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [form] = Form.useForm();
 
   const [employees, setEmployees] = useState<any[]>([]);
@@ -61,6 +68,7 @@ const Promotion: React.FC = () => {
   const [searchDepartmentId, setSearchDepartmentId] = useState<number | undefined>();
   const [searchDesignationId, setSearchDesignationId] = useState<number | undefined>();
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [searchError, setSearchError] = useState<string>("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   // Watch newReportingManager for tag display
@@ -144,6 +152,7 @@ const Promotion: React.FC = () => {
 
   const handleEmployeeSearch = (value: string) => {
     setSearchTerm(value);
+    if (searchError) setSearchError("");
     if (value && value.length >= 3) {
       fetchFilteredEmployees(value);
     } else if (!value && !searchDepartmentId && !searchDesignationId && !searchBranchId && !searchDivisionId) {
@@ -151,10 +160,34 @@ const Promotion: React.FC = () => {
     }
   };
 
+  const handleApply = () => {
+    if (!searchTerm || !searchTerm.trim()) {
+      setSearchError("Please enter employee name or ID");
+      toastService.warning("Search Employee is required. Please enter name or ID.");
+      return;
+    }
+    setSearchError("");
+    fetchFilteredEmployees(searchTerm.trim());
+  };
 
+  const handleReset = () => {
+    setSearchBranchId(undefined);
+    setSearchDivisionId(undefined);
+    setSearchDepartmentId(undefined);
+    setSearchDesignationId(undefined);
+    setSearchTerm("");
+    setEmployees([]);
+    setSelectedEmployee(null);
+    setDropdownOpen(false);
+    setCurrentManager("-");
+    setCurrentManagerEmpNo(null);
+    setSearchError("");
+    form.resetFields();
+  };
 
   const handleEmployeeSelect = async (value: string, option: any) => {
     setSelectedEmployee(option);
+    setSearchError("");
 
     // Reset form for new promotion entry first
     form.resetFields();
@@ -246,30 +279,60 @@ const Promotion: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" wrap="wrap" gap="middle" style={{ marginBottom: 24 }}>
-        <Flex align="center" gap="large">
-          <span
-            onClick={() => navigate("/employee")}
-            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-          >
-            <ArrowLeftOutlined /> Back
-          </span>
-          <div>
-            <Title level={2} style={{ margin: 0 }}>
-              Employee Promotion
-            </Title>
-            <Breadcrumb
-              style={{ marginTop: 4 }}
-              items={[
-                { title: <HomeOutlined />, onClick: () => navigate("/") },
-                { title: "Employees", onClick: () => navigate("/employee"), className: "cursor-pointer" },
-                { title: "Promotion" },
-              ]}
-            />
-          </div>
-        </Flex>
-      </Flex>
+    <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate("/employee")}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                <Title level={3} className="shift-title">
+                  Employee Promotion
+                </Title>
+                <Breadcrumb
+                  className="shift-breadcrumb-pointer"
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Employee", onClick: () => navigate("/employee") },
+                    { title: "Promotion" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate("/employee")}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="shift-title">
+                    Employee Promotion
+                  </Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employee", onClick: () => navigate("/employee") },
+                      { title: "Promotion" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={8}>
@@ -342,26 +405,58 @@ const Promotion: React.FC = () => {
               <Row gutter={[16, 16]}>
                 <Col span={24}>
                   <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500, color: '#595959' }}>
-                    Employee
+                    <span style={{ color: '#ff4d4f', marginRight: 4 }}>*</span>Employee
                   </div>
-                  <Flex gap={8}>
-                    <Select
-                      showSearch
-                      open={dropdownOpen}
-                      onDropdownVisibleChange={(open) => setDropdownOpen(open)}
-                      placeholder="Search by name or ID"
-                      style={{ flex: 1 }}
-                      loading={searchLoading}
-                      onSearch={handleEmployeeSearch}
-                      onChange={handleEmployeeSelect}
-                      options={employees}
-                      filterOption={false}
-                      notFoundContent={searchLoading ? "Searching..." : "No results found"}
-                    />
-                    <Button type="primary" onClick={() => fetchFilteredEmployees(searchTerm)}>
-                      Apply
-                    </Button>
+                  <Flex gap={8} wrap="wrap" align="center">
+                    <div style={{ flex: "1 1 200px", minWidth: 160 }}>
+                      <Select
+                        showSearch
+                        open={dropdownOpen}
+                        onDropdownVisibleChange={(open) => setDropdownOpen(open)}
+                        placeholder="Search by name or ID"
+                        style={{ width: "100%" }}
+                        status={searchError ? "error" : undefined}
+                        loading={searchLoading}
+                        value={selectedEmployee ? selectedEmployee.value : (searchTerm || undefined)}
+                        onSearch={handleEmployeeSearch}
+                        onChange={handleEmployeeSelect}
+                        onInputKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            handleApply();
+                          }
+                        }}
+                        options={employees}
+                        filterOption={false}
+                        notFoundContent={searchLoading ? "Searching..." : "No results found"}
+                        allowClear
+                        onClear={() => {
+                          setSelectedEmployee(null);
+                          setSearchTerm("");
+                        }}
+                      />
+                    </div>
+                    <Flex gap={8} style={{ flexShrink: 0 }}>
+                      <Button 
+                        type="primary" 
+                        icon={<SearchOutlined />} 
+                        loading={searchLoading} 
+                        onClick={handleApply}
+                      >
+                        Apply
+                      </Button>
+                      <Button 
+                        icon={<ReloadOutlined />} 
+                        onClick={handleReset}
+                      >
+                        Reset
+                      </Button>
+                    </Flex>
                   </Flex>
+                  {searchError && (
+                    <div style={{ color: "#ff4d4f", fontSize: 12, marginTop: 4 }}>
+                      {searchError}
+                    </div>
+                  )}
                 </Col>
               </Row>
             </div>

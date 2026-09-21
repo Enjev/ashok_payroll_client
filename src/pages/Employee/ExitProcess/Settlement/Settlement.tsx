@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Card, Row, Col, Typography, Divider, Form, InputNumber, Button, Spin, Input, Modal, Space, Tag, Tooltip } from 'antd';
-import { ArrowLeftOutlined, CheckCircleOutlined, InfoCircleOutlined, DollarOutlined, FileTextOutlined } from '@ant-design/icons';
+import { Card, Row, Col, Typography, Divider, Form, InputNumber, Button, Spin, Input, Modal, Space, Tag, Tooltip, Grid, Breadcrumb, Flex } from 'antd';
+import { ArrowLeftOutlined, CheckCircleOutlined, InfoCircleOutlined, DollarOutlined, FileTextOutlined, HomeOutlined } from '@ant-design/icons';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../../../services/api.client';
 import toastService from '../../../../utils/toastService';
 import { usePermissions } from '../../../../hooks/usePermission';
 import './Settlement.css';
+import '../../../Shift/Shift.css';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 interface SettlementPreview {
     empNo: string;
@@ -39,6 +41,8 @@ interface SettlementPreview {
 export const Settlement: React.FC = () => {
     const { employeeId, exitId } = useParams<{ employeeId: string, exitId: string }>();
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
     const [form] = Form.useForm();
     const { hasPermission } = usePermissions();
     
@@ -163,16 +167,63 @@ export const Settlement: React.FC = () => {
     }
 
     return (
-        <div className="settlement-container">
-            <div className="settlement-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)} style={{ marginRight: 16 }} />
-                    <Title level={4} style={{ margin: 0 }}>Full & Final Settlement: {preview.employeeName} ({preview.empNo})</Title>
-                </div>
-                <Tag color={getStatusTagColor(preview.status)} style={{ fontSize: 13, padding: '4px 10px' }}>
-                    {preview.status || 'DRAFT'}
-                </Tag>
-            </div>
+        <div className={`settlement-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
+            <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                <Col xs={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span 
+                                    onClick={() => navigate(-1)} 
+                                    className="shift-back-link"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <Tag color={getStatusTagColor(preview.status)} style={{ fontSize: 13, padding: '4px 10px' }}>
+                                    {preview.status || 'DRAFT'}
+                                </Tag>
+                            </Flex>
+                            <div>
+                                <Title level={3} className="shift-title">Full & Final Settlement</Title>
+                                <Text type="secondary" style={{ display: "block", marginTop: 2 }}>{preview.employeeName} ({preview.empNo})</Text>
+                                <Breadcrumb
+                                    className="shift-breadcrumb-pointer"
+                                    items={[
+                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                        { title: 'Exit Process', onClick: () => navigate(-1) },
+                                        { title: 'Settlement' },
+                                    ]}
+                                />
+                            </div>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span 
+                                    onClick={() => navigate(-1)} 
+                                    className="shift-back-link-desktop"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} className="shift-title">Full & Final Settlement: {preview.employeeName} ({preview.empNo})</Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Exit Process', onClick: () => navigate(-1) },
+                                            { title: 'Settlement' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                            <Tag color={getStatusTagColor(preview.status)} style={{ fontSize: 13, padding: '4px 10px' }}>
+                                {preview.status || 'DRAFT'}
+                            </Tag>
+                        </Flex>
+                    )}
+                </Col>
+            </Row>
 
             <Row gutter={24}>
                 <Col xs={24} lg={16}>

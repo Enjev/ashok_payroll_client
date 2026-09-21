@@ -34,6 +34,7 @@ import {
   ClockCircleOutlined,
   WarningOutlined,
   SearchOutlined,
+  ReloadOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
 } from "@ant-design/icons";
@@ -243,6 +244,21 @@ export const AttendanceDecide: React.FC = () => {
   useEffect(() => {
     fetchRecords();
   }, [fetchRecords]);
+
+  const handleReset = () => {
+    setViewMode("daily");
+    setSelectedDate(dayjs().subtract(1, 'day'));
+    setDateRange([dayjs().startOf("month"), dayjs().subtract(1, 'day')]);
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDepartment(null);
+    setSelectedCategory(null);
+    setSelectedShift(null);
+    setSelectedStatus(null);
+    setSearchTerm("");
+    setFilteredFlags([]);
+    setSelectedRowKeys([]);
+  };
 
   const getDatePicker = () => {
     switch (viewMode) {
@@ -1031,12 +1047,20 @@ export const AttendanceDecide: React.FC = () => {
           </div>
           <div className="filter-actions">
             <Button 
-              icon={<FilterOutlined />} 
               type="primary" 
+              icon={<SearchOutlined />} 
               className="h-32"
               onClick={fetchRecords}
+              loading={loading}
             >
-              Filter
+              Apply
+            </Button>
+            <Button 
+              icon={<ReloadOutlined />} 
+              className="h-32"
+              onClick={handleReset}
+            >
+              Reset
             </Button>
           </div>
         </div>

@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Col, Row, Typography, Tag, Divider, Steps, Alert, Button, Flex, Modal, Input, Breadcrumb, Spin, Tabs, Table } from 'antd';
+import { Card, Col, Row, Typography, Tag, Divider, Steps, Alert, Button, Flex, Modal, Input, Breadcrumb, Spin, Tabs, Table, Grid } from 'antd';
 import { SafetyCertificateOutlined, LineChartOutlined, CloseOutlined, CheckOutlined, HomeOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import './WorkerGradePromotion.css';
+import '../../Shift/Shift.css';
 
 const { Text, Title, Paragraph } = Typography;
 const { Step } = Steps;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 /**
  * The dossier renders the promotion response loosely (many optional analytics fields), so the
@@ -53,6 +55,8 @@ const rejectedStepIndex = (p: PromotionWorkflowFields): number => {
 
 const WorkerPromotionDossier: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { id } = useParams<{ id: string }>();
   // Where the user came from, so the breadcrumb shows the trail actually taken. The dossier is
   // reachable from the approvals queue and from Audit History, and it used to claim the queue
@@ -163,41 +167,66 @@ const WorkerPromotionDossier: React.FC = () => {
   // Loading used to return a bare centred spinner INSTEAD of the page, so opening a dossier blanked
   // the whole viewport: the heading and breadcrumb vanished and then reappeared, which read as a
   // full page reload and left no way back while it loaded. Only the body swaps now.
+  const pageTitle = `Worker Promotion Dossier #${promotion?.id ?? id}`;
+  const breadcrumbItems = [
+    { title: <HomeOutlined />, onClick: () => navigate('/') },
+    { title: 'Employees', onClick: () => navigate('/employee') },
+    { title: 'Worker Promotion', onClick: () => navigate('/employee/worker-promotion') },
+    ...(cameFromAuditHistory
+      ? [{ title: 'Audit History', onClick: () => navigate('/employee/worker-promotion/audit-history') }]
+      : []),
+    { title: 'Dossier' }
+  ];
+
   const pageHeader = (
-    <Row className="header-row" style={{ marginBottom: 24 }}>
-      <Col span={24}>
-        <Flex align="center" gap="large">
-          <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
-            <ArrowLeftOutlined /> Back
-          </span>
-          <div>
-            <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
-              Worker Promotion Dossier #{promotion?.id ?? id}
-            </Title>
-            <Breadcrumb
-              className="breadcrumb-nav"
-              items={[
-                { title: <a onClick={() => navigate('/')}><HomeOutlined /></a> },
-                { title: <a onClick={() => navigate('/employee')}>Employees</a> },
-                { title: <a onClick={() => navigate('/employee/worker-promotion')}>Worker Promotion</a> },
-                ...(cameFromAuditHistory
-                  ? [{ title: <a onClick={() => navigate('/employee/worker-promotion/audit-history')}>Audit History</a> }]
-                  : []),
-                { title: 'Dossier' }
-              ]}
-            />
-          </div>
-          <div style={{ marginLeft: 'auto' }}>
-            {promotion && renderLevelBadge(promotion.currentLevel, promotion.status, promotion.rejectedAtLevel)}
-          </div>
-        </Flex>
+    <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+      <Col xs={24}>
+        {isMobile ? (
+          <Flex vertical gap="middle">
+            <Flex justify="space-between" align="center">
+              <span onClick={() => navigate(-1)} className="shift-back-link">
+                <ArrowLeftOutlined /> Back
+              </span>
+              {promotion && renderLevelBadge(promotion.currentLevel, promotion.status, promotion.rejectedAtLevel)}
+            </Flex>
+            <div>
+              <Title level={3} className="shift-title">
+                {pageTitle}
+              </Title>
+              <Breadcrumb
+                className="shift-breadcrumb-pointer"
+                items={breadcrumbItems}
+              />
+            </div>
+          </Flex>
+        ) : (
+          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+            <Flex align="center" gap="large">
+              <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                <ArrowLeftOutlined /> Back
+              </span>
+              <div>
+                <Title level={2} className="shift-title">
+                  {pageTitle}
+                </Title>
+                <Breadcrumb
+                  className="shift-breadcrumb-pointer"
+                  items={breadcrumbItems}
+                />
+              </div>
+            </Flex>
+            <div>
+              {promotion && renderLevelBadge(promotion.currentLevel, promotion.status, promotion.rejectedAtLevel)}
+            </div>
+          </Flex>
+        )}
       </Col>
     </Row>
   );
 
   if (loading) {
     return (
-      <div className="worker-promotion-container">
+      <div className={`worker-promotion-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
         {pageHeader}
         <Card>
           <div style={{ textAlign: 'center', padding: '80px 0' }}>
@@ -210,7 +239,7 @@ const WorkerPromotionDossier: React.FC = () => {
 
   if (!promotion) {
     return (
-      <div className="worker-promotion-container">
+      <div className={`worker-promotion-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
         {pageHeader}
         <Alert type="error" message="Promotion not found" description="The requested promotion dossier could not be found." />
       </div>
@@ -218,7 +247,7 @@ const WorkerPromotionDossier: React.FC = () => {
   }
 
   return (
-    <div className="worker-promotion-container">
+    <div className={`worker-promotion-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
       {pageHeader}
 
       <Card>

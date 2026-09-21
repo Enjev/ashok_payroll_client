@@ -5,6 +5,7 @@ import { Breadcrumb, Col, Grid, Row, Tabs, Typography, Flex, Button, Space, Swit
 import ApplyLeaveForm from "./ApplyLeaveForm";
 import LeaveHistoryTable from "./LeaveHistory/LeaveHistoryTable";
 import { usePermissions } from "../../../hooks/usePermission";
+import "../../Shift/Shift.css";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -37,9 +38,12 @@ const LeaveApplyPage: React.FC = () => {
   ];
 
   return (
-    <div className={`leave-apply-page ${isMobile ? "mobile" : ""}`} style={{ padding: "24px", background: "#ffffff", minHeight: "100vh", overflowX: 'hidden' }}>
+    <div
+      className={`leave-apply-page ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}
+      style={{ padding: isMobile ? 16 : 24, background: "#ffffff", minHeight: "100vh", overflowX: "hidden" }}
+    >
       {/* Header Section */}
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
@@ -64,11 +68,11 @@ const LeaveApplyPage: React.FC = () => {
                 )}
               </Flex>
               <div>
-                                <Title level={3} style={{ margin: 0, fontWeight: 600 }}>
+                <Title level={3} className="shift-title">
                   Leave Management
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: 4 }}
+                  className="shift-breadcrumb-pointer"
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Leave Management" },
@@ -86,11 +90,11 @@ const LeaveApplyPage: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0, fontWeight: 600 }}>
+                  <Title level={2} className="shift-title">
                     Leave Management
                   </Title>
                   <Breadcrumb
-                    style={{ marginTop: 4 }}
+                    className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Leave Management" },

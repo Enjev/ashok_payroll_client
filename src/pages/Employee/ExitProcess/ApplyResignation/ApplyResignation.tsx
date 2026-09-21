@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Button, DatePicker, Select, Card, Typography, Row, Col, Avatar, Divider, Checkbox, Upload, Spin, Steps, Tag, Timeline, Modal, Table, Tooltip, Space } from 'antd';
-import { ArrowLeftOutlined, CheckCircleOutlined, UserOutlined, UploadOutlined, ClockCircleOutlined, CheckOutlined, CloseOutlined, StopOutlined, FileTextOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Form, Input, Button, DatePicker, Select, Card, Typography, Row, Col, Avatar, Divider, Checkbox, Upload, Spin, Steps, Tag, Timeline, Modal, Table, Tooltip, Space, Grid, Breadcrumb, Flex } from 'antd';
+import { ArrowLeftOutlined, CheckCircleOutlined, UserOutlined, UploadOutlined, ClockCircleOutlined, CheckOutlined, CloseOutlined, StopOutlined, FileTextOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, HomeOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ApplyResignation.css';
+import '../../../Shift/Shift.css';
 import { superAdmin, leaveService, fileUploadService } from '../../../../services/api.services';
 import dayjs from 'dayjs';
 import toastService from '../../../../utils/toastService';
@@ -10,6 +11,7 @@ import toastService from '../../../../utils/toastService';
 const { Title, Text } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 interface EmployeeData {
   empNo: string;
@@ -57,6 +59,8 @@ const ApplyResignation: React.FC = () => {
     const [reportingManagerId, setReportingManagerId] = useState<string | null>(null);
     const [withdrawalLoading, setWithdrawalLoading] = useState(false);
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
 
     // Fetch approver info similar to ApplyOvertime
     const fetchApproverInfo = async (empNo: string) => {
@@ -354,24 +358,64 @@ const ApplyResignation: React.FC = () => {
     const isWithdrawn = resignationData?.status === 'WITHDRAWN';
     const isPending = resignationData?.status === 'PENDING_APPROVAL';
 
+    const pageTitle = hasActiveResignation
+        ? 'Resignation Status'
+        : isReapplying
+            ? 'Re-apply for Resignation'
+            : 'Apply Resignation';
+
     return (
-        <div className="exit-process-container">
+        <div className={`exit-process-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
             {/* Header */}
-            <div className="exit-process-header">
-                <Button
-                    type="text"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate(-1)}
-                    className="back-btn"
-                />
-                <Title level={5} style={{ margin: 0, fontWeight: 600 }}>
-                    {hasActiveResignation
-                        ? 'Resignation Status'
-                        : isReapplying
-                            ? 'Re-apply for Resignation'
-                            : 'Apply Resignation'}
-                </Title>
-            </div>
+            <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                <Col xs={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span 
+                                    onClick={() => navigate(-1)} 
+                                    className="shift-back-link"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                            </Flex>
+                            <div>
+                                <Title level={3} className="shift-title">{pageTitle}</Title>
+                                <Breadcrumb
+                                    className="shift-breadcrumb-pointer"
+                                    items={[
+                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                        { title: 'Exit Process', onClick: () => navigate(-1) },
+                                        { title: pageTitle },
+                                    ]}
+                                />
+                            </div>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span 
+                                    onClick={() => navigate(-1)} 
+                                    className="shift-back-link-desktop"
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} className="shift-title">{pageTitle}</Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Exit Process', onClick: () => navigate(-1) },
+                                            { title: pageTitle },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    )}
+                </Col>
+            </Row>
 
             <Row gutter={[24, 24]} className="exit-process-content">
                 {/* Left Column - Content toggles between Status View and Form */}

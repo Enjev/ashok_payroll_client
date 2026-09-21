@@ -10,6 +10,7 @@ import dayjs from 'dayjs';
 import WarningDialog from '../../../components/WarningDialog';
 import { usePermissions } from '../../../hooks/usePermission';
 import './LogPerformance.css';
+import '../../Shift/Shift.css';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -400,23 +401,38 @@ const LogPerformance: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-        <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/employee")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+    <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate("/employee")}
+                  className="shift-back-link"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    size="small"
+                    onClick={() => {
+                      setEditData(null);
+                      setIsModalVisible(true);
+                    }}
+                  >
+                    Add Log
+                  </Button>
+                )}
+              </Flex>
               <div>
-                <Title level={2} style={{ margin: 0 }}>
+                <Title level={3} className="shift-title">
                   Log Performance
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: '4px' }}
+                  className="shift-breadcrumb-pointer"
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate('/') },
                     { title: 'Employee', onClick: () => navigate('/employee') },
@@ -425,8 +441,30 @@ const LogPerformance: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Flex gap="middle" align="center">
-              {!isMobile && (
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate("/employee")}
+                  className="shift-back-link-desktop"
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="shift-title">
+                    Log Performance
+                  </Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate('/') },
+                      { title: 'Employee', onClick: () => navigate('/employee') },
+                      { title: 'Log Performance' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="middle" align="center">
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -439,21 +477,21 @@ const LogPerformance: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-              )}
-              {canCreate && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setEditData(null);
-                    setIsModalVisible(true);
-                  }}
-                >
-                  Add Log
-                </Button>
-              )}
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditData(null);
+                      setIsModalVisible(true);
+                    }}
+                  >
+                    Add Log
+                  </Button>
+                )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

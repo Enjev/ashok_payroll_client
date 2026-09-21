@@ -720,7 +720,7 @@ const superAdmin = {
   },
 
   // Helper Module (Minor Employees < 18 & Work Certificates)
-  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null }) => {
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null; page?: number | null; size?: number | null }) => {
     try {
       const query = new URLSearchParams();
       if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
@@ -730,6 +730,8 @@ const superAdmin = {
       if (params?.designationId) query.set('designationId', String(params.designationId));
       if (params?.salaryCategoryId) query.set('salaryCategoryId', String(params.salaryCategoryId));
       if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
+      if (params?.page !== undefined && params?.page !== null) query.set('page', String(params.page));
+      if (params?.size !== undefined && params?.size !== null) query.set('size', String(params.size));
       const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
       const response = await api.get(url);
       return response.data;
@@ -2317,9 +2319,13 @@ const superAdmin = {
   },
 
   // Monthly Attendance Summary
-  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+  getMonthlyAttendanceSummaries: async (year: number, month: number, page?: number | null, size?: number | null) => {
     try {
-      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      const query = new URLSearchParams();
+      if (page !== undefined && page !== null) query.set('page', String(page));
+      if (size !== undefined && size !== null) query.set('size', String(size));
+      const url = `attendance/monthly-summary/${year}/${month}${query.toString() ? '?' + query.toString() : ''}`;
+      const response = await api.get(url);
       return response.data;
     } catch (error: any) {
       console.warn("Failed to fetch monthly attendance summaries", error);
@@ -5146,9 +5152,13 @@ const attendanceService = {
   },
 
   // ── Monthly Attendance Summary ──────────────────────────────────────────────
-  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+  getMonthlyAttendanceSummaries: async (year: number, month: number, page?: number | null, size?: number | null) => {
     try {
-      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      const query = new URLSearchParams();
+      if (page !== undefined && page !== null) query.set('page', String(page));
+      if (size !== undefined && size !== null) query.set('size', String(size));
+      const url = `attendance/monthly-summary/${year}/${month}${query.toString() ? '?' + query.toString() : ''}`;
+      const response = await api.get(url);
       return response.data;
     } catch (error: any) {
       console.warn("Failed to fetch monthly attendance summaries", error);
