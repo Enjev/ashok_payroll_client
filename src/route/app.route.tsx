@@ -120,6 +120,7 @@ import PaymentDistribution from "../pages/Salary/PaymentDistribution/PaymentDist
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 import AutomaticReport from "../pages/ReportsOverview/AutomaticReport/AutomaticReport";
+import AbsenteeismReport from "../pages/ReportsOverview/AbsenteeismReport/AbsenteeismReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -201,6 +202,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <AutomaticReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/absenteeism-report",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <AbsenteeismReport />
                 </PermissionRoute>
               ),
             },

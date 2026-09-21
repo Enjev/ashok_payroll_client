@@ -11,7 +11,8 @@ import {
     LineChartOutlined,
     DashboardOutlined,
     FileTextOutlined,
-    ScanOutlined
+    ScanOutlined,
+    WarningOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -98,6 +99,15 @@ const ReportsOverview: React.FC = () => {
             color: '#08979c',
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
+            permission: 'ATTENDANCE:VIEW_ALL'
+        },
+        {
+            title: 'Absenteeism Report',
+            description: 'Track uninformed continuous absences and employee absence trends over a period.',
+            icon: <WarningOutlined />,
+            color: '#cf1322',
+            bgColor: '#fff1f0',
+            path: '/reports/absenteeism-report',
             permission: 'ATTENDANCE:VIEW_ALL'
         }
     ];

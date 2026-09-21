@@ -1,0 +1,57 @@
+.absenteeism-container {
+    padding: 24px;
+}
+
+.absenteeism-back-link,
+.absenteeism-back-link-desktop {
+    cursor: pointer;
+    color: #1890ff;
+    font-weight: 500;
+    transition: color 0.3s;
+}
+
+.absenteeism-back-link:hover,
+.absenteeism-back-link-desktop:hover {
+    color: #40a9ff;
+}
+
+.absenteeism-filter-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.absenteeism-filter-card .ant-form-item-label > label {
+    font-weight: 500;
+    color: #475569;
+}
+
+.absenteeism-context-chip {
+    margin-top: 16px;
+    padding: 10px 16px;
+    background-color: #f8fafc;
+    border-left: 4px solid #1890ff;
+    border-radius: 4px;
+}
+
+.absenteeism-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+}
+
+.absent-dates-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.absent-date-tag {
+    margin-right: 0 !important;
+}
+
+@media (max-width: 768px) {
+    .absenteeism-container {
+        padding: 12px;
+    }
+}
