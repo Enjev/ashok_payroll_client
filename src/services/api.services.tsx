@@ -607,6 +607,19 @@ const superAdmin = {
     }
   },
 
+  searchManagersQuick: async (query: string, limit: number = 20) => {
+    try {
+      const params = new URLSearchParams();
+      if (query) params.set('query', query);
+      params.set('limit', String(limit));
+
+      const response = await api.get(`employees/search-managers?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search managers";
+    }
+  },
+
   // Debounced employee search with 3-char minimum validation
   // Use this for autocomplete/search inputs to reduce server load
   searchEmployeesQuickDebounced: async (

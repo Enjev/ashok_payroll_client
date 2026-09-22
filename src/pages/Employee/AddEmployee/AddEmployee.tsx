@@ -6036,6 +6036,7 @@ export const AddEmployeeModal: React.FC = () => {
       <AddEditReportingTo
         isOpen={managerPickerModalOpen}
         selectedManagers={form.getFieldValue("reportsNos") || []}
+        initialLabelMap={managerLabelMap}
         onApply={(managers: string[], labelMap?: Record<string, string>) => {
           form.setFieldValue("reportsNos", managers);
           if (labelMap) {

@@ -156,8 +156,8 @@ const AbsenteeismReport: React.FC = () => {
 
     const handleApply = async () => {
         if (!dateRange[0] || !dateRange[1]) { toastService.error('Please select a date range'); return; }
-        if (queryType === 'CONTINUOUS' && (!threshold || threshold < 1)) {
-            toastService.error('Please enter a valid minimum consecutive days value');
+        if ((queryType === 'CONTINUOUS' || queryType === 'TOTAL_IN_PERIOD') && (!threshold || threshold < 1)) {
+            toastService.error('Please enter a valid minimum days value');
             return;
         }
         if (!selectedBranch) {
