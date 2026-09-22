@@ -224,6 +224,13 @@ const WorkValidationReport: React.FC = () => {
             width: 150,
         },
         {
+            title: 'Salary Category',
+            dataIndex: 'categoryName',
+            key: 'categoryName',
+            width: 130,
+            render: (text: string) => text || '-',
+        },
+        {
             title: 'Date',
             dataIndex: 'attendDate',
             key: 'attendDate',
@@ -338,8 +345,9 @@ const WorkValidationReport: React.FC = () => {
                     groupKey = `${div} - ${dept}`;
                 } else if (reportType === 'shift') {
                     groupKey = curr.shiftName || "Unknown Shift";
+                } else if (reportType === 'category') {
+                    groupKey = curr.categoryName || "Unknown Category";
                 }
-                // For 'overall' and 'category', groupKey remains 'All Employees'
 
                 if (!acc[groupKey]) {
                     acc[groupKey] = [];
@@ -354,6 +362,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "S.No", dataKey: "sno" },
                 { header: "Emp ID", dataKey: "empNo" },
                 { header: "Emp Name", dataKey: "empName" },
+                { header: "Salary Category", dataKey: "categoryName" },
                 { header: "Date", dataKey: "attendDate" },
                 { header: "Shift", dataKey: "shiftName" },
                 { header: "In", dataKey: "firstInTime" },
@@ -383,11 +392,10 @@ const WorkValidationReport: React.FC = () => {
                 let labelPrefix = "";
                 if (reportType === 'division_dept') labelPrefix = "Division & Dept: ";
                 else if (reportType === 'shift') labelPrefix = "Shift: ";
+                else if (reportType === 'category') labelPrefix = "Salary Category: ";
 
                 if (reportType === 'overall') {
                     doc.text("Overall Report", 14, currentY);
-                } else if (reportType === 'category') {
-                    doc.text("Ordered by Salary Category", 14, currentY);
                 } else {
                     doc.text(`${labelPrefix}${groupName}`, 14, currentY);
                 }
@@ -397,7 +405,7 @@ const WorkValidationReport: React.FC = () => {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
                     body: groupRecords.map((r, i) => [
-                        i + 1, r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
+                        i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
                         r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
                     styles: { fontSize: 8, cellPadding: 3 },
@@ -499,7 +507,7 @@ const WorkValidationReport: React.FC = () => {
                         options={[
                             { value: "overall", label: "Overall" },
                             { value: "division_dept", label: "Group by Division & Department" },
-                            { value: "category", label: "Order by Salary Category" },
+                            { value: "category", label: "Group by Salary Category" },
                             { value: "shift", label: "Group by Shift" }
                         ]}
                     />

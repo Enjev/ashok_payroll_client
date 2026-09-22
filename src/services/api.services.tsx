@@ -402,7 +402,7 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch completed assignments for date range";
     }
   },
-  
+
   getPerformanceDashboardData: async (startDate: string, endDate: string, branchId?: number, departmentId?: number, designationId?: number, shiftId?: number) => {
     try {
       const response = await api.get('dashboard/performance/data', {
@@ -452,14 +452,41 @@ const superAdmin = {
     designationId?: number;
     categoryId?: number;
     shiftId?: number;
+    page?: number;
+    size?: number;
+    searchTerm?: string;
   }) => {
     try {
       const response = await api.get('reports/absenteeism', { params });
-      return response.data?.data || response.data;
+      return response.data?.data ?? response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch attendance & exception report data";
     }
   },
+  exportAbsenteeismReportPdf: async (params: {
+    queryType: string;
+    startDate: string;
+    endDate: string;
+    threshold?: number;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+    shiftId?: number;
+    groupType?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/absenteeism/export/pdf', { 
+        params,
+        responseType: 'blob' 
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to export report";
+    }
+  },
+
 
   assignMachine: async (data: any) => {
     try {
@@ -4996,7 +5023,7 @@ const attendanceService = {
       throw error.response?.data?.message || "Failed to fetch assignment history";
     }
   },
-  
+
   // ── Section F: Attendance Decide (Staging & Review) ─────────────────────
 
   getPendingDecideRecords: async (params: {

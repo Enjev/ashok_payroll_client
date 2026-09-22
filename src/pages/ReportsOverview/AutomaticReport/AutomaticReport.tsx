@@ -960,10 +960,10 @@ const AutomaticReport: React.FC = () => {
 
             {/* Data Table */}
             <Card variant="borderless" style={{ borderRadius: 8, boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)' }}>
-                <Table
-                    columns={columns}
-                    dataSource={data}
-                    rowKey="punchId"
+                    <Table
+                        columns={columns}
+                        dataSource={data.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+                        rowKey="punchId"
                     loading={loading}
                     pagination={{
                         current: currentPage,

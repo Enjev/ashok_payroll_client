@@ -1,25 +1,22 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Row, Col, Card, Table, Button, DatePicker, Select, Input,
-    Typography, Space, Tag, Breadcrumb, Flex, Tooltip, Grid,
-    InputNumber, Form, Divider, Spin, Empty, Modal
+    Typography, Space, Tag, Breadcrumb, Flex, Grid,
+    InputNumber, Form, Spin, Empty, Modal
 } from 'antd';
 import {
     SearchOutlined, ReloadOutlined, HomeOutlined,
-    ArrowLeftOutlined, DownloadOutlined, WarningOutlined, CalendarOutlined, EyeOutlined, FilePdfOutlined
+    ArrowLeftOutlined, WarningOutlined, CalendarOutlined, EyeOutlined, FilePdfOutlined
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import './AbsenteeismReport.css';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
-const { Option } = Select;
 const { useBreakpoint } = Grid;
 
 type QueryType = 'CONTINUOUS' | 'TOTAL_IN_PERIOD' | 'LATE_IN' | 'EARLY_OUT' | 'LATE_OUT' | 'EARLY_IN';
@@ -82,12 +79,14 @@ const AbsenteeismReport: React.FC = () => {
     const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
     const [selectedShift, setSelectedShift] = useState<number | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [pageSize, setPageSize] = useState<number>(10);
     const [appliedFilters, setAppliedFilters] = useState<{ queryType: QueryType; from: Dayjs; to: Dayjs; threshold: number } | null>(null);
     const [selectedReportType, setSelectedReportType] = useState<ReportGroupType>('overall');
     const [exportingPdf, setExportingPdf] = useState<boolean>(false);
     const [data, setData] = useState<AbsenteeismRecord[]>([]);
+    const [totalRecords, setTotalRecords] = useState<number>(0);
     const [loading, setLoading] = useState(false);
     const [hasSearched, setHasSearched] = useState(false);
 
@@ -115,11 +114,45 @@ const AbsenteeismReport: React.FC = () => {
         })();
     }, []);
 
-    const displayedData = useMemo(() => {
-        if (!searchTerm.trim()) return data;
-        const q = searchTerm.trim().toLowerCase();
-        return data.filter(r => r.empNo.toLowerCase().includes(q) || r.empName.toLowerCase().includes(q));
-    }, [data, searchTerm]);
+
+
+    /** Pure data-fetcher: does NOT validate — call only after handleApply has passed. */
+    const fetchReportData = async (page: number, size: number, searchOverride?: string) => {
+        if (!appliedFilters) return; // Guard: never call before a successful Apply
+        setLoading(true);
+        const effectiveSearch = searchOverride !== undefined ? searchOverride : searchTerm;
+        try {
+            const result = await superAdmin.getAbsenteeismReport({
+                queryType: appliedFilters.queryType,
+                startDate: appliedFilters.from.format('YYYY-MM-DD'),
+                endDate:   appliedFilters.to.format('YYYY-MM-DD'),
+                threshold: (appliedFilters.queryType === 'CONTINUOUS' || appliedFilters.queryType === 'TOTAL_IN_PERIOD') ? appliedFilters.threshold : undefined,
+                branchId:      selectedBranch      ?? undefined,
+                divisionId:    selectedDivision    ?? undefined,
+                departmentId:  selectedDept        ?? undefined,
+                designationId: selectedDesignation ?? undefined,
+                categoryId:    selectedCategory    ?? undefined,
+                shiftId:       selectedShift       ?? undefined,
+                searchTerm:    effectiveSearch || undefined,
+                page: page - 1,
+                size: size
+            });
+            if (result && result.content !== undefined) {
+                setData(result.content);
+                setTotalRecords(result.totalElements || result.content.length);
+            } else {
+                const arr = Array.isArray(result) ? result : [];
+                setData(arr);
+                setTotalRecords(arr.length);
+            }
+        } catch (err: any) {
+            toastService.error(typeof err === 'string' ? err : 'Failed to fetch report data');
+            setData([]);
+            setTotalRecords(0);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleApply = async () => {
         if (!dateRange[0] || !dateRange[1]) { toastService.error('Please select a date range'); return; }
@@ -135,28 +168,39 @@ const AbsenteeismReport: React.FC = () => {
             toastService.error('Please select a Salary Category');
             return;
         }
-        setLoading(true);
-        setHasSearched(true);
+        const filters = { queryType, from: dateRange[0], to: dateRange[1], threshold };
+        setAppliedFilters(filters);
         setCurrentPage(1);
-        setAppliedFilters({ queryType, from: dateRange[0], to: dateRange[1], threshold });
-
+        setHasSearched(true);
+        setLoading(true);
         try {
             const result = await superAdmin.getAbsenteeismReport({
                 queryType,
                 startDate: dateRange[0].format('YYYY-MM-DD'),
                 endDate:   dateRange[1].format('YYYY-MM-DD'),
-                threshold: queryType === 'CONTINUOUS' ? threshold : undefined,
+                threshold: (queryType === 'CONTINUOUS' || queryType === 'TOTAL_IN_PERIOD') ? threshold : undefined,
                 branchId:      selectedBranch      ?? undefined,
                 divisionId:    selectedDivision    ?? undefined,
                 departmentId:  selectedDept        ?? undefined,
                 designationId: selectedDesignation ?? undefined,
                 categoryId:    selectedCategory    ?? undefined,
                 shiftId:       selectedShift       ?? undefined,
+                searchTerm:    searchTerm || undefined,
+                page: 0,
+                size: pageSize
             });
-            setData(Array.isArray(result) ? result : []);
+            if (result && result.content !== undefined) {
+                setData(result.content);
+                setTotalRecords(result.totalElements || result.content.length);
+            } else {
+                const arr = Array.isArray(result) ? result : [];
+                setData(arr);
+                setTotalRecords(arr.length);
+            }
         } catch (err: any) {
             toastService.error(typeof err === 'string' ? err : 'Failed to fetch report data');
             setData([]);
+            setTotalRecords(0);
         } finally {
             setLoading(false);
         }
@@ -169,11 +213,11 @@ const AbsenteeismReport: React.FC = () => {
         setThreshold(3);
         setSelectedBranch(null); setSelectedDivision(null); setSelectedDept(null);
         setSelectedDesignation(null); setSelectedCategory(null); setSelectedShift(null); setSearchTerm('');
-        setCurrentPage(1); setPageSize(10);
+        setCurrentPage(1); setPageSize(10); setTotalRecords(0);
         setData([]); setAppliedFilters(null); setHasSearched(false);
     };
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (!data || data.length === 0 || !appliedFilters) {
             toastService.warning('No data available to download.');
             return;
@@ -181,197 +225,37 @@ const AbsenteeismReport: React.FC = () => {
 
         setExportingPdf(true);
         try {
-            const doc = new jsPDF('landscape', 'pt', 'a4');
-            const pageWidth = doc.internal.pageSize.getWidth();
-            const pageHeight = doc.internal.pageSize.getHeight();
-            const monthYear = appliedFilters.from.format('MMMM-YYYY');
-            const isAbsentQuery = appliedFilters.queryType === 'CONTINUOUS' || appliedFilters.queryType === 'TOTAL_IN_PERIOD';
-            const queryLabel = getQueryTypeLabel(appliedFilters.queryType);
-
-            // Grouping and sorting logic
-            let dataToProcess = [...data];
-            if (selectedReportType === 'category') {
-                dataToProcess.sort((a, b) => (a.categoryName || "").localeCompare(b.categoryName || ""));
-            }
-
-            const groupedData = dataToProcess.reduce((acc, curr) => {
-                let groupKey = "All Employees";
-                if (selectedReportType === 'division_dept') {
-                    const div = curr.divisionName || "Unknown Division";
-                    const dept = curr.departmentName || "Unknown Department";
-                    groupKey = `${div} - ${dept}`;
-                } else if (selectedReportType === 'shift') {
-                    groupKey = curr.shiftName || "Unknown Shift";
-                }
-
-                if (!acc[groupKey]) {
-                    acc[groupKey] = [];
-                }
-                acc[groupKey].push(curr);
-                return acc;
-            }, {} as Record<string, AbsenteeismRecord[]>);
-
-            // Header Banner
-            doc.setFontSize(16);
-            doc.setFont('helvetica', 'bold');
-            doc.setTextColor(24, 43, 73);
-            doc.text('ASHOK TEXTILE MILLS PVT LTD', pageWidth / 2, 35, { align: 'center' });
-            
-            doc.setFontSize(11);
-            doc.setFont('helvetica', 'normal');
-            doc.setTextColor(71, 85, 105);
-            doc.text(
-                `${queryLabel} Report for the period of ${appliedFilters.from.format('DD MMM YYYY')} to ${appliedFilters.to.format('DD MMM YYYY')}`,
-                pageWidth / 2,
-                52,
-                { align: 'center' }
-            );
-
-            // Generate Dates
-            const totalDays = appliedFilters.to.diff(appliedFilters.from, 'day') + 1;
-            const dates: Dayjs[] = [];
-            for (let i = 0; i < totalDays && i <= 31; i++) {
-                dates.push(appliedFilters.from.add(i, 'day'));
-            }
-
-            const tableColumn = [
-                'E.No',
-                'Employee Name',
-                'Category',
-                ...dates.map(d => d.format('DD')),
-                isAbsentQuery ? 'Total Abs.' : 'Occurrences',
-                'Dept'
-            ];
-
-            let currentY = 70;
-
-            Object.entries(groupedData).forEach(([groupName, groupRecords], index) => {
-                if (index > 0) {
-                    currentY += 18;
-                    if (currentY > pageHeight - 60) {
-                        doc.addPage();
-                        currentY = 40;
-                    }
-                }
-
-                doc.setFontSize(10);
-                doc.setTextColor(24, 43, 73);
-                doc.setFont('helvetica', 'bold');
-
-                let labelPrefix = '';
-                if (selectedReportType === 'division_dept') labelPrefix = 'Division & Dept: ';
-                else if (selectedReportType === 'shift') labelPrefix = 'Shift: ';
-
-                if (selectedReportType === 'overall') {
-                    doc.text('Overall Report', 30, currentY);
-                } else if (selectedReportType === 'category') {
-                    doc.text('Ordered by Salary Category', 30, currentY);
-                } else {
-                    doc.text(`${labelPrefix}${groupName}`, 30, currentY);
-                }
-                currentY += 6;
-
-                const tableRows = groupRecords.map(emp => {
-                    const rowData: any[] = [
-                        emp.empNo,
-                        emp.empName,
-                        emp.categoryName || '-',
-                    ];
-                    
-                    dates.forEach(d => {
-                        const dateStr = d.format('YYYY-MM-DD');
-                        if (emp.absentDates.includes(dateStr)) {
-                            rowData.push({ content: isAbsentQuery ? 'A' : '!', styles: { textColor: [220, 38, 38], fontStyle: 'bold' } });
-                        } else if (d.day() === 0) {
-                            rowData.push({ content: 'WO', styles: { textColor: [156, 163, 175] } });
-                        } else {
-                            rowData.push({ content: 'X', styles: { textColor: [107, 114, 128] } });
-                        }
-                    });
-
-                    rowData.push(
-                        { content: emp.totalAbsentDays.toString(), styles: { fontStyle: 'bold' } },
-                        emp.departmentName || '-'
-                    );
-                    return rowData;
-                });
-
-                autoTable(doc, {
-                    head: [tableColumn],
-                    body: tableRows,
-                    startY: currentY,
-                    theme: 'grid',
-                    margin: { left: 30, right: 30 },
-                    styles: {
-                        fontSize: 7.5,
-                        cellPadding: 2.5,
-                        halign: 'center',
-                        valign: 'middle'
-                    },
-                    headStyles: {
-                        fillColor: [41, 128, 185],
-                        textColor: [255, 255, 255],
-                        fontStyle: 'bold',
-                        halign: 'center'
-                    },
-                    columnStyles: {
-                        0: { halign: 'left', fontStyle: 'bold', cellWidth: 40 },
-                        1: { halign: 'left', cellWidth: 80 },
-                        2: { halign: 'left', cellWidth: 55 },
-                        [tableColumn.length - 1]: { halign: 'left' }
-                    },
-                    alternateRowStyles: {
-                        fillColor: [249, 250, 251]
-                    },
-                    didDrawPage: (hookData) => {
-                        currentY = hookData.cursor ? hookData.cursor.y : currentY;
-                    }
-                });
+            // Call the backend endpoint to generate the PDF
+            const pdfBlob = await superAdmin.exportAbsenteeismReportPdf({
+                queryType: appliedFilters.queryType,
+                startDate: appliedFilters.from.format('YYYY-MM-DD'),
+                endDate:   appliedFilters.to.format('YYYY-MM-DD'),
+                threshold: (appliedFilters.queryType === 'CONTINUOUS' || appliedFilters.queryType === 'TOTAL_IN_PERIOD') ? appliedFilters.threshold : undefined,
+                branchId:      selectedBranch      ?? undefined,
+                divisionId:    selectedDivision    ?? undefined,
+                departmentId:  selectedDept        ?? undefined,
+                designationId: selectedDesignation ?? undefined,
+                categoryId:    selectedCategory    ?? undefined,
+                shiftId:       selectedShift       ?? undefined,
+                groupType:     selectedReportType
             });
 
-            // Signatures Section - anchored near the bottom with ample signing space
-            if (currentY > pageHeight - 110) {
-                doc.addPage();
-                currentY = 50;
-            }
-
-            const sigLineY = Math.max(currentY + 50, pageHeight - 85);
-            const sigTextY = sigLineY + 16;
-
-            doc.setFontSize(10);
-            doc.setTextColor(24, 43, 73);
-            doc.setFont('helvetica', 'bold');
-            doc.setDrawColor(120, 140, 160);
-            doc.setLineWidth(0.75);
-
-            // Supervisor (Left) - centered around 100pt
-            doc.line(40, sigLineY, 160, sigLineY);
-            doc.text('Supervisor', 100, sigTextY, { align: 'center' });
-
-            // Manager (Center) - centered around pageWidth / 2
-            doc.line(pageWidth / 2 - 60, sigLineY, pageWidth / 2 + 60, sigLineY);
-            doc.text('Manager', pageWidth / 2, sigTextY, { align: 'center' });
-
-            // General Manager (Right) - centered around pageWidth - 100pt
-            doc.line(pageWidth - 160, sigLineY, pageWidth - 40, sigLineY);
-            doc.text('General Manager', pageWidth - 100, sigTextY, { align: 'center' });
-
-            // Footer Page Numbers
-            const pageCount = (doc as any).internal.getNumberOfPages();
-            for (let i = 1; i <= pageCount; i++) {
-                doc.setPage(i);
-                doc.setFontSize(8);
-                doc.setTextColor(150);
-                doc.text(
-                    `Page ${i} of ${pageCount}`,
-                    pageWidth / 2,
-                    pageHeight - 15,
-                    { align: 'center' }
-                );
-            }
-
+            const queryLabel = getQueryTypeLabel(appliedFilters.queryType);
+            const monthYear = appliedFilters.from.format('MMMM-YYYY');
             const fileName = `${queryLabel.replace(/\s+/g, '_')}_${selectedReportType}_${monthYear}.pdf`;
-            doc.save(fileName);
+
+            // Trigger the download
+            const url = window.URL.createObjectURL(new Blob([pdfBlob]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', fileName);
+            document.body.appendChild(link);
+            link.click();
+            
+            // Clean up
+            link.parentNode?.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
             toastService.success('Report downloaded successfully!');
         } catch (error) {
             console.error('Failed to generate PDF:', error);
@@ -400,13 +284,6 @@ const AbsenteeismReport: React.FC = () => {
             dataIndex: 'categoryName', 
             key: 'categoryName', 
             width: 160, 
-            render: (_: any, r: any) => r.categoryName || r.salaryCategoryName || '-' 
-        },
-        { 
-            title: 'DIVISION', 
-            dataIndex: 'divisionName', 
-            key: 'divisionName', 
-            width: 130, 
             render: (v: string) => v || '-' 
         },
         { 
@@ -414,6 +291,13 @@ const AbsenteeismReport: React.FC = () => {
             dataIndex: 'departmentName', 
             key: 'departmentName', 
             width: 140, 
+            render: (v: string) => v || '-' 
+        },
+        { 
+            title: 'DIVISION', 
+            dataIndex: 'divisionName', 
+            key: 'divisionName', 
+            width: 130, 
             render: (v: string) => v || '-' 
         },
         { 
@@ -492,7 +376,7 @@ const AbsenteeismReport: React.FC = () => {
                                         options={[
                                             { value: 'overall', label: 'Overall' },
                                             { value: 'division_dept', label: 'Group by Division & Department' },
-                                            { value: 'category', label: 'Order by Salary Category' },
+                                            { value: 'category', label: 'Group by Salary Category' },
                                             { value: 'shift', label: 'Group by Shift' }
                                         ]}
                                     />
@@ -518,14 +402,16 @@ const AbsenteeismReport: React.FC = () => {
                         {/* Row 1: Core Parameters & Primary Scope */}
                         <Col xs={24} sm={12} md={8} lg={6}>
                             <Form.Item label="Query Type" required style={{ marginBottom: 0 }}>
-                                <Select value={queryType} onChange={setQueryType} style={{ width: '100%' }}>
-                                    <Option value="CONTINUOUS">Continuous Absence</Option>
-                                    <Option value="TOTAL_IN_PERIOD">Total Absent in Period</Option>
-                                    <Option value="LATE_IN">Late In</Option>
-                                    <Option value="EARLY_OUT">Early Out</Option>
-                                    <Option value="LATE_OUT">Late Out</Option>
-                                    <Option value="EARLY_IN">Early In</Option>
-                                </Select>
+                                <Select value={queryType} onChange={setQueryType} style={{ width: '100%' }}
+                                    options={[
+                                        { value: 'CONTINUOUS', label: 'Continuous Absence' },
+                                        { value: 'TOTAL_IN_PERIOD', label: 'Total Absent in Period' },
+                                        { value: 'LATE_IN', label: 'Late In' },
+                                        { value: 'EARLY_OUT', label: 'Early Out' },
+                                        { value: 'LATE_OUT', label: 'Late Out' },
+                                        { value: 'EARLY_IN', label: 'Early In' },
+                                    ]}
+                                />
                             </Form.Item>
                         </Col>
                         <Col xs={24} sm={12} md={8} lg={6}>
@@ -534,9 +420,9 @@ const AbsenteeismReport: React.FC = () => {
                                     style={{ width: '100%' }} allowClear={false} disabledDate={(d) => d.isAfter(dayjs())} />
                             </Form.Item>
                         </Col>
-                        {queryType === 'CONTINUOUS' && (
+                        {(queryType === 'CONTINUOUS' || queryType === 'TOTAL_IN_PERIOD') && (
                             <Col xs={24} sm={12} md={8} lg={6}>
-                                <Form.Item label="Min Consecutive Days" required style={{ marginBottom: 0 }}>
+                                <Form.Item label={queryType === 'CONTINUOUS' ? "Min Consecutive Days" : "Min Absent Days"} required style={{ marginBottom: 0 }}>
                                     <InputNumber min={1} max={365} value={threshold} onChange={(v) => setThreshold(v ?? 3)}
                                         style={{ width: '100%' }} placeholder="e.g. 3"
                                         prefix={<CalendarOutlined style={{ color: '#bfbfbf' }} />} />
@@ -591,7 +477,21 @@ const AbsenteeismReport: React.FC = () => {
                         {/* Row 3: Search Employee & Actions */}
                         <Col xs={24} sm={12} md={queryType === 'CONTINUOUS' ? 8 : 12} lg={queryType === 'CONTINUOUS' ? 12 : 8}>
                             <Form.Item label="Search Employee" style={{ marginBottom: 0 }}>
-                                <Input value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                                <Input 
+                                    value={searchTerm} 
+                                    onChange={(e) => { 
+                                        const val = e.target.value;
+                                        setSearchTerm(val);
+                                        setCurrentPage(1);
+                                        // Debounce backend search: wait 500ms after user stops typing
+                                        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                                        if (hasSearched) {
+                                            searchDebounceRef.current = setTimeout(() => {
+                                                // Pass val directly to avoid stale React state closure
+                                                fetchReportData(1, pageSize, val);
+                                            }, 500);
+                                        }
+                                    }}
                                     placeholder="Search by name or ID..." prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} allowClear />
                             </Form.Item>
                         </Col>
@@ -623,7 +523,7 @@ const AbsenteeismReport: React.FC = () => {
                     <Flex justify="space-between" align="center" style={{ marginBottom: 16 }} wrap="wrap" gap="small">
                         <Space>
                             <Text strong style={{ fontSize: 15 }}>Results</Text>
-                            <Tag color={displayedData.length > 0 ? 'red' : 'green'}>{displayedData.length} employee{displayedData.length !== 1 ? 's' : ''}</Tag>
+                            <Tag color={totalRecords > 0 ? 'red' : 'green'}>{totalRecords} employee{totalRecords !== 1 ? 's' : ''}</Tag>
                         </Space>
                         {isMobile && (
                             <Flex gap="small" align="center" wrap="wrap">
@@ -635,7 +535,7 @@ const AbsenteeismReport: React.FC = () => {
                                     options={[
                                         { value: 'overall', label: 'Overall' },
                                         { value: 'division_dept', label: 'Group by Div & Dept' },
-                                        { value: 'category', label: 'Order by Salary Cat' },
+                                        { value: 'category', label: 'Group by Salary Cat' },
                                         { value: 'shift', label: 'Group by Shift' }
                                     ]}
                                 />
@@ -647,7 +547,7 @@ const AbsenteeismReport: React.FC = () => {
                     </Flex>
                     <Table 
                         columns={columns} 
-                        dataSource={displayedData} 
+                        dataSource={data} 
                         rowKey="empNo" 
                         size="middle" 
                         scroll={{ x: 1220 }}
@@ -655,12 +555,17 @@ const AbsenteeismReport: React.FC = () => {
                         pagination={{
                             current: currentPage,
                             pageSize: pageSize,
-                            total: displayedData.length,
+                            total: totalRecords,
                             showSizeChanger: true,
                             pageSizeOptions: ['10', '20', '50', '100'],
                             onChange: (page, size) => {
                                 setCurrentPage(page);
-                                if (size) setPageSize(size);
+                                if (size) {
+                                    setPageSize(size);
+                                    fetchReportData(page, size);
+                                } else {
+                                    fetchReportData(page, pageSize);
+                                }
                             },
                             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
                         }}
