@@ -383,10 +383,10 @@ const ManualPunchAdmin: React.FC = () => {
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
                                 <span
-                                    onClick={() => navigate(-1)}
-                                    className="shift-back-link"
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
                                     <Button
@@ -417,10 +417,10 @@ const ManualPunchAdmin: React.FC = () => {
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span
-                                    onClick={() => navigate(-1)}
-                                    className="shift-back-link-desktop"
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} style={{ margin: 0 }}>

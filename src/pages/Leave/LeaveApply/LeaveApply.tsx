@@ -48,44 +48,46 @@ const LeaveApplyPage: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                  <Title level={3} className="shift-title">
+                                    Leave Management
+                                  </Title>
+                                  <Breadcrumb
+                                    className="shift-breadcrumb-pointer"
+                                    items={[
+                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                      { title: "Leave Management" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
                 {activeTab === "history" && (
-                  <Space>
-                    <TableOutlined />
-                    <Switch
-                      checked={viewType === "table"}
-                      onChange={(checked) => setViewType(checked ? "table" : "card")}
-                      checkedChildren="Table"
-                      unCheckedChildren="Card"
-                    />
-                    <AppstoreOutlined />
-                  </Space>
-                )}
+                                  <Space>
+                                    <TableOutlined />
+                                    <Switch
+                                      checked={viewType === "table"}
+                                      onChange={(checked) => setViewType(checked ? "table" : "card")}
+                                      checkedChildren="Table"
+                                      unCheckedChildren="Card"
+                                    />
+                                    <AppstoreOutlined />
+                                  </Space>
+                                )}
               </Flex>
-              <div>
-                <Title level={3} className="shift-title">
-                  Leave Management
-                </Title>
-                <Breadcrumb
-                  className="shift-breadcrumb-pointer"
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave Management" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

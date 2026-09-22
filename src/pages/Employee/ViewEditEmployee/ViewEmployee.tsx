@@ -1569,78 +1569,78 @@ export default function ViewEmployee() {
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+              <Flex align="center" gap="large">
                 <span 
-                  onClick={() => navigate("/Employee")} 
-                  className="shift-back-link"
+                  onClick={() => navigate(-1)} 
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                <Flex align="center" gap="small" wrap="wrap">
-                  <Select
-                    value={exportLang}
-                    onChange={(v) => setExportLang(v)}
-                    options={[
-                      { value: "ta", label: "EN + TA" },
-                      { value: "hi", label: "EN + HI" },
+                <div>
+                  <Title level={3} className="shift-title">Employee Details</Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employee", onClick: () => navigate("/Employee") },
+                      { title: fullName || "Employee Details" },
                     ]}
-                    size="small"
-                    style={{ width: 96 }}
                   />
-                  <Button
-                    type="primary"
-                    icon={<DownloadOutlined />}
-                    loading={exporting}
-                    disabled={regenerating}
-                    size="small"
-                    onClick={() => handleExportReport(exportLang)}
-                  >
-                    Export
-                  </Button>
-                  <Dropdown
-                    disabled={regenerating}
-                    menu={{
-                      items: [
-                        {
-                          key: "regenerate",
-                          label: "Regenerate Report",
-                          onClick: () => handleRegenerateReport(exportLang),
-                        },
-                        { type: "divider" },
-                        { key: "1", label: "Release IT Declaration" },
-                        { key: "2", label: "Release Proof Of Investments" },
-                        { type: "divider" },
-                        {
-                          key: "3",
-                          label: "Initiate Exit Process",
-                          danger: true,
-                          onClick: () => navigate(`/employee/${empNo}/exit-process`),
-                        },
-                      ],
-                    }}
-                  >
-                    <Button icon={<EllipsisOutlined />} size="small" className="more-actions-btn" />
-                  </Dropdown>
-                </Flex>
+                </div>
               </Flex>
-              <div>
-                <Title level={3} className="shift-title">Employee Details</Title>
-                <Breadcrumb
-                  className="shift-breadcrumb-pointer"
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Employee", onClick: () => navigate("/Employee") },
-                    { title: fullName || "Employee Details" },
+              <Flex align="center" gap="small" wrap="wrap">
+                <Select
+                  value={exportLang}
+                  onChange={(v) => setExportLang(v)}
+                  options={[
+                    { value: "ta", label: "EN + TA" },
+                    { value: "hi", label: "EN + HI" },
                   ]}
+                  size="small"
+                  style={{ width: 96 }}
                 />
-              </div>
+                <Button
+                  type="primary"
+                  icon={<DownloadOutlined />}
+                  loading={exporting}
+                  disabled={regenerating}
+                  size="small"
+                  onClick={() => handleExportReport(exportLang)}
+                >
+                  Export
+                </Button>
+                <Dropdown
+                  disabled={regenerating}
+                  menu={{
+                    items: [
+                      {
+                        key: "regenerate",
+                        label: "Regenerate Report",
+                        onClick: () => handleRegenerateReport(exportLang),
+                      },
+                      { type: "divider" },
+                      { key: "1", label: "Release IT Declaration" },
+                      { key: "2", label: "Release Proof Of Investments" },
+                      { type: "divider" },
+                      {
+                        key: "3",
+                        label: "Initiate Exit Process",
+                        danger: true,
+                        onClick: () => navigate(`/employee/${empNo}/exit-process`),
+                      },
+                    ],
+                  }}
+                >
+                  <Button icon={<EllipsisOutlined />} size="small" className="more-actions-btn" />
+                </Dropdown>
+              </Flex>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span 
-                  onClick={() => navigate("/Employee")} 
-                  className="shift-back-link-desktop"
+                  onClick={() => navigate(-1)} 
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

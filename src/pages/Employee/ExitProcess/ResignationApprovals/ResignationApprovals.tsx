@@ -658,44 +658,44 @@ const ResignationApprovals: React.FC = () => {
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                <Space>
-                  <TableOutlined />
-                  <Switch
-                    checked={viewMode === "table"}
-                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                    checkedChildren="Table"
-                    unCheckedChildren="Card"
+                <div>
+                  <Title level={3} style={{ margin: 0, fontWeight: 600 }}>
+                    Resignation Approvals
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: 'Resignation Approvals' },
+                    ]}
                   />
-                  <AppstoreOutlined />
-                </Space>
+                </div>
               </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0, fontWeight: 600 }}>
-                  Resignation Approvals
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
-                    { title: 'Resignation Approvals' },
-                  ]}
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
                 />
-              </div>
+                <AppstoreOutlined />
+              </Space>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

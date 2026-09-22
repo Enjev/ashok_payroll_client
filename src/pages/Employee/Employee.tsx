@@ -748,73 +748,73 @@ const Employee: React.FC = () => {
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col xs={24}>
           {isMobile ? (
-            // Mobile Header Layout mirroring Operation
+            // Mobile Header Layout
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+              <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                <Flex gap="small" align="center" wrap="wrap">
-                  {hasPermission("EMPLOYEE:CREATE") && (
-                    <Space size="small">
-                      <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        size="small"
-                        onClick={handleAddEmployeeClick}
-                      >
-                        Add Employee
-                      </Button>
-                      <Button
-                        type="default"
-                        icon={<RiseOutlined />}
-                        size="small"
-                        onClick={handlePromoteEmployeeClick}
-                      >
-                        Promote
-                      </Button>
-                      <Button
-                        type="default"
-                        icon={<FileExcelOutlined />}
-                        size="small"
-                        onClick={() => setIsImportModalOpen(true)}
-                      >
-                        Import Employees
-                      </Button>
-                    </Space>
-                  )}
-                  {hasPermission("EMPLOYEE:UPDATE") && (
-                    <Space size="small">
-                      <Button
-                        type="default"
-                        icon={<ExportOutlined />}
-                        size="small"
-                        onClick={handleBulkExportClick}
-                      >
-                        Bulk Export
-                      </Button>
-                    </Space>
-                  )}
-                </Flex>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Employees
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employees" },
+                    ]}
+                  />
+                </div>
               </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  Employees
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Employees" },
-                  ]}
-                />
-              </div>
+              <Flex gap="small" align="center" wrap="wrap">
+                {hasPermission("EMPLOYEE:CREATE") && (
+                  <Space size="small">
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      size="small"
+                      onClick={handleAddEmployeeClick}
+                    >
+                      Add Employee
+                    </Button>
+                    <Button
+                      type="default"
+                      icon={<RiseOutlined />}
+                      size="small"
+                      onClick={handlePromoteEmployeeClick}
+                    >
+                      Promote
+                    </Button>
+                    <Button
+                      type="default"
+                      icon={<FileExcelOutlined />}
+                      size="small"
+                      onClick={() => setIsImportModalOpen(true)}
+                    >
+                      Import Employees
+                    </Button>
+                  </Space>
+                )}
+                {hasPermission("EMPLOYEE:UPDATE") && (
+                  <Space size="small">
+                    <Button
+                      type="default"
+                      icon={<ExportOutlined />}
+                      size="small"
+                      onClick={handleBulkExportClick}
+                    >
+                      Bulk Export
+                    </Button>
+                  </Space>
+                )}
+              </Flex>
             </Flex>
           ) : (
-            // Desktop Header Layout mirroring Operation
+            // Desktop Header Layout
             <Flex
               justify="space-between"
               align="center"
@@ -824,7 +824,7 @@ const Employee: React.FC = () => {
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

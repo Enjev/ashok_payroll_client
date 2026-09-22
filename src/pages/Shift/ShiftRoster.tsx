@@ -413,11 +413,11 @@ const ShiftRoster: React.FC = () => {
                     {isMobile ? (
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
-                                <span 
-                                    onClick={() => navigate("/payrollsettings/shift")} 
-                                    className="shift-back-link"
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
                                     <Button type="primary" icon={<PlusOutlined />} onClick={() => {
@@ -435,11 +435,11 @@ const ShiftRoster: React.FC = () => {
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span 
-                                    onClick={() => navigate("/payrollsettings/shift")} 
-                                    className="shift-back-link-desktop"
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} className="shift-title">Shift Roster</Title>

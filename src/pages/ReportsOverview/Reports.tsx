@@ -124,26 +124,32 @@ const ReportsOverview: React.FC = () => {
                 <Col span={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <Flex justify="flex-start" align="center">
-                                <span onClick={() => navigate(-1)} className="shift-back-link">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
                                     <ArrowLeftOutlined /> Back
                                 </span>
+                                <div>
+                                    <Title level={3} style={{ margin: 0 }}>Reports Overview</Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports' },
+                                        ]}
+                                    />
+                                </div>
                             </Flex>
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>Reports Overview</Title>
-                                <Breadcrumb
-                                    style={{ marginTop: 4 }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Reports' },
-                                    ]}
-                                />
-                            </div>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
                                     <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>

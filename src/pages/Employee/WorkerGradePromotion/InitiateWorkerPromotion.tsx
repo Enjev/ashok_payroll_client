@@ -366,35 +366,35 @@ const InitiateWorkerPromotion: React.FC = () => {
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Initiate Grade Promotion
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <Link to="/"><HomeOutlined /></Link> },
+                      { title: <Link to="/employee">Employees</Link> },
+                      { title: <Link to="/employee/worker-promotion">Worker Promotion</Link> },
+                      { title: 'Initiate Promotion' }
+                    ]}
+                  />
+                </div>
               </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Initiate Grade Promotion
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <Link to="/"><HomeOutlined /></Link> },
-                    { title: <Link to="/employee">Employees</Link> },
-                    { title: <Link to="/employee/worker-promotion">Worker Promotion</Link> },
-                    { title: 'Initiate Promotion' }
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

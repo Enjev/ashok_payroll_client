@@ -183,26 +183,36 @@ const WorkerPromotionDossier: React.FC = () => {
       <Col xs={24}>
         {isMobile ? (
           <Flex vertical gap="middle">
-            <Flex justify="space-between" align="center">
-              <span onClick={() => navigate(-1)} className="shift-back-link">
+            <Flex align="center" gap="large">
+              <span
+                onClick={() => navigate(-1)}
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+              >
                 <ArrowLeftOutlined /> Back
               </span>
-              {promotion && renderLevelBadge(promotion.currentLevel, promotion.status, promotion.rejectedAtLevel)}
+              <div>
+                <Title level={3} className="shift-title">
+                  {pageTitle}
+                </Title>
+                <Breadcrumb
+                  className="shift-breadcrumb-pointer"
+                  items={breadcrumbItems}
+                />
+              </div>
             </Flex>
-            <div>
-              <Title level={3} className="shift-title">
-                {pageTitle}
-              </Title>
-              <Breadcrumb
-                className="shift-breadcrumb-pointer"
-                items={breadcrumbItems}
-              />
-            </div>
+            {promotion && (
+              <div>
+                {renderLevelBadge(promotion.currentLevel, promotion.status, promotion.rejectedAtLevel)}
+              </div>
+            )}
           </Flex>
         ) : (
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
-              <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+              <span
+                onClick={() => navigate(-1)}
+                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+              >
                 <ArrowLeftOutlined /> Back
               </span>
               <div>
