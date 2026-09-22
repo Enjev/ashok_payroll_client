@@ -8,6 +8,7 @@ import { LoginGuard } from "./LoginGuard";
 import Unauthorized from "../pages/Unauthorized/Unauthorized";
 import Layout from "../layout/Layout/Layout";
 import Dashboard from "../pages/Dashboard/Dashboard";
+import DashboardSectionFullPage from "../pages/Dashboard/DashboardSectionFullPage";
 import HrOverview from "../pages/Dashboard/HrOverview/HrOverview";
 import PerformanceDashboard from "../pages/Dashboard/PerformanceDashboard/PerformanceDashboard";
 import Profile from "../pages/Profile/Profile";
@@ -160,6 +161,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="DASHBOARD:VIEW_ALL">
                   <Dashboard />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "dashboard/:sectionKey",
+              element: (
+                <PermissionRoute permission="DASHBOARD:VIEW_ALL">
+                  <DashboardSectionFullPage />
                 </PermissionRoute>
               ),
             },

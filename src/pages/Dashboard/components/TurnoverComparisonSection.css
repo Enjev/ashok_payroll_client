@@ -9,6 +9,12 @@
   margin-bottom: 28px;
   transition: all 0.25s ease;
   overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.turnover-comparison-card,
+.turnover-comparison-card * {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 .turnover-comparison-card:hover {
@@ -42,10 +48,10 @@
 }
 
 .turnover-main-title {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   font-size: 18px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
   line-height: 1.4 !important;
   margin: 0 !important;
   letter-spacing: -0.2px;
@@ -54,7 +60,7 @@
 .turnover-subtitle {
   font-size: 13px;
   color: #64748b;
-  font-weight: 600;
+  font-weight: 400;
   margin: 2px 0 0 0;
 }
 
@@ -65,87 +71,49 @@
   flex-wrap: wrap;
 }
 
-/* KPI Mini-Cards */
-.turnover-kpi-row {
-  margin-bottom: 20px;
+/* Stats Cards - styled like AttendanceRegister */
+.turnover-stat-cards-row {
+  margin-bottom: 24px;
 }
 
-.turnover-kpi-chip {
-  padding: 14px 18px;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+.attendance-style-stat-card {
+  background: #ffffff !important;
+  border: 1px solid #f0f0f0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  height: 100%;
   transition: all 0.2s ease;
 }
 
-.turnover-kpi-chip:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+.attendance-style-stat-card:hover {
+  border-color: #d9d9d9 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
 }
 
-.turnover-kpi-chip .kpi-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #64748b;
-  letter-spacing: 0.6px;
+.stat-card-label {
+  color: #595959 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  margin-bottom: 4px !important;
+  line-height: 1.4 !important;
 }
 
-.turnover-kpi-chip .kpi-value {
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.2;
+.stat-card-value {
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  color: #262626 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  line-height: 1.2 !important;
 }
 
-.turnover-kpi-chip .kpi-desc {
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.chip-joinings {
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border-color: #bbf7d0;
-}
-.chip-joinings .kpi-label {
-  color: #15803d;
-}
-.chip-joinings .kpi-value {
-  color: #16a34a;
-}
-
-.chip-exits {
-  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
-  border-color: #fecaca;
-}
-.chip-exits .kpi-label {
-  color: #b91c1c;
-}
-.chip-exits .kpi-value {
-  color: #dc2626;
-}
-
-.chip-growth-pos {
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border-color: #bfdbfe;
-}
-.chip-growth-pos .kpi-label {
-  color: #1d4ed8;
-}
-.chip-growth-pos .kpi-value {
-  color: #2563eb;
-}
-
-.chip-growth-neg {
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
-  border-color: #fed7aa;
-}
-.chip-growth-neg .kpi-label {
-  color: #c2410c;
-}
-.chip-growth-neg .kpi-value {
-  color: #ea580c;
+.stat-card-desc {
+  font-size: 12px !important;
+  color: #8c8c8c !important;
+  margin-top: 4px !important;
+  font-weight: 400 !important;
+  line-height: 1.4 !important;
 }
 
 /* Table Styling matching Image Reference */
@@ -158,7 +126,7 @@
   overflow: hidden;
 }
 
-.turnover-table .ant-table-thead > tr > th {
+.turnover-table .ant-table-thead>tr>th {
   background: #f1f5f9;
   color: #1e293b;
   font-weight: 700;
@@ -168,19 +136,19 @@
   border-color: #cbd5e1;
 }
 
-.turnover-table .ant-table-thead > tr:first-child > th {
+.turnover-table .ant-table-thead>tr:first-child>th {
   background: #e2e8f0;
   font-size: 13px;
   font-weight: 800;
 }
 
-.turnover-table .ant-table-tbody > tr > td {
+.turnover-table .ant-table-tbody>tr>td {
   padding: 10px 14px;
   border-color: #e2e8f0;
   font-size: 13px;
 }
 
-.turnover-table .ant-table-tbody > tr:hover > td {
+.turnover-table .ant-table-tbody>tr:hover>td {
   background: #f8fafc;
 }
 

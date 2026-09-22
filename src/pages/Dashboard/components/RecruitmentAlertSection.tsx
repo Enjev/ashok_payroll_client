@@ -18,11 +18,30 @@ import {
   CheckCircleOutlined,
   UserAddOutlined,
   InfoCircleOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+import advancedFormat from "dayjs/plugin/advancedFormat";
 import { dashboardService } from "../../../services/api.services";
+import { useNavigate } from "react-router-dom";
 import "./RecruitmentAlertSection.css";
 import toastService from "../../../utils/toastService";
+
+dayjs.extend(quarterOfYear);
+dayjs.extend(weekOfYear);
+dayjs.extend(advancedFormat);
+
+export type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+export const VIEW_MODE_OPTIONS = [
+  { label: "Daily", value: "daily" },
+  { label: "Weekly", value: "weekly" },
+  { label: "Monthly", value: "monthly" },
+  { label: "3 Months", value: "quarterly" },
+  { label: "Custom", value: "custom" },
+];
 
 export interface FilterOption {
   id: number;
@@ -65,12 +84,18 @@ export interface RecruitmentAlertData {
 
 interface RecruitmentAlertSectionProps {
   enabled?: boolean;
+  limit?: number;
 }
 
-const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabled = true }) => {
-  // Filter states
-  const [dateMode, setDateMode] = useState<"previous_day" | "today" | "custom">("previous_day");
+const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabled = true, limit }) => {
+  const navigate = useNavigate();
+  // View Mode filter states
+  const [viewMode, setViewMode] = useState<ViewMode>("daily");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([
+    dayjs().subtract(7, "d").subtract(1, "day"),
+    dayjs().subtract(1, "day"),
+  ]);
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<number | null>(null);
 
@@ -78,24 +103,112 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<RecruitmentAlertData | null>(null);
 
-  // Compute effective date string (YYYY-MM-DD)
-  const getEffectiveDate = useCallback(() => {
-    if (dateMode === "today") {
-      return dayjs().format("YYYY-MM-DD");
+  // Compute startDate & endDate strings based on viewMode
+  const getDateRange = useCallback(() => {
+    const fmt = "YYYY-MM-DD";
+    switch (viewMode) {
+      case "daily":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.format(fmt),
+          endDate: selectedDate.format(fmt),
+        };
+      case "weekly":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.startOf("week").format(fmt),
+          endDate: selectedDate.endOf("week").format(fmt),
+        };
+      case "monthly":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.startOf("month").format(fmt),
+          endDate: selectedDate.endOf("month").format(fmt),
+        };
+      case "quarterly":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.startOf("quarter").format(fmt),
+          endDate: selectedDate.endOf("quarter").format(fmt),
+        };
+      case "custom":
+        return {
+          date: (dateRange[0] || dayjs().subtract(1, "day")).format(fmt),
+          startDate: (dateRange[0] || dayjs().subtract(7, "d")).format(fmt),
+          endDate: (dateRange[1] || dayjs()).format(fmt),
+        };
+      default:
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.format(fmt),
+          endDate: selectedDate.format(fmt),
+        };
     }
-    if (dateMode === "previous_day") {
-      return dayjs().subtract(1, "day").format("YYYY-MM-DD");
+  }, [viewMode, selectedDate, dateRange]);
+
+  const renderDatePicker = () => {
+    switch (viewMode) {
+      case "daily":
+        return (
+          <DatePicker
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "weekly":
+        return (
+          <DatePicker
+            picker="week"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 160 }}
+          />
+        );
+      case "monthly":
+        return (
+          <DatePicker
+            picker="month"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "quarterly":
+        return (
+          <DatePicker
+            picker="quarter"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "custom":
+        return (
+          <DatePicker.RangePicker
+            value={dateRange}
+            onChange={(dates) => setDateRange(dates as any)}
+            style={{ width: 230 }}
+          />
+        );
+      default:
+        return null;
     }
-    return (selectedDate || dayjs().subtract(1, "day")).format("YYYY-MM-DD");
-  }, [dateMode, selectedDate]);
+  };
 
   // Fetch recruitment alert analytics
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const dateStr = getEffectiveDate();
+      const range = getDateRange();
       const response = await dashboardService.getRecruitmentAlertAnalytics({
-        date: dateStr,
+        date: range.date,
+        startDate: range.startDate,
+        endDate: range.endDate,
         branchId: selectedBranchId,
         divisionId: selectedDivisionId,
       });
@@ -114,7 +227,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
     } finally {
       setLoading(false);
     }
-  }, [getEffectiveDate, selectedBranchId, selectedDivisionId]);
+  }, [getDateRange, selectedBranchId, selectedDivisionId]);
 
   useEffect(() => {
     if (enabled) {
@@ -122,17 +235,8 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
     }
   }, [enabled, fetchData]);
 
-  const handleDateModeChange = (mode: "previous_day" | "today" | "custom") => {
-    setDateMode(mode);
-    if (mode === "previous_day") {
-      setSelectedDate(dayjs().subtract(1, "day"));
-    } else if (mode === "today") {
-      setSelectedDate(dayjs());
-    }
-  };
-
   // Only display departments with available values
-  const availableDepartmentRows = useMemo(() => {
+  const allAvailableDepartmentRows = useMemo(() => {
     return (data?.departmentRows || []).filter(
       (row) =>
         row.present > 0 ||
@@ -144,6 +248,12 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
         (row.presentCount && row.presentCount > 0)
     );
   }, [data?.departmentRows]);
+
+  const totalDeptsCount = allAvailableDepartmentRows.length;
+  const availableDepartmentRows = useMemo(() => {
+    return limit ? allAvailableDepartmentRows.slice(0, limit) : allAvailableDepartmentRows;
+  }, [allAvailableDepartmentRows, limit]);
+  const hiddenCount = totalDeptsCount - availableDepartmentRows.length;
 
   const divisionTotal = data?.divisionTotal;
 
@@ -314,48 +424,21 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       <div className="recruitment-header">
         <div className="recruitment-title-block">
           <h3 className="recruitment-main-title">
-            Man Power Recruitment Alert on Previous Day Working Basis
+            Man Power Recruitment Alert {viewMode === "daily" ? `on ${selectedDate.format("DD MMM YYYY")}` : `(${viewMode === "weekly" ? "Weekly" : viewMode === "monthly" ? "Monthly" : viewMode === "quarterly" ? "3 Months" : "Custom"})`} Working Basis
           </h3>
           <p className="recruitment-subtitle">Branch & Division Wise</p>
         </div>
 
         {/* Filter Controls: Date, Branch, Division */}
         <div className="recruitment-controls-row">
-          {/* Quick Date Presets */}
-          <div className="recruitment-date-presets">
-            <Button
-              size="small"
-              type={dateMode === "previous_day" ? "primary" : "default"}
-              onClick={() => handleDateModeChange("previous_day")}
-            >
-              Previous Day
-            </Button>
-            <Button
-              size="small"
-              type={dateMode === "today" ? "primary" : "default"}
-              onClick={() => handleDateModeChange("today")}
-            >
-              Today
-            </Button>
-            <Button
-              size="small"
-              type={dateMode === "custom" ? "primary" : "default"}
-              onClick={() => handleDateModeChange("custom")}
-            >
-              Custom Date
-            </Button>
-          </div>
+          <Select
+            value={viewMode}
+            onChange={(val) => setViewMode(val)}
+            options={VIEW_MODE_OPTIONS}
+            style={{ width: 120 }}
+          />
 
-          {/* Custom DatePicker */}
-          {dateMode === "custom" && (
-            <DatePicker
-              value={selectedDate}
-              onChange={(d) => d && setSelectedDate(d)}
-              format="YYYY-MM-DD"
-              allowClear={false}
-              style={{ width: 130 }}
-            />
-          )}
+          {renderDatePicker()}
 
           {/* Branch Dropdown */}
           <Select
@@ -482,6 +565,20 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
                 );
               }}
             />
+          )}
+
+          {hiddenCount > 0 && (
+            <div style={{ textAlign: "right", marginTop: 16 }}>
+              <Button
+                type="link"
+                icon={<RightOutlined />}
+                iconPosition="end"
+                onClick={() => navigate("/dashboard/recruitment-alerts")}
+                style={{ padding: 0, fontWeight: 600, color: "#2563eb" }}
+              >
+                View More ({hiddenCount} more department{hiddenCount !== 1 ? "s" : ""})
+              </Button>
+            </div>
           )}
         </div>
         )}

@@ -1812,6 +1812,18 @@ const superAdmin = {
     }
   },
 
+  // Enable/disable the login OTP (2FA) step for an employee's user account.
+  toggleUser2Fa: async (empNo: string, enable: boolean) => {
+    try {
+      const response = await api.put(`employees/${empNo}/two-factor`, null, {
+        params: { enable },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update two-factor authentication";
+    }
+  },
+
   adminChangePassword: async (userId: number, password: string) => {
     try {
       const response = await api.post(`users/${userId}/password`, { newPassword: password });
@@ -5630,10 +5642,14 @@ const dashboardService = {
     branchId?: number | null;
     divisionId?: number | null;
     departmentId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }) => {
     try {
       const queryParams: Record<string, string> = {};
       if (params?.date) queryParams.date = params.date;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
       if (params?.branchId) queryParams.branchId = String(params.branchId);
       if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
       if (params?.departmentId) queryParams.departmentId = String(params.departmentId);
@@ -5647,10 +5663,14 @@ const dashboardService = {
     date?: string | null;
     branchId?: number | null;
     divisionId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }) => {
     try {
       const queryParams: Record<string, string> = {};
       if (params?.date) queryParams.date = params.date;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
       if (params?.branchId) queryParams.branchId = String(params.branchId);
       if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
       const response = await api.get("dashboard/recruitment-alert", { params: queryParams });

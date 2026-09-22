@@ -62,7 +62,7 @@
 }
 
 body {
-    font-family: "Poppins", serif;
+    font-family: var(--font-family);
     font-weight: var(--fw-regular);
     letter-spacing: 0;
 }
@@ -149,7 +149,7 @@ h6 {
 /* Style for the buttons */
 .clear-red-outline,
 .primary-btn {
-    font-family: Poppins;
+    font-family: var(--font-family);
     font-weight: var(--fw-medium);
     font-size: var(--paragraph);
     line-height: 1.44;
@@ -493,9 +493,9 @@ th {
 }
 
 td {
-    font-family: "Poppins", serif;
+    font-family: var(--font-family);
     font-weight: var(--fw-regular);
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--river-bed);
 }

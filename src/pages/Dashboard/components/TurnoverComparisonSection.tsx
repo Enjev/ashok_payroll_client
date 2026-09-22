@@ -19,9 +19,11 @@ import {
   UserDeleteOutlined,
   RiseOutlined,
   FallOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import { dashboardService } from "../../../services/api.services";
+import { useNavigate } from "react-router-dom";
 import "./TurnoverComparisonSection.css";
 import toastService from "../../../utils/toastService";
 
@@ -62,9 +64,11 @@ export interface TurnoverComparisonData {
 
 interface TurnoverComparisonSectionProps {
   enabled?: boolean;
+  limit?: number;
 }
 
-const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ enabled = true }) => {
+const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ enabled = true, limit }) => {
+  const navigate = useNavigate();
   // Filters
   const [selectedMonth, setSelectedMonth] = useState<Dayjs>(dayjs());
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
@@ -108,7 +112,7 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
   }, [enabled, fetchData]);
 
   // Only display departments with available values
-  const availableDepartmentRows = useMemo(() => {
+  const allAvailableDepartmentRows = useMemo(() => {
     return (data?.departmentRows || []).filter(
       (row) =>
         row.month3AddNew > 0 ||
@@ -119,6 +123,12 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
         row.month1Left > 0
     );
   }, [data?.departmentRows]);
+
+  const totalDeptsCount = allAvailableDepartmentRows.length;
+  const availableDepartmentRows = useMemo(() => {
+    return limit ? allAvailableDepartmentRows.slice(0, limit) : allAvailableDepartmentRows;
+  }, [allAvailableDepartmentRows, limit]);
+  const hiddenCount = totalDeptsCount - availableDepartmentRows.length;
 
   const divisionTotal = data?.divisionTotal;
   const m3 = data?.months?.[0];
@@ -312,49 +322,59 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
           <div style={{ minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }} />
         ) : (
           <>
-            {/* KPI Mini-Cards */}
-            <Row gutter={[16, 16]} className="turnover-kpi-row">
-          <Col xs={12} sm={8}>
-            <div className="turnover-kpi-chip chip-joinings">
-              <span className="kpi-label">TOTAL NEW JOINERS (3M)</span>
-              <span className="kpi-value">
-                <UserAddOutlined style={{ marginRight: 6 }} />
-                {total3MJoinings}
-              </span>
-              <span className="kpi-desc">Employees added in last 3 months</span>
-            </div>
-          </Col>
-          <Col xs={12} sm={8}>
-            <div className="turnover-kpi-chip chip-exits">
-              <span className="kpi-label">TOTAL LEFT EMPLOYEES (3M)</span>
-              <span className="kpi-value">
-                <UserDeleteOutlined style={{ marginRight: 6 }} />
-                {total3MExits}
-              </span>
-              <span className="kpi-desc">Employees exited in last 3 months</span>
-            </div>
-          </Col>
-          <Col xs={24} sm={8}>
-            <div
-              className={`turnover-kpi-chip ${
-                netGrowth >= 0 ? "chip-growth-pos" : "chip-growth-neg"
-              }`}
-            >
-              <span className="kpi-label">NET MANPOWER CHANGE (3M)</span>
-              <span className="kpi-value">
-                {netGrowth >= 0 ? (
-                  <RiseOutlined style={{ marginRight: 6 }} />
-                ) : (
-                  <FallOutlined style={{ marginRight: 6 }} />
-                )}
-                {netGrowth > 0 ? `+${netGrowth}` : netGrowth}
-              </span>
-              <span className="kpi-desc">
-                {netGrowth >= 0 ? "Net Workforce Growth" : "Net Workforce Reduction"}
-              </span>
-            </div>
-          </Col>
-        </Row>
+            {/* Stats Cards - styled like AttendanceRegister */}
+            <Row gutter={[16, 16]} className="turnover-stat-cards-row" style={{ marginBottom: 24 }}>
+              <Col xs={12} sm={8}>
+                <Card
+                  variant="borderless"
+                  className="attendance-style-stat-card"
+                  styles={{ body: { padding: "16px 24px" } }}
+                >
+                  <div className="stat-card-label">Total New Joiners (3M)</div>
+                  <div className="stat-card-value">
+                    <UserAddOutlined style={{ color: "#3f8600", fontSize: 20 }} />
+                    <span>{total3MJoinings}</span>
+                  </div>
+                  <div className="stat-card-desc">Employees added in last 3 months</div>
+                </Card>
+              </Col>
+              <Col xs={12} sm={8}>
+                <Card
+                  variant="borderless"
+                  className="attendance-style-stat-card"
+                  styles={{ body: { padding: "16px 24px" } }}
+                >
+                  <div className="stat-card-label">Total Left Employees (3M)</div>
+                  <div className="stat-card-value">
+                    <UserDeleteOutlined style={{ color: "#cf1322", fontSize: 20 }} />
+                    <span>{total3MExits}</span>
+                  </div>
+                  <div className="stat-card-desc">Employees exited in last 3 months</div>
+                </Card>
+              </Col>
+              <Col xs={24} sm={8}>
+                <Card
+                  variant="borderless"
+                  className="attendance-style-stat-card"
+                  styles={{ body: { padding: "16px 24px" } }}
+                >
+                  <div className="stat-card-label">Net Manpower Change (3M)</div>
+                  <div className="stat-card-value">
+                    {netGrowth >= 0 ? (
+                      <RiseOutlined style={{ color: "#1890ff", fontSize: 20 }} />
+                    ) : (
+                      <FallOutlined style={{ color: "#cf1322", fontSize: 20 }} />
+                    )}
+                    <span style={{ color: netGrowth < 0 ? "#cf1322" : "#262626" }}>
+                      {netGrowth > 0 ? `+${netGrowth}` : netGrowth}
+                    </span>
+                  </div>
+                  <div className="stat-card-desc">
+                    {netGrowth >= 0 ? "Net Workforce Growth" : "Net Workforce Reduction"}
+                  </div>
+                </Card>
+              </Col>
+            </Row>
 
         {/* The Turnover Comparison Table */}
         <div className="turnover-table-wrapper">
@@ -425,6 +445,20 @@ const TurnoverComparisonSection: React.FC<TurnoverComparisonSectionProps> = ({ e
                 );
               }}
             />
+          )}
+
+          {hiddenCount > 0 && (
+            <div style={{ textAlign: "right", marginTop: 16 }}>
+              <Button
+                type="link"
+                icon={<RightOutlined />}
+                iconPosition="end"
+                onClick={() => navigate("/dashboard/turnover-comparison")}
+                style={{ padding: 0, fontWeight: 600, color: "#2563eb" }}
+              >
+                View More ({hiddenCount} more department{hiddenCount !== 1 ? "s" : ""})
+              </Button>
+            </div>
           )}
         </div>
           </>

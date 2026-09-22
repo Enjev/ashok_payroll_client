@@ -299,6 +299,7 @@ export default function ViewEmployee() {
 
   // Login / password
   const [isUserEnabled, setIsUserEnabled] = useState<boolean>(false);
+  const [is2faEnabled, setIs2faEnabled] = useState<boolean>(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState(false);
   const [passwordForm] = Form.useForm();
   const [passwordLoading, setPasswordLoading] = useState(false);
@@ -366,6 +367,7 @@ export default function ViewEmployee() {
       if (payload) {
         setData(payload);
         setIsUserEnabled(!!payload.employee?.isUser || !!payload.employee?.userId);
+        setIs2faEnabled(!!payload.employee?.is2faEnabled);
         // Seed reporting managers so their labels show correctly in job edit
         const jobData = payload.employeeJob || payload.jobDetail;
         if (jobData?.reportingManagers?.length > 0) {
@@ -547,7 +549,10 @@ export default function ViewEmployee() {
     try {
       const res = await superAdmin.getEmployeeById(empNo);
       const payload = res?.data || res?.result || res;
-      if (payload) setData(payload);
+      if (payload) {
+        setData(payload);
+        setIs2faEnabled(!!payload.employee?.is2faEnabled);
+      }
     } catch { /* silent */ }
   };
 
@@ -1246,6 +1251,27 @@ export default function ViewEmployee() {
     });
   };
 
+  const handle2FaToggle = async (checked: boolean) => {
+    const empNoVal = data?.employee?.employeeNo;
+    if (!empNoVal) { toastService.error("Employee Number not found"); return; }
+    modal.confirm({
+      title: `${checked ? "Enable" : "Disable"} two-factor authentication?`,
+      content: checked
+        ? "The employee will be asked for an OTP sent to their email on every login."
+        : "The employee will be able to log in with password only.",
+      zIndex: 2000,
+      onOk: async () => {
+        try {
+          await superAdmin.toggleUser2Fa(empNoVal, checked);
+          setIs2faEnabled(checked);
+          toastService.success(`Two-factor authentication ${checked ? "enabled" : "disabled"}.`);
+        } catch (err: any) {
+          toastService.error(typeof err === "string" ? err : err.message || "Failed");
+        }
+      },
+    });
+  };
+
   const handlePasswordSubmit = async () => {
     try {
       const values = await passwordForm.validateFields();
@@ -1846,6 +1872,13 @@ export default function ViewEmployee() {
                 <Tooltip title={!canEdit ? "No permission" : !employee.emailId ? "Email required" : ""}>
                   <Switch checked={isUserEnabled} onChange={handleUserToggle} disabled={!canEdit || !employee.emailId}
                     className={isUserEnabled ? "profile-login-switch--active" : ""} />
+                </Tooltip>
+              </div>
+              <div className="profile-info-box">
+                <Text strong className="profile-info-box-title">2FA</Text>
+                <Tooltip title={!canEdit ? "No permission" : !isUserEnabled ? "No user account" : ""}>
+                  <Switch checked={is2faEnabled} onChange={handle2FaToggle} disabled={!canEdit || !isUserEnabled}
+                    className={is2faEnabled ? "profile-login-switch--active" : ""} />
                 </Tooltip>
               </div>
             </Flex>

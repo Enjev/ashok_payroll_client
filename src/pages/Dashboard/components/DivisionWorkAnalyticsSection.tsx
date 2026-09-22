@@ -20,9 +20,17 @@ import {
 } from "@ant-design/icons";
 
 import dayjs, { Dayjs } from "dayjs";
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+import advancedFormat from "dayjs/plugin/advancedFormat";
 import { dashboardService } from "../../../services/api.services";
+import { useNavigate } from "react-router-dom";
 import "./DivisionWorkAnalyticsSection.css";
 import toastService from "../../../utils/toastService";
+
+dayjs.extend(quarterOfYear);
+dayjs.extend(weekOfYear);
+dayjs.extend(advancedFormat);
 
 const { Title, Text } = Typography;
 
@@ -58,13 +66,14 @@ export interface DivisionWorkAnalyticsData {
   departmentAnalytics: DepartmentAnalyticsItem[];
 }
 
-export const DATE_FILTER_OPTIONS = [
-  { label: "Previous Day", value: "previous_day" },
-  { label: "Current Month", value: "current_month" },
-  { label: "Current Year", value: "current_year" },
-  { label: "Custom Date", value: "custom_date" },
-  { label: "Custom Month", value: "custom_month" },
-  { label: "Custom Year", value: "custom_year" },
+export type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+export const VIEW_MODE_OPTIONS = [
+  { label: "Daily", value: "daily" },
+  { label: "Weekly", value: "weekly" },
+  { label: "Monthly", value: "monthly" },
+  { label: "3 Months", value: "quarterly" },
+  { label: "Custom", value: "custom" },
 ];
 
 interface SingleDivisionCardProps {
@@ -462,45 +471,120 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
 
 interface DivisionWorkAnalyticsSectionProps {
   enabled?: boolean;
+  /** If set, only the first `limit` divisions are shown in compact mode. View More navigates to the full page. */
+  limit?: number;
 }
 
-const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> = ({ enabled = true }) => {
-  // Filter states
-  const [filterType, setFilterType] = useState<string>("previous_day");
-
-  // Additional date/month/year inputs
-  const [customDate, setCustomDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
-  const [customMonth, setCustomMonth] = useState<Dayjs>(dayjs());
-  const [customYear, setCustomYear] = useState<Dayjs>(dayjs());
+const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> = ({ enabled = true, limit }) => {
+  const navigate = useNavigate();
+  // View Mode filter states
+  const [viewMode, setViewMode] = useState<ViewMode>("daily");
+  const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([
+    dayjs().subtract(7, "d").subtract(1, "day"),
+    dayjs().subtract(1, "day"),
+  ]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<DivisionWorkAnalyticsData | null>(null);
 
-  // Compute startDate & endDate strings based on filterType
+  // Compute startDate & endDate strings based on viewMode
   const getDateRange = useCallback(() => {
-    if (filterType === "custom_date") {
-      const dStr = (customDate || dayjs()).format("YYYY-MM-DD");
-      return { period: "custom_date", startDate: dStr, endDate: dStr };
+    const fmt = "YYYY-MM-DD";
+    switch (viewMode) {
+      case "daily":
+        return {
+          period: "daily",
+          startDate: selectedDate.format(fmt),
+          endDate: selectedDate.format(fmt),
+        };
+      case "weekly":
+        return {
+          period: "weekly",
+          startDate: selectedDate.startOf("week").format(fmt),
+          endDate: selectedDate.endOf("week").format(fmt),
+        };
+      case "monthly":
+        return {
+          period: "monthly",
+          startDate: selectedDate.startOf("month").format(fmt),
+          endDate: selectedDate.endOf("month").format(fmt),
+        };
+      case "quarterly":
+        return {
+          period: "quarterly",
+          startDate: selectedDate.startOf("quarter").format(fmt),
+          endDate: selectedDate.endOf("quarter").format(fmt),
+        };
+      case "custom":
+        return {
+          period: "custom",
+          startDate: dateRange[0]?.format(fmt) || dayjs().subtract(7, "d").format(fmt),
+          endDate: dateRange[1]?.format(fmt) || dayjs().format(fmt),
+        };
+      default:
+        return {
+          period: "daily",
+          startDate: selectedDate.format(fmt),
+          endDate: selectedDate.format(fmt),
+        };
     }
-    if (filterType === "custom_month") {
-      const m = customMonth || dayjs();
-      return {
-        period: "custom_month",
-        startDate: m.startOf("month").format("YYYY-MM-DD"),
-        endDate: m.endOf("month").format("YYYY-MM-DD"),
-      };
+  }, [viewMode, selectedDate, dateRange]);
+
+  const renderDatePicker = () => {
+    switch (viewMode) {
+      case "daily":
+        return (
+          <DatePicker
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "weekly":
+        return (
+          <DatePicker
+            picker="week"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 160 }}
+          />
+        );
+      case "monthly":
+        return (
+          <DatePicker
+            picker="month"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "quarterly":
+        return (
+          <DatePicker
+            picker="quarter"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "custom":
+        return (
+          <DatePicker.RangePicker
+            value={dateRange}
+            onChange={(dates) => setDateRange(dates as any)}
+            style={{ width: 230 }}
+          />
+        );
+      default:
+        return null;
     }
-    if (filterType === "custom_year") {
-      const y = customYear || dayjs();
-      return {
-        period: "custom_year",
-        startDate: y.startOf("year").format("YYYY-MM-DD"),
-        endDate: y.endOf("year").format("YYYY-MM-DD"),
-      };
-    }
-    return { period: filterType, startDate: null, endDate: null };
-  }, [filterType, customDate, customMonth, customYear]);
+  };
 
   // Fetch data - strictly for Worker category
   const fetchData = useCallback(async () => {
@@ -534,65 +618,33 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
   const divisions = data?.divisions || [];
   const allDepartmentAnalytics = data?.departmentAnalytics || [];
 
+  // Apply limit to divisions when in compact mode
+  const visibleDivisions = limit !== undefined ? divisions.slice(0, limit) : divisions;
+  const hiddenCount = divisions.length - visibleDivisions.length;
+
   return (
     <div className="division-analytics-section">
       {/* Header with Title and Global Filter Controls */}
       <div className="division-analytics-header">
         <div className="division-analytics-title-group">
           <h2 className="division-analytics-main-title">
-            Department-Wise Work Performance & Grade Analytics
+            Department-Wise Work Performance &amp; Grade Analytics
           </h2>
           <p className="division-analytics-subtitle">
-            Division-wise dynamic tracking: Shift Ending performance (Bad, Good, Better) & employee work grade completion (Low, Equal, High)
+            Division-wise dynamic tracking: Shift Ending performance (Bad, Good, Better) &amp; employee work grade completion (Low, Equal, High)
           </p>
         </div>
 
-        {/* Global Controls: Date Filter dropdown + Conditional Input Field */}
+        {/* Global Controls: View Mode + DatePicker */}
         <div className="division-analytics-controls">
           <Select
-            value={filterType}
-            onChange={(val) => setFilterType(val)}
-            options={DATE_FILTER_OPTIONS}
-            style={{ width: 160 }}
+            value={viewMode}
+            onChange={(val) => setViewMode(val)}
+            options={VIEW_MODE_OPTIONS}
+            style={{ width: 120 }}
           />
 
-          {/* Additional Date Input Field for Custom Date */}
-          {filterType === "custom_date" && (
-            <DatePicker
-              value={customDate}
-              onChange={(d) => d && setCustomDate(d)}
-              format="YYYY-MM-DD"
-              allowClear={false}
-              placeholder="Select Date"
-              style={{ width: 140 }}
-            />
-          )}
-
-          {/* Additional Month Input Field for Custom Month */}
-          {filterType === "custom_month" && (
-            <DatePicker
-              picker="month"
-              value={customMonth}
-              onChange={(m) => m && setCustomMonth(m)}
-              format="YYYY-MM"
-              allowClear={false}
-              placeholder="Select Month"
-              style={{ width: 140 }}
-            />
-          )}
-
-          {/* Additional Year Input Field for Custom Year */}
-          {filterType === "custom_year" && (
-            <DatePicker
-              picker="year"
-              value={customYear}
-              onChange={(y) => y && setCustomYear(y)}
-              format="YYYY"
-              allowClear={false}
-              placeholder="Select Year"
-              style={{ width: 120 }}
-            />
-          )}
+          {renderDatePicker()}
 
           <Tooltip title="Refresh Data">
             <Button type="primary" icon={<ReloadOutlined />} onClick={fetchData} loading={loading} />
@@ -601,32 +653,46 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
       </div>
 
       <Spin spinning={loading || !hasLoaded}>
-        {/* Dynamic Division Cards Grid (Requirements 3, 4, 5, 6, 7) */}
+        {/* Dynamic Division Cards Grid */}
         {!hasLoaded ? (
           <div style={{ minHeight: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }} />
         ) : divisions.length === 0 ? (
           <Empty description="No active divisions found in Division Master" />
         ) : (
-          <Row gutter={[20, 20]} className="division-cards-grid">
-            {divisions.map((div) => {
-              // Filter departments strictly for this specific division (Requirement 5)
-              const deptsForDivision = allDepartmentAnalytics.filter(
-                (d) =>
-                  d.divisionId === div.id ||
-                  (d.divisionName &&
-                    d.divisionName.trim().toLowerCase() === div.name.trim().toLowerCase())
-              );
+          <>
+            <Row gutter={[20, 20]} className="division-cards-grid">
+              {visibleDivisions.map((div) => {
+                const deptsForDivision = allDepartmentAnalytics.filter(
+                  (d) =>
+                    d.divisionId === div.id ||
+                    (d.divisionName &&
+                      d.divisionName.trim().toLowerCase() === div.name.trim().toLowerCase())
+                );
 
-              return (
-                <Col xs={24} xl={12} key={div.id}>
-                  <SingleDivisionCard
-                    division={div}
-                    departmentList={deptsForDivision}
-                  />
-                </Col>
-              );
-            })}
-          </Row>
+                return (
+                  <Col xs={24} xl={12} key={div.id}>
+                    <SingleDivisionCard
+                      division={div}
+                      departmentList={deptsForDivision}
+                    />
+                  </Col>
+                );
+              })}
+            </Row>
+
+            {/* View More – only when divisions are hidden */}
+            {hiddenCount > 0 && (
+              <div style={{ textAlign: "right", marginTop: 16 }}>
+                <Button
+                  type="link"
+                  onClick={() => navigate("/dashboard/department-work-performance")}
+                  style={{ padding: 0, fontWeight: 600, color: "#2563eb" }}
+                >
+                  View More ({hiddenCount} more division{hiddenCount !== 1 ? "s" : ""})
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </Spin>
     </div>
