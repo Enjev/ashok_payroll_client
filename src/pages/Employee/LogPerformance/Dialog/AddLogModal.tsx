@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Form, Input, Select, DatePicker, Upload, Button, message, Spin, Row, Col, Typography } from 'antd';
 import { UploadOutlined, PictureOutlined } from '@ant-design/icons';
-import { performanceLogService, superAdmin, fileUploadService } from '../../../services/api.services';
-import toastService from '../../../utils/toastService';
-import RefreshableImg from '../../../components/RefreshableImg';
+import { performanceLogService, superAdmin, fileUploadService } from '../../../../services/api.services';
+import toastService from '../../../../utils/toastService';
+import RefreshableImg from '../../../../components/RefreshableImg';
 import dayjs from 'dayjs';
-import './LogPerformance.css';
+import '../LogPerformance.css';
 
 const { Title } = Typography;
 const { Option } = Select;
@@ -62,11 +62,11 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
   };
 
   const handlePhotoUpload = (file: File) => {
-    const isImage = file.type.startsWith('image/') || 
-                    file.type === 'image/jpeg' || 
-                    file.type === 'image/png' || 
-                    file.type === 'image/webp' || 
-                    file.type === 'image/jpg';
+    const isImage = file.type.startsWith('image/') ||
+      file.type === 'image/jpeg' ||
+      file.type === 'image/png' ||
+      file.type === 'image/webp' ||
+      file.type === 'image/jpg';
     if (!isImage) {
       toastService.error('You can only upload image files (JPEG, PNG, WEBP)!');
       return false;
@@ -83,7 +83,7 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
       setPhotoPreview(e.target?.result as string);
     };
     reader.readAsDataURL(file);
-    
+
     return false; // Prevent default upload behavior
   };
 
@@ -228,7 +228,7 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                 >
                   <Button icon={<UploadOutlined />} loading={photoUploading}>Upload Photo</Button>
                 </Upload>
-                
+
                 {photoPreview && (
                   <div style={{ marginTop: '16px', position: 'relative', width: 'fit-content' }}>
                     <RefreshableImg
@@ -236,10 +236,10 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                       alt="Proof"
                       style={{ maxWidth: '100%', maxHeight: '200px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '8px' }}
                     />
-                    <Button 
-                      type="primary" 
-                      danger 
-                      size="small" 
+                    <Button
+                      type="primary"
+                      danger
+                      size="small"
                       style={{ position: 'absolute', top: 5, right: 5 }}
                       onClick={(e) => { e.stopPropagation(); setPhotoPreview(null); setPhotoFile(null); }}
                     >

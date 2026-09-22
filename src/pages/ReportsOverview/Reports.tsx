@@ -102,8 +102,8 @@ const ReportsOverview: React.FC = () => {
             permission: 'ATTENDANCE:VIEW_ALL'
         },
         {
-            title: 'Absenteeism Report',
-            description: 'Track uninformed continuous absences and employee absence trends over a period.',
+            title: 'Attendance & Exception Report',
+            description: 'Track uninformed continuous absences, late punch-ins, and attendance exceptions over a period.',
             icon: <WarningOutlined />,
             color: '#cf1322',
             bgColor: '#fff1f0',

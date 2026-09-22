@@ -441,6 +441,26 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch automatic report data";
     }
   },
+  getAbsenteeismReport: async (params: {
+    queryType: string;
+    startDate: string;
+    endDate: string;
+    threshold?: number;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+    shiftId?: number;
+  }) => {
+    try {
+      const response = await api.get('reports/absenteeism', { params });
+      return response.data?.data || response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch attendance & exception report data";
+    }
+  },
+
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);

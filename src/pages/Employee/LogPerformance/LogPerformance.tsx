@@ -3,7 +3,7 @@ import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadc
 import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined, TableOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { performanceLogService, superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
-import AddLogModal from './AddLogModal';
+import AddLogModal from './Dialog/AddLogModal';
 import RefreshableImg from '../../../components/RefreshableImg';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -25,7 +25,7 @@ const getDateRange = (
 ): { startDate: string; endDate: string } => {
   const fmt = "YYYY-MM-DD";
   switch (mode) {
-    case "daily": 
+    case "daily":
       return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
     case "weekly":
       return {
@@ -88,7 +88,7 @@ const LogPerformance: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
-  
+
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editData, setEditData] = useState<any>(null);
   const [isViewModalVisible, setIsViewModalVisible] = useState(false);
@@ -159,8 +159,8 @@ const LogPerformance: React.FC = () => {
   }, [page, pageSize]);
 
   const fetchLogs = async (
-    currentPage: number, 
-    size: number, 
+    currentPage: number,
+    size: number,
     search: string = searchText,
     mode: ViewMode = viewMode,
     date: dayjs.Dayjs = selectedDate,
@@ -217,13 +217,13 @@ const LogPerformance: React.FC = () => {
     setSelectedCategory(null);
     setPage(1);
     fetchLogs(
-      1, 
-      pageSize, 
-      '', 
-      'monthly', 
-      dayjs(), 
-      [dayjs().startOf('month'), dayjs().endOf('month')], 
-      null, 
+      1,
+      pageSize,
+      '',
+      'monthly',
+      dayjs(),
+      [dayjs().startOf('month'), dayjs().endOf('month')],
+      null,
       null,
       null,
       null,
