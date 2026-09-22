@@ -36,7 +36,6 @@ import {
   DeleteOutlined,
   UndoOutlined,
   ArrowLeftOutlined,
-  CheckOutlined,
   TeamOutlined,
   CheckSquareOutlined,
 } from "@ant-design/icons";
@@ -895,7 +894,7 @@ const EarnedLeave: React.FC = () => {
 
           {/* Actions */}
           <div className="filter-actions">
-            <Button icon={<CheckOutlined />} type="primary" onClick={handleSearch}>
+            <Button icon={<SearchOutlined />} type="primary" onClick={handleSearch}>
               Apply
             </Button>
             <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
