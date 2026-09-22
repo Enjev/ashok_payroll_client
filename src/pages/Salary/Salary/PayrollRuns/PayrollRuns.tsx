@@ -716,12 +716,27 @@ const PayrollRuns: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Payroll Runs
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Payroll Runs" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
                 <Space>
                   <Button
                     type="primary"
@@ -741,26 +756,13 @@ const PayrollRuns: React.FC = () => {
                   </Button>
                 </Space>
               </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  Payroll Runs
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Payroll Runs" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

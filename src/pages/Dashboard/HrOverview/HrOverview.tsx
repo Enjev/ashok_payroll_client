@@ -740,7 +740,7 @@ const HrOverview: React.FC = () => {
           </div>
 
           <div style={{ display: "flex", gap: "8px" }}>
-            <Button type="primary" onClick={handleApply} loading={loading}>
+            <Button type="primary" icon={<SearchOutlined />} onClick={handleApply} loading={loading}>
               Apply
             </Button>
             <Button type="default" icon={<ReloadOutlined />} onClick={handleReset}>

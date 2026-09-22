@@ -344,20 +344,32 @@ const AbsenteeismReport: React.FC = () => {
                 <Col span={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <span onClick={() => navigate('/reports')} className="absenteeism-back-link"><ArrowLeftOutlined /> Back</span>
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>Attendance & Exception Report</Title>
-                                <Breadcrumb style={{ marginTop: 4 }} items={[
-                                    { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                    { title: 'Reports', onClick: () => navigate('/reports') },
-                                    { title: 'Attendance & Exception Report' },
-                                ]} />
-                            </div>
+<Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={3} style={{ margin: 0 }}>Absenteeism Report</Title>
+                                    <Breadcrumb style={{ marginTop: 4 }} items={[
+                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                        { title: 'Reports', onClick: () => navigate('/reports') },
+                                        { title: 'Absenteeism Report' },
+                                    ]} />
+                                </div>
+                            </Flex>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span onClick={() => navigate('/reports')} className="absenteeism-back-link-desktop"><ArrowLeftOutlined /> Back</span>
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
                                 <div>
                                     <Title level={2} style={{ margin: 0 }}>Attendance & Exception Report</Title>
                                     <Breadcrumb style={{ marginTop: 4 }} items={[

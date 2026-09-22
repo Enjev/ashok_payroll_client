@@ -172,36 +172,36 @@ export const Settlement: React.FC = () => {
                 <Col xs={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <Flex justify="space-between" align="center">
+                            <Flex align="center" gap="large">
                                 <span 
                                     onClick={() => navigate(-1)} 
-                                    className="shift-back-link"
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
                                     <ArrowLeftOutlined /> Back
                                 </span>
-                                <Tag color={getStatusTagColor(preview.status)} style={{ fontSize: 13, padding: '4px 10px' }}>
-                                    {preview.status || 'DRAFT'}
-                                </Tag>
+                                <div>
+                                    <Title level={3} className="shift-title">Full & Final Settlement</Title>
+                                    <Text type="secondary" style={{ display: "block", marginTop: 2 }}>{preview.employeeName} ({preview.empNo})</Text>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Exit Process', onClick: () => navigate(-1) },
+                                            { title: 'Settlement' },
+                                        ]}
+                                    />
+                                </div>
                             </Flex>
-                            <div>
-                                <Title level={3} className="shift-title">Full & Final Settlement</Title>
-                                <Text type="secondary" style={{ display: "block", marginTop: 2 }}>{preview.employeeName} ({preview.empNo})</Text>
-                                <Breadcrumb
-                                    className="shift-breadcrumb-pointer"
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Exit Process', onClick: () => navigate(-1) },
-                                        { title: 'Settlement' },
-                                    ]}
-                                />
-                            </div>
+                            <Tag color={getStatusTagColor(preview.status)} style={{ fontSize: 13, padding: '4px 10px', width: 'fit-content' }}>
+                                {preview.status || 'DRAFT'}
+                            </Tag>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span 
                                     onClick={() => navigate(-1)} 
-                                    className="shift-back-link-desktop"
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
                                     <ArrowLeftOutlined /> Back
                                 </span>

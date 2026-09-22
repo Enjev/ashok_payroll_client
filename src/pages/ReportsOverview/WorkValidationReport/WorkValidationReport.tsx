@@ -474,16 +474,8 @@ const WorkValidationReport: React.FC = () => {
             <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
                 <Flex align="center" gap="large">
                     <span
-                        onClick={() => navigate("/reports")}
-                        style={{
-                            cursor: "pointer",
-                            color: "black",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            fontSize: "16px",
-                            fontWeight: 500,
-                        }}
+                        onClick={() => navigate(-1)}
+                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                     >
                         <ArrowLeftOutlined /> Back
                     </span>

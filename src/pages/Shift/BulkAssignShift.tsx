@@ -254,8 +254,8 @@ const BulkAssignShift: React.FC = () => {
                 <Col span={24}>
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
-                            <span 
-                                onClick={() => navigate("/shift/roster")} 
+                            <span
+                                onClick={() => navigate(-1)}
                                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                             >
                                 <ArrowLeftOutlined /> Back

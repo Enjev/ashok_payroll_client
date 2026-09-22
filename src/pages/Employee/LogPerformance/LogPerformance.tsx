@@ -406,14 +406,29 @@ const LogPerformance: React.FC = () => {
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex align="center" gap="large">
                 <span
-                  onClick={() => navigate("/employee")}
-                  className="shift-back-link"
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                {canCreate && (
+                <div>
+                  <Title level={3} className="shift-title">
+                    Log Performance
+                  </Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate('/') },
+                      { title: 'Employee', onClick: () => navigate('/employee') },
+                      { title: 'Log Performance' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              {canCreate && (
+                <div>
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -425,28 +440,15 @@ const LogPerformance: React.FC = () => {
                   >
                     Add Log
                   </Button>
-                )}
-              </Flex>
-              <div>
-                <Title level={3} className="shift-title">
-                  Log Performance
-                </Title>
-                <Breadcrumb
-                  className="shift-breadcrumb-pointer"
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate('/') },
-                    { title: 'Employee', onClick: () => navigate('/employee') },
-                    { title: 'Log Performance' },
-                  ]}
-                />
-              </div>
+                </div>
+              )}
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
-                  onClick={() => navigate("/employee")}
-                  className="shift-back-link-desktop"
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

@@ -174,12 +174,12 @@ const PreviousEmployerPage: React.FC = () => {
     <div className="master-data-container">
       <Flex justify="space-between" align="center" style={{ marginBottom: 24 }} wrap="wrap" gap="middle">
         <Flex align="center" gap="large">
-          <span 
-            onClick={() => navigate("/payrollsettings")} 
-            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-          >
-            <ArrowLeftOutlined /> Back
-          </span>
+          <span
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
           <div>
             <Title level={2} style={{ margin: 0 }}>Previous Employers</Title>
             <Breadcrumb

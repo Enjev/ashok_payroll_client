@@ -736,29 +736,31 @@ const GradeAssignment: React.FC = () => {
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Grade Assignment
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: "Grade Assignment" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <div>
                 <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()} size="small">
                   Assign Grade
                 </Button>
-              </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  Grade Assignment
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
-                    { title: "Grade Assignment" },
-                  ]}
-                />
               </div>
             </Flex>
           ) : (
@@ -766,7 +768,7 @@ const GradeAssignment: React.FC = () => {
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

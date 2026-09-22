@@ -630,11 +630,11 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                         {isMobile ? (
                             <Flex vertical gap="middle">
                                 <Flex justify="space-between" align="center">
-                                    <span 
-                                        onClick={() => navigate('/attendance/register')} 
-                                        className="shift-back-link"
+                                    <span
+                                      onClick={() => navigate(-1)}
+                                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                     >
-                                        <ArrowLeftOutlined /> Back
+                                      <ArrowLeftOutlined /> Back
                                     </span>
                                 </Flex>
                                 <div>
@@ -652,11 +652,11 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                         ) : (
                             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                                 <Flex align="center" gap="large">
-                                    <span 
-                                        onClick={() => navigate('/attendance/register')} 
-                                        className="shift-back-link-desktop"
+                                    <span
+                                      onClick={() => navigate(-1)}
+                                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                     >
-                                        <ArrowLeftOutlined /> Back
+                                      <ArrowLeftOutlined /> Back
                                     </span>
                                     <div>
                                         <Title level={2} className="shift-title">Attendance Details</Title>

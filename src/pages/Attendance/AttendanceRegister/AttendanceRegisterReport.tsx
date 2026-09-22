@@ -259,7 +259,7 @@ const AttendanceRegisterReport: React.FC = () => {
               <Flex justify="space-between" align="center">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -283,7 +283,7 @@ const AttendanceRegisterReport: React.FC = () => {
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

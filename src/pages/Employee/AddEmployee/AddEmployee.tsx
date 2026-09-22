@@ -230,7 +230,7 @@ export const AddEmployeeModal: React.FC = () => {
   const handleConfirmCancel = () => {
     setIsCancelModalOpen(false);
     isSubmitting.current = true;
-    navigate('/Employee');
+    navigate(-1);
   };
   const { modal } = App.useApp();
   const screens = useBreakpoint();
@@ -5888,7 +5888,7 @@ export const AddEmployeeModal: React.FC = () => {
         <Flex align="center" gap="large">
           <span
             onClick={() => setIsCancelModalOpen(true)}
-            className={isMobile ? "shift-back-link" : "shift-back-link-desktop"}
+            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
           >
             <ArrowLeftOutlined /> Back
           </span>

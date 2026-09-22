@@ -102,7 +102,7 @@ const PayrollSettings: React.FC = () => {
     <div className="setup-container">
       <Flex align="center" gap="large" style={{ marginBottom: 32 }}>
         <span
-          onClick={() => navigate("/")}
+          onClick={() => navigate(-1)}
           style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
         >
           <ArrowLeftOutlined /> Back

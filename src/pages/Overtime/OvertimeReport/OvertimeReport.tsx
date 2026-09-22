@@ -557,42 +557,44 @@ const OvertimeReport: React.FC = () => {
           <Col span={24}>
             {isMobile ? (
               <Flex vertical gap="middle">
-                <Flex justify="space-between" align="center">
-                  <span
-                    onClick={() => navigate(-1)}
-                    className="shift-back-link"
-                  >
-                    <ArrowLeftOutlined /> Back
-                  </span>
+                <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                  <Flex align="center" gap="large">
+                    <span
+                      onClick={() => navigate(-1)}
+                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                    >
+                      <ArrowLeftOutlined /> Back
+                    </span>
+                    <div>
+                                                    <Title level={3} style={{ margin: 0 }}>
+                                        Overtime Management Report
+                                      </Title>
+                                      <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                          { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                                          { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                                          { title: "Overtime Report" },
+                                        ]}
+                                      />
+                                    </div>
+                  </Flex>
                   <Button
-                    type="primary"
-                    icon={<FilePdfOutlined />}
-                    onClick={handleExportPDF}
-                    size="small"
-                  >
-                    Export Report
-                  </Button>
+                                      type="primary"
+                                      icon={<FilePdfOutlined />}
+                                      onClick={handleExportPDF}
+                                      size="small"
+                                    >
+                                      Export Report
+                                    </Button>
                 </Flex>
-                <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                    Overtime Management Report
-                  </Title>
-                  <Breadcrumb
-                    style={{ marginTop: 4 }}
-                    items={[
-                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                      { title: <a onClick={() => navigate("/reports")}>Reports</a> },
-                      { title: "Overtime Report" },
-                    ]}
-                  />
-                </div>
               </Flex>
             ) : (
               <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                 <Flex align="center" gap="large">
                   <span
                     onClick={() => navigate(-1)}
-                    className="shift-back-link-desktop"
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                   >
                     <ArrowLeftOutlined /> Back
                   </span>

@@ -668,10 +668,28 @@ const AutomaticReport: React.FC = () => {
                 <Col span={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <Flex justify="space-between" align="center">
-                                <span onClick={() => navigate('/reports')} className="shift-back-link">
-                                    <ArrowLeftOutlined /> Back
-                                </span>
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                                <Flex align="center" gap="large">
+                                    <span
+                                        onClick={() => navigate(-1)}
+                                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                        <ArrowLeftOutlined /> Back
+                                    </span>
+                                    <div>
+                                        <Title level={3} style={{ margin: 0 }}>
+                                            Biometric Report
+                                        </Title>
+                                        <Breadcrumb
+                                            style={{ marginTop: '4px' }}
+                                            items={[
+                                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                                { title: 'Reports', onClick: () => navigate('/reports') },
+                                                { title: 'Biometric Report' },
+                                            ]}
+                                        />
+                                    </div>
+                                </Flex>
                                 <Space size="small" wrap>
                                     <Select
                                         value={selectedReportType}
@@ -704,24 +722,14 @@ const AutomaticReport: React.FC = () => {
                                     </Button>
                                 </Space>
                             </Flex>
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                                    Biometric Report
-                                </Title>
-                                <Breadcrumb
-                                    style={{ marginTop: '4px' }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Reports', onClick: () => navigate('/reports') },
-                                        { title: 'Biometric Report' },
-                                    ]}
-                                />
-                            </div>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span onClick={() => navigate('/reports')} className="shift-back-link-desktop">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
                                     <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>

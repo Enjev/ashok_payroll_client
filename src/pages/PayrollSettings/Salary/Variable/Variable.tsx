@@ -249,13 +249,36 @@ const VariablePage: React.FC = () => {
                     {isMobile ? (
                         // Mobile Header Layout
                         <Flex vertical gap="middle">
-                            <Flex justify="space-between" align="center">
-                                <span
-                                    onClick={() => navigate("/payrollsettings")}
-                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                                >
-                                    <ArrowLeftOutlined /> Back
-                                </span>
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                                <Flex align="center" gap="large">
+                                    <span
+                                        onClick={() => navigate(-1)}
+                                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                        <ArrowLeftOutlined /> Back
+                                    </span>
+                                    <div>
+                                        <Title level={3} style={{ margin: 0 }}>
+                                            Variable
+                                        </Title>
+                                        <Breadcrumb
+                                            style={{ marginTop: "4px" }}
+                                            items={[
+                                                {
+                                                    title: <HomeOutlined />,
+                                                    onClick: () => navigate("/"),
+                                                },
+                                                {
+                                                    title: "Master Setting",
+                                                    onClick: () => navigate("/payrollsettings"),
+                                                },
+                                                {
+                                                    title: "Variable",
+                                                },
+                                            ]}
+                                        />
+                                    </div>
+                                </Flex>
                                 <Button
                                     type="primary"
                                     icon={<PlusOutlined />}
@@ -264,37 +287,14 @@ const VariablePage: React.FC = () => {
                                 >
                                     Add Variable
                                 </Button>
-
                             </Flex>
-
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                                    Variable
-                                </Title>
-                                <Breadcrumb
-                                    style={{ marginTop: "4px" }}
-                                    items={[
-                                        {
-                                            title: <HomeOutlined />,
-                                            onClick: () => navigate("/"),
-                                        },
-                                        {
-                                            title: "Master Setting",
-                                            onClick: () => navigate("/payrollsettings"),
-                                        },
-                                        {
-                                            title: "Variable",
-                                        },
-                                    ]}
-                                />
-                            </div>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span
-                                    onClick={() => navigate("/payrollsettings")}
-                                    className="shift-back-link-desktop"
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
                                     <ArrowLeftOutlined /> Back
                                 </span>

@@ -43,8 +43,11 @@ const Attendance: React.FC = () => {
                     {isMobile ? (
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                                <span onClick={() => navigate(-1)} className="shift-back-link">
-                                    <ArrowLeftOutlined /> Back
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
                                     <CalendarOutlined />
@@ -71,8 +74,11 @@ const Attendance: React.FC = () => {
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
-                                    <ArrowLeftOutlined /> Back
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} style={{ margin: 0 }}>Attendance</Title>
