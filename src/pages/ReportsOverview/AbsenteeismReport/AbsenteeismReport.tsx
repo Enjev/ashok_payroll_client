@@ -70,7 +70,7 @@ const AbsenteeismReport: React.FC = () => {
     const [shifts, setShifts] = useState<any[]>([]);
 
     const [queryType, setQueryType] = useState<QueryType>('CONTINUOUS');
-    const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(30, 'day'), dayjs()]);
+    const [selectedMonth, setSelectedMonth] = useState<Dayjs | null>(dayjs());
     const [threshold, setThreshold] = useState<number>(3);
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
     const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
@@ -155,7 +155,7 @@ const AbsenteeismReport: React.FC = () => {
     };
 
     const handleApply = async () => {
-        if (!dateRange[0] || !dateRange[1]) { toastService.error('Please select a date range'); return; }
+        if (!selectedMonth) { toastService.error('Please select a month'); return; }
         if ((queryType === 'CONTINUOUS' || queryType === 'TOTAL_IN_PERIOD') && (!threshold || threshold < 1)) {
             toastService.error('Please enter a valid minimum days value');
             return;
@@ -168,7 +168,9 @@ const AbsenteeismReport: React.FC = () => {
             toastService.error('Please select a Salary Category');
             return;
         }
-        const filters = { queryType, from: dateRange[0], to: dateRange[1], threshold };
+        const from = selectedMonth.startOf('month');
+        const to = selectedMonth.endOf('month');
+        const filters = { queryType, from, to, threshold };
         setAppliedFilters(filters);
         setCurrentPage(1);
         setHasSearched(true);
@@ -176,8 +178,8 @@ const AbsenteeismReport: React.FC = () => {
         try {
             const result = await superAdmin.getAbsenteeismReport({
                 queryType,
-                startDate: dateRange[0].format('YYYY-MM-DD'),
-                endDate:   dateRange[1].format('YYYY-MM-DD'),
+                startDate: from.format('YYYY-MM-DD'),
+                endDate:   to.format('YYYY-MM-DD'),
                 threshold: (queryType === 'CONTINUOUS' || queryType === 'TOTAL_IN_PERIOD') ? threshold : undefined,
                 branchId:      selectedBranch      ?? undefined,
                 divisionId:    selectedDivision    ?? undefined,
@@ -209,7 +211,7 @@ const AbsenteeismReport: React.FC = () => {
 
     const handleReset = () => {
         setQueryType('CONTINUOUS');
-        setDateRange([dayjs().subtract(30, 'day'), dayjs()]);
+        setSelectedMonth(dayjs());
         setThreshold(3);
         setSelectedBranch(null); setSelectedDivision(null); setSelectedDept(null);
         setSelectedDesignation(null); setSelectedCategory(null); setSelectedShift(null); setSearchTerm('');
@@ -427,8 +429,8 @@ const AbsenteeismReport: React.FC = () => {
                             </Form.Item>
                         </Col>
                         <Col xs={24} sm={12} md={8} lg={6}>
-                            <Form.Item label={queryType === 'CONTINUOUS' ? 'Period (check within)' : 'Period'} required style={{ marginBottom: 0 }}>
-                                <RangePicker value={dateRange} onChange={(vals) => vals && setDateRange([vals[0]!, vals[1]!])}
+                            <Form.Item label={queryType === 'CONTINUOUS' ? 'Month (check within)' : 'Month'} required style={{ marginBottom: 0 }}>
+                                <DatePicker picker="month" value={selectedMonth} onChange={(val) => setSelectedMonth(val)}
                                     style={{ width: '100%' }} allowClear={false} disabledDate={(d) => d.isAfter(dayjs())} />
                             </Form.Item>
                         </Col>
