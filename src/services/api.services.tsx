@@ -5526,10 +5526,14 @@ const dashboardService = {
     branchId?: number | null;
     divisionId?: number | null;
     departmentId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }) => {
     try {
       const queryParams: Record<string, string> = {};
       if (params?.date) queryParams.date = params.date;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
       if (params?.branchId) queryParams.branchId = String(params.branchId);
       if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
       if (params?.departmentId) queryParams.departmentId = String(params.departmentId);
@@ -5543,10 +5547,14 @@ const dashboardService = {
     date?: string | null;
     branchId?: number | null;
     divisionId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }) => {
     try {
       const queryParams: Record<string, string> = {};
       if (params?.date) queryParams.date = params.date;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
       if (params?.branchId) queryParams.branchId = String(params.branchId);
       if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
       const response = await api.get("dashboard/recruitment-alert", { params: queryParams });

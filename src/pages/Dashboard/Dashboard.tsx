@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Card, Row, Col, Typography, Table, List, Button, DatePicker, Spin } from "antd";
+import { Card, Row, Col, Typography, Table, List, Button, DatePicker, Spin, ConfigProvider, Breadcrumb } from "antd";
+import { HomeOutlined } from "@ant-design/icons";
 import { Pie } from "@ant-design/plots";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -48,7 +49,7 @@ const Dashboard: React.FC = () => {
       ]);
 
       setSummaryData(summary?.data || summary);
-      
+
       const chartItems = chart?.data || chart || [];
       // Assign default colors if not provided
       const chartColors: Record<string, string> = {
@@ -86,20 +87,20 @@ const Dashboard: React.FC = () => {
 
   // Summary Cards Format
   const summaryCards = [
-    { 
-      title: "Total Employees", 
-      value: summaryData?.totalEmployees || 0, 
-      footer: "This Month" 
+    {
+      title: "Total Employees",
+      value: summaryData?.totalEmployees || 0,
+      footer: "This Month"
     },
-    { 
-      title: "Total Payroll", 
-      value: `₹ ${(summaryData?.totalPayrollAmount || 0).toLocaleString()}`, 
-      footer: "This Month" 
+    {
+      title: "Total Payroll",
+      value: `₹ ${(summaryData?.totalPayrollAmount || 0).toLocaleString()}`,
+      footer: "This Month"
     },
-    { 
-      title: "Duty Processed", 
-      value: `${summaryData?.dutyProcessedDays || 0} Days`, 
-      footer: "This Month" 
+    {
+      title: "Duty Processed",
+      value: `${summaryData?.dutyProcessedDays || 0} Days`,
+      footer: "This Month"
     },
     {
       title: "Payroll Status",
@@ -135,9 +136,9 @@ const Dashboard: React.FC = () => {
     { title: "Month", dataIndex: "month", key: "month" },
     { title: "Payroll Date", dataIndex: "date", key: "date" },
     { title: "Employees", dataIndex: "employees", key: "employees" },
-    { 
-      title: "Total Amount", 
-      dataIndex: "amount", 
+    {
+      title: "Total Amount",
+      dataIndex: "amount",
       key: "amount",
       render: (val: number) => `₹ ${val ? val.toLocaleString() : 0}`
     },
@@ -161,134 +162,162 @@ const Dashboard: React.FC = () => {
   ];
 
   return (
-    <div className="payroll-dashboard-container">
-      {/* 1. Workforce & Attendance Analytics - Loads immediately on initial mount */}
-      <DashboardAnalyticsSection selectedMonth={selectedMonth} />
-
-      {/* 2. Department-Wise Work Performance & Grade Analytics - Loads when reached on scroll */}
-      <div ref={divisionRef}>
-        <DivisionWorkAnalyticsSection enabled={isDivisionInView} />
-      </div>
-
-      {/* 3. Shift Manpower - Loads when reached on scroll */}
-      <div ref={shiftRef}>
-        <ShiftManpowerSection enabled={isShiftInView} />
-      </div>
-
-      {/* 4. Recruitment Alert - Loads when reached on scroll */}
-      <div ref={recruitmentRef}>
-        <RecruitmentAlertSection enabled={isRecruitmentInView} />
-      </div>
-
-      {/* 5. Turnover Comparison - Loads when reached on scroll */}
-      <div ref={turnoverRef}>
-        <TurnoverComparisonSection enabled={isTurnoverInView} />
-      </div>
-
-      {/* 6. Payroll Overview - Loads when reached on scroll */}
-      <div ref={payrollRef}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <Title level={3} className="dashboard-main-title" style={{ margin: 0 }}>
-            Payroll Overview
+    <ConfigProvider
+      theme={{
+        token: {
+          fontFamily:
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          colorText: "#1e293b",
+          colorTextSecondary: "#64748b",
+          fontSizeHeading2: 24,
+          fontSizeHeading3: 20,
+          fontSizeHeading4: 18,
+        },
+      }}
+    >
+      <div className="payroll-dashboard-container">
+        {/* Top Header Bar matching Employee reference page */}
+        <div style={{ marginBottom: 24 }}>
+          <Title level={2} style={{ margin: 0, color: "#1e293b", fontWeight: 600 }}>
+            Dashboard
           </Title>
-          <DatePicker 
-            picker="month" 
-            value={selectedMonth} 
-            onChange={handleMonthChange} 
-            allowClear={false}
+          <Breadcrumb
+            style={{ marginTop: 4 }}
+            items={[
+              { title: <HomeOutlined />, onClick: () => navigate("/") },
+              { title: "Dashboard" },
+            ]}
           />
         </div>
 
-        <Spin spinning={loading}>
-          <Row gutter={[24, 24]} className="summary-cards-row">
-            {summaryCards.map((card, index) => (
-              <Col xs={24} sm={12} lg={6} key={index}>
-                <Card variant="borderless" className="summary-card">
-                  <div className="summary-card-title">{card.title}</div>
-                  <div className="summary-card-value">{card.value}</div>
-                  <div className="summary-card-footer">{card.footer}</div>
+        {/* 1. Workforce & Attendance Analytics - Loads immediately on initial mount */}
+        <DashboardAnalyticsSection selectedMonth={selectedMonth} isCompact={true} />
+
+        {/* 2. Department-Wise Work Performance & Grade Analytics - Loads when reached on scroll */}
+        <div ref={divisionRef}>
+          <DivisionWorkAnalyticsSection enabled={isDivisionInView} limit={4} />
+        </div>
+
+        {/* 3. Shift Manpower - Loads when reached on scroll */}
+        <div ref={shiftRef}>
+          <ShiftManpowerSection enabled={isShiftInView} limit={4} />
+        </div>
+
+        {/* 4. Recruitment Alert - Loads when reached on scroll */}
+        <div ref={recruitmentRef}>
+          <RecruitmentAlertSection enabled={isRecruitmentInView} limit={4} />
+        </div>
+
+        {/* 5. Turnover Comparison - Loads when reached on scroll */}
+        <div ref={turnoverRef}>
+          <TurnoverComparisonSection enabled={isTurnoverInView} limit={4} />
+        </div>
+
+        {/* 6. Payroll Overview - Loads when reached on scroll */}
+        <div ref={payrollRef}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <Title level={3} className="dashboard-main-title" style={{ margin: 0 }}>
+              Payroll Overview
+            </Title>
+            <DatePicker
+              picker="month"
+              value={selectedMonth}
+              onChange={handleMonthChange}
+              allowClear={false}
+            />
+          </div>
+
+          <Spin spinning={loading}>
+            <Row gutter={[24, 24]} className="summary-cards-row">
+              {summaryCards.map((card, index) => (
+                <Col xs={24} sm={12} lg={6} key={index}>
+                  <Card variant="borderless" className="summary-card">
+                    <div className="summary-card-title">{card.title}</div>
+                    <div className="summary-card-value">{card.value}</div>
+                    <div className="summary-card-footer">{card.footer}</div>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
+
+            <Row gutter={[24, 24]} className="charts-row">
+              <Col xs={24} lg={14}>
+                <Card
+                  variant="borderless"
+                  className="dashboard-card chart-card"
+                  title={<span className="card-header-title">Payroll Summary</span>}
+                >
+                  <div className="chart-content-wrapper">
+                    <div className="pie-chart-container">
+                      <Pie {...pieConfig} />
+                    </div>
+                    <div className="custom-legend">
+                      {pieData.map((item) => (
+                        <div className="legend-item" key={item.type}>
+                          <div className="legend-label">
+                            <span
+                              className="legend-dot"
+                              style={{ backgroundColor: item.color }}
+                            ></span>
+                            {item.type}
+                          </div>
+                          <div className="legend-value">
+                            ₹ {item.value ? item.value.toLocaleString() : 0}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </Card>
               </Col>
-            ))}
-          </Row>
+              <Col xs={24} lg={10}>
+                <Card
+                  variant="borderless"
+                  className="dashboard-card deductions-card"
+                  title={<span className="card-header-title">Top Deductions</span>}
+                >
+                  <List
+                    dataSource={deductionsData}
+                    renderItem={(item) => (
+                      <List.Item className="deduction-list-item">
+                        <span className="deduction-title">{item.title}</span>
+                        <span className="deduction-amount-text">₹ {item.amount ? item.amount.toLocaleString() : 0}</span>
+                      </List.Item>
+                    )}
+                    locale={{ emptyText: "No deductions found" }}
+                  />
+                  <div className="view-all-link-container">
+                    <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
+                      View all
+                    </a>
+                  </div>
+                </Card>
+              </Col>
+            </Row>
 
-          <Row gutter={[24, 24]} className="charts-row">
-            <Col xs={24} lg={14}>
-              <Card
-                variant="borderless"
-                className="dashboard-card chart-card"
-                title={<span className="card-header-title">Payroll Summary</span>}
-              >
-                <div className="chart-content-wrapper">
-                  <div className="pie-chart-container">
-                    <Pie {...pieConfig} />
-                  </div>
-                  <div className="custom-legend">
-                    {pieData.map((item) => (
-                      <div className="legend-item" key={item.type}>
-                        <div className="legend-label">
-                          <span
-                            className="legend-dot"
-                            style={{ backgroundColor: item.color }}
-                          ></span>
-                          {item.type}
-                        </div>
-                        <div className="legend-value">
-                          ₹ {item.value ? item.value.toLocaleString() : 0}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </Card>
-            </Col>
-            <Col xs={24} lg={10}>
-              <Card
-                variant="borderless"
-                className="dashboard-card deductions-card"
-                title={<span className="card-header-title">Top Deductions</span>}
-              >
-                <List
-                  dataSource={deductionsData}
-                  renderItem={(item) => (
-                    <List.Item className="deduction-list-item">
-                      <span className="deduction-title">{item.title}</span>
-                      <span className="deduction-amount-text">₹ {item.amount ? item.amount.toLocaleString() : 0}</span>
-                    </List.Item>
-                  )}
-                  locale={{ emptyText: "No deductions found" }}
-                />
-                <div className="view-all-link-container">
-                  <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
-                    View all
+            <Row className="table-row" style={{ marginTop: 24 }}>
+              <Col span={24}>
+                <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+                  <span className="card-header-title">Recent Payroll Runs</span>
+                  <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
+                    View all runs {">"}
                   </a>
                 </div>
-              </Card>
-            </Col>
-          </Row>
-
-          <Row className="table-row" style={{ marginTop: 24 }}>
-            <Col span={24}>
-              <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-                <span className="card-header-title">Recent Payroll Runs</span>
-                <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
-                  View all runs {">"}
-                </a>
-              </div>
-              <Card variant="borderless" className="dashboard-card table-card">
-                <Table
-                  rowKey="month"
-                  columns={columns}
-                  dataSource={tableData}
-                  pagination={false}
-                  className="recent-payroll-table"
-                />
-              </Card>
-            </Col>
-          </Row>
-        </Spin>
+                <Card variant="borderless" className="dashboard-card table-card">
+                  <Table
+                    rowKey="month"
+                    columns={columns}
+                    dataSource={tableData}
+                    pagination={false}
+                    className="recent-payroll-table"
+                  />
+                </Card>
+              </Col>
+            </Row>
+          </Spin>
+        </div>
       </div>
-    </div>
+    </ConfigProvider>
   );
 };
 

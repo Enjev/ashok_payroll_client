@@ -5,16 +5,67 @@
   background: #ffffff;
   width: 100%;
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #1e293b;
+}
+
+.payroll-dashboard-container,
+.payroll-dashboard-container *,
+.payroll-dashboard-container *:before,
+.payroll-dashboard-container *:after,
+.payroll-dashboard-container h1,
+.payroll-dashboard-container h2,
+.payroll-dashboard-container h3,
+.payroll-dashboard-container h4,
+.payroll-dashboard-container h5,
+.payroll-dashboard-container h6,
+.payroll-dashboard-container p,
+.payroll-dashboard-container span,
+.payroll-dashboard-container a,
+.payroll-dashboard-container div,
+.payroll-dashboard-container button,
+.payroll-dashboard-container input,
+.payroll-dashboard-container select,
+.payroll-dashboard-container textarea,
+.payroll-dashboard-container table,
+.payroll-dashboard-container th,
+.payroll-dashboard-container td,
+.payroll-dashboard-container .ant-typography,
+.payroll-dashboard-container .ant-card,
+.payroll-dashboard-container .ant-card-head,
+.payroll-dashboard-container .ant-card-head-title,
+.payroll-dashboard-container .ant-card-body,
+.payroll-dashboard-container .ant-table,
+.payroll-dashboard-container .ant-table-cell,
+.payroll-dashboard-container .ant-table-thead > tr > th,
+.payroll-dashboard-container .ant-table-tbody > tr > td,
+.payroll-dashboard-container .ant-select,
+.payroll-dashboard-container .ant-select-selector,
+.payroll-dashboard-container .ant-select-selection-item,
+.payroll-dashboard-container .ant-select-selection-placeholder,
+.payroll-dashboard-container .ant-picker,
+.payroll-dashboard-container .ant-picker-input > input,
+.payroll-dashboard-container .ant-btn,
+.payroll-dashboard-container .ant-btn > span,
+.payroll-dashboard-container .ant-tag,
+.payroll-dashboard-container .ant-segmented,
+.payroll-dashboard-container .ant-segmented-item,
+.payroll-dashboard-container .ant-segmented-item-label,
+.payroll-dashboard-container .ant-list,
+.payroll-dashboard-container .ant-list-item,
+.payroll-dashboard-container .ant-empty,
+.payroll-dashboard-container .ant-empty-description,
+.payroll-dashboard-container svg text {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 .dashboard-main-title {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
-  font-size: 18px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
   line-height: 1.4 !important;
 }
 
@@ -24,7 +75,7 @@
 
 .summary-card {
   border-radius: 16px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
   background: #ffffff;
   border: 1px solid #e5e7eb;
 }
@@ -64,7 +115,7 @@
 .dashboard-card {
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
   height: 100%;
   border: 1px solid #e5e7eb;
 }
@@ -76,10 +127,10 @@
 }
 
 .card-header-title {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   font-size: 18px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
   line-height: 1.4 !important;
 }
 
@@ -192,7 +243,7 @@
   background: transparent;
 }
 
-.recent-payroll-table .ant-table-thead > tr > th {
+.recent-payroll-table .ant-table-thead>tr>th {
   background-color: transparent;
   color: #6b7280;
   font-weight: 600;
@@ -200,18 +251,18 @@
   padding: 16px 24px;
 }
 
-.recent-payroll-table .ant-table-thead > tr > th::before {
+.recent-payroll-table .ant-table-thead>tr>th::before {
   display: none !important;
 }
 
-.recent-payroll-table .ant-table-tbody > tr > td {
+.recent-payroll-table .ant-table-tbody>tr>td {
   border-bottom: 1px solid #e5e7eb;
   color: #4b5563;
   padding: 16px 24px;
   font-weight: 600;
 }
 
-.recent-payroll-table .ant-table-tbody > tr:last-child > td {
+.recent-payroll-table .ant-table-tbody>tr:last-child>td {
   border-bottom: none;
 }
 
@@ -221,10 +272,12 @@
     height: auto;
     gap: 32px;
   }
+
   .pie-chart-container {
     width: 100%;
     height: 300px;
   }
+
   .custom-legend {
     width: 100%;
   }
@@ -267,10 +320,10 @@
 }
 
 .analytics-section-main-title {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   font-size: 18px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
   line-height: 1.4 !important;
   margin: 0 !important;
 }
@@ -632,4 +685,4 @@
   gap: 4px;
   opacity: 0.35;
   background: linear-gradient(to top, #94a3b8 20%, transparent 20%);
-}
+}
