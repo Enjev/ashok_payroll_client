@@ -75,6 +75,7 @@ import MachinePage from "../pages/PayrollSettings/GradeMaster/Machine/Machine";
 import BankListingPage from "../pages/PayrollSettings/General/Bank/BankListing";
 import BankBranchPage from "../pages/PayrollSettings/General/Bank/BankBranch/BankBranch";
 import CompanyPage from "../pages/PayrollSettings/Organization/Company/Company";
+import CompanyBankAccountPage from "../pages/PayrollSettings/Organization/Company/BankAccount/CompanyBankAccount";
 import BranchPage from "../pages/PayrollSettings/Organization/Branch/Branch";
 import AccommodationPage from "../pages/PayrollSettings/General/Accommodation/Accommodation";
 import BenefitsNormsPage from "../pages/PayrollSettings/Salary/BenefitsNorms/BenefitsNorms";
@@ -586,6 +587,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
                   <CompanyPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/company/:companyId/bank-accounts",
+              element: (
+                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                  <CompanyBankAccountPage />
                 </PermissionRoute>
               ),
             },

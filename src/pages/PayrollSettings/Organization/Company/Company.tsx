@@ -30,6 +30,7 @@ import {
     TableOutlined,
     AppstoreOutlined,
     ExclamationCircleOutlined,
+    BankOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { superAdmin } from "../../../../services/api.services";
@@ -198,6 +199,16 @@ const CompanyPage: React.FC = () => {
         setViewModalOpen(true);
     };
 
+    const handleOpenBankAccounts = (record: CompanyData) => {
+        navigate(`/payrollsettings/company/${record.companyId}/bank-accounts`, {
+            state: {
+                companyId: record.companyId,
+                companyName: record.companyName,
+                companyCode: record.companyCode,
+            },
+        });
+    };
+
     const handleToggleStatus = async (record: CompanyData) => {
         const newStatus = !record.isActive;
         const action = newStatus ? "activate" : "deactivate";
@@ -317,7 +328,13 @@ const CompanyPage: React.FC = () => {
                     <Tooltip title="Edit">
                         <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
                     </Tooltip>
-
+                    <Tooltip title="Bank Account Details">
+                        <Button
+                            type="text"
+                            icon={<BankOutlined />}
+                            onClick={() => handleOpenBankAccounts(record)}
+                        />
+                    </Tooltip>
                 </Space>
             ),
         },
@@ -433,16 +450,27 @@ const CompanyPage: React.FC = () => {
                                 size={isMobile ? "default" : "small"}
                                 extra={
                                     <Space>
-                                        <Button
-                                            type="text"
-                                            icon={<EyeOutlined />}
-                                            onClick={() => handleView(item)}
-                                        />
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(item)}
-                                        />
+                                        <Tooltip title="View">
+                                            <Button
+                                                type="text"
+                                                icon={<EyeOutlined />}
+                                                onClick={() => handleView(item)}
+                                            />
+                                        </Tooltip>
+                                        <Tooltip title="Edit">
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(item)}
+                                            />
+                                        </Tooltip>
+                                        <Tooltip title="Bank Account Details">
+                                            <Button
+                                                type="text"
+                                                icon={<BankOutlined />}
+                                                onClick={() => handleOpenBankAccounts(item)}
+                                            />
+                                        </Tooltip>
                                     </Space>
                                 }
                             >
