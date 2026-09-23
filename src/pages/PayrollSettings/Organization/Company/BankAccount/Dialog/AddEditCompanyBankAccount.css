@@ -1,0 +1,4 @@
+/* AddEditCompanyBankAccount.css */
+.company-bank-account-form .ant-form-item-label > label {
+    font-weight: 500;
+}

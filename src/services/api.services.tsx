@@ -1448,6 +1448,81 @@ const superAdmin = {
     }
   },
 
+  // Company Bank Account management methods (RESTful API - /api/v1/master/company-bank-account)
+  getCompanyBankAccounts: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/company-bank-account/company/${companyId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch company bank accounts";
+    }
+  },
+
+  getActiveCompanyBankAccounts: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/company-bank-account/company/${companyId}/active`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active company bank accounts";
+    }
+  },
+
+  searchCompanyBankAccounts: async (companyId: number, searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get(`master/company-bank-account/company/${companyId}/search`, {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search company bank accounts";
+    }
+  },
+
+  getCompanyBankAccountById: async (bankAccountId: number) => {
+    try {
+      const response = await api.get(`master/company-bank-account/${bankAccountId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bank account details";
+    }
+  },
+
+  createCompanyBankAccount: async (data: any) => {
+    try {
+      const response = await api.post("master/company-bank-account", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  updateCompanyBankAccount: async (bankAccountId: number, data: any) => {
+    try {
+      const response = await api.put(`master/company-bank-account/${bankAccountId}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  updateCompanyBankAccountStatus: async (bankAccountId: number, isActive: boolean) => {
+    try {
+      const response = await api.patch(`master/company-bank-account/${bankAccountId}/status?isActive=${isActive}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update bank account status";
+    }
+  },
+
+  deleteCompanyBankAccount: async (bankAccountId: number) => {
+    try {
+      const response = await api.delete(`master/company-bank-account/${bankAccountId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete bank account";
+    }
+  },
+
   // Branch management methods (RESTful API - /api/v1/master/branch)
   getBranches: async () => {
     try {
@@ -6479,6 +6554,13 @@ const paymentDistributionService = {
     earningsType: string;
     earningPeriod: string;
     paidDate?: string;
+    targetStatus?: string;
+    companyId?: number;
+    companyName?: string;
+    companyBankAccountId?: number;
+    companyBankName?: string;
+    companyBankAcNo?: string;
+    companyBankIfsc?: string;
     items: any[];
   }) => {
     try {
@@ -6492,6 +6574,7 @@ const paymentDistributionService = {
   getHistory: async (params?: {
     earningsType?: string;
     earningPeriod?: string;
+    companyId?: number;
     searchTerm?: string;
     paidDate?: string;
     page?: number;

@@ -81,12 +81,34 @@
   width: 100%;
 }
 
+.payment-distribution-table .ant-table-sticky-holder {
+  background: #f1f5f9;
+  z-index: 20;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
 .payment-distribution-table .ant-table-thead > tr > th {
   background: #f1f5f9;
   color: #334155;
   font-weight: 600;
   font-size: 13px;
   padding: 12px 14px;
+  white-space: nowrap;
+}
+
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-left,
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-left-last,
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-right,
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-right-first {
+  background: #f1f5f9 !important;
+  z-index: 21;
+}
+
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-left,
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-left-last,
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-right,
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-right-first {
+  background: #ffffff;
 }
 
 .payment-distribution-table .ant-table-tbody > tr > td {
@@ -95,8 +117,12 @@
   vertical-align: middle;
 }
 
-.payment-distribution-table .ant-table-tbody > tr:hover > td {
-  background: #f8fafc;
+.payment-distribution-table .ant-table-tbody > tr:hover > td,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left-last,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right-first {
+  background: #f8fafc !important;
 }
 
 .payment-distribution-bottom-bar {
@@ -108,6 +134,10 @@
   background: #f8fafc;
   flex-wrap: wrap;
   gap: 12px;
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .amount-tag {
@@ -121,3 +151,4 @@
   font-weight: 500;
   color: #1e293b;
 }
+
