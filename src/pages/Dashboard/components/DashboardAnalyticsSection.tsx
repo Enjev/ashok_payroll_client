@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Row, Col, Select, Typography, Segmented, Tooltip, Dropdown, Button } from "antd";
-import { BarChartOutlined, PieChartOutlined, CalendarOutlined, FilterOutlined, DownOutlined } from "@ant-design/icons";
+import { BarChartOutlined, PieChartOutlined, CalendarOutlined, FilterOutlined, DownOutlined, RightOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import DashboardAnalyticsCard, {
   CardAnalyticsData,
@@ -30,9 +31,12 @@ const ALL_CARDS = [...ROW_1_CARDS, ...ROW_2_CARDS];
 
 interface DashboardAnalyticsSectionProps {
   selectedMonth?: dayjs.Dayjs;
+  /** When true (default on Dashboard), only Row 1 (4 cards) is shown with a "View More" link */
+  isCompact?: boolean;
 }
 
-const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ selectedMonth }) => {
+const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ selectedMonth, isCompact = true }) => {
+  const navigate = useNavigate();
   // Global filter state (default "division")
   const [globalDimension, setGlobalDimension] = useState<string>("division");
 
@@ -205,7 +209,7 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
         </div>
       </div>
 
-      {/* Row 1: 4 Cards */}
+      {/* Row 1: 4 Cards – always shown */}
       <div className="analytics-row-wrapper">
         <div className="analytics-row-subtitle">
           <Text strong style={{ color: "#475569", fontSize: "13px", letterSpacing: "0.5px", textTransform: "uppercase" }}>
@@ -229,29 +233,46 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
         </Row>
       </div>
 
-      {/* Row 2: 4 Cards */}
-      <div className="analytics-row-wrapper" style={{ marginTop: "24px" }}>
-        <div className="analytics-row-subtitle">
-          <Text strong style={{ color: "#475569", fontSize: "13px", letterSpacing: "0.5px", textTransform: "uppercase" }}>
-            Continuous Absence & Leave Tracking
-          </Text>
+      {/* Row 2 – only shown when NOT compact */}
+      {!isCompact && (
+        <div className="analytics-row-wrapper" style={{ marginTop: "24px" }}>
+          <div className="analytics-row-subtitle">
+            <Text strong style={{ color: "#475569", fontSize: "13px", letterSpacing: "0.5px", textTransform: "uppercase" }}>
+              Continuous Absence & Leave Tracking
+            </Text>
+          </div>
+          <Row gutter={[16, 16]}>
+            {ROW_2_CARDS.map((card) => (
+              <Col xs={24} sm={12} lg={6} key={card.key}>
+                <DashboardAnalyticsCard
+                  cardKey={card.key}
+                  title={card.title}
+                  data={cardsData[card.key]}
+                  currentDimension={cardDimensions[card.key] || globalDimension}
+                  onDimensionChange={handleCardDimensionChange}
+                  loading={globalLoading || !!cardLoadingMap[card.key]}
+                  chartType={chartType}
+                />
+              </Col>
+            ))}
+          </Row>
         </div>
-        <Row gutter={[16, 16]}>
-          {ROW_2_CARDS.map((card) => (
-            <Col xs={24} sm={12} lg={6} key={card.key}>
-              <DashboardAnalyticsCard
-                cardKey={card.key}
-                title={card.title}
-                data={cardsData[card.key]}
-                currentDimension={cardDimensions[card.key] || globalDimension}
-                onDimensionChange={handleCardDimensionChange}
-                loading={globalLoading || !!cardLoadingMap[card.key]}
-                chartType={chartType}
-              />
-            </Col>
-          ))}
-        </Row>
-      </div>
+      )}
+
+      {/* View More link shown only in compact mode */}
+      {isCompact && (
+        <div style={{ textAlign: "right", marginTop: 16 }}>
+          <Button
+            type="text"
+            className="view-more-btn"
+            icon={<RightOutlined />}
+            iconPosition="end"
+            onClick={() => navigate("/dashboard/workforce-analytics")}
+          >
+            View More ({ROW_2_CARDS.length} more cards)
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

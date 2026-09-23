@@ -27,6 +27,7 @@ import {
     Form,
     TimePicker,
     Checkbox,
+    Grid,
 } from 'antd';
 import {
     CheckCircleOutlined,
@@ -47,8 +48,10 @@ import dayjs from 'dayjs';
 import { attendanceService, superAdmin } from '../../services/api.services';
 import { usePermissions } from '../../hooks/usePermission';
 import { formatWireTime } from "../../utils/timeFormat";
+import '../Shift/Shift.css';
 
 const { Text, Title } = Typography;
+const { useBreakpoint } = Grid;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const fmt12 = (t: string | null | undefined) => formatWireTime(t);
@@ -101,6 +104,8 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
     const { empId } = useParams<{ empId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
 
     const [currentEmpNo, setCurrentEmpNo] = useState<string>(propEmpNo || empId || '');
     const [showCalendar, setShowCalendar] = useState(true);
@@ -617,20 +622,25 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (
-        <div style={{ padding: isTab ? '12px 0' : '24px' }}>
+        <div className={isTab ? undefined : (isMobile ? "shift-page-container-mobile" : "shift-page-container")} style={isTab ? { padding: '12px 0' } : undefined}>
             {/* Page Header - only when not embedded in tab */}
             {!isTab && (
-                <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-                    <Col span={24}>
-                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                            <Flex align="center" gap="large">
-                                <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/attendance/register')}>
-                                    Back
-                                </Button>
+                <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                    <Col xs={24}>
+                        {isMobile ? (
+                            <Flex vertical gap="middle">
+                                <Flex justify="space-between" align="center">
+                                    <span
+                                      onClick={() => navigate(-1)}
+                                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                      <ArrowLeftOutlined /> Back
+                                    </span>
+                                </Flex>
                                 <div>
-                                    <Title level={2} style={{ margin: 0 }}>Attendance Details</Title>
+                                    <Title level={3} className="shift-title">Attendance Details</Title>
                                     <Breadcrumb
-                                        style={{ marginTop: '4px' }}
+                                        className="shift-breadcrumb-pointer"
                                         items={[
                                             { title: <HomeOutlined />, onClick: () => navigate('/') },
                                             { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
@@ -639,7 +649,29 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                                     />
                                 </div>
                             </Flex>
-                        </Flex>
+                        ) : (
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                                <Flex align="center" gap="large">
+                                    <span
+                                      onClick={() => navigate(-1)}
+                                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                      <ArrowLeftOutlined /> Back
+                                    </span>
+                                    <div>
+                                        <Title level={2} className="shift-title">Attendance Details</Title>
+                                        <Breadcrumb
+                                            className="shift-breadcrumb-pointer"
+                                            items={[
+                                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                                { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
+                                                { title: 'Employee Details' },
+                                            ]}
+                                        />
+                                    </div>
+                                </Flex>
+                            </Flex>
+                        )}
                     </Col>
                 </Row>
             )}

@@ -19,11 +19,35 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined,
   CheckCircleOutlined,
+  CloseCircleOutlined,
+  ClockCircleOutlined,
+  UsergroupAddOutlined,
+  RiseOutlined,
+  FallOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+import advancedFormat from "dayjs/plugin/advancedFormat";
 import { dashboardService } from "../../../services/api.services";
+import { useNavigate } from "react-router-dom";
 import "./ShiftManpowerSection.css";
 import toastService from "../../../utils/toastService";
+
+dayjs.extend(quarterOfYear);
+dayjs.extend(weekOfYear);
+dayjs.extend(advancedFormat);
+
+export type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+export const VIEW_MODE_OPTIONS = [
+  { label: "Daily", value: "daily" },
+  { label: "Weekly", value: "weekly" },
+  { label: "Monthly", value: "monthly" },
+  { label: "3 Months", value: "quarterly" },
+  { label: "Custom", value: "custom" },
+];
 
 export interface FilterOption {
   id: number;
@@ -92,12 +116,18 @@ export interface ShiftTableRow extends ShiftManpowerItem {
 
 interface ShiftManpowerSectionProps {
   enabled?: boolean;
+  limit?: number;
 }
 
-const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = true }) => {
-  // Filters state
-  const [dateMode, setDateMode] = useState<"previous_day" | "today" | "custom">("previous_day");
+const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = true, limit }) => {
+  const navigate = useNavigate();
+  // View Mode filter states
+  const [viewMode, setViewMode] = useState<ViewMode>("daily");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs().subtract(1, "day"));
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([
+    dayjs().subtract(7, "d").subtract(1, "day"),
+    dayjs().subtract(1, "day"),
+  ]);
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<number | null>(null);
 
@@ -105,24 +135,112 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<ShiftManpowerData | null>(null);
 
-  // Compute effective date string (YYYY-MM-DD)
-  const getEffectiveDate = useCallback(() => {
-    if (dateMode === "today") {
-      return dayjs().format("YYYY-MM-DD");
+  // Compute startDate & endDate strings based on viewMode
+  const getDateRange = useCallback(() => {
+    const fmt = "YYYY-MM-DD";
+    switch (viewMode) {
+      case "daily":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.format(fmt),
+          endDate: selectedDate.format(fmt),
+        };
+      case "weekly":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.startOf("week").format(fmt),
+          endDate: selectedDate.endOf("week").format(fmt),
+        };
+      case "monthly":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.startOf("month").format(fmt),
+          endDate: selectedDate.endOf("month").format(fmt),
+        };
+      case "quarterly":
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.startOf("quarter").format(fmt),
+          endDate: selectedDate.endOf("quarter").format(fmt),
+        };
+      case "custom":
+        return {
+          date: (dateRange[0] || dayjs().subtract(1, "day")).format(fmt),
+          startDate: (dateRange[0] || dayjs().subtract(7, "d")).format(fmt),
+          endDate: (dateRange[1] || dayjs()).format(fmt),
+        };
+      default:
+        return {
+          date: selectedDate.format(fmt),
+          startDate: selectedDate.format(fmt),
+          endDate: selectedDate.format(fmt),
+        };
     }
-    if (dateMode === "previous_day") {
-      return dayjs().subtract(1, "day").format("YYYY-MM-DD");
+  }, [viewMode, selectedDate, dateRange]);
+
+  const renderDatePicker = () => {
+    switch (viewMode) {
+      case "daily":
+        return (
+          <DatePicker
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "weekly":
+        return (
+          <DatePicker
+            picker="week"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 160 }}
+          />
+        );
+      case "monthly":
+        return (
+          <DatePicker
+            picker="month"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "quarterly":
+        return (
+          <DatePicker
+            picker="quarter"
+            value={selectedDate}
+            onChange={(d) => d && setSelectedDate(d)}
+            allowClear={false}
+            style={{ width: 140 }}
+          />
+        );
+      case "custom":
+        return (
+          <DatePicker.RangePicker
+            value={dateRange}
+            onChange={(dates) => setDateRange(dates as any)}
+            style={{ width: 230 }}
+          />
+        );
+      default:
+        return null;
     }
-    return (selectedDate || dayjs().subtract(1, "day")).format("YYYY-MM-DD");
-  }, [dateMode, selectedDate]);
+  };
 
   // Fetch shift manpower analytics for all departments
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const dateStr = getEffectiveDate();
+      const range = getDateRange();
       const response = await dashboardService.getShiftManpowerAnalytics({
-        date: dateStr,
+        date: range.date,
+        startDate: range.startDate,
+        endDate: range.endDate,
         branchId: selectedBranchId,
         divisionId: selectedDivisionId,
       });
@@ -136,7 +254,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
     } finally {
       setLoading(false);
     }
-  }, [getEffectiveDate, selectedBranchId, selectedDivisionId]);
+  }, [getDateRange, selectedBranchId, selectedDivisionId]);
 
   useEffect(() => {
     if (enabled) {
@@ -144,23 +262,12 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
     }
   }, [enabled, fetchData]);
 
-  const handleDateModeChange = (mode: "previous_day" | "today" | "custom") => {
-    setDateMode(mode);
-    if (mode === "previous_day") {
-      setSelectedDate(dayjs().subtract(1, "day"));
-    } else if (mode === "today") {
-      setSelectedDate(dayjs());
-    }
-  };
-
   // Construct table rows: Grouped by department with department heading row
   // Only display shifts and departments where values are available
-  const tableRows: ShiftTableRow[] = useMemo(() => {
+  const { tableRows, hiddenCount } = useMemo(() => {
     // 1. If backend returns departmentGroups:
     if (data?.departmentGroups && data.departmentGroups.length > 0) {
-      const rows: ShiftTableRow[] = [];
-      data.departmentGroups.forEach((group) => {
-        // Only include shifts that have values available
+      const allGroups = data.departmentGroups.filter((group) => {
         const validShifts = (group.shifts || []).filter(
           (s) =>
             s.required > 0 ||
@@ -170,10 +277,24 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
             (s.presentCount && s.presentCount > 0) ||
             (s.otCount && s.otCount > 0)
         );
+        return validShifts.length > 0;
+      });
 
-        if (validShifts.length === 0) {
-          return; // Skip departments with no available values
-        }
+      const totalCount = allGroups.length;
+      const visibleGroups = limit ? allGroups.slice(0, limit) : allGroups;
+      const hidden = totalCount - visibleGroups.length;
+
+      const rows: ShiftTableRow[] = [];
+      visibleGroups.forEach((group) => {
+        const validShifts = (group.shifts || []).filter(
+          (s) =>
+            s.required > 0 ||
+            s.present > 0 ||
+            s.ot > 0 ||
+            s.total > 0 ||
+            (s.presentCount && s.presentCount > 0) ||
+            (s.otCount && s.otCount > 0)
+        );
 
         // Add department heading row
         rows.push({
@@ -209,7 +330,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           });
         });
       });
-      return rows;
+      return { tableRows: rows, hiddenCount: hidden };
     }
 
     // 2. Fallback: Group flat shifts by department if departmentGroups is not populated
@@ -231,8 +352,13 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
         groupedMap.get(key)!.push(s);
       });
 
+      const allEntries = Array.from(groupedMap.entries());
+      const totalCount = allEntries.length;
+      const visibleEntries = limit ? allEntries.slice(0, limit) : allEntries;
+      const hidden = totalCount - visibleEntries.length;
+
       const rows: ShiftTableRow[] = [];
-      groupedMap.forEach((shifts, deptName) => {
+      visibleEntries.forEach(([deptName, shifts]) => {
         const deptReq = Math.round(shifts.reduce((acc, curr) => acc + curr.required, 0) * 10) / 10;
         const deptPres = Math.round(shifts.reduce((acc, curr) => acc + curr.present, 0) * 10) / 10;
         const deptPresCount = shifts.reduce((acc, curr) => acc + (curr.presentCount || 0), 0);
@@ -271,11 +397,11 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           });
         });
       });
-      return rows;
+      return { tableRows: rows, hiddenCount: hidden };
     }
 
-    return [];
-  }, [data]);
+    return { tableRows: [], hiddenCount: 0 };
+  }, [data, limit]);
 
   const totalSummary = data?.total;
 
@@ -460,49 +586,21 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
             </Tag>
           </div>
           <h3 className="manpower-main-title">
-            Man Power Engaged on{" "}
-            {dateMode === "previous_day" ? "Previous Day" : data?.formattedDate || "Date"}
+            Man Power Engaged {viewMode === "daily" ? `on ${selectedDate.format("DD MMM YYYY")}` : `(${viewMode === "weekly" ? "Weekly" : viewMode === "monthly" ? "Monthly" : viewMode === "quarterly" ? "3 Months" : "Custom"})`}
           </h3>
           <p className="manpower-subtitle">Branch, Division & Department Wise Tracking</p>
         </div>
 
         {/* Filter Controls: Date, Branch, Division (Department Filter removed as requested) */}
         <div className="manpower-controls-row">
-          {/* Quick Date Presets */}
-          <div className="date-preset-group">
-            <Button
-              size="small"
-              type={dateMode === "previous_day" ? "primary" : "default"}
-              onClick={() => handleDateModeChange("previous_day")}
-            >
-              Previous Day
-            </Button>
-            <Button
-              size="small"
-              type={dateMode === "today" ? "primary" : "default"}
-              onClick={() => handleDateModeChange("today")}
-            >
-              Today
-            </Button>
-            <Button
-              size="small"
-              type={dateMode === "custom" ? "primary" : "default"}
-              onClick={() => handleDateModeChange("custom")}
-            >
-              Custom Date
-            </Button>
-          </div>
+          <Select
+            value={viewMode}
+            onChange={(val) => setViewMode(val)}
+            options={VIEW_MODE_OPTIONS}
+            style={{ width: 120 }}
+          />
 
-          {/* Custom DatePicker */}
-          {dateMode === "custom" && (
-            <DatePicker
-              value={selectedDate}
-              onChange={(d) => d && setSelectedDate(d)}
-              format="YYYY-MM-DD"
-              allowClear={false}
-              style={{ width: 130 }}
-            />
-          )}
+          {renderDatePicker()}
 
           {/* Branch Dropdown */}
           <Select
@@ -547,73 +645,112 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           <>
             {/* Quick KPI Summary Stat Row - Aggregates across all displayed departments */}
             {totalSummary && (
-              <Row gutter={[16, 16]} className="manpower-summary-metrics-row">
-            <Col xs={12} sm={6} lg={4}>
-              <div className="metric-chip-card required-chip">
-                <span className="chip-label">REQUIRED</span>
-                <span className="chip-val">{totalSummary.required}</span>
-                <span className="chip-sub">From Master</span>
-              </div>
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <div className="metric-chip-card present-chip">
-                <span className="chip-label">PRESENT</span>
-                <span className="chip-val">{totalSummary.present}</span>
-                <span className="chip-sub">
-                  {totalSummary.presentCount || 0} Workers ({totalSummary.presentHours || 0}h)
-                </span>
-              </div>
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <div className="metric-chip-card ot-chip">
-                <span className="chip-label">OVERTIME (OT)</span>
-                <span className="chip-val">{totalSummary.ot}</span>
-                <span className="chip-sub">
-                  {totalSummary.otHours || 0}h Extra ({totalSummary.otCount || 0} Workers)
-                </span>
-              </div>
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <div className="metric-chip-card total-chip">
-                <span className="chip-label">TOTAL ENGAGED</span>
-                <span className="chip-val">{totalSummary.total}</span>
-                <span className="chip-sub">Present + OT</span>
-              </div>
-            </Col>
-            <Col xs={24} sm={12} lg={8}>
-              <div
-                className={`metric-chip-card diff-summary-chip ${
-                  totalSummary.status === "SHORTAGE"
-                    ? "status-shortage"
-                    : totalSummary.status === "EXCESS"
-                    ? "status-excess"
-                    : "status-met"
-                }`}
-              >
-                <span className="chip-label">NET MANPOWER STATUS</span>
-                <span className="chip-val">
-                  {totalSummary.difference < 0 ? (
-                    <ArrowDownOutlined style={{ marginRight: 6 }} />
-                  ) : totalSummary.difference > 0 ? (
-                    <ArrowUpOutlined style={{ marginRight: 6 }} />
-                  ) : (
-                    <CheckCircleOutlined style={{ marginRight: 6 }} />
-                  )}
-                  {totalSummary.difference > 0
-                    ? `+${totalSummary.difference}`
-                    : totalSummary.difference}
-                </span>
-                <span className="chip-sub">
-                  {totalSummary.status === "SHORTAGE"
-                    ? "Manpower Shortage"
-                    : totalSummary.status === "EXCESS"
-                    ? "Excess Manpower Engaged"
-                    : "Exact Requirement Met"}
-                </span>
-              </div>
-            </Col>
-          </Row>
-        )}
+              <Row gutter={[16, 16]} className="manpower-summary-metrics-row" style={{ marginBottom: 24 }}>
+                <Col xs={12} sm={6} lg={4}>
+                  <Card
+                    variant="borderless"
+                    className="attendance-style-stat-card"
+                    styles={{ body: { padding: "16px 24px" } }}
+                  >
+                    <div className="stat-card-label">Required</div>
+                    <div className="stat-card-value">
+                      <TeamOutlined style={{ color: "#1890ff", fontSize: 20 }} />
+                      <span>{totalSummary.required}</span>
+                    </div>
+                    <div className="stat-card-desc">From Master</div>
+                  </Card>
+                </Col>
+
+                <Col xs={12} sm={6} lg={4}>
+                  <Card
+                    variant="borderless"
+                    className="attendance-style-stat-card"
+                    styles={{ body: { padding: "16px 24px" } }}
+                  >
+                    <div className="stat-card-label">Present</div>
+                    <div className="stat-card-value">
+                      <CheckCircleOutlined style={{ color: "#3f8600", fontSize: 20 }} />
+                      <span>{totalSummary.present}</span>
+                    </div>
+                    <div className="stat-card-desc">
+                      {totalSummary.presentCount || 0} Workers ({totalSummary.presentHours || 0}h)
+                    </div>
+                  </Card>
+                </Col>
+
+                <Col xs={12} sm={6} lg={4}>
+                  <Card
+                    variant="borderless"
+                    className="attendance-style-stat-card"
+                    styles={{ body: { padding: "16px 24px" } }}
+                  >
+                    <div className="stat-card-label">Overtime (OT)</div>
+                    <div className="stat-card-value">
+                      <ClockCircleOutlined style={{ color: "#faad14", fontSize: 20 }} />
+                      <span>{totalSummary.ot}</span>
+                    </div>
+                    <div className="stat-card-desc">
+                      {totalSummary.otHours || 0}h Extra ({totalSummary.otCount || 0} Workers)
+                    </div>
+                  </Card>
+                </Col>
+
+                <Col xs={12} sm={6} lg={4}>
+                  <Card
+                    variant="borderless"
+                    className="attendance-style-stat-card"
+                    styles={{ body: { padding: "16px 24px" } }}
+                  >
+                    <div className="stat-card-label">Total Engaged</div>
+                    <div className="stat-card-value">
+                      <UsergroupAddOutlined style={{ color: "#722ed1", fontSize: 20 }} />
+                      <span>{totalSummary.total}</span>
+                    </div>
+                    <div className="stat-card-desc">Present + OT</div>
+                  </Card>
+                </Col>
+
+                <Col xs={24} sm={12} lg={8}>
+                  <Card
+                    variant="borderless"
+                    className="attendance-style-stat-card"
+                    styles={{ body: { padding: "16px 24px" } }}
+                  >
+                    <div className="stat-card-label">Net Manpower Status</div>
+                    <div className="stat-card-value">
+                      {totalSummary.status === "SHORTAGE" ? (
+                        <FallOutlined style={{ color: "#cf1322", fontSize: 20 }} />
+                      ) : totalSummary.status === "EXCESS" ? (
+                        <RiseOutlined style={{ color: "#3f8600", fontSize: 20 }} />
+                      ) : (
+                        <CheckCircleOutlined style={{ color: "#1890ff", fontSize: 20 }} />
+                      )}
+                      <span
+                        style={{
+                          color:
+                            totalSummary.status === "SHORTAGE"
+                              ? "#cf1322"
+                              : totalSummary.status === "EXCESS"
+                              ? "#3f8600"
+                              : "#262626",
+                        }}
+                      >
+                        {totalSummary.difference > 0
+                          ? `+${totalSummary.difference}`
+                          : totalSummary.difference}
+                      </span>
+                    </div>
+                    <div className="stat-card-desc">
+                      {totalSummary.status === "SHORTAGE"
+                        ? "Manpower Shortage"
+                        : totalSummary.status === "EXCESS"
+                        ? "Excess Manpower Engaged"
+                        : "Exact Requirement Met"}
+                    </div>
+                  </Card>
+                </Col>
+              </Row>
+            )}
 
         {/* The Manpower Table with Department Headings & Available Values Only */}
         <div className="manpower-table-wrapper">
@@ -699,6 +836,20 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
                 );
               }}
             />
+          )}
+
+          {hiddenCount > 0 && (
+            <div style={{ textAlign: "right", marginTop: 16 }}>
+              <Button
+                type="text"
+                className="view-more-btn"
+                icon={<RightOutlined />}
+                iconPosition="end"
+                onClick={() => navigate("/dashboard/shift-manpower-engaged")}
+              >
+                View More ({hiddenCount} more department{hiddenCount !== 1 ? "s" : ""})
+              </Button>
+            </div>
           )}
         </div>
           </>

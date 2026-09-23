@@ -559,33 +559,32 @@ const AutomaticReport: React.FC = () => {
                 });
             });
 
-            // Signatures Section matching Work Validation Report layout
-            if (currentY > pageHeight - 40) {
+            // Signatures Section - anchored near bottom with ample signing space
+            if (currentY > pageHeight - 45) {
                 doc.addPage();
-                currentY = 40;
-            } else {
-                currentY += 35;
+                currentY = 30;
             }
+
+            const sigLineY = Math.max(currentY + 35, pageHeight - 32);
+            const sigTextY = sigLineY + 6;
 
             doc.setFontSize(10);
             doc.setTextColor(24, 43, 73);
             doc.setFont('helvetica', 'bold');
+            doc.setDrawColor(120, 140, 160);
+            doc.setLineWidth(0.75);
 
-            const lineY = currentY - 8;
-            doc.setDrawColor(100);
-            doc.setLineWidth(0.5);
+            // Supervisor (Left) - centered around 50mm
+            doc.line(20, sigLineY, 80, sigLineY);
+            doc.text('Supervisor', 50, sigTextY, { align: 'center' });
 
-            // Supervisor (Left)
-            doc.text('Supervisor', 40, currentY, { align: 'center' });
-            doc.line(20, lineY, 60, lineY);
+            // Manager (Center) - centered around pageWidth / 2
+            doc.line(pageWidth / 2 - 30, sigLineY, pageWidth / 2 + 30, sigLineY);
+            doc.text('Manager', pageWidth / 2, sigTextY, { align: 'center' });
 
-            // Manager (Center)
-            doc.text('Manager', pageWidth / 2, currentY, { align: 'center' });
-            doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
-
-            // General Manager (Right)
-            doc.text('General Manager', pageWidth - 40, currentY, { align: 'center' });
-            doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+            // General Manager (Right) - centered around pageWidth - 50mm
+            doc.line(pageWidth - 80, sigLineY, pageWidth - 20, sigLineY);
+            doc.text('General Manager', pageWidth - 50, sigTextY, { align: 'center' });
 
             // Footer with page numbering
             const pageCount = (doc as any).internal.getNumberOfPages();
@@ -669,10 +668,28 @@ const AutomaticReport: React.FC = () => {
                 <Col span={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <Flex justify="space-between" align="center">
-                                <span onClick={() => navigate('/reports')} className="shift-back-link">
-                                    <ArrowLeftOutlined /> Back
-                                </span>
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                                <Flex align="center" gap="large">
+                                    <span
+                                        onClick={() => navigate(-1)}
+                                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                        <ArrowLeftOutlined /> Back
+                                    </span>
+                                    <div>
+                                        <Title level={3} style={{ margin: 0 }}>
+                                            Biometric Report
+                                        </Title>
+                                        <Breadcrumb
+                                            style={{ marginTop: '4px' }}
+                                            items={[
+                                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                                { title: 'Reports', onClick: () => navigate('/reports') },
+                                                { title: 'Biometric Report' },
+                                            ]}
+                                        />
+                                    </div>
+                                </Flex>
                                 <Space size="small" wrap>
                                     <Select
                                         value={selectedReportType}
@@ -705,24 +722,14 @@ const AutomaticReport: React.FC = () => {
                                     </Button>
                                 </Space>
                             </Flex>
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                                    Biometric Report
-                                </Title>
-                                <Breadcrumb
-                                    style={{ marginTop: '4px' }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Reports', onClick: () => navigate('/reports') },
-                                        { title: 'Biometric Report' },
-                                    ]}
-                                />
-                            </div>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span onClick={() => navigate('/reports')} className="shift-back-link-desktop">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
                                     <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
@@ -961,10 +968,10 @@ const AutomaticReport: React.FC = () => {
 
             {/* Data Table */}
             <Card variant="borderless" style={{ borderRadius: 8, boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)' }}>
-                <Table
-                    columns={columns}
-                    dataSource={data}
-                    rowKey="punchId"
+                    <Table
+                        columns={columns}
+                        dataSource={data.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+                        rowKey="punchId"
                     loading={loading}
                     pagination={{
                         current: currentPage,

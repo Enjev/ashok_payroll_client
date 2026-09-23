@@ -3,13 +3,14 @@ import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadc
 import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined, TableOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { performanceLogService, superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
-import AddLogModal from './AddLogModal';
+import AddLogModal from './Dialog/AddLogModal';
 import RefreshableImg from '../../../components/RefreshableImg';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import WarningDialog from '../../../components/WarningDialog';
 import { usePermissions } from '../../../hooks/usePermission';
 import './LogPerformance.css';
+import '../../Shift/Shift.css';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -24,7 +25,7 @@ const getDateRange = (
 ): { startDate: string; endDate: string } => {
   const fmt = "YYYY-MM-DD";
   switch (mode) {
-    case "daily": 
+    case "daily":
       return { startDate: selectedDate.format(fmt), endDate: selectedDate.format(fmt) };
     case "weekly":
       return {
@@ -87,7 +88,7 @@ const LogPerformance: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
-  
+
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editData, setEditData] = useState<any>(null);
   const [isViewModalVisible, setIsViewModalVisible] = useState(false);
@@ -158,8 +159,8 @@ const LogPerformance: React.FC = () => {
   }, [page, pageSize]);
 
   const fetchLogs = async (
-    currentPage: number, 
-    size: number, 
+    currentPage: number,
+    size: number,
     search: string = searchText,
     mode: ViewMode = viewMode,
     date: dayjs.Dayjs = selectedDate,
@@ -216,13 +217,13 @@ const LogPerformance: React.FC = () => {
     setSelectedCategory(null);
     setPage(1);
     fetchLogs(
-      1, 
-      pageSize, 
-      '', 
-      'monthly', 
-      dayjs(), 
-      [dayjs().startOf('month'), dayjs().endOf('month')], 
-      null, 
+      1,
+      pageSize,
+      '',
+      'monthly',
+      dayjs(),
+      [dayjs().startOf('month'), dayjs().endOf('month')],
+      null,
       null,
       null,
       null,
@@ -400,33 +401,72 @@ const LogPerformance: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-        <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/employee")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Log Performance
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: '4px' }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate('/') },
-                    { title: 'Employee', onClick: () => navigate('/employee') },
-                    { title: 'Log Performance' },
-                  ]}
-                />
-              </div>
+    <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} className="shift-title">
+                    Log Performance
+                  </Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate('/') },
+                      { title: 'Employee', onClick: () => navigate('/employee') },
+                      { title: 'Log Performance' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              {canCreate && (
+                <div>
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    size="small"
+                    onClick={() => {
+                      setEditData(null);
+                      setIsModalVisible(true);
+                    }}
+                  >
+                    Add Log
+                  </Button>
+                </div>
+              )}
             </Flex>
-            <Flex gap="middle" align="center">
-              {!isMobile && (
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="shift-title">
+                    Log Performance
+                  </Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate('/') },
+                      { title: 'Employee', onClick: () => navigate('/employee') },
+                      { title: 'Log Performance' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="middle" align="center">
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -439,21 +479,21 @@ const LogPerformance: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-              )}
-              {canCreate && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setEditData(null);
-                    setIsModalVisible(true);
-                  }}
-                >
-                  Add Log
-                </Button>
-              )}
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditData(null);
+                      setIsModalVisible(true);
+                    }}
+                  >
+                    Add Log
+                  </Button>
+                )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

@@ -317,37 +317,37 @@ const Payslips: React.FC = () => {
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+              <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Payslips
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      {
+                        title: "Salary",
+                        onClick: () => navigate("/salary"),
+                      },
+                      { title: "Payslips" },
+                    ]}
+                  />
+                </div>
               </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Payslips
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    {
-                      title: "Salary",
-                      onClick: () => navigate("/salary"),
-                    },
-                    { title: "Payslips" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -495,8 +495,9 @@ const Payslips: React.FC = () => {
                 onClick={() => fetchPayslips()}
                 loading={loading}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}

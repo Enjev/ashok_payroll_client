@@ -420,12 +420,27 @@ const SalaryAssignment: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span 
-                  onClick={() => navigate(-1)} 
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Salary Apply
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
+                        { title: "Salary Apply" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
                 <Flex gap="small" align="center" wrap="wrap">
                   {canCreate && (
                     <Button
@@ -469,26 +484,13 @@ const SalaryAssignment: React.FC = () => {
                   </Space>
                 </Flex>
               </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  Salary Apply
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
-                    { title: "Salary Apply" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
-                <span 
-                  onClick={() => navigate(-1)} 
-                  className="shift-back-link-desktop"
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

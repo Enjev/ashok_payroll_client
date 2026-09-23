@@ -41,6 +41,7 @@ import { attendanceService, superAdmin, payrollCalculationService } from "../../
 import toastService from "../../../utils/toastService";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import "./MonthlySummary.css";
+import "../../Shift/Shift.css";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -137,6 +138,11 @@ export const MonthlySummary: React.FC = () => {
   // picking one looked like it had started both.
   const [exporting, setExporting] = useState<RegisterLayout | null>(null);
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
 
   /**
    * Ask before a bulk action, in a dialog centred on the screen.
@@ -275,7 +281,7 @@ export const MonthlySummary: React.FC = () => {
         setEmployeeMap(mapping);
       }
 
-      fetchSummaries(selectedMonth, mapping);
+      fetchSummaries(selectedMonth, 1, 10, mapping);
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -291,13 +297,30 @@ export const MonthlySummary: React.FC = () => {
     return departments.filter((d) => d.parentId === selectedDivision);
   }, [departments, selectedDivision]);
 
-  const fetchSummaries = async (month: dayjs.Dayjs, activeEmpMap?: Map<string, any>) => {
+  const fetchSummaries = async (
+    month: dayjs.Dayjs,
+    page: number = pagination.current,
+    pageSize: number = pagination.pageSize,
+    activeEmpMap?: Map<string, any>
+  ) => {
     setLoading(true);
     try {
       const year = month.year();
       const monthNum = month.month() + 1;
-      const res = await attendanceService.getMonthlyAttendanceSummaries(year, monthNum);
-      const rawList = (res && res.data) ? res.data : [];
+      const res = await attendanceService.getMonthlyAttendanceSummaries(year, monthNum, page - 1, pageSize);
+      let rawList: MonthlySummaryData[] = [];
+      let totalElements = 0;
+
+      if (res && res.data) {
+        if (Array.isArray(res.data)) {
+          rawList = res.data;
+          totalElements = res.data.length;
+        } else if (res.data.content && Array.isArray(res.data.content)) {
+          rawList = res.data.content;
+          totalElements = res.data.totalElements ?? 0;
+        }
+      }
+
       const mapToUse = activeEmpMap || employeeMap;
 
       const enriched = rawList.map((rec: MonthlySummaryData) => {
@@ -315,9 +338,15 @@ export const MonthlySummary: React.FC = () => {
       });
 
       setData(enriched);
+      setPagination({
+        current: page,
+        pageSize: pageSize,
+        total: totalElements,
+      });
     } catch (err: any) {
       toastService.error(err || "Failed to fetch summaries");
       setData([]);
+      setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setLoading(false);
       setSelectedRowKeys([]);
@@ -325,10 +354,11 @@ export const MonthlySummary: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchSummaries(selectedMonth);
+    fetchSummaries(selectedMonth, 1, pagination.pageSize);
   }, [selectedMonth]);
 
   const handleApplyFilters = () => {
+    setPagination((prev) => ({ ...prev, current: 1 }));
     setAppliedFilters({
       branch: selectedBranch,
       division: selectedDivision,
@@ -350,6 +380,7 @@ export const MonthlySummary: React.FC = () => {
     setSelectedGender(null);
     setSelectedAccommodation(null);
     setSearchTerm("");
+    setPagination((prev) => ({ ...prev, current: 1 }));
     setAppliedFilters({
       branch: null,
       division: null,
@@ -411,7 +442,7 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.consolidateMonthlySummariesAll(year, monthNum);
       if (res && res.status) {
         toastService.success(res.message || "Consolidation successful");
-        fetchSummaries(selectedMonth);
+        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to consolidate attendance");
@@ -427,7 +458,7 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.consolidateMonthlySummaryOne(empNo, year, monthNum);
       if (res && res.status) {
         toastService.success(res.message || `Consolidated for ${empNo}`);
-        fetchSummaries(selectedMonth);
+        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to consolidate employee");
@@ -447,7 +478,7 @@ export const MonthlySummary: React.FC = () => {
         } else {
           toastService.success(res.message || "All DRAFT records finalized");
         }
-        fetchSummaries(selectedMonth);
+        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to finalize attendance");
@@ -461,7 +492,7 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.finalizeMonthlySummary(id);
       if (res && res.status) {
         toastService.success("Record finalized successfully");
-        fetchSummaries(selectedMonth);
+        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to finalize record");
@@ -713,14 +744,17 @@ export const MonthlySummary: React.FC = () => {
   ];
 
   return (
-    <div className="monthly-summary-container">
+    <div className={`monthly-summary-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
       {/* Header Row */}
-      <Row className="summary-header-row" align="middle" justify="space-between" gutter={[16, 16]}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span onClick={() => navigate(-1)} className="summary-back-link">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
                   <ArrowLeftOutlined /> Back
                 </span>
                 <Space size="middle" wrap>
@@ -745,9 +779,9 @@ export const MonthlySummary: React.FC = () => {
                 </Space>
               </Flex>
               <div>
-                <Title level={3} style={{ margin: 0 }}>Monthly Attendance Summary</Title>
+                <Title level={3} className="shift-title">Monthly Attendance Summary</Title>
                 <Breadcrumb
-                  style={{ marginTop: 4 }}
+                  className="shift-breadcrumb-pointer"
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     { title: "Attendance", onClick: () => navigate("/attendance") },
@@ -759,13 +793,16 @@ export const MonthlySummary: React.FC = () => {
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
-                <span onClick={() => navigate(-1)} className="summary-back-link-desktop">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0 }}>Monthly Attendance Summary</Title>
+                  <Title level={2} className="shift-title">Monthly Attendance Summary</Title>
                   <Breadcrumb
-                    style={{ marginTop: 4 }}
+                    className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Attendance", onClick: () => navigate("/attendance") },
@@ -784,7 +821,12 @@ export const MonthlySummary: React.FC = () => {
                   <DatePicker 
                     picker="month" 
                     value={selectedMonth} 
-                    onChange={(val) => val && setSelectedMonth(val)} 
+                    onChange={(val) => {
+                      if (val) {
+                        setSelectedMonth(val);
+                        setPagination((prev) => ({ ...prev, current: 1 }));
+                      }
+                    }} 
                     allowClear={false}
                   />
                 </div>
@@ -808,7 +850,7 @@ export const MonthlySummary: React.FC = () => {
         <Col xs={24} sm={8}>
           <Card className="stats-card">
             <Statistic
-              title="Total Employees"
+              title="Consolidated Employees"
               value={totalCount}
               prefix={<TeamOutlined />}
             />
@@ -970,7 +1012,7 @@ export const MonthlySummary: React.FC = () => {
               controls that reload the same data only invite the question of how they differ. */}
           <div className="filter-actions">
             <Tooltip title="Apply the filters above and reload this month">
-              <Button icon={<CheckOutlined />} type="primary" onClick={handleApplyFilters}>
+              <Button icon={<SearchOutlined />} type="primary" onClick={handleApplyFilters}>
                 Apply
               </Button>
             </Tooltip>
@@ -1111,7 +1153,20 @@ export const MonthlySummary: React.FC = () => {
           dataSource={displayedData}
           rowKey="monthlySummaryId"
           loading={loading}
-          pagination={{ pageSize: 50, showSizeChanger: true }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total || displayedData.length,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: (page, pageSize) => {
+              fetchSummaries(selectedMonth, page, pageSize);
+            },
+            onShowSizeChange: (_current, size) => {
+              fetchSummaries(selectedMonth, 1, size);
+            },
+          }}
           size="middle"
           scroll={{ x: 1500 }}
         />

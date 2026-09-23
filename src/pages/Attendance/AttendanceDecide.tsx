@@ -34,6 +34,7 @@ import {
   ClockCircleOutlined,
   WarningOutlined,
   SearchOutlined,
+  ReloadOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
 } from "@ant-design/icons";
@@ -243,6 +244,21 @@ export const AttendanceDecide: React.FC = () => {
   useEffect(() => {
     fetchRecords();
   }, [fetchRecords]);
+
+  const handleReset = () => {
+    setViewMode("daily");
+    setSelectedDate(dayjs().subtract(1, 'day'));
+    setDateRange([dayjs().startOf("month"), dayjs().subtract(1, 'day')]);
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDepartment(null);
+    setSelectedCategory(null);
+    setSelectedShift(null);
+    setSelectedStatus(null);
+    setSearchTerm("");
+    setFilteredFlags([]);
+    setSelectedRowKeys([]);
+  };
 
   const getDatePicker = () => {
     switch (viewMode) {
@@ -810,7 +826,7 @@ export const AttendanceDecide: React.FC = () => {
               <Flex justify="space-between" align="center">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -853,7 +869,7 @@ export const AttendanceDecide: React.FC = () => {
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -1031,12 +1047,20 @@ export const AttendanceDecide: React.FC = () => {
           </div>
           <div className="filter-actions">
             <Button 
-              icon={<FilterOutlined />} 
               type="primary" 
+              icon={<SearchOutlined />} 
               className="h-32"
               onClick={fetchRecords}
+              loading={loading}
             >
-              Filter
+              Apply
+            </Button>
+            <Button 
+              icon={<ReloadOutlined />} 
+              className="h-32"
+              onClick={handleReset}
+            >
+              Reset
             </Button>
           </div>
         </div>

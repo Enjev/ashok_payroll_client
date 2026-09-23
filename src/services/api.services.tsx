@@ -402,7 +402,7 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch completed assignments for date range";
     }
   },
-  
+
   getPerformanceDashboardData: async (startDate: string, endDate: string, branchId?: number, departmentId?: number, designationId?: number, shiftId?: number) => {
     try {
       const response = await api.get('dashboard/performance/data', {
@@ -441,6 +441,53 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch automatic report data";
     }
   },
+  getAbsenteeismReport: async (params: {
+    queryType: string;
+    startDate: string;
+    endDate: string;
+    threshold?: number;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+    shiftId?: number;
+    page?: number;
+    size?: number;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/absenteeism', { params });
+      return response.data?.data ?? response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch attendance & exception report data";
+    }
+  },
+  exportAbsenteeismReportPdf: async (params: {
+    queryType: string;
+    startDate: string;
+    endDate: string;
+    threshold?: number;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    categoryId?: number;
+    shiftId?: number;
+    groupType?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/absenteeism/export/pdf', { 
+        params,
+        responseType: 'blob' 
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to export report";
+    }
+  },
+
+
   assignMachine: async (data: any) => {
     try {
       const response = await api.post("employee/machine-assignment", data);
@@ -507,6 +554,43 @@ const superAdmin = {
     }
   },
 
+  // Get only employee IDs for bulk selection
+  getFilteredEmployeeIds: async (request: any) => {
+    try {
+      const {
+        search, departmentId, designationId, branchId,
+        divisionId, categoryId, gender, status,
+        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedShiftOnly, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
+      } = request;
+      const effectiveAccommodationId = accommodationId || accommodation;
+      const params = new URLSearchParams({
+        ...(search?.searchTerm && { searchTerm: search.searchTerm }),
+        ...(departmentId && { departmentId: String(departmentId) }),
+        ...(designationId && { designationId: String(designationId) }),
+        ...(branchId && { branchId: String(branchId) }),
+        ...(divisionId && { divisionId: String(divisionId) }),
+        ...(categoryId && { categoryId: String(categoryId) }),
+        ...(gender && { gender: String(gender) }),
+        ...(status && { status: String(status) }),
+        ...(countryId && { countryId: String(countryId) }),
+        ...(stateId && { stateId: String(stateId) }),
+        ...(districtId && { districtId: String(districtId) }),
+        ...(effectiveAccommodationId && { accommodationId: String(effectiveAccommodationId) }),
+        ...(shiftId && { shiftId: String(shiftId) }),
+        ...(unassignedShiftOnly && { unassignedShiftOnly: 'true' }),
+        ...(unassignedSalaryOnly && { unassignedSalaryOnly: 'true' }),
+        ...(assignedSalaryOnly && { assignedSalaryOnly: 'true' }),
+        ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
+        ...(unassignedTravelDeductionRuleId && { unassignedTravelDeductionRuleId: String(unassignedTravelDeductionRuleId) }),
+        ...(unassignedTravelDeductionOnly && { unassignedTravelDeductionOnly: 'true' }),
+      });
+      const response = await api.get(`employees/ids?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch employee IDs";
+    }
+  },
+
   // Quick employee search for dropdowns/autocomplete
   searchEmployeesQuick: async (query: string, deptId?: number | null, desigId?: number | null, branchId?: number | null, limit: number = 20) => {
     try {
@@ -520,6 +604,19 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || 'Failed to search employees';
+    }
+  },
+
+  searchManagersQuick: async (query: string, limit: number = 20) => {
+    try {
+      const params = new URLSearchParams();
+      if (query) params.set('query', query);
+      params.set('limit', String(limit));
+
+      const response = await api.get(`employees/search-managers?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search managers";
     }
   },
 
@@ -683,7 +780,7 @@ const superAdmin = {
   },
 
   // Helper Module (Minor Employees < 18 & Work Certificates)
-  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null }) => {
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null; page?: number | null; size?: number | null }) => {
     try {
       const query = new URLSearchParams();
       if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
@@ -693,6 +790,8 @@ const superAdmin = {
       if (params?.designationId) query.set('designationId', String(params.designationId));
       if (params?.salaryCategoryId) query.set('salaryCategoryId', String(params.salaryCategoryId));
       if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
+      if (params?.page !== undefined && params?.page !== null) query.set('page', String(params.page));
+      if (params?.size !== undefined && params?.size !== null) query.set('size', String(params.size));
       const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
       const response = await api.get(url);
       return response.data;
@@ -1346,6 +1445,81 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to delete company";
+    }
+  },
+
+  // Company Bank Account management methods (RESTful API - /api/v1/master/company-bank-account)
+  getCompanyBankAccounts: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/company-bank-account/company/${companyId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch company bank accounts";
+    }
+  },
+
+  getActiveCompanyBankAccounts: async (companyId: number) => {
+    try {
+      const response = await api.get(`master/company-bank-account/company/${companyId}/active`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active company bank accounts";
+    }
+  },
+
+  searchCompanyBankAccounts: async (companyId: number, searchTerm: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get(`master/company-bank-account/company/${companyId}/search`, {
+        params: { searchTerm, page, size },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to search company bank accounts";
+    }
+  },
+
+  getCompanyBankAccountById: async (bankAccountId: number) => {
+    try {
+      const response = await api.get(`master/company-bank-account/${bankAccountId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch bank account details";
+    }
+  },
+
+  createCompanyBankAccount: async (data: any) => {
+    try {
+      const response = await api.post("master/company-bank-account", data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  updateCompanyBankAccount: async (bankAccountId: number, data: any) => {
+    try {
+      const response = await api.put(`master/company-bank-account/${bankAccountId}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error;
+    }
+  },
+
+  updateCompanyBankAccountStatus: async (bankAccountId: number, isActive: boolean) => {
+    try {
+      const response = await api.patch(`master/company-bank-account/${bankAccountId}/status?isActive=${isActive}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update bank account status";
+    }
+  },
+
+  deleteCompanyBankAccount: async (bankAccountId: number) => {
+    try {
+      const response = await api.delete(`master/company-bank-account/${bankAccountId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete bank account";
     }
   },
 
@@ -2292,9 +2466,13 @@ const superAdmin = {
   },
 
   // Monthly Attendance Summary
-  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+  getMonthlyAttendanceSummaries: async (year: number, month: number, page?: number | null, size?: number | null) => {
     try {
-      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      const query = new URLSearchParams();
+      if (page !== undefined && page !== null) query.set('page', String(page));
+      if (size !== undefined && size !== null) query.set('size', String(size));
+      const url = `attendance/monthly-summary/${year}/${month}${query.toString() ? '?' + query.toString() : ''}`;
+      const response = await api.get(url);
       return response.data;
     } catch (error: any) {
       console.warn("Failed to fetch monthly attendance summaries", error);
@@ -4466,7 +4644,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; salaryCategoryId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -4490,6 +4668,15 @@ const shiftRosterService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to assign shift";
+    }
+  },
+
+  bulkCreateRoster: async (data: any) => {
+    try {
+      const response = await api.post("shifts/roster/bulk", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to bulk assign shift";
     }
   },
 
@@ -4936,7 +5123,7 @@ const attendanceService = {
       throw error.response?.data?.message || "Failed to fetch assignment history";
     }
   },
-  
+
   // ── Section F: Attendance Decide (Staging & Review) ─────────────────────
 
   getPendingDecideRecords: async (params: {
@@ -5112,9 +5299,13 @@ const attendanceService = {
   },
 
   // ── Monthly Attendance Summary ──────────────────────────────────────────────
-  getMonthlyAttendanceSummaries: async (year: number, month: number) => {
+  getMonthlyAttendanceSummaries: async (year: number, month: number, page?: number | null, size?: number | null) => {
     try {
-      const response = await api.get(`attendance/monthly-summary/${year}/${month}`);
+      const query = new URLSearchParams();
+      if (page !== undefined && page !== null) query.set('page', String(page));
+      if (size !== undefined && size !== null) query.set('size', String(size));
+      const url = `attendance/monthly-summary/${year}/${month}${query.toString() ? '?' + query.toString() : ''}`;
+      const response = await api.get(url);
       return response.data;
     } catch (error: any) {
       console.warn("Failed to fetch monthly attendance summaries", error);
@@ -5526,10 +5717,14 @@ const dashboardService = {
     branchId?: number | null;
     divisionId?: number | null;
     departmentId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }) => {
     try {
       const queryParams: Record<string, string> = {};
       if (params?.date) queryParams.date = params.date;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
       if (params?.branchId) queryParams.branchId = String(params.branchId);
       if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
       if (params?.departmentId) queryParams.departmentId = String(params.departmentId);
@@ -5543,10 +5738,14 @@ const dashboardService = {
     date?: string | null;
     branchId?: number | null;
     divisionId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }) => {
     try {
       const queryParams: Record<string, string> = {};
       if (params?.date) queryParams.date = params.date;
+      if (params?.startDate) queryParams.startDate = params.startDate;
+      if (params?.endDate) queryParams.endDate = params.endDate;
       if (params?.branchId) queryParams.branchId = String(params.branchId);
       if (params?.divisionId) queryParams.divisionId = String(params.divisionId);
       const response = await api.get("dashboard/recruitment-alert", { params: queryParams });
@@ -6355,6 +6554,13 @@ const paymentDistributionService = {
     earningsType: string;
     earningPeriod: string;
     paidDate?: string;
+    targetStatus?: string;
+    companyId?: number;
+    companyName?: string;
+    companyBankAccountId?: number;
+    companyBankName?: string;
+    companyBankAcNo?: string;
+    companyBankIfsc?: string;
     items: any[];
   }) => {
     try {
@@ -6368,6 +6574,7 @@ const paymentDistributionService = {
   getHistory: async (params?: {
     earningsType?: string;
     earningPeriod?: string;
+    companyId?: number;
     searchTerm?: string;
     paidDate?: string;
     page?: number;

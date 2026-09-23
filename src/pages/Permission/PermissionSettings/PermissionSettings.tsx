@@ -184,50 +184,52 @@ const PermissionSettings: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
-                <Flex gap="small" align="center" wrap="wrap">
-                  <Space>
-                    <TableOutlined />
-                    <Switch
-                      checked={viewMode === "table"}
-                      onChange={(checked) =>
-                        setViewMode(checked ? "table" : "card")
-                      }
-                      checkedChildren="Table"
-                      unCheckedChildren="Card"
-                    />
-                    <AppstoreOutlined />
-                  </Space>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                    Add Setting
-                  </Button>
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                                  <Title level={3} style={{ margin: 0 }}>
+                                    Permission Settings
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: "4px" }}
+                                    items={[
+                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                      { title: "Master Setting" },
+                                      { title: "Permission Settings" },
+                                    ]}
+                                  />
+                                </div>
                 </Flex>
+                <Flex gap="small" align="center" wrap="wrap">
+                                  <Space>
+                                    <TableOutlined />
+                                    <Switch
+                                      checked={viewMode === "table"}
+                                      onChange={(checked) =>
+                                        setViewMode(checked ? "table" : "card")
+                                      }
+                                      checkedChildren="Table"
+                                      unCheckedChildren="Card"
+                                    />
+                                    <AppstoreOutlined />
+                                  </Space>
+                                  <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Setting
+                                  </Button>
+                                </Flex>
               </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  Permission Settings
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Master Setting" },
-                    { title: "Permission Settings" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

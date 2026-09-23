@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   Table,
   Button,
@@ -14,7 +14,6 @@ import {
   Select,
   Space,
   Tooltip,
-  Popconfirm,
   Grid,
 } from "antd";
 import {
@@ -37,6 +36,7 @@ import { overtimeCalculationService, superAdmin } from "../../../services/api.se
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import ViewDaywiseOvertimeModal from "./Dialog/ViewDaywiseOvertimeModal";
+import WarningDialog from "../../../components/WarningDialog";
 import "../ApprovalOvertime/OvertimeApprovals.css";
 import "./OvertimePayment.css";
 
@@ -141,6 +141,16 @@ const OvertimePayment: React.FC = () => {
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [viewRecordId, setViewRecordId] = useState<number | null>(null);
 
+  // Warning Dialog States
+  const [singleDeleteModalOpen, setSingleDeleteModalOpen] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState<OvertimeCalculationRow | null>(null);
+  const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
+  const [bulkResetModalOpen, setBulkResetModalOpen] = useState(false);
+
+  // Calculation state: when calculated, display Save button; otherwise display Calculate button
+  const [isCalculated, setIsCalculated] = useState<boolean>(false);
+  const calculationRequestIdRef = useRef(0);
+
   useEffect(() => {
     loadLookups();
   }, []);
@@ -148,6 +158,7 @@ const OvertimePayment: React.FC = () => {
   useEffect(() => {
     if (selectedCompany != null) {
       setSelectedRowKeys([]);
+      setIsCalculated(false);
       fetchOvertimeRecords(1, pagination.pageSize);
     }
   }, [selectedCompany, selectedYear, selectedMonth, minOvertimeHours]);
@@ -303,6 +314,8 @@ const OvertimePayment: React.FC = () => {
     setSelectedStatus(undefined);
     setRateMultiplierFilter(undefined);
     setMinOvertimeHours(1.0);
+    setSelectedRowKeys([]);
+    setIsCalculated(false);
     fetchOvertimeRecords(
       1,
       pagination.pageSize,
@@ -321,7 +334,10 @@ const OvertimePayment: React.FC = () => {
   };
 
   const handleSyncAll = async () => {
-    if (!selectedCompany) return;
+    if (!selectedCompany) {
+      toastService.warning("Please select a company to sync overtime");
+      return;
+    }
     setCalculating(true);
     try {
       await overtimeCalculationService.syncOvertime({
@@ -330,8 +346,9 @@ const OvertimePayment: React.FC = () => {
         calculationMonth: selectedMonth,
         rateMultiplierOverride: rateMultiplierFilter,
       });
-      toastService.success("Overtime records synced and recalculated from attendance logs");
+      toastService.success("Overtime records synced successfully from attendance logs");
       setSelectedRowKeys([]);
+      setIsCalculated(false);
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
       toastService.error(err || "Failed to sync overtime");
@@ -340,18 +357,25 @@ const OvertimePayment: React.FC = () => {
     }
   };
 
-  const handleCalculateSelected = async () => {
-    if (selectedRowKeys.length === 0 || !selectedCompany) {
-      toastService.warning("Please select at least one employee to calculate");
+  const performCalculation = async (keys: React.Key[]) => {
+    if (!selectedCompany || keys.length === 0) {
+      setIsCalculated(false);
+      return;
+    }
+
+    const currentRequestId = ++calculationRequestIdRef.current;
+
+    const selectedEmpNos = records
+      .filter((r) => keys.includes(r.id))
+      .map((r) => r.empNo);
+
+    if (selectedEmpNos.length === 0) {
+      setIsCalculated(false);
       return;
     }
 
     setCalculating(true);
     try {
-      const selectedEmpNos = records
-        .filter((r) => selectedRowKeys.includes(r.id))
-        .map((r) => r.empNo);
-
       await overtimeCalculationService.calculatePayout({
         companyId: selectedCompany,
         calculationYear: selectedYear,
@@ -360,27 +384,66 @@ const OvertimePayment: React.FC = () => {
         rateMultiplier: rateMultiplierFilter,
       });
 
+      if (currentRequestId !== calculationRequestIdRef.current) {
+        return;
+      }
+
       toastService.success(`Calculated overtime for ${selectedEmpNos.length} employee(s)`);
-      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+      setIsCalculated(true);
+      await fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
-      toastService.error(err || "Failed to calculate overtime payment");
+      if (currentRequestId === calculationRequestIdRef.current) {
+        toastService.error(err || "Failed to calculate overtime payment");
+        setIsCalculated(false);
+      }
     } finally {
-      setCalculating(false);
+      if (currentRequestId === calculationRequestIdRef.current) {
+        setCalculating(false);
+      }
     }
   };
 
+  const handleCalculateSelected = async () => {
+    if (!selectedCompany) {
+      toastService.warning("Please select a company to calculate overtime");
+      return;
+    }
+
+    const keysToCalculate =
+      selectedRowKeys.length > 0
+        ? selectedRowKeys
+        : records.map((r) => r.id);
+
+    if (keysToCalculate.length === 0) {
+      toastService.warning("No employees available to calculate");
+      return;
+    }
+
+    if (selectedRowKeys.length === 0) {
+      setSelectedRowKeys(keysToCalculate);
+    }
+
+    await performCalculation(keysToCalculate);
+  };
+
   const handleSaveSelected = async () => {
-    if (selectedRowKeys.length === 0 || !selectedCompany) {
-      toastService.warning("Please select at least one employee to save payment details");
+    if (!selectedCompany) {
+      toastService.warning("Please select a company to save overtime");
+      return;
+    }
+
+    const selectedEmpNos =
+      selectedRowKeys.length > 0
+        ? records.filter((r) => selectedRowKeys.includes(r.id)).map((r) => r.empNo)
+        : records.map((r) => r.empNo);
+
+    if (selectedEmpNos.length === 0) {
+      toastService.warning("No employees available to save");
       return;
     }
 
     setSaving(true);
     try {
-      const selectedEmpNos = records
-        .filter((r) => selectedRowKeys.includes(r.id))
-        .map((r) => r.empNo);
-
       await overtimeCalculationService.savePayout({
         companyId: selectedCompany,
         calculationYear: selectedYear,
@@ -389,6 +452,7 @@ const OvertimePayment: React.FC = () => {
       });
 
       toastService.success(`Saved overtime payment for ${selectedEmpNos.length} employee(s)`);
+      setIsCalculated(false);
       setSelectedRowKeys([]);
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
@@ -418,6 +482,7 @@ const OvertimePayment: React.FC = () => {
       });
 
       toastService.success(`Reset overtime calculation for ${selectedEmpNos.length} employee(s)`);
+      setIsCalculated(false);
       setSelectedRowKeys([]);
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
@@ -463,6 +528,7 @@ const OvertimePayment: React.FC = () => {
       });
 
       toastService.success(`Deleted overtime records for ${selectedIds.length} employee(s)`);
+      setIsCalculated(false);
       setSelectedRowKeys([]);
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
@@ -486,65 +552,19 @@ const OvertimePayment: React.FC = () => {
       ),
     },
     {
-      title: "Emp Name",
+      title: "Name",
       dataIndex: "empName",
       key: "empName",
-      width: 250,
-      render: (text, record) => (
-        <div style={{ maxWidth: 240 }}>
-          <div
-            style={{
-              fontWeight: 600,
-              color: "#0f172a",
-              whiteSpace: "normal",
-              wordBreak: "break-word",
-              lineHeight: 1.35,
-            }}
-          >
-            {text}
-          </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: "#64748b",
-              marginTop: 3,
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "4px",
-              alignItems: "center",
-            }}
-          >
-            {record.department && record.department !== "-" && (
-              <span
-                style={{
-                  background: "#eff6ff",
-                  color: "#1d4ed8",
-                  padding: "1px 6px",
-                  borderRadius: 4,
-                  fontWeight: 500,
-                }}
-              >
-                {record.department}
-              </span>
-            )}
-            {record.designation && record.designation !== "-" && (
-              <span
-                style={{
-                  background: "#f8fafc",
-                  color: "#475569",
-                  padding: "1px 6px",
-                  borderRadius: 4,
-                  border: "1px solid #e2e8f0",
-                }}
-              >
-                {record.designation}
-              </span>
-            )}
-            <span style={{ color: "#94a3b8", fontSize: 10 }}>
-              {record.branchName} • {record.salaryCategoryName}
-            </span>
-          </div>
-        </div>
+      width: 180,
+      render: (text) => (
+        <span
+          style={{
+            fontWeight: 600,
+            color: "#1e293b",
+          }}
+        >
+          {text || "-"}
+        </span>
       ),
     },
     {
@@ -674,14 +694,14 @@ const OvertimePayment: React.FC = () => {
     {
       title: "Actions",
       key: "actions",
-      width: 110,
+      width: 150,
       align: "center",
       render: (_, record) => (
-        <Space size={4}>
+        <Space size="middle">
           <Tooltip title="View Day-Wise Overtime Breakdown">
             <Button
               type="text"
-              size="small"
+              size="middle"
               icon={<EyeOutlined style={{ color: "#2563eb", fontSize: 16 }} />}
               onClick={() => {
                 setViewRecordId(record.id);
@@ -689,24 +709,18 @@ const OvertimePayment: React.FC = () => {
               }}
             />
           </Tooltip>
-          <Popconfirm
-            title="Delete Overtime Record"
-            description={`Are you sure you want to delete the overtime record for ${record.empName} (${record.empNo})?`}
-            onConfirm={() => handleDeleteSingle(record)}
-            okText="Yes, Delete"
-            okButtonProps={{ danger: true }}
-            cancelText="Cancel"
-          >
-            <Tooltip title="Delete Record">
-              <Button
-                type="text"
-                danger
-                size="small"
-                icon={<DeleteOutlined style={{ fontSize: 16 }} />}
-                loading={deleting}
-              />
-            </Tooltip>
-          </Popconfirm>
+          <Tooltip title="Delete Record">
+            <Button
+              type="text"
+              danger
+              size="middle"
+              icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+              onClick={() => {
+                setRecordToDelete(record);
+                setSingleDeleteModalOpen(true);
+              }}
+            />
+          </Tooltip>
         </Space>
       ),
     },
@@ -714,7 +728,14 @@ const OvertimePayment: React.FC = () => {
 
   const rowSelection = {
     selectedRowKeys,
-    onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
+    onChange: (keys: React.Key[]) => {
+      setSelectedRowKeys(keys);
+      if (keys.length > 0) {
+        performCalculation(keys);
+      } else {
+        setIsCalculated(false);
+      }
+    },
   };
 
   const yearOptions = [];
@@ -732,44 +753,46 @@ const OvertimePayment: React.FC = () => {
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                  <Title level={3} style={{ margin: 0 }}>
+                                    Overtime Payment Calculation
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: 4 }}
+                                    items={[
+                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                      { title: "Overtime", onClick: () => navigate("/overtime") },
+                                      { title: "Overtime Payment" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
                 <Button
-                  type="primary"
-                  className="apply-btn"
-                  icon={<SyncOutlined spin={calculating} />}
-                  onClick={handleSyncAll}
-                  loading={calculating}
-                  size="small"
-                >
-                  Sync
-                </Button>
+                                  type="primary"
+                                  className="apply-btn"
+                                  icon={<SyncOutlined spin={calculating} />}
+                                  onClick={handleSyncAll}
+                                  loading={calculating}
+                                  size="small"
+                                >
+                                  Sync
+                                </Button>
               </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Overtime Payment Calculation
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Overtime", onClick: () => navigate("/overtime") },
-                    { title: "Overtime Payment" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -1048,66 +1071,14 @@ const OvertimePayment: React.FC = () => {
             )}
           </Flex>
 
-          {/* Action Buttons: Calculate, Save, Reset, Delete */}
-          <Space wrap>
-            <Button
-              type="primary"
-              icon={<CalculatorOutlined />}
-              loading={calculating}
-              onClick={handleCalculateSelected}
-              style={{
-                background: "#1677ff",
-                borderColor: "#1677ff",
-                color: "#ffffff",
-                fontWeight: 600,
-              }}
-            >
-              Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-            </Button>
-
-            <Button
-              type="primary"
-              icon={<SaveOutlined />}
-              loading={saving}
-              onClick={handleSaveSelected}
-              style={{
-                background: "#1677ff",
-                borderColor: "#1677ff",
-                color: "#ffffff",
-                fontWeight: 600,
-              }}
-            >
-              Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-            </Button>
-
-            {selectedRowKeys.length > 0 ? (
-              <Popconfirm
-                title="Reset Calculation"
-                description={`Are you sure you want to reset overtime calculation for ${selectedRowKeys.length} selected employee(s)? Overtime amount will be set back to ₹0.00.`}
-                onConfirm={handleResetPayoutSelected}
-                okText="Yes, Reset"
-                cancelText="Cancel"
-              >
-                <Button
-                  type="primary"
-                  icon={<UndoOutlined />}
-                  loading={resetting}
-                  style={{
-                    background: "#1677ff",
-                    borderColor: "#1677ff",
-                    color: "#ffffff",
-                    fontWeight: 600,
-                  }}
-                >
-                  Reset ({selectedRowKeys.length})
-                </Button>
-              </Popconfirm>
-            ) : (
+          {/* Action Buttons: Calculate OR Save, Reset, Delete */}
+          <Space wrap size="small">
+            {isCalculated ? (
               <Button
                 type="primary"
-                icon={<UndoOutlined />}
-                loading={resetting}
-                onClick={() => toastService.warning("Please select at least one employee to reset")}
+                icon={<SaveOutlined />}
+                loading={saving}
+                onClick={handleSaveSelected}
                 style={{
                   background: "#1677ff",
                   borderColor: "#1677ff",
@@ -1115,45 +1086,63 @@ const OvertimePayment: React.FC = () => {
                   fontWeight: 600,
                 }}
               >
-                Reset
+                Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
               </Button>
-            )}
-
-            {selectedRowKeys.length > 0 ? (
-              <Popconfirm
-                title="Delete Overtime Records"
-                description={`Are you sure you want to delete overtime records for ${selectedRowKeys.length} selected employee(s)? This action cannot be undone.`}
-                onConfirm={handleDeleteSelected}
-                okText="Yes, Delete"
-                okButtonProps={{ danger: true }}
-                cancelText="Cancel"
-              >
-                <Button
-                  type="primary"
-                  danger
-                  icon={<DeleteOutlined />}
-                  loading={deleting}
-                  style={{
-                    fontWeight: 600,
-                  }}
-                >
-                  Delete ({selectedRowKeys.length})
-                </Button>
-              </Popconfirm>
             ) : (
               <Button
-                type="default"
-                danger
-                icon={<DeleteOutlined />}
-                loading={deleting}
-                onClick={() => toastService.warning("Please select at least one employee to delete")}
+                type="primary"
+                icon={<CalculatorOutlined />}
+                loading={calculating}
+                onClick={handleCalculateSelected}
                 style={{
+                  background: "#1677ff",
+                  borderColor: "#1677ff",
+                  color: "#ffffff",
                   fontWeight: 600,
                 }}
               >
-                Delete
+                Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
               </Button>
             )}
+
+            <Button
+              className="reset-btn"
+              icon={<ReloadOutlined />}
+              loading={resetting}
+              onClick={() => {
+                if (selectedRowKeys.length === 0) {
+                  toastService.warning("Please select at least one employee to reset");
+                  return;
+                }
+                setBulkResetModalOpen(true);
+              }}
+              style={{
+                height: "32px",
+                fontWeight: 500,
+              }}
+            >
+              Reset {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+            </Button>
+
+            <Button
+              type="default"
+              danger
+              icon={<DeleteOutlined />}
+              loading={deleting}
+              onClick={() => {
+                if (selectedRowKeys.length === 0) {
+                  toastService.warning("Please select at least one employee to delete");
+                  return;
+                }
+                setBulkDeleteModalOpen(true);
+              }}
+              style={{
+                height: "32px",
+                fontWeight: 600,
+              }}
+            >
+              Delete {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+            </Button>
           </Space>
         </div>
 
@@ -1163,7 +1152,7 @@ const OvertimePayment: React.FC = () => {
           rowSelection={rowSelection}
           columns={columns}
           dataSource={records}
-          loading={loading}
+          loading={loading || calculating}
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,
@@ -1199,6 +1188,58 @@ const OvertimePayment: React.FC = () => {
         onCancel={() => {
           setViewModalOpen(false);
           setViewRecordId(null);
+        }}
+      />
+
+      {/* Single Delete Confirmation Dialog */}
+      <WarningDialog
+        open={singleDeleteModalOpen}
+        title="Confirm Delete"
+        content={
+          recordToDelete
+            ? `Are you sure you want to delete the overtime record for ${recordToDelete.empName} (${recordToDelete.empNo})?`
+            : "Are you sure you want to delete this overtime record?"
+        }
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Delete"
+        onCancel={() => {
+          setSingleDeleteModalOpen(false);
+          setRecordToDelete(null);
+        }}
+        onProceed={() => {
+          if (recordToDelete) {
+            handleDeleteSingle(recordToDelete);
+          }
+          setSingleDeleteModalOpen(false);
+          setRecordToDelete(null);
+        }}
+      />
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <WarningDialog
+        open={bulkDeleteModalOpen}
+        title="Confirm Delete"
+        content={`Are you sure you want to delete overtime records for ${selectedRowKeys.length} selected employee(s)? This action cannot be undone.`}
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Delete"
+        onCancel={() => setBulkDeleteModalOpen(false)}
+        onProceed={() => {
+          setBulkDeleteModalOpen(false);
+          handleDeleteSelected();
+        }}
+      />
+
+      {/* Bulk Reset Confirmation Dialog */}
+      <WarningDialog
+        open={bulkResetModalOpen}
+        title="Confirm Reset"
+        content={`Are you sure you want to reset overtime calculation for ${selectedRowKeys.length} selected employee(s)? Overtime amount will be set back to ₹0.00.`}
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Reset"
+        onCancel={() => setBulkResetModalOpen(false)}
+        onProceed={() => {
+          setBulkResetModalOpen(false);
+          handleResetPayoutSelected();
         }}
       />
     </div>

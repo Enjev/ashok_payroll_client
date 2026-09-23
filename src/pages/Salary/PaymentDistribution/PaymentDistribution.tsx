@@ -37,11 +37,14 @@ import {
   DeleteOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
+  FilePdfOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import { useNavigate } from "react-router-dom";
 import { paymentDistributionService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
+import SavePaymentDistributionModal, { CompanyDisbursementSelection } from "./Dialog/SavePaymentDistributionModal";
+import DownloadNeftPdfModal from "./Dialog/DownloadNeftPdfModal";
 import "./PaymentDistribution.css";
 
 const { Option } = Select;
@@ -66,6 +69,12 @@ export interface PaymentDistributionRow {
   departmentName?: string;
   status?: string;
   remarks?: string;
+  companyId?: number;
+  companyName?: string;
+  companyBankAccountId?: number;
+  companyBankName?: string;
+  companyBankAcNo?: string;
+  companyBankIfsc?: string;
 }
 
 const PaymentDistribution: React.FC = () => {
@@ -93,6 +102,8 @@ const PaymentDistribution: React.FC = () => {
   // Validation flag & Search applied flag
   const [earningsTypeError, setEarningsTypeError] = useState<boolean>(false);
   const [hasAppliedFilters, setHasAppliedFilters] = useState<boolean>(false);
+  const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState<boolean>(false);
 
   // Lookups & Available Periods (matching Payslips.tsx)
   const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
@@ -356,8 +367,17 @@ const PaymentDistribution: React.FC = () => {
     return pendingRecords.reduce((sum, r) => sum + Number(r.paidAmount || 0), 0);
   }, [pendingRecords]);
 
-  // Handle Save in Pending tab
-  const handleSaveSelected = async () => {
+  // Trigger open popup for saving
+  const handleOpenSaveModal = () => {
+    if (selectedRows.length === 0) {
+      toastService.warning("Please select at least one employee record to save");
+      return;
+    }
+    setSaveModalOpen(true);
+  };
+
+  // Confirm save from modal with selected Company & Bank details
+  const handleConfirmSaveDistribution = async (selection: CompanyDisbursementSelection) => {
     if (selectedRows.length === 0) {
       toastService.warning("Please select at least one employee record to save");
       return;
@@ -370,8 +390,20 @@ const PaymentDistribution: React.FC = () => {
         earningPeriod: earningPeriod || (selectedRows[0]?.earningPeriod || "CURRENT"),
         paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD"),
         targetStatus: "PAID",
+        companyId: selection.companyId,
+        companyName: selection.companyName,
+        companyBankAccountId: selection.companyBankAccountId,
+        companyBankName: selection.companyBankName,
+        companyBankAcNo: selection.companyBankAcNo,
+        companyBankIfsc: selection.companyBankIfsc,
         items: selectedRows.map((r) => ({
           ...r,
+          companyId: selection.companyId,
+          companyName: selection.companyName,
+          companyBankAccountId: selection.companyBankAccountId,
+          companyBankName: selection.companyBankName,
+          companyBankAcNo: selection.companyBankAcNo,
+          companyBankIfsc: selection.companyBankIfsc,
           status: "PAID",
           paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : (r.paidDate || dayjs().format("YYYY-MM-DD")),
         })),
@@ -380,8 +412,10 @@ const PaymentDistribution: React.FC = () => {
       const res = await paymentDistributionService.saveDistribution(payload);
       toastService.success(res?.message || `Successfully distributed payment for ${selectedRows.length} record(s)`);
       setSelectedRowKeys([]);
+      setSaveModalOpen(false);
       // Refresh pending candidates: saved records will be automatically excluded!
       fetchPendingCandidates();
+      fetchHistory(historyPagination.current, historyPagination.pageSize);
     } catch (err: any) {
       console.error("Save distribution error", err);
       toastService.error(typeof err === "string" ? err : "Failed to save payment distribution");
@@ -514,7 +548,7 @@ const PaymentDistribution: React.FC = () => {
       title: "Earnings Type",
       dataIndex: "earningsType",
       key: "earningsType",
-      width: 220,
+      width: 150,
       render: (val: string) => getEarningsTypeTag(val),
     },
     {
@@ -572,7 +606,7 @@ const PaymentDistribution: React.FC = () => {
       title: "Bank Name",
       dataIndex: "bankName",
       key: "bankName",
-      width: 180,
+      width: 220,
       render: (val: string) => (
         <Space size="small">
           <BankOutlined style={{ color: "#64748b" }} />
@@ -617,7 +651,7 @@ const PaymentDistribution: React.FC = () => {
       title: "Earnings Type",
       dataIndex: "earningsType",
       key: "earningsType",
-      width: 200,
+      width: 150,
       render: (val: string) => getEarningsTypeTag(val),
     },
     {
@@ -664,8 +698,33 @@ const PaymentDistribution: React.FC = () => {
       title: "Bank Name",
       dataIndex: "bankName",
       key: "bankName",
-      width: 180,
+      width: 220,
       render: (val: string) => val || "-",
+    },
+    {
+      title: "Disbursing Company",
+      dataIndex: "companyName",
+      key: "companyName",
+      width: 190,
+      render: (val: string) => (val ? <Text strong style={{ color: "#0f172a" }}>{val}</Text> : "-"),
+    },
+    {
+      title: "Disbursing Bank",
+      dataIndex: "companyBankName",
+      key: "companyBankName",
+      width: 220,
+      render: (_: any, record: PaymentDistributionRow) => (
+        record.companyBankName ? (
+          <div>
+            <div style={{ fontWeight: 600, color: "#0f172a" }}>{record.companyBankName}</div>
+            {record.companyBankAcNo && (
+              <div style={{ fontSize: 11, color: "#64748b" }}>
+                A/C: <span className="bank-acc-text">{record.companyBankAcNo}</span>
+              </div>
+            )}
+          </div>
+        ) : "-"
+      ),
     },
     {
       title: "Status",
@@ -715,43 +774,58 @@ const PaymentDistribution: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? 16 : 24 }}>
+    <div className="payment-distribution-container" style={{ padding: isMobile ? 16 : 24 }}>
       {/* ── Page Header (matching Payslips.tsx) ────────────────────────────── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Payment Distribution
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        {
+                          title: "Salary",
+                          onClick: () => navigate("/salary"),
+                        },
+                        { title: "Payment Distribution" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<FilePdfOutlined />}
+                  onClick={() => setPdfModalOpen(true)}
+                  style={{
+                    backgroundColor: "#e11d48",
+                    borderColor: "#e11d48",
+                    fontWeight: 600,
+                  }}
                 >
-                  <ArrowLeftOutlined /> Back
-                </span>
+                  Download PDF
+                </Button>
               </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Payment Distribution
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    {
-                      title: "Salary",
-                      onClick: () => navigate("/salary"),
-                    },
-                    { title: "Payment Distribution" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -773,43 +847,65 @@ const PaymentDistribution: React.FC = () => {
                 </div>
               </Flex>
 
-              {/* Quick Metrics */}
-              {hasAppliedFilters && (
-                <div className="payment-distribution-stats">
-                  <div className="payment-distribution-stat-card">
-                    <DollarCircleOutlined style={{ fontSize: 24, color: "#1677ff" }} />
-                    <div>
-                      <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>Pending Payouts</div>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
-                        {pendingRecords.length} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+              {/* Right Side: Quick Metrics + Top-Right Download PDF Button */}
+              <Flex align="center" gap="middle">
+                {hasAppliedFilters && (
+                  <div className="payment-distribution-stats">
+                    <div className="payment-distribution-stat-card">
+                      <DollarCircleOutlined style={{ fontSize: 24, color: "#1677ff" }} />
+                      <div>
+                        <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>Pending Payouts</div>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+                          {pendingRecords.length} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div
-                    className="payment-distribution-stat-card"
-                    style={{ borderColor: selectedRowKeys.length > 0 ? "#16a34a" : "#e2e8f0" }}
-                  >
-                    <CheckCircleOutlined
-                      style={{ fontSize: 24, color: selectedRowKeys.length > 0 ? "#16a34a" : "#94a3b8" }}
-                    />
-                    <div>
-                      <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>
-                        Selected for Payment ({selectedRowKeys.length})
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 15,
-                          fontWeight: 700,
-                          color: selectedRowKeys.length > 0 ? "#16a34a" : "#64748b",
-                        }}
-                      >
-                        ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    <div
+                      className="payment-distribution-stat-card"
+                      style={{ borderColor: selectedRowKeys.length > 0 ? "#16a34a" : "#e2e8f0" }}
+                    >
+                      <CheckCircleOutlined
+                        style={{ fontSize: 24, color: selectedRowKeys.length > 0 ? "#16a34a" : "#94a3b8" }}
+                      />
+                      <div>
+                        <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>
+                          Selected for Payment ({selectedRowKeys.length})
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 15,
+                            fontWeight: 700,
+                            color: selectedRowKeys.length > 0 ? "#16a34a" : "#64748b",
+                          }}
+                        >
+                          ₹{totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+
+                {/* Prominent Download PDF Button at Top-Right Corner */}
+                <Button
+                  type="primary"
+                  icon={<FilePdfOutlined />}
+                  size="middle"
+                  onClick={() => setPdfModalOpen(true)}
+                  style={{
+                    backgroundColor: "#e11d48",
+                    borderColor: "#e11d48",
+                    fontWeight: 600,
+                    height: 38,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    boxShadow: "0 2px 8px rgba(225, 29, 72, 0.25)",
+                  }}
+                >
+                  Download PDF
+                </Button>
+              </Flex>
             </Flex>
           )}
         </Col>
@@ -986,8 +1082,9 @@ const PaymentDistribution: React.FC = () => {
                 onClick={handleSearch}
                 loading={loadingPending || loadingHistory}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}
@@ -1045,6 +1142,21 @@ const PaymentDistribution: React.FC = () => {
                   </Tag>
                 )}
               </Space>
+
+              {selectedRowKeys.length > 0 && (
+                <Button
+                  type="primary"
+                  icon={<SaveOutlined />}
+                  loading={saving}
+                  onClick={handleOpenSaveModal}
+                  style={{
+                    fontWeight: 600,
+                    boxShadow: "0 2px 8px rgba(22, 119, 255, 0.3)",
+                  }}
+                >
+                  Save ({selectedRowKeys.length})
+                </Button>
+              )}
             </div>
 
             {hasAppliedFilters && pendingRecords.length > 0 && (
@@ -1096,6 +1208,10 @@ const PaymentDistribution: React.FC = () => {
                 dataSource={pendingRecords}
                 loading={loadingPending}
                 scroll={{ x: 1500 }}
+                sticky={{
+                  offsetHeader: 0,
+                  getContainer: () => (document.querySelector(".main-content-area") as HTMLElement) || window,
+                }}
                 locale={{
                   emptyText: (
                     <Empty
@@ -1132,29 +1248,21 @@ const PaymentDistribution: React.FC = () => {
                   </div>
 
                   {/* Save Action */}
-                  <Popconfirm
-                    title="Save Payment Distribution"
-                    description={`Are you sure you want to save payment distribution for ${selectedRowKeys.length} selected record(s) totaling ₹${totalSelectedAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}?`}
-                    onConfirm={handleSaveSelected}
+                  <Button
+                    type="primary"
+                    size="large"
+                    icon={<SaveOutlined />}
                     disabled={selectedRowKeys.length === 0}
-                    okText="Yes, Save"
-                    cancelText="Cancel"
+                    loading={saving}
+                    onClick={handleOpenSaveModal}
+                    style={{
+                      minWidth: 170,
+                      fontWeight: 600,
+                      boxShadow: selectedRowKeys.length > 0 ? "0 4px 14px rgba(22, 119, 255, 0.3)" : undefined,
+                    }}
                   >
-                    <Button
-                      type="primary"
-                      size="large"
-                      icon={<SaveOutlined />}
-                      disabled={selectedRowKeys.length === 0}
-                      loading={saving}
-                      style={{
-                        minWidth: 170,
-                        fontWeight: 600,
-                        boxShadow: selectedRowKeys.length > 0 ? "0 4px 14px rgba(22, 119, 255, 0.3)" : undefined,
-                      }}
-                    >
-                      Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-                    </Button>
-                  </Popconfirm>
+                    Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+                  </Button>
                 </div>
               )}
             </>
@@ -1207,6 +1315,10 @@ const PaymentDistribution: React.FC = () => {
             dataSource={historyRecords}
             loading={loadingHistory}
             scroll={{ x: 1500 }}
+            sticky={{
+              offsetHeader: 0,
+              getContainer: () => (document.querySelector(".main-content-area") as HTMLElement) || window,
+            }}
             rowSelection={{
               selectedRowKeys: selectedHistoryRowKeys,
               onChange: (keys) => setSelectedHistoryRowKeys(keys as number[]),
@@ -1223,6 +1335,32 @@ const PaymentDistribution: React.FC = () => {
           />
         </Card>
       )}
+
+      {/* Save Payment Distribution Modal: Select Company & Bank */}
+      <SavePaymentDistributionModal
+        open={saveModalOpen}
+        onClose={() => setSaveModalOpen(false)}
+        onConfirm={handleConfirmSaveDistribution}
+        loading={saving}
+        selectedCount={selectedRowKeys.length}
+        totalAmount={totalSelectedAmount}
+        paidDate={paidDate ? paidDate.format("DD/MM/YYYY") : dayjs().format("DD/MM/YYYY")}
+        earningsType={earningsType}
+        earningPeriod={earningPeriod}
+      />
+
+      {/* NEFT & Online Transfer Report PDF Modal */}
+      <DownloadNeftPdfModal
+        open={pdfModalOpen}
+        onClose={() => setPdfModalOpen(false)}
+        selectedRows={selectedRows}
+        pendingRecords={pendingRecords}
+        historyRecords={historyRecords}
+        activeTab={activeTab}
+        earningsType={earningsType}
+        earningPeriod={earningPeriod}
+        paidDate={paidDate ? paidDate.format("DD/MM/YYYY") : dayjs().format("DD/MM/YYYY")}
+      />
     </div>
   );
 };

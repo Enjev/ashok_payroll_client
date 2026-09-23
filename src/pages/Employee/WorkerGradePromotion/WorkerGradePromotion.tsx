@@ -816,13 +816,28 @@ const WorkerGradePromotion: React.FC = () => {
         <Col span={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Worker Grade Promotion
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <Link to="/"><HomeOutlined /></Link> },
+                      { title: <Link to="/employee">Employees</Link> },
+                      { title: 'Worker Grade Promotion' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <div>
                 <Button
                   type="primary"
                   icon={<PlusOutlined />}
@@ -831,19 +846,6 @@ const WorkerGradePromotion: React.FC = () => {
                 >
                   Promote Worker
                 </Button>
-              </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Worker Grade Promotion
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <Link to="/"><HomeOutlined /></Link> },
-                    { title: <Link to="/employee">Employees</Link> },
-                    { title: 'Worker Grade Promotion' },
-                  ]}
-                />
               </div>
             </Flex>
           ) : (
@@ -851,7 +853,7 @@ const WorkerGradePromotion: React.FC = () => {
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
