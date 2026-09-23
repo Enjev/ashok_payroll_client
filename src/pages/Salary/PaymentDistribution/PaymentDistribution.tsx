@@ -539,7 +539,7 @@ const PaymentDistribution: React.FC = () => {
   const pendingColumns: ColumnsType<PaymentDistributionRow> = [
     {
       title: (
-        <Tooltip title={isCurrentPageAllSelected ? "Deselect Page" : "Select Page"}>
+        <Tooltip title={isCurrentPageAllSelected ? "Deselect Employee" : "Select Employee"}>
           <Checkbox
             checked={isCurrentPageAllSelected}
             indeterminate={isCurrentPageSomeSelected && !isCurrentPageAllSelected}
@@ -1215,7 +1215,7 @@ const PaymentDistribution: React.FC = () => {
             {hasAppliedFilters && pendingRecords.length > 0 && (
               <Space size="small">
                 <Button size="small" icon={<CheckSquareOutlined />} onClick={handleToggleSelectAll}>
-                  {isCurrentPageAllSelected ? "Deselect Page" : "Select Page"}
+                  {isCurrentPageAllSelected ? "Deselect Employee" : "Select Employee"}
                 </Button>
                 {selectedRowKeys.length > 0 && (
                   <Button size="small" onClick={() => setSelectedRecordsMap({})}>
