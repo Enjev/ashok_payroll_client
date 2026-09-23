@@ -538,13 +538,12 @@ const PayrollRuns: React.FC = () => {
           <Space wrap>
             <Tooltip title="View run entries">
               <Button
+                type="text"
                 size="small"
-                icon={<EyeOutlined />}
+                icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
                 onClick={() => openRunDetail(run)}
                 loading={busy}
-              >
-                Details
-              </Button>
+              />
             </Tooltip>
 
             {run.status === "COMPUTED" && canApprove && (

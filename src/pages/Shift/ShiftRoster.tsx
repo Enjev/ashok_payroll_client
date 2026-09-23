@@ -295,14 +295,16 @@ const ShiftRoster: React.FC = () => {
             key: 'actions',
             render: (_: any, record: any) => (
                 <Space>
-                    <Button
-                        type="text"
-                        icon={<EditOutlined className="shift-edit-icon" />}
-                        onClick={() => {
-                            setEditData(record);
-                            setModalOpen(true);
-                        }}
-                    />
+                    <Tooltip title="Edit Shift Assignment">
+                        <Button
+                            type="text"
+                            icon={<EditOutlined className="shift-edit-icon" />}
+                            onClick={() => {
+                                setEditData(record);
+                                setModalOpen(true);
+                            }}
+                        />
+                    </Tooltip>
                     {record.shiftIsRotational && (
                         <Tooltip title={record.isLocked
                             ? "Release — the rotation will move this employee again"
@@ -562,7 +564,9 @@ const ShiftRoster: React.FC = () => {
                                     <Col xs={24} sm={12} md={8} lg={6} key={row.rosterId}>
                                         <Card hoverable size="small" title={<span className="shift-card-title">{row.empName}</span>} extra={
                                             <Space>
-                                                <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
+                                                <Tooltip title="Edit Shift Assignment">
+                                                    <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
+                                                </Tooltip>
                                                 <Popconfirm title="Delete Assignment" onConfirm={() => handleDelete(row.rosterId)}><Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>
                                             </Space>
                                         } className="shift-roster-card">

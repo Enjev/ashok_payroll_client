@@ -116,12 +116,6 @@
   padding: 50px;
 }
 
-.shift-table-container {
-}
-
-.shift-card-view-container {
-}
-
 .shift-card-list-container {
   margin-top: 16px;
 }
@@ -163,5 +157,12 @@
 }
 
 .shift-edit-icon {
-  color: black;
+  color: #1890ff !important;
+  font-size: 16px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.shift-edit-icon:hover {
+  color: #40a9ff !important;
 }
