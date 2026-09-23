@@ -797,11 +797,11 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
               icon={<DownloadOutlined />}
               loading={generating}
               style={{
-                backgroundColor: "#e11d48",
-                borderColor: "#e11d48",
+                backgroundColor: "#1677ff",
+                borderColor: "#1677ff",
                 fontWeight: 600,
                 minWidth: 180,
-                boxShadow: "0 2px 8px rgba(225, 29, 72, 0.25)",
+                boxShadow: "0 2px 8px rgba(22, 119, 255, 0.25)",
               }}
             >
               Download PDF Report

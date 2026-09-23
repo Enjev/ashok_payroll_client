@@ -526,7 +526,7 @@ const AttendanceRegister: React.FC = () => {
             align: "center",
             render: (_: any, record: any) => (
                 <Tooltip title="View Details">
-                    <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
+                    <Button type="text" icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />} onClick={() => handleViewDetails(record)} />
                 </Tooltip>
             ),
         },
