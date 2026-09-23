@@ -492,6 +492,7 @@ const AbsenteeismReport: React.FC = () => {
                         <Col xs={24} sm={12} md={queryType === 'CONTINUOUS' ? 8 : 12} lg={queryType === 'CONTINUOUS' ? 12 : 8}>
                             <Form.Item label="Search Employee" style={{ marginBottom: 0 }}>
                                 <Input 
+                                    style={{ height: 32 }}
                                     value={searchTerm} 
                                     onChange={(e) => { 
                                         const val = e.target.value;
