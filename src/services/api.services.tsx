@@ -6541,6 +6541,8 @@ const paymentDistributionService = {
     salaryCategoryId?: number;
     searchTerm?: string;
     paidDate?: string;
+    page?: number;
+    size?: number;
   }) => {
     try {
       const response = await api.get("salary/payment-distribution/pending", { params });
