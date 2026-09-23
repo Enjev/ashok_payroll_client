@@ -570,11 +570,11 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
           {hiddenCount > 0 && (
             <div style={{ textAlign: "right", marginTop: 16 }}>
               <Button
-                type="link"
+                type="text"
+                className="view-more-btn"
                 icon={<RightOutlined />}
                 iconPosition="end"
                 onClick={() => navigate("/dashboard/recruitment-alerts")}
-                style={{ padding: 0, fontWeight: 600, color: "#2563eb" }}
               >
                 View More ({hiddenCount} more department{hiddenCount !== 1 ? "s" : ""})
               </Button>

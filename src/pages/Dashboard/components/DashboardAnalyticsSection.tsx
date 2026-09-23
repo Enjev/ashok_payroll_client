@@ -263,11 +263,11 @@ const DashboardAnalyticsSection: React.FC<DashboardAnalyticsSectionProps> = ({ s
       {isCompact && (
         <div style={{ textAlign: "right", marginTop: 16 }}>
           <Button
-            type="link"
+            type="text"
+            className="view-more-btn"
             icon={<RightOutlined />}
             iconPosition="end"
             onClick={() => navigate("/dashboard/workforce-analytics")}
-            style={{ padding: 0, fontWeight: 600, color: "#2563eb" }}
           >
             View More ({ROW_2_CARDS.length} more cards)
           </Button>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Card, Row, Col, Typography, Table, List, Button, DatePicker, Spin, ConfigProvider, Breadcrumb } from "antd";
-import { HomeOutlined } from "@ant-design/icons";
+import { HomeOutlined, RightOutlined } from "@ant-design/icons";
 import { Pie } from "@ant-design/plots";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -287,9 +287,15 @@ const Dashboard: React.FC = () => {
                     locale={{ emptyText: "No deductions found" }}
                   />
                   <div className="view-all-link-container">
-                    <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/allowance-deduction"); }}>
+                    <Button 
+                      type="text" 
+                      className="view-more-btn" 
+                      icon={<RightOutlined />} 
+                      iconPosition="end"
+                      onClick={() => navigate("/salary/allowance-deduction")}
+                    >
                       View all
-                    </a>
+                    </Button>
                   </div>
                 </Card>
               </Col>
@@ -299,9 +305,15 @@ const Dashboard: React.FC = () => {
               <Col span={24}>
                 <div className="table-header-container" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
                   <span className="card-header-title">Recent Payroll Runs</span>
-                  <a href="#" className="view-all-link" onClick={(e) => { e.preventDefault(); navigate("/salary/payroll-runs"); }}>
-                    View all runs {">"}
-                  </a>
+                  <Button 
+                    type="text" 
+                    className="view-more-btn" 
+                    icon={<RightOutlined />} 
+                    iconPosition="end"
+                    onClick={() => navigate("/salary/payroll-runs")}
+                  >
+                    View all runs
+                  </Button>
                 </div>
                 <Card variant="borderless" className="dashboard-card table-card">
                   <Table

@@ -67,6 +67,7 @@ const GradeAssignment: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<any[]>([]);
   const [loadingLookups, setLoadingLookups] = useState(false);
+  const [loadingDropdownEmployees, setLoadingDropdownEmployees] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const selectedEmpNos = Form.useWatch('empNo', form);
@@ -221,9 +222,8 @@ const GradeAssignment: React.FC = () => {
     try {
       const resolvedWorkerCatId = await getWorkerCategoryId();
 
-      const [empRes, unassignedWorkerRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes] = await Promise.allSettled([
+      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes] = await Promise.allSettled([
         superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, categoryId: resolvedWorkerCatId }), // Total Worker Employees count
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1000 }, categoryId: resolvedWorkerCatId, unassignedGradeOnly: true }), // Unassigned Worker Employees & modal dropdown
         superAdmin.searchWorkGrade("", 0, 1000),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
@@ -235,15 +235,6 @@ const GradeAssignment: React.FC = () => {
       if (empRes.status === "fulfilled" && empRes.value) {
         const total = empRes.value.totalElements ?? empRes.value.data?.totalElements ?? 0;
         setTotalCount(total);
-      }
-
-      if (unassignedWorkerRes.status === "fulfilled" && unassignedWorkerRes.value) {
-        const content = unassignedWorkerRes.value.content ?? unassignedWorkerRes.value.data?.content ?? [];
-        setEmployees(content);
-        const unassignedTotal = unassignedWorkerRes.value.totalElements ?? unassignedWorkerRes.value.data?.totalElements;
-        if (unassignedTotal != null) {
-          setUnassignedWorkersCount(unassignedTotal);
-        }
       }
 
       if (gradeRes.status === "fulfilled") {
@@ -376,6 +367,21 @@ const GradeAssignment: React.FC = () => {
     fetchUnassignedEmployees(page, pageSize, searchText);
   };
 
+  const fetchDropdownEmployees = async () => {
+    setLoadingDropdownEmployees(true);
+    try {
+      const catId = await getWorkerCategoryId();
+      const res = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1000 }, categoryId: catId, unassignedGradeOnly: true });
+      const content = res?.data?.content ?? res?.content ?? [];
+      setEmployees(content);
+    } catch (e) {
+      console.error(e);
+      setEmployees([]);
+    } finally {
+      setLoadingDropdownEmployees(false);
+    }
+  };
+
   const handleAdd = (preselectedEmpNo?: string) => {
     setEditData(null);
     setModalMode('assign');
@@ -385,6 +391,7 @@ const GradeAssignment: React.FC = () => {
        effectiveDate: dayjs(),
        ...(preselectedEmpNo && { empNo: [preselectedEmpNo] })
     });
+    fetchDropdownEmployees();
     setIsModalOpen(true);
   };
 
@@ -399,6 +406,7 @@ const GradeAssignment: React.FC = () => {
       skill: record.skill,
       incrementSalary: record.incrementSalary,
     });
+    fetchDropdownEmployees();
     setIsModalOpen(true);
   };
 
@@ -1050,7 +1058,7 @@ const GradeAssignment: React.FC = () => {
             <Select 
               showSearch
               placeholder="Select Employee" 
-              loading={loadingLookups}
+              loading={loadingDropdownEmployees}
               disabled={!!editData}
               optionFilterProp="children"
             >

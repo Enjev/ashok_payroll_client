@@ -17,6 +17,7 @@ import {
   CaretLeftOutlined,
   CaretRightOutlined,
   ReloadOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 
 import dayjs, { Dayjs } from "dayjs";
@@ -684,9 +685,11 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
             {hiddenCount > 0 && (
               <div style={{ textAlign: "right", marginTop: 16 }}>
                 <Button
-                  type="link"
+                  type="text"
+                  className="view-more-btn"
+                  icon={<RightOutlined />}
+                  iconPosition="end"
                   onClick={() => navigate("/dashboard/department-work-performance")}
-                  style={{ padding: 0, fontWeight: 600, color: "#2563eb" }}
                 >
                   View More ({hiddenCount} more division{hiddenCount !== 1 ? "s" : ""})
                 </Button>
