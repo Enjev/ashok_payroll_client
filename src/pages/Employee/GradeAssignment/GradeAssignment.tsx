@@ -765,11 +765,6 @@ const GradeAssignment: React.FC = () => {
                   />
                 </div>
               </Flex>
-              <div>
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()} size="small">
-                  Assign Grade
-                </Button>
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
@@ -793,11 +788,6 @@ const GradeAssignment: React.FC = () => {
                     ]}
                   />
                 </div>
-              </Flex>
-              <Flex gap="middle" align="center" wrap="wrap">
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => handleAdd()}>
-                  Assign Grade
-                </Button>
               </Flex>
             </Flex>
           )}
