@@ -10,6 +10,7 @@ import {
     TableOutlined,
     AppstoreOutlined,
     SearchOutlined,
+    DeleteOutlined,
 } from "@ant-design/icons";
 import {
     Button,
@@ -33,6 +34,8 @@ import {
     Avatar,
     Space,
     Switch,
+    Popconfirm,
+    Checkbox,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -147,6 +150,15 @@ const OvertimeApprovals: React.FC = () => {
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [designations, setDesignations] = useState<any[]>([]);
     const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+
+    // Row selection and delete state
+    const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+    const [deleteLoading, setDeleteLoading] = useState(false);
+    const [singleDeletingId, setSingleDeletingId] = useState<number | null>(null);
+
+    useEffect(() => {
+        setSelectedRowKeys([]);
+    }, [activeTab]);
 
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -310,6 +322,7 @@ const OvertimeApprovals: React.FC = () => {
         setDisplayMode("custom");
         setSelectedDate(dayjs());
         setDateRange([null, null]);
+        setSelectedRowKeys([]);
         fetchApprovals();
         fetchHistory();
     };
@@ -344,6 +357,44 @@ const OvertimeApprovals: React.FC = () => {
             }
         } catch (e: any) {
             toastService.error(e.message || `Failed to ${actionType} overtime`);
+        }
+    };
+
+    const handleDeleteSelected = async () => {
+        if (selectedRowKeys.length === 0) return;
+        setDeleteLoading(true);
+        try {
+            const idsToDelete = selectedRowKeys.map((k) => Number(k));
+            if (idsToDelete.length === 1) {
+                await overtimeService.deleteOvertime(idsToDelete[0]);
+            } else {
+                await overtimeService.deleteOvertimeBatch(idsToDelete);
+            }
+            toastService.success(`Successfully deleted ${idsToDelete.length} overtime record(s)`);
+            setSelectedRowKeys([]);
+            fetchApprovals();
+            fetchHistory();
+        } catch (e: any) {
+            console.error("Error deleting overtime records:", e);
+            toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete selected overtime records");
+        } finally {
+            setDeleteLoading(false);
+        }
+    };
+
+    const handleSingleDelete = async (overtimeId: number) => {
+        setSingleDeletingId(overtimeId);
+        try {
+            await overtimeService.deleteOvertime(overtimeId);
+            toastService.success("Overtime record deleted successfully");
+            setSelectedRowKeys((prev) => prev.filter((k) => Number(k) !== overtimeId));
+            fetchApprovals();
+            fetchHistory();
+        } catch (e: any) {
+            console.error("Error deleting overtime record:", e);
+            toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete overtime record");
+        } finally {
+            setSingleDeletingId(null);
         }
     };
 
@@ -427,39 +478,58 @@ const OvertimeApprovals: React.FC = () => {
             ellipsis: true,
         },
         {
-            title: "Action",
+            title: "Actions",
             key: "action",
-            width: 180,
+            width: activeTab === "pending" ? 180 : 80,
             fixed: "right" as const,
-            // Pending queue only. On History every row is already decided, so the per-row render
-            // returned nothing and the column was left as an empty 180px strip headed ACTION —
-            // and, being fixed right, it sat on top of the Comments text.
-            hidden: activeTab === "history",
+            align: "center" as const,
             render: (_: any, record: OvertimeApprovalRow) => {
-                if (record.status !== "PENDING") return null;
+                if (activeTab === "pending") {
+                    if (record.status !== "PENDING") return null;
+                    return (
+                        <Space size="small">
+                            <Button
+                                className="btn-approve"
+                                size="small"
+                                icon={<CheckOutlined />}
+                                onClick={() => handleOpenActionModal(record, "approve")}
+                            >
+                                Approve
+                            </Button>
+                            <Button
+                                className="btn-reject"
+                                size="small"
+                                icon={<CloseOutlined />}
+                                onClick={() => handleOpenActionModal(record, "reject")}
+                            >
+                                Reject
+                            </Button>
+                        </Space>
+                    );
+                }
+
+                // History section: only show delete icon
                 return (
-                    <Space size="small">
-                        <Button
-                            className="btn-approve"
-                            size="small"
-                            icon={<CheckOutlined />}
-                            onClick={() => handleOpenActionModal(record, "approve")}
-                        >
-                            Approve
-                        </Button>
-                        <Button
-                            className="btn-reject"
-                            size="small"
-                            icon={<CloseOutlined />}
-                            onClick={() => handleOpenActionModal(record, "reject")}
-                        >
-                            Reject
-                        </Button>
-                    </Space>
+                    <Popconfirm
+                        title="Delete Overtime Record"
+                        description="Are you sure you want to delete this record? This action cannot be undone."
+                        onConfirm={() => handleSingleDelete(record.overtimeId)}
+                        okText="Yes, Delete"
+                        cancelText="Cancel"
+                        okButtonProps={{ danger: true, loading: singleDeletingId === record.overtimeId }}
+                    >
+                        <Tooltip title="Delete">
+                            <Button
+                                type="text"
+                                icon={<DeleteOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                                loading={singleDeletingId === record.overtimeId}
+                            />
+                        </Tooltip>
+                    </Popconfirm>
                 );
             },
         },
-    ].filter(col => !col.hidden);
+    ].filter((col: any) => !col.hidden);
 
     const getDatePicker = () => {
         switch (displayMode) {
@@ -526,38 +596,81 @@ const OvertimeApprovals: React.FC = () => {
 
         return (
             <Row gutter={[16, 16]} style={{ marginTop: 8 }}>
-                {data.map((record) => (
-                    <Col xs={24} sm={12} md={8} lg={6} key={record.key}>
-                        <Card
-                            hoverable
-                            size="small"
-                            title={
-                                <span style={{ fontWeight: 600 }}>{record.empName}</span>
-                            }
-                            extra={<Tag color={getStatusColor(record.status)}>{record.status}</Tag>}
-                            style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
-                            actions={
-                                record.status === "PENDING" ? [
-                                    <Button
-                                        key="approve"
-                                        className="btn-approve"
-                                        size="small"
-                                        icon={<CheckOutlined />}
-                                        onClick={() => handleOpenActionModal(record, "approve")}
-                                    >
-                                        Approve
-                                    </Button>,
-                                    <Button
-                                        key="reject"
-                                        className="btn-reject"
-                                        size="small"
-                                        icon={<CloseOutlined />}
-                                        onClick={() => handleOpenActionModal(record, "reject")}
-                                    >
-                                        Reject
-                                    </Button>
-                                ] : []
-                            }
+                {data.map((record) => {
+                    const isSelected = selectedRowKeys.includes(record.overtimeId);
+                    return (
+                        <Col xs={24} sm={12} md={8} lg={6} key={record.overtimeId || record.key}>
+                            <Card
+                                hoverable
+                                size="small"
+                                title={
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                        {activeTab === "history" && (
+                                            <Checkbox
+                                                checked={isSelected}
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        setSelectedRowKeys([...selectedRowKeys, record.overtimeId]);
+                                                    } else {
+                                                        setSelectedRowKeys(selectedRowKeys.filter((k) => k !== record.overtimeId));
+                                                    }
+                                                }}
+                                            />
+                                        )}
+                                        <span style={{ fontWeight: 600 }}>{record.empName}</span>
+                                    </div>
+                                }
+                                extra={<Tag color={getStatusColor(record.status)}>{record.status}</Tag>}
+                                style={{
+                                    borderRadius: 8,
+                                    border: isSelected ? "1px solid #ff7875" : "1px solid #f0f0f0",
+                                    backgroundColor: isSelected ? "#fff2f0" : "#ffffff",
+                                    transition: "all 0.2s ease",
+                                }}
+                                actions={
+                                    activeTab === "pending"
+                                        ? record.status === "PENDING"
+                                            ? [
+                                                  <Button
+                                                      key="approve"
+                                                      className="btn-approve"
+                                                      size="small"
+                                                      icon={<CheckOutlined />}
+                                                      onClick={() => handleOpenActionModal(record, "approve")}
+                                                  >
+                                                      Approve
+                                                  </Button>,
+                                                  <Button
+                                                      key="reject"
+                                                      className="btn-reject"
+                                                      size="small"
+                                                      icon={<CloseOutlined />}
+                                                      onClick={() => handleOpenActionModal(record, "reject")}
+                                                  >
+                                                      Reject
+                                                  </Button>,
+                                              ]
+                                            : []
+                                        : [
+                                              <Popconfirm
+                                                  key="delete"
+                                                  title="Delete Overtime Record"
+                                                  description="Are you sure you want to delete this record? This action cannot be undone."
+                                                  onConfirm={() => handleSingleDelete(record.overtimeId)}
+                                                  okText="Yes, Delete"
+                                                  cancelText="Cancel"
+                                                  okButtonProps={{ danger: true, loading: singleDeletingId === record.overtimeId }}
+                                              >
+                                                  <Tooltip title="Delete">
+                                                      <Button
+                                                          type="text"
+                                                          icon={<DeleteOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                                                          loading={singleDeletingId === record.overtimeId}
+                                                      />
+                                                  </Tooltip>
+                                              </Popconfirm>,
+                                          ]
+                                }
                         >
                             <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
                                 <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
@@ -576,7 +689,8 @@ const OvertimeApprovals: React.FC = () => {
                             </div>
                         </Card>
                     </Col>
-                ))}
+                    );
+                })}
             </Row>
         );
     };
@@ -776,6 +890,55 @@ const OvertimeApprovals: React.FC = () => {
                 tabBarStyle={{ background: "white", paddingLeft: 0 }}
             />
 
+            {/* ── Selection Action Bar (Delete Option in History) ── */}
+            {activeTab === "history" && selectedRowKeys.length > 0 && (
+                <div
+                    style={{
+                        marginBottom: 16,
+                        padding: "10px 16px",
+                        backgroundColor: "#fff1f0",
+                        border: "1px solid #ffccc7",
+                        borderRadius: 8,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        boxShadow: "0 1px 3px rgba(255, 77, 79, 0.08)",
+                    }}
+                >
+                    <Space size="middle">
+                        <span style={{ fontSize: 13, fontWeight: 600, color: "#cf1322" }}>
+                            {selectedRowKeys.length} {selectedRowKeys.length === 1 ? "record" : "records"} selected
+                        </span>
+                        <Button
+                            type="link"
+                            size="small"
+                            onClick={() => setSelectedRowKeys([])}
+                            style={{ padding: 0 }}
+                        >
+                            Clear selection
+                        </Button>
+                    </Space>
+                    <Popconfirm
+                        title="Delete Selected Overtime Records"
+                        description={`Are you sure you want to delete ${selectedRowKeys.length} selected overtime record(s)? This action cannot be undone.`}
+                        onConfirm={handleDeleteSelected}
+                        okText="Yes, Delete"
+                        cancelText="Cancel"
+                        okButtonProps={{ danger: true, loading: deleteLoading }}
+                    >
+                        <Button
+                            type="primary"
+                            danger
+                            icon={<DeleteOutlined />}
+                            loading={deleteLoading}
+                            style={{ fontWeight: 500 }}
+                        >
+                            Delete Selected ({selectedRowKeys.length})
+                        </Button>
+                    </Popconfirm>
+                </div>
+            )}
+
             {/* ── Content ─────────────────────────────── */}
             {isLoading ? (
                 <div style={{ textAlign: "center", padding: 50 }}>
@@ -784,7 +947,15 @@ const OvertimeApprovals: React.FC = () => {
             ) : (
                 viewMode === "table" ? (
                     <Table
-                        rowKey="key"
+                        rowKey="overtimeId"
+                        rowSelection={
+                            activeTab === "history"
+                                ? {
+                                      selectedRowKeys,
+                                      onChange: (keys) => setSelectedRowKeys(keys),
+                                  }
+                                : undefined
+                        }
                         columns={columns}
                         dataSource={filteredApprovals}
                         pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items` }}
