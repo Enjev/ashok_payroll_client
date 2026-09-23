@@ -762,13 +762,14 @@ export const AttendanceDecide: React.FC = () => {
         const isEdited = r.decision === "EDITED";
         return (
           <Space size="small" className="action-buttons">
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => openEditModal(r, "EDIT")}
-            >
-              {isEdited ? "Re-Edit" : "Edit"}
-            </Button>
+            <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                onClick={() => openEditModal(r, "EDIT")}
+              />
+            </Tooltip>
             {hasAdminPermission && (
               <>
                 <Button

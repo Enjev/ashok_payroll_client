@@ -522,19 +522,12 @@ const AttendanceRegister: React.FC = () => {
         {
             title: "Actions",
             key: "action",
-            width: 120,
+            width: 80,
             align: "center",
             render: (_: any, record: any) => (
-                <Space>
-                    <Tooltip title="View Details">
-                        <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
-                    </Tooltip>
-                    {record.isResolved && (
-                        <Tooltip title="Resolved">
-                            <CheckCircleOutlined style={{ color: "#52c41a", fontSize: 16, padding: "4px 8px" }} />
-                        </Tooltip>
-                    )}
-                </Space>
+                <Tooltip title="View Details">
+                    <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
+                </Tooltip>
             ),
         },
     ];
@@ -1032,13 +1025,13 @@ const AttendanceRegister: React.FC = () => {
 
             {/* Stats Cards */}
             <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-                <Col xs={12} sm={6} md={4} lg={4}>
+                <Col flex="1" style={{ minWidth: 160 }}>
                     <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
                         <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Records</div>
                         <div style={{ fontSize: 24, fontWeight: 600, color: "#262626" }}>{filteredData.length}</div>
                     </Card>
                 </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
+                <Col flex="1" style={{ minWidth: 160 }}>
                     <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
                         <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Present</div>
                         <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
@@ -1047,7 +1040,7 @@ const AttendanceRegister: React.FC = () => {
                         </div>
                     </Card>
                 </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
+                <Col flex="1" style={{ minWidth: 160 }}>
                     <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
                         <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Late</div>
                         <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
@@ -1056,7 +1049,7 @@ const AttendanceRegister: React.FC = () => {
                         </div>
                     </Card>
                 </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
+                <Col flex="1" style={{ minWidth: 160 }}>
                     <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
                         <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Absent</div>
                         <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
@@ -1065,17 +1058,7 @@ const AttendanceRegister: React.FC = () => {
                         </div>
                     </Card>
                 </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
-                    <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Overtime Hrs</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
-                            <ClockCircleOutlined style={{ color: "#722ed1", fontSize: 20 }} />
-                            {overtimeHrs > 0 ? `${overtimeHrs}h` : "0h"}
-                        </div>
-                    </Card>
-                </Col>
-
-                <Col xs={12} sm={6} md={4} lg={4}>
+                <Col flex="1" style={{ minWidth: 160 }}>
                     <Card
                         variant="borderless"
                         styles={{ body: { padding: "16px 24px" } }}
