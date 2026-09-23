@@ -365,6 +365,14 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch unassigned employees";
     }
   },
+  getUnassignedEmployeeByEmpNoForMachine: async (empNo: string, date: string) => {
+    try {
+      const response = await api.get(`employee/machine-assignment/unassigned/${empNo}?date=${date}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unassigned employee details";
+    }
+  },
 
   getAvailableMachinesForShift: async (date: string, shiftId: number) => {
     try {
