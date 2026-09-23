@@ -63,20 +63,36 @@ const DashboardSectionFullPage: React.FC = () => {
         <div
           style={{
             display: "flex",
-            justifyContent: "space-between",
             alignItems: "center",
+            gap: "24px",
             marginBottom: 24,
             paddingBottom: 16,
             borderBottom: "1px solid #f0f0f0",
           }}
         >
+          <span
+            onClick={() => navigate(-1)}
+            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+          >
+            <ArrowLeftOutlined /> Back
+          </span>
           <div>
+            <h1
+              style={{
+                margin: "0 0 8px 0",
+                fontSize: 24,
+                fontWeight: 600,
+                color: "#1e293b",
+              }}
+            >
+              {currentSection?.title || "Dashboard Section Full View"}
+            </h1>
             <Breadcrumb
               items={[
                 {
                   title: (
                     <span style={{ cursor: "pointer" }} onClick={() => navigate("/")}>
-                      <HomeOutlined /> Dashboard
+                      <HomeOutlined />
                     </span>
                   ),
                 },
@@ -85,28 +101,7 @@ const DashboardSectionFullPage: React.FC = () => {
                 },
               ]}
             />
-            <h1
-              style={{
-                margin: "8px 0 0 0",
-                fontSize: 24,
-                fontWeight: 600,
-                color: "#1e293b",
-              }}
-            >
-              {currentSection?.title || "Dashboard Section Full View"}
-            </h1>
           </div>
-
-          <Button
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate("/")}
-            style={{
-              borderRadius: 8,
-              fontWeight: 500,
-            }}
-          >
-            Back to Dashboard
-          </Button>
         </div>
 
         {/* Section Content */}
