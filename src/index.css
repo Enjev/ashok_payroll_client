@@ -1032,3 +1032,12 @@ th.compact-filter-column .ant-table-column-title {
 }
 
 
+/*Santhosh vro have asked to remove the Back button from the Entity page*/
+/* Hide page header back buttons globally */
+span:has(> .anticon-arrow-left),
+.shift-back-link,
+.shift-back-link-desktop {
+  display: none !important;
+}
+
+
