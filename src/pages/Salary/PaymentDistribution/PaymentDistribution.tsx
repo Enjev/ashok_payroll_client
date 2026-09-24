@@ -122,9 +122,17 @@ const PaymentDistribution: React.FC = () => {
 
   // Pending Candidates State - Empty initially
   const [pendingRecords, setPendingRecords] = useState<PaymentDistributionRow[]>([]);
-  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
+  const [selectedRecordsMap, setSelectedRecordsMap] = useState<Record<string, PaymentDistributionRow>>({});
   const [loadingPending, setLoadingPending] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+
+  // Pagination State for Pending Tab
+  const [pendingPagination, setPendingPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [totalPendingAmount, setTotalPendingAmount] = useState<number>(0);
 
   // History State
   const [historyRecords, setHistoryRecords] = useState<PaymentDistributionRow[]>([]);
@@ -232,8 +240,8 @@ const PaymentDistribution: React.FC = () => {
     }
   };
 
-  // Fetch candidate records - only called when user applies filters
-  const fetchPendingCandidates = async () => {
+  // Fetch candidate records - invoked when user applies filters or clicks pagination / page size
+  const fetchPendingCandidates = async (page: number = 1, size: number = pendingPagination.pageSize) => {
     if (!earningsType) {
       setEarningsTypeError(true);
       toastService.error("Please select an Earnings Type. It is mandatory to fetch payment records.");
@@ -253,14 +261,36 @@ const PaymentDistribution: React.FC = () => {
         salaryCategoryId: selectedCategory,
         searchTerm: searchTerm.trim() || undefined,
         paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : undefined,
+        page: page - 1, // Spring Data 0-indexed page
+        size,
       };
 
       const res = await paymentDistributionService.getPendingCandidates(params);
-      const data = res?.data || [];
+      let data: PaymentDistributionRow[] = [];
+      let total = 0;
+      let totalAmount = 0;
+
+      if (Array.isArray(res?.data)) {
+        data = res.data;
+        total = data.length;
+        totalAmount = data.reduce((s: number, r: any) => s + Number(r.paidAmount || 0), 0);
+      } else if (res?.data?.content) {
+        data = res.data.content;
+        total = res.data.totalElements ?? data.length;
+        totalAmount = res.data.totalAmount != null
+          ? Number(res.data.totalAmount)
+          : data.reduce((s: number, r: any) => s + Number(r.paidAmount || 0), 0);
+      }
+
       setPendingRecords(data);
-      setSelectedRowKeys([]);
+      setPendingPagination({
+        current: (res?.data?.page ?? page - 1) + 1,
+        pageSize: res?.data?.size ?? size,
+        total,
+      });
+      setTotalPendingAmount(totalAmount);
       setHasAppliedFilters(true);
-      if (data.length === 0) {
+      if (total === 0) {
         toastService.info("No pending payout records found for the selected filter criteria.");
       }
     } catch (err: any) {
@@ -311,7 +341,7 @@ const PaymentDistribution: React.FC = () => {
   // Handle Filter Search Click
   const handleSearch = () => {
     if (activeTab === "pending") {
-      fetchPendingCandidates();
+      fetchPendingCandidates(1, pendingPagination.pageSize);
     } else {
       fetchHistory(1, historyPagination.pageSize);
     }
@@ -330,42 +360,66 @@ const PaymentDistribution: React.FC = () => {
     setPaidDate(null);
     setAvailablePeriods([]);
     setPendingRecords([]);
-    setSelectedRowKeys([]);
+    setSelectedRecordsMap({});
+    setPendingPagination({ current: 1, pageSize: 10, total: 0 });
+    setTotalPendingAmount(0);
     setHasAppliedFilters(false);
     setEarningsTypeError(false);
   };
 
-  // Toggle selection of an individual row
-  const handleToggleRow = (key: string, checked: boolean) => {
-    if (checked) {
-      setSelectedRowKeys((prev) => [...prev, key]);
-    } else {
-      setSelectedRowKeys((prev) => prev.filter((k) => k !== key));
-    }
-  };
-
-  // Select all or deselect all
-  const handleToggleSelectAll = () => {
-    if (selectedRowKeys.length === pendingRecords.length) {
-      setSelectedRowKeys([]);
-    } else {
-      setSelectedRowKeys(pendingRecords.map(getRowKey));
-    }
-  };
-
-  // Calculate Selected Summary
+  // Selected rows across pages
   const selectedRows = useMemo(() => {
-    const set = new Set(selectedRowKeys);
-    return pendingRecords.filter((r) => set.has(getRowKey(r)));
-  }, [pendingRecords, selectedRowKeys]);
+    return Object.values(selectedRecordsMap);
+  }, [selectedRecordsMap]);
+
+  const selectedRowKeys = useMemo(() => {
+    return Object.keys(selectedRecordsMap);
+  }, [selectedRecordsMap]);
 
   const totalSelectedAmount = useMemo(() => {
     return selectedRows.reduce((sum, r) => sum + Number(r.paidAmount || 0), 0);
   }, [selectedRows]);
 
-  const totalPendingAmount = useMemo(() => {
-    return pendingRecords.reduce((sum, r) => sum + Number(r.paidAmount || 0), 0);
-  }, [pendingRecords]);
+  const isCurrentPageAllSelected = useMemo(() => {
+    if (pendingRecords.length === 0) return false;
+    return pendingRecords.every((r) => !!selectedRecordsMap[getRowKey(r)]);
+  }, [pendingRecords, selectedRecordsMap]);
+
+  const isCurrentPageSomeSelected = useMemo(() => {
+    if (pendingRecords.length === 0) return false;
+    return pendingRecords.some((r) => !!selectedRecordsMap[getRowKey(r)]);
+  }, [pendingRecords, selectedRecordsMap]);
+
+  // Toggle selection of an individual row
+  const handleToggleRow = (record: PaymentDistributionRow, checked: boolean) => {
+    const key = getRowKey(record);
+    setSelectedRecordsMap((prev) => {
+      const next = { ...prev };
+      if (checked) {
+        next[key] = record;
+      } else {
+        delete next[key];
+      }
+      return next;
+    });
+  };
+
+  // Select all or deselect all on current page
+  const handleToggleSelectAll = () => {
+    setSelectedRecordsMap((prev) => {
+      const next = { ...prev };
+      if (isCurrentPageAllSelected) {
+        pendingRecords.forEach((r) => {
+          delete next[getRowKey(r)];
+        });
+      } else {
+        pendingRecords.forEach((r) => {
+          next[getRowKey(r)] = r;
+        });
+      }
+      return next;
+    });
+  };
 
   // Trigger open popup for saving
   const handleOpenSaveModal = () => {
@@ -411,10 +465,10 @@ const PaymentDistribution: React.FC = () => {
 
       const res = await paymentDistributionService.saveDistribution(payload);
       toastService.success(res?.message || `Successfully distributed payment for ${selectedRows.length} record(s)`);
-      setSelectedRowKeys([]);
+      setSelectedRecordsMap({});
       setSaveModalOpen(false);
       // Refresh pending candidates: saved records will be automatically excluded!
-      fetchPendingCandidates();
+      fetchPendingCandidates(pendingPagination.current, pendingPagination.pageSize);
       fetchHistory(historyPagination.current, historyPagination.pageSize);
     } catch (err: any) {
       console.error("Save distribution error", err);
@@ -432,7 +486,7 @@ const PaymentDistribution: React.FC = () => {
       toastService.success("Record removed from History and restored to Pending Distribution with status PENDING");
       fetchHistory(historyPagination.current, historyPagination.pageSize);
       if (hasAppliedFilters && earningsType) {
-        fetchPendingCandidates();
+        fetchPendingCandidates(pendingPagination.current, pendingPagination.pageSize);
       }
     } catch (err: any) {
       console.error("Failed to delete distribution record", err);
@@ -455,7 +509,7 @@ const PaymentDistribution: React.FC = () => {
       setSelectedHistoryRowKeys([]);
       fetchHistory(historyPagination.current, historyPagination.pageSize);
       if (hasAppliedFilters && earningsType) {
-        fetchPendingCandidates();
+        fetchPendingCandidates(pendingPagination.current, pendingPagination.pageSize);
       }
     } catch (err: any) {
       console.error("Failed to bulk delete distribution records", err);
@@ -485,10 +539,10 @@ const PaymentDistribution: React.FC = () => {
   const pendingColumns: ColumnsType<PaymentDistributionRow> = [
     {
       title: (
-        <Tooltip title={pendingRecords.length > 0 && selectedRowKeys.length === pendingRecords.length ? "Deselect All" : "Select All"}>
+        <Tooltip title={isCurrentPageAllSelected ? "Deselect Employee" : "Select Employee"}>
           <Checkbox
-            checked={pendingRecords.length > 0 && selectedRowKeys.length === pendingRecords.length}
-            indeterminate={selectedRowKeys.length > 0 && selectedRowKeys.length < pendingRecords.length}
+            checked={isCurrentPageAllSelected}
+            indeterminate={isCurrentPageSomeSelected && !isCurrentPageAllSelected}
             onChange={handleToggleSelectAll}
           />
         </Tooltip>
@@ -499,19 +553,19 @@ const PaymentDistribution: React.FC = () => {
       align: "center",
       render: (_, record) => {
         const key = getRowKey(record);
-        const isSelected = selectedRowKeys.includes(key);
+        const isSelected = !!selectedRecordsMap[key];
         return (
           <Tooltip title={isSelected ? "Click to deselect" : "Click to select for payment"}>
             <Checkbox
               checked={isSelected}
-              onChange={(e) => handleToggleRow(key, e.target.checked)}
+              onChange={(e) => handleToggleRow(record, e.target.checked)}
             />
           </Tooltip>
         );
       },
     },
     {
-      title: "Emp.No.",
+      title: "Emp ID",
       dataIndex: "empNo",
       key: "empNo",
       width: 110,
@@ -811,8 +865,8 @@ const PaymentDistribution: React.FC = () => {
                   icon={<FilePdfOutlined />}
                   onClick={() => setPdfModalOpen(true)}
                   style={{
-                    backgroundColor: "#e11d48",
-                    borderColor: "#e11d48",
+                    backgroundColor: "#1677ff",
+                    borderColor: "#1677ff",
                     fontWeight: 600,
                   }}
                 >
@@ -856,7 +910,7 @@ const PaymentDistribution: React.FC = () => {
                       <div>
                         <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>Pending Payouts</div>
                         <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
-                          {pendingRecords.length} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
+                          {pendingPagination.total} records (₹{totalPendingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })})
                         </div>
                       </div>
                     </div>
@@ -893,14 +947,14 @@ const PaymentDistribution: React.FC = () => {
                   size="middle"
                   onClick={() => setPdfModalOpen(true)}
                   style={{
-                    backgroundColor: "#e11d48",
-                    borderColor: "#e11d48",
+                    backgroundColor: "#1677ff",
+                    borderColor: "#1677ff",
                     fontWeight: 600,
                     height: 38,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    boxShadow: "0 2px 8px rgba(225, 29, 72, 0.25)",
+                    boxShadow: "0 2px 8px rgba(22, 119, 255, 0.25)",
                   }}
                 >
                   Download PDF
@@ -1044,7 +1098,7 @@ const PaymentDistribution: React.FC = () => {
               value={earningPeriod}
               onChange={(val) => {
                 setEarningPeriod(val);
-                setSelectedRowKeys([]);
+                setSelectedRecordsMap({});
               }}
               placeholder={
                 !earningsType
@@ -1107,10 +1161,7 @@ const PaymentDistribution: React.FC = () => {
             key: "pending",
             label: (
               <span>
-                <FileDoneOutlined /> Pending Distribution{" "}
-                {hasAppliedFilters && (
-                  <Badge count={pendingRecords.length} overflowCount={999} style={{ backgroundColor: "#1677ff" }} />
-                )}
+                <FileDoneOutlined /> Pending Distribution
               </span>
             ),
           },
@@ -1132,9 +1183,11 @@ const PaymentDistribution: React.FC = () => {
           <div className="payment-distribution-toolbar" style={{ flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", flexWrap: "wrap", gap: 8 }}>
               <Space align="center" size="middle" wrap>
-                <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
-                  Grid View {hasAppliedFilters ? `— Pending Payouts (${pendingRecords.length})` : ""}
-                </Text>
+                {hasAppliedFilters && (
+                  <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+                    Pending Payouts ({pendingPagination.total})
+                  </Text>
+                )}
                 {selectedRowKeys.length > 0 && (
                   <Tag color="success" style={{ fontWeight: 600 }}>
                     {selectedRowKeys.length} selected for payment (₹
@@ -1162,20 +1215,13 @@ const PaymentDistribution: React.FC = () => {
             {hasAppliedFilters && pendingRecords.length > 0 && (
               <Space size="small">
                 <Button size="small" icon={<CheckSquareOutlined />} onClick={handleToggleSelectAll}>
-                  {selectedRowKeys.length === pendingRecords.length && pendingRecords.length > 0
-                    ? "Deselect All"
-                    : "Select All"}
+                  {isCurrentPageAllSelected ? "Deselect Employee" : "Select Employee"}
                 </Button>
-                <Tooltip title="Refetches candidate records from database">
-                  <Button
-                    size="small"
-                    icon={<ReloadOutlined />}
-                    onClick={fetchPendingCandidates}
-                    loading={loadingPending}
-                  >
-                    Refresh
+                {selectedRowKeys.length > 0 && (
+                  <Button size="small" onClick={() => setSelectedRecordsMap({})}>
+                    Clear Selection ({selectedRowKeys.length})
                   </Button>
-                </Tooltip>
+                )}
               </Space>
             )}
           </div>
@@ -1221,10 +1267,13 @@ const PaymentDistribution: React.FC = () => {
                   ),
                 }}
                 pagination={{
-                  pageSize: 15,
+                  current: pendingPagination.current,
+                  pageSize: pendingPagination.pageSize,
+                  total: pendingPagination.total,
                   showSizeChanger: true,
-                  pageSizeOptions: ["10", "15", "25", "50", "100"],
+                  pageSizeOptions: ["10", "15", "20", "50", "100"],
                   showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+                  onChange: (page, pageSize) => fetchPendingCandidates(page, pageSize),
                 }}
               />
 
@@ -1328,7 +1377,7 @@ const PaymentDistribution: React.FC = () => {
               pageSize: historyPagination.pageSize,
               total: historyPagination.total,
               showSizeChanger: true,
-              pageSizeOptions: ["10", "20", "50"],
+              pageSizeOptions: ["10", "15", "20", "50", "100"],
               showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
               onChange: (page, pageSize) => fetchHistory(page, pageSize),
             }}

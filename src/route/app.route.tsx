@@ -184,7 +184,7 @@ export function AppRoutes() {
             {
               path: "performance-dashboard",
               element: (
-                <PermissionRoute permission="DASHBOARD:VIEW_ALL">
+                <PermissionRoute permissionsAny={["DASHBOARD:VIEW_ALL", "WORKER:VIEW_ALL"]}>
                   <PerformanceDashboard />
                 </PermissionRoute>
               ),
@@ -194,7 +194,7 @@ export function AppRoutes() {
             {
               path: "reports",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL", "WORKER:VIEW_ALL"]}>
                   <ReportsOverview />
                 </PermissionRoute>
               ),
@@ -202,7 +202,7 @@ export function AppRoutes() {
             {
               path: "reports/work-validation",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL", "WORKER:VIEW_ALL"]}>
                   <WorkValidationReport />
                 </PermissionRoute>
               ),
@@ -250,7 +250,7 @@ export function AppRoutes() {
             {
               path: "employee/log-performance",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permission="WORKER:APPLY">
                   <LogPerformance />
                 </PermissionRoute>
               ),
@@ -314,7 +314,7 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permission="WORKER:APPLY">
                   <WorkerGradePromotion />
                 </PermissionRoute>
               ),
@@ -322,7 +322,7 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion/initiate",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permission="WORKER:APPLY">
                   <InitiateWorkerPromotion />
                 </PermissionRoute>
               ),
@@ -474,7 +474,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/shift",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute permission="SHIFT:VIEW_ALL">
                   <Shift />
                 </PermissionRoute>
               ),
@@ -934,7 +934,7 @@ export function AppRoutes() {
             {
               path: "attendance/register",
               element: (
-                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                <PermissionRoute permission="ATTENDANCE:ADMIN">
                   <AttendanceRegister />
                 </PermissionRoute>
               ),
@@ -942,7 +942,7 @@ export function AppRoutes() {
             {
               path: "attendance/monthly-summary",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:ADMIN", "ATTENDANCE:VIEW_ALL"]}>
+                <PermissionRoute permission="ATTENDANCE:ADMIN">
                   <MonthlySummary />
                 </PermissionRoute>
               ),
@@ -950,7 +950,7 @@ export function AppRoutes() {
             {
               path: "attendance/decide",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN"]}>
+                <PermissionRoute permission="ATTENDANCE:ADMIN">
                   <AttendanceDecide />
                 </PermissionRoute>
               ),

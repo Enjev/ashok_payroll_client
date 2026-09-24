@@ -15,6 +15,7 @@ import {
   Popconfirm,
   Flex,
   Modal,
+  Tooltip,
 } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, PlusOutlined, SaveOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -123,7 +124,13 @@ const ManageLoanTypes: React.FC = () => {
       align: "center" as const,
       render: (_: any, record: LoanType) => (
         <Space>
-          <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+          <Tooltip title="Edit">
+            <Button
+              type="text"
+              icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => handleEdit(record)}
+            />
+          </Tooltip>
           <Popconfirm
             title="Are you sure you want to delete this loan type?"
             onConfirm={() => handleDelete(record.lookupId)}

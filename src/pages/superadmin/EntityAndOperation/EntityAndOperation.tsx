@@ -26,7 +26,6 @@ import {
   AppstoreOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
-  SettingOutlined,
   DeleteOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
@@ -306,12 +305,7 @@ const EntityAndOperation: React.FC = () => {
                       onClick: () => navigate("/"),
                     },
                     {
-                      title: (
-                        <>
-                          <SettingOutlined />
-                          <span>Settings</span>
-                        </>
-                      ),
+                      title: "Website Settings",
                       onClick: () => navigate("/superadmin/website-settings"),
                     },
                     {

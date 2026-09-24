@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Table, Tabs, Button, Card, Typography, Select, Tag, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch, Grid } from "antd";
 import toastService from "../../../utils/toastService";
 import { employeeTabsService, superAdmin } from "../../../services/api.services";
-import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined, EyeOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import "./ItApprovals.css";
 
@@ -214,7 +214,13 @@ const ItApprovals: React.FC = () => {
       key: "actions",
       render: (_: any, record: any) => (
         <Space>
-          <Button type="link" size="small" onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}>View Document</Button>
+          <Tooltip title="View Document">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}
+            />
+          </Tooltip>
           <Button className="btn-approve" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
           <Popconfirm title="Reject this proof?" onConfirm={() => handleRejectPoi(record.id)}>
             <Button className="btn-reject" icon={<CloseOutlined />} disabled={record.status === "REJECTED"}>Reject</Button>
@@ -286,7 +292,14 @@ const ItApprovals: React.FC = () => {
                 </Space>
               ) : (
                 <Space>
-                  <Button size="small" onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}>View</Button>
+                  <Tooltip title="View Document">
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                      onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}
+                    />
+                  </Tooltip>
                   <Button size="small" type="primary" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
                   <Popconfirm title="Reject this proof?" onConfirm={() => handleRejectPoi(record.id)}>
                     <Button size="small" danger icon={<CloseOutlined />} disabled={record.status === "REJECTED"}>Reject</Button>

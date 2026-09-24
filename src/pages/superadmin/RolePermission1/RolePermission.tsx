@@ -22,7 +22,6 @@ import {
   AppstoreOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
-  SettingOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
@@ -422,12 +421,7 @@ const RolePermission: React.FC = () => {
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
-                      title: (
-                        <>
-                          <SettingOutlined />
-                          <span>Settings</span>
-                        </>
-                      ),
+                      title: "Website Settings",
                       onClick: () => navigate("/superadmin/website-settings"),
                     },
                     { title: "Role Permissions" },
@@ -455,7 +449,7 @@ const RolePermission: React.FC = () => {
                 type="primary"
                 icon={<TableOutlined />}
                 onClick={exportToExcel}
-                style={{ backgroundColor: "#52c41a", borderColor: "#52c41a" }}
+                style={{ backgroundColor: "#1890ff", borderColor: "#1890ff" }}
               >
                 Download Excel
               </Button>

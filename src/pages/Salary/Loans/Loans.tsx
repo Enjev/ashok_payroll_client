@@ -303,7 +303,9 @@ const Loans: React.FC = () => {
 
         return (
           <Dropdown menu={{ items }} trigger={["click"]}>
-            <Button type="text" icon={<EditOutlined style={{ fontSize: 18 }} />} />
+            <Tooltip title="Actions">
+              <Button type="text" icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />} />
+            </Tooltip>
           </Dropdown>
         );
       },

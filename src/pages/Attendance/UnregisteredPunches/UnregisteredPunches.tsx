@@ -513,7 +513,7 @@ const UnregisteredPunches: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Website Settings", onClick: () => navigate("/superadmin/website-settings") },
                       { title: "Unregistered Punches" },
                     ]}
                   />

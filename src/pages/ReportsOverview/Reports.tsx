@@ -72,7 +72,7 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: 'DASHBOARD:VIEW_ALL'
+            permission: ['DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
         },
         {
             title: 'Work Validation',
@@ -81,7 +81,7 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL']
+            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
         },
         {
             title: 'Custom Reports',

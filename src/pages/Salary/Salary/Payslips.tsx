@@ -15,7 +15,8 @@ import {
   Divider,
   Flex,
   Breadcrumb,
-  Grid
+  Grid,
+  Tooltip,
 } from "antd";
 import {
   SearchOutlined,
@@ -296,15 +297,21 @@ const Payslips: React.FC = () => {
       title: "Action",
       render: (record: any) => (
         <Space>
-          <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => handleViewPayslip(record)}>
-            View
-          </Button>
-          <Button
-            type="text"
-            icon={<DownloadOutlined />}
-            loading={downloading === record.employee?.empNo}
-            onClick={() => handleDownloadWageSlip(record.employee?.empNo, record.payMonth)}
-          />
+          <Tooltip title="View Payslip">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: '#1890ff', fontSize: 16 }} />}
+              onClick={() => handleViewPayslip(record)}
+            />
+          </Tooltip>
+          <Tooltip title="Download Payslip">
+            <Button
+              type="text"
+              icon={<DownloadOutlined />}
+              loading={downloading === record.employee?.empNo}
+              onClick={() => handleDownloadWageSlip(record.employee?.empNo, record.payMonth)}
+            />
+          </Tooltip>
         </Space>
       )
     }

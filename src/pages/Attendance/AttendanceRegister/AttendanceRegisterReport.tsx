@@ -226,12 +226,18 @@ const AttendanceRegisterReport: React.FC = () => {
         render: (r: any) => <Text strong>{r.attendedDays}</Text>,
       },
       {
-        title: "",
+        title: "Action",
         fixed: "right" as const,
-        width: 60,
+        width: 70,
+        align: "center" as const,
         render: (r: any) => (
-          <Button type="text" icon={<EyeOutlined style={{ color: "#1890ff" }} />}
-                  onClick={() => setDetail(r)} />
+          <Tooltip title="View Details">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => setDetail(r)}
+            />
+          </Tooltip>
         ),
       },
     );

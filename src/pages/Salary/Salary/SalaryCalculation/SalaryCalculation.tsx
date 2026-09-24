@@ -792,7 +792,13 @@ const SalaryCalculation: React.FC = () => {
         return (
           <Space size={0}>
             {calculated && record.grossSalary ? (
-              <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => showDetails(record)}>Details</Button>
+              <Tooltip title="View Details">
+                <Button
+                  type="text"
+                  icon={<EyeOutlined style={{ color: '#1890ff', fontSize: 16 }} />}
+                  onClick={() => showDetails(record)}
+                />
+              </Tooltip>
             ) : null}
             {isProcessed ? (
               <Tooltip title="Statutory wage slip (Form 25-B), rendered from the published payslip snapshot.">
@@ -831,7 +837,9 @@ const SalaryCalculation: React.FC = () => {
                 // published run. See the comment there for why they cannot share one condition.
                 const acts = [];
                 if (calculated) acts.push(
-                  <Button key="details" type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => showDetails(record)}>Details</Button>
+                  <Tooltip key="details" title="View Details">
+                    <Button type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff', fontSize: 16 }} />} onClick={() => showDetails(record)} />
+                  </Tooltip>
                 );
                 if (processedEmpIds.includes(record.empNo)) acts.push(
                   <Button key="payslip" type="text" size="small" icon={<DownloadOutlined style={{ color: '#1890ff' }} />}

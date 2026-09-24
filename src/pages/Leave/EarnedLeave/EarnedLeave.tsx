@@ -587,7 +587,7 @@ const EarnedLeave: React.FC = () => {
             <Button
               type="text"
               size="small"
-              icon={<EditOutlined style={{ color: "#d97706", fontSize: 16 }} />}
+              icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
               onClick={() => handleEdit(record)}
             />
           </Tooltip>
