@@ -4513,6 +4513,32 @@ const overtimeService = {
   },
 
   /**
+   * Delete an overtime request by ID
+   * DELETE /api/v1/overtime/{overtimeId}
+   */
+  deleteOvertime: async (overtimeId: number) => {
+    try {
+      const response = await api.delete(`overtime/${overtimeId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete overtime request";
+    }
+  },
+
+  /**
+   * Delete multiple overtime requests
+   * POST /api/v1/overtime/delete-batch
+   */
+  deleteOvertimeBatch: async (overtimeIds: number[]) => {
+    try {
+      const response = await api.post("overtime/delete-batch", overtimeIds);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete overtime requests";
+    }
+  },
+
+  /**
    * Get all overtime records for an employee
    * GET /api/v1/overtime/employee/{empNo}
    */
