@@ -58,9 +58,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       shiftChildren.push({ key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" });
       shiftChildren.push({ key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" });
     }
-    if (hasPermission('SHIFT:CREATE')) {
-      shiftChildren.push({ key: "/shift/bulk-assign", label: "Shift Assign", path: "/shift/bulk-assign" });
-    }
 
     if (shiftChildren.length > 0) {
       baseItems.push({
