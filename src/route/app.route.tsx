@@ -123,6 +123,9 @@ import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 import AutomaticReport from "../pages/ReportsOverview/AutomaticReport/AutomaticReport";
 import AbsenteeismReport from "../pages/ReportsOverview/AbsenteeismReport/AbsenteeismReport";
+import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceReport/ManualAttendanceReport";
+import CurrentSalaryReport from "../pages/ReportsOverview/CurrentSalaryReport/CurrentSalaryReport";
+import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductionReport/AllowanceDeductionReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -220,6 +223,30 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <AbsenteeismReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/manual-attendance-report",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <ManualAttendanceReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/current-salary-detail-report",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY:VIEW_ALL", "ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <CurrentSalaryReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/allowance-deduction-report",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY:VIEW_ALL", "ALLOWANCE_DEDUCTION:VIEW_ALL", "ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <AllowanceDeductionReport />
                 </PermissionRoute>
               ),
             },
@@ -474,7 +501,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/shift",
               element: (
-                <PermissionRoute permission="SHIFT:VIEW_ALL">
+                <PermissionRoute permissionsAny={["PAYROLL_SETTINGS:VIEW_ALL", "SHIFT:ADMIN"]}>
                   <Shift />
                 </PermissionRoute>
               ),
@@ -682,7 +709,7 @@ export function AppRoutes() {
             {
               path: "salary/payment-distribution",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL", "PROCESS_PAYROLL"]}>
+                <PermissionRoute permissionsAny={["PAYMENT_DISTRIBUTION:VIEW_ALL", "PAYMENT_DISTRIBUTION:CREATE"]}>
                   <PaymentDistribution />
                 </PermissionRoute>
               ),
@@ -690,7 +717,7 @@ export function AppRoutes() {
             {
               path: "salary/bonus",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["BONUS:VIEW_ALL", "BONUS:CREATE"]}>
                   <BonusCalculation />
                 </PermissionRoute>
               ),
@@ -746,7 +773,7 @@ export function AppRoutes() {
             {
               path: "salary/calculation",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                <PermissionRoute permissionsAny={["PAYROLL_RUN:VIEW_ALL", "PAYROLL_RUN:CREATE"]}>
                   <SalaryCalculation />
                 </PermissionRoute>
               ),
@@ -754,7 +781,7 @@ export function AppRoutes() {
             {
               path: "salary/payroll-runs",
               element: (
-                <PermissionRoute permissionsAny={["PROCESS_PAYROLL", "APPROVE_PAYROLL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["PAYROLL_RUN:VIEW_ALL", "PAYROLL_RUN:CREATE"]}>
                   <PayrollRuns />
                 </PermissionRoute>
               ),
@@ -1046,7 +1073,7 @@ export function AppRoutes() {
             {
               path: "shift/bulk-assign",
               element: (
-                <PermissionRoute permission="SHIFT:CREATE">
+                <PermissionRoute permissionsAny={["SHIFT:CREATE", "SHIFT:ASSIGN"]}>
                   <BulkAssignShift />
                 </PermissionRoute>
               ),

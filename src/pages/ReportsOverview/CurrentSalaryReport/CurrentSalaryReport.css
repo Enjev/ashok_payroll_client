@@ -1,0 +1,29 @@
+.current-salary-report-container {
+    padding: 24px;
+}
+
+.current-salary-report-header {
+    margin-bottom: 24px;
+}
+
+.current-salary-filter-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+}
+
+.current-salary-stat-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.current-salary-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 768px) {
+    .current-salary-report-container {
+        padding: 12px;
+    }
+}

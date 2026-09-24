@@ -449,6 +449,62 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch automatic report data";
     }
   },
+  getManualAttendanceReportData: async (params: {
+    startDate: string;
+    endDate: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    shiftId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    punchDirection?: string;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/manual-attendance-report', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch manual attendance report data";
+    }
+  },
+  getCurrentSalaryReportData: async (params: {
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    grade?: string;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/current-salary-detail-report', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch current salary report data";
+    }
+  },
+  getAllowanceDeductionReport: async (params: {
+    payMonth?: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    gender?: string;
+    accommodation?: string;
+    categoryId?: number;
+    variableType?: string;
+    variableId?: number;
+    variableName?: string;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/allowance-deduction-periodical-report', { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch allowance & deduction report data";
+    }
+  },
   getAbsenteeismReport: async (params: {
     queryType: string;
     startDate: string;
@@ -4650,11 +4706,15 @@ const overtimeService = {
    */
   getOvertimeReport: async (filters: {
     branchId?: number;
+    divisionId?: number;
     departmentId?: number;
+    designationId?: number;
     search?: string;
     status?: string;
     startDate?: string;
     endDate?: string;
+    page?: number;
+    size?: number;
   } = {}) => {
     try {
       const response = await api.get("overtime/report", { params: filters });
@@ -5817,6 +5877,15 @@ const employeeTabsService = {
         return null; // Return null instead of throwing error when no assignment exists
       }
       throw error.response?.data?.message || "Failed to fetch salary details";
+    }
+  },
+
+  getSalaryAssignmentHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`salary/assignment/${empNo}/history`);
+      return response.data?.data !== undefined ? response.data.data : response.data;
+    } catch (error: any) {
+      return [];
     }
   },
 
