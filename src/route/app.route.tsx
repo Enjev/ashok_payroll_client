@@ -123,6 +123,9 @@ import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
 import AutomaticReport from "../pages/ReportsOverview/AutomaticReport/AutomaticReport";
 import AbsenteeismReport from "../pages/ReportsOverview/AbsenteeismReport/AbsenteeismReport";
+import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceReport/ManualAttendanceReport";
+import CurrentSalaryReport from "../pages/ReportsOverview/CurrentSalaryReport/CurrentSalaryReport";
+import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductionReport/AllowanceDeductionReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -220,6 +223,30 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
                   <AbsenteeismReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/manual-attendance-report",
+              element: (
+                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <ManualAttendanceReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/current-salary-detail-report",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY:VIEW_ALL", "ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <CurrentSalaryReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/allowance-deduction-report",
+              element: (
+                <PermissionRoute permissionsAny={["SALARY:VIEW_ALL", "ALLOWANCE_DEDUCTION:VIEW_ALL", "ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                  <AllowanceDeductionReport />
                 </PermissionRoute>
               ),
             },
