@@ -12,7 +12,9 @@ import {
     DashboardOutlined,
     FileTextOutlined,
     ScanOutlined,
-    WarningOutlined
+    WarningOutlined,
+    AuditOutlined,
+    DollarOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -36,7 +38,7 @@ const ReportsOverview: React.FC = () => {
             color: '#1890ff',
             bgColor: '#e6f7ff',
             path: '/attendance/register',
-            permission: 'ATTENDANCE:VIEW_ALL'
+            permission: 'ATTENDANCE:ADMIN'
         },
         {
             title: 'Overtime Reports',
@@ -72,7 +74,7 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: ['DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
+            permission: ['WORKER:VIEW_ALL']
         },
         {
             title: 'Work Validation',
@@ -81,7 +83,7 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
+            permission: ['ATTENDANCE:VIEW_ALL', 'WORKER:VIEW_ALL']
         },
         {
             title: 'Custom Reports',
@@ -99,7 +101,7 @@ const ReportsOverview: React.FC = () => {
             color: '#08979c',
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
-            permission: 'ATTENDANCE:VIEW_ALL'
+            permission: ['ATTENDANCE:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL']
         },
         {
             title: 'Attendance & Exception Report',
@@ -108,13 +110,40 @@ const ReportsOverview: React.FC = () => {
             color: '#cf1322',
             bgColor: '#fff1f0',
             path: '/reports/absenteeism-report',
+            permission: ['ATTENDANCE:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL']
+        },
+        {
+            title: 'Manual Attendance Report',
+            description: 'View and export manual attendance records and punch details with shift and status.',
+            icon: <AuditOutlined />,
+            color: '#722ed1',
+            bgColor: '#f9f0ff',
+            path: '/reports/manual-attendance-report',
             permission: 'ATTENDANCE:VIEW_ALL'
+        },
+        {
+            title: 'Current Salary Detail Report',
+            description: 'View and export employee salary structures, increments, master allowances, and totals.',
+            icon: <DollarOutlined />,
+            color: '#10b981',
+            bgColor: '#ecfdf5',
+            path: '/reports/current-salary-detail-report',
+            permission: ['SALARY:VIEW_ALL', 'ATTENDANCE:VIEW_ALL']
+        },
+        {
+            title: 'Allowance & Deduction Periodical Report',
+            description: 'View and export periodical incentive and deduction reports with master configurations and variable breakdowns.',
+            icon: <FileTextOutlined />,
+            color: '#fa8c16',
+            bgColor: '#fff7e6',
+            path: '/reports/allowance-deduction-report',
+            permission: ['SALARY:VIEW_ALL', 'ALLOWANCE_DEDUCTION:VIEW_ALL', 'ATTENDANCE:VIEW_ALL']
         }
     ];
 
-    const availableReports = reportModules.filter(r => 
-        Array.isArray(r.permission) 
-            ? hasAnyPermission(r.permission) 
+    const availableReports = reportModules.filter(r =>
+        Array.isArray(r.permission)
+            ? hasAnyPermission(r.permission)
             : hasPermission(r.permission as any)
     );
 
