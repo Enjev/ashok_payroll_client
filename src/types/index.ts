@@ -71,6 +71,40 @@ export interface BranchData {
   isActive?: boolean;
 }
 
+/** Company Bank Account data */
+export interface CompanyBankAccountData {
+  bankAccountId?: number;
+  companyId: number;
+  companyCode?: string;
+  companyName?: string;
+  bankName: string;
+  ifscCode: string;
+  accountNumber: string;
+  accountType: "Saving" | "OCC Account" | "OD Account" | "Current Account" | "Loan" | "BG" | "MMD" | "FD" | string;
+  accountPurpose: string;
+  city: string;
+  status: string;
+  isActive: boolean;
+  createdBy?: string;
+  createdDateTime?: string;
+  updatedBy?: string;
+  updatedDateTime?: string;
+}
+
+/** Company Bank Account request payload */
+export interface CompanyBankAccountRequest {
+  bankAccountId?: number;
+  companyId: number;
+  bankName: string;
+  ifscCode: string;
+  accountNumber: string;
+  accountType: string;
+  accountPurpose: string;
+  city: string;
+  status?: string;
+  isActive?: boolean;
+}
+
 /** Benefits norms configuration */
 export interface BenefitsNorm {
   id?: number;

@@ -26,11 +26,8 @@ import {
   EyeOutlined,
   EditOutlined,
   SyncOutlined,
-  CheckCircleOutlined,
-  ClockCircleOutlined,
   CalculatorOutlined,
   UndoOutlined,
-  GiftOutlined,
   InfoCircleOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
@@ -375,175 +372,113 @@ const BonusCalculation: React.FC = () => {
 
   const columns: ColumnsType<BonusCalculationRow> = [
     {
-      title: "Employee ID",
+      title: "EMP ID",
       dataIndex: "empNo",
       key: "empNo",
-      width: 110,
-      align: "center",
-      render: (text) => (
-        <Tag color="blue" style={{ fontWeight: 600, fontSize: 13, padding: "2px 8px" }}>
-          {text}
-        </Tag>
-      ),
+      width: 120,
     },
     {
-      title: "Employee Name",
+      title: "NAME",
       dataIndex: "empName",
       key: "empName",
-      width: 250,
-      render: (text, record) => (
-        <div style={{ maxWidth: 240 }}>
-          <div
-            style={{
-              fontWeight: 600,
-              color: "#0f172a",
-              whiteSpace: "normal",
-              wordBreak: "break-word",
-              lineHeight: 1.35,
-            }}
-          >
-            {text}
-          </div>
-          <div style={{ fontSize: 11, color: "#64748b", marginTop: 3, display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" }}>
-            {record.department && record.department !== "-" && (
-              <span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "1px 6px", borderRadius: 4, fontWeight: 500 }}>
-                {record.department}
-              </span>
-            )}
-            {record.designation && record.designation !== "-" && (
-              <span style={{ background: "#f8fafc", color: "#475569", padding: "1px 6px", borderRadius: 4, border: "1px solid #e2e8f0" }}>
-                {record.designation}
-              </span>
-            )}
-            <span style={{ color: "#94a3b8", fontSize: 10 }}>
-              {record.branchName} • {record.salaryCategoryName}
-            </span>
-          </div>
-        </div>
-      ),
+      width: 170,
     },
     {
-      title: "Date of Joining",
+      title: "DEPARTMENT",
+      dataIndex: "department",
+      key: "department",
+      width: 140,
+      render: (val: string) => (val && val !== "-" ? val : "-"),
+    },
+    {
+      title: "DESIGNATION",
+      dataIndex: "designation",
+      key: "designation",
+      width: 140,
+      render: (val: string) => (val && val !== "-" ? val : "-"),
+    },
+    {
+      title: "DATE OF JOINING",
       dataIndex: "dateOfJoining",
       key: "dateOfJoining",
-      align: "center",
       width: 130,
-      render: (val) => (
-        <span style={{ fontSize: 13, color: "#475569" }}>{val || "-"}</span>
-      ),
+      render: (val) => val || "-",
     },
     {
       title: (
         <Space size={4} style={{ whiteSpace: "nowrap" }}>
-          <span>Worked Days</span>
+          <span>WORKED DAYS</span>
           <Tooltip title="Total worked days (Present, On-Duty, and Holiday Worked) aggregated from payroll runs">
-            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+            <InfoCircleOutlined style={{ color: "#8c8c8c", cursor: "pointer", fontSize: 12 }} />
           </Tooltip>
         </Space>
       ),
       dataIndex: "totalWorkedDays",
       key: "totalWorkedDays",
-      align: "center",
       width: 130,
-      render: (val) => (
-        <span style={{ fontWeight: 600, fontSize: 13, color: "#334155" }}>
-          {val != null && Number(val) > 0 ? `${Number(val).toFixed(1)} days` : "-"}
-        </span>
-      ),
+      render: (val) =>
+        val != null && Number(val) > 0 ? `${Number(val).toFixed(1)} days` : "-",
     },
     {
       title: (
         <Space size={4} style={{ whiteSpace: "nowrap" }}>
-          <span>Total Earning Salary Per Annum</span>
+          <span>TOTAL EARNING SALARY</span>
           <Tooltip title="Sum of monthly earnings for variables enabled for Bonus in Master Settings (Basic + DA)">
-            <InfoCircleOutlined style={{ color: "#64748b", cursor: "pointer", fontSize: 13 }} />
+            <InfoCircleOutlined style={{ color: "#8c8c8c", cursor: "pointer", fontSize: 12 }} />
           </Tooltip>
         </Space>
       ),
       dataIndex: "totalEarningSalary",
       key: "totalEarningSalary",
-      align: "right",
-      width: 230,
-      render: (val) => (
-        <span style={{ fontWeight: 600, fontSize: 14, color: "#334155" }}>
-          ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-        </span>
-      ),
+      width: 190,
+      render: (val) =>
+        `₹${Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     },
     {
-      title: "Bonus %",
+      title: "BONUS %",
       dataIndex: "bonusPercentage",
       key: "bonusPercentage",
-      align: "center",
-      width: 100,
-      render: (val) => (
-        <span style={{ fontWeight: 600, fontSize: 14, color: "#2563eb" }}>
-          {Number(val || 0).toFixed(2)}%
-        </span>
-      ),
+      width: 90,
+      render: (val) => `${Number(val || 0).toFixed(2)}%`,
     },
     {
-      title: "Ex-Gratia %",
+      title: "EX-GRATIA %",
       dataIndex: "exGratiaPercentage",
       key: "exGratiaPercentage",
-      align: "center",
-      width: 110,
-      render: (val) => (
-        <span style={{ fontWeight: 600, fontSize: 14, color: "#ea580c" }}>
-          {Number(val || 0).toFixed(2)}%
-        </span>
-      ),
+      width: 100,
+      render: (val) => `${Number(val || 0).toFixed(2)}%`,
     },
     {
-      title: "Status",
+      title: "STATUS",
       dataIndex: "status",
       key: "status",
-      align: "center",
-      width: 130,
+      width: 110,
       render: (status, record) => {
         if (record.isPaid || status === "CALCULATED" || status === "PAID") {
-          return (
-            <Tag color="processing" icon={<CheckCircleOutlined />} style={{ fontSize: 12, padding: "2px 8px" }}>
-              CALCULATED
-            </Tag>
-          );
+          return <Tag color="green">CALCULATED</Tag>;
         }
-        return <Tag color="default" icon={<ClockCircleOutlined />} style={{ fontSize: 12, padding: "2px 8px" }}>PENDING</Tag>;
+        return <Tag color="orange">PENDING</Tag>;
       },
     },
     {
-      title: "Paid Amount",
+      title: "PAID AMOUNT",
       dataIndex: "paidAmount",
       key: "paidAmount",
-      align: "right",
-      width: 140,
-      render: (val, record) => {
-        const isCalc = (record.isPaid || record.status === "CALCULATED" || record.status === "PAID") && Number(val) > 0;
-        return (
-          <span
-            style={{
-              fontWeight: 700,
-              fontSize: 14,
-              color: isCalc ? "#16a34a" : "#94a3b8",
-            }}
-          >
-            ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-          </span>
-        );
-      },
+      width: 130,
+      render: (val) =>
+        `₹${Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     },
     {
-      title: "Actions",
+      title: "ACTIONS",
       key: "actions",
-      width: 100,
-      align: "center",
-      render: (_, record) => (
+      width: 90,
+      render: (_: any, record) => (
         <Space size="small">
           <Tooltip title="View 12-Month Breakdown">
             <Button
               type="text"
               size="small"
-              icon={<EyeOutlined style={{ color: "#2563eb", fontSize: 16 }} />}
+              icon={<EyeOutlined />}
               onClick={() => {
                 setViewRecordId(record.id);
                 setViewModalOpen(true);
@@ -554,7 +489,7 @@ const BonusCalculation: React.FC = () => {
             <Button
               type="text"
               size="small"
-              icon={<EditOutlined style={{ color: "#d97706", fontSize: 16 }} />}
+              icon={<EditOutlined />}
               onClick={() => {
                 setEditRecord(record);
                 setEditModalOpen(true);
@@ -584,12 +519,27 @@ const BonusCalculation: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Salary Bonus Calculation
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Bonus" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
                 <Space>
                   <Button
                     type="primary"
@@ -602,26 +552,13 @@ const BonusCalculation: React.FC = () => {
                   </Button>
                 </Space>
               </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Salary Bonus Calculation
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Bonus" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -657,7 +594,6 @@ const BonusCalculation: React.FC = () => {
 
       {/* ── Filters Card (matching PayrollRuns.tsx layout & style) ── */}
       <Card
-        variant="borderless"
         style={{ marginBottom: 24 }}
         styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
       >
@@ -826,8 +762,9 @@ const BonusCalculation: React.FC = () => {
                 onClick={handleSearch}
                 loading={loading}
                 style={{ height: "32px" }}
+                title="Apply"
               >
-                {!isMobile && "Search"}
+                {!isMobile && "Apply"}
               </Button>
               <Button
                 icon={<ReloadOutlined />}
@@ -856,11 +793,17 @@ const BonusCalculation: React.FC = () => {
       </Card>
 
       {/* Table Card */}
-      <Card className="bonus-table-card">
-        {/* Card Toolbar */}
-        <div className="bonus-table-card-toolbar">
+      <Card>
+        {/* Card Header / Toolbar */}
+        <Flex
+          justify="space-between"
+          align="center"
+          wrap="wrap"
+          gap="middle"
+          style={{ marginBottom: 16 }}
+        >
           <Flex align="center" gap="small">
-            <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
+            <Text strong style={{ fontSize: 16 }}>
               Employee Bonus Register ({selectedYear})
             </Text>
             {selectedRowKeys.length > 0 && (
@@ -871,18 +814,12 @@ const BonusCalculation: React.FC = () => {
           </Flex>
 
           {/* Top-Right Calculate & Reset buttons */}
-          <Space>
+          <Space wrap>
             <Button
               type="primary"
               icon={<CalculatorOutlined />}
               loading={calculating}
               onClick={handleCalculateSelected}
-              style={{
-                background: "#1677ff",
-                borderColor: "#1677ff",
-                color: "#ffffff",
-                fontWeight: 600,
-              }}
             >
               Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
             </Button>
@@ -896,40 +833,26 @@ const BonusCalculation: React.FC = () => {
                 cancelText="Cancel"
               >
                 <Button
-                  type="primary"
+                  danger
                   icon={<UndoOutlined />}
                   loading={resetting}
-                  style={{
-                    background: "#1677ff",
-                    borderColor: "#1677ff",
-                    color: "#ffffff",
-                    fontWeight: 600,
-                  }}
                 >
                   Reset ({selectedRowKeys.length})
                 </Button>
               </Popconfirm>
             ) : (
               <Button
-                type="primary"
                 icon={<UndoOutlined />}
                 loading={resetting}
                 onClick={() => toastService.warning("Please select at least one employee to reset")}
-                style={{
-                  background: "#1677ff",
-                  borderColor: "#1677ff",
-                  color: "#ffffff",
-                  fontWeight: 600,
-                }}
               >
                 Reset
               </Button>
             )}
           </Space>
-        </div>
+        </Flex>
 
         <Table
-          className="bonus-table"
           rowKey="id"
           rowSelection={rowSelection}
           columns={columns}
@@ -957,7 +880,7 @@ const BonusCalculation: React.FC = () => {
                 selectedYear
               ),
           }}
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1500 }}
         />
       </Card>
 

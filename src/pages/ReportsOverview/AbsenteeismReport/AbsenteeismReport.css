@@ -1,0 +1,78 @@
+.absenteeism-container {
+    padding: 24px;
+}
+
+.absenteeism-back-link,
+.absenteeism-back-link-desktop {
+    cursor: pointer;
+    color: #000000;
+    font-weight: 600;
+    transition: color 0.3s;
+}
+
+.absenteeism-back-link:hover,
+.absenteeism-back-link-desktop:hover {
+    color: #4b5563;
+}
+
+.absenteeism-filter-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.absenteeism-filter-card .ant-form-item-label > label {
+    font-weight: 500;
+    color: #475569;
+}
+
+.absenteeism-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+}
+
+.absent-dates-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.absent-date-tag {
+    margin-right: 0 !important;
+}
+
+/* Table styling matching Employee.tsx font and appearance */
+.absenteeism-container,
+.absenteeism-table,
+.absenteeism-table .ant-table,
+.absenteeism-table .ant-table-thead > tr > th,
+.absenteeism-table .ant-table-tbody > tr > td {
+    font-family: "Poppins", serif !important;
+}
+
+.absenteeism-table .ant-table-thead > tr > th {
+    white-space: nowrap !important;
+    font-weight: 600 !important;
+    color: #262626 !important;
+    background-color: #fafafa !important;
+    border-bottom: 1px solid #f0f0f0 !important;
+    padding: 12px 14px !important;
+}
+
+.absenteeism-table .ant-table-tbody > tr > td {
+    white-space: nowrap !important;
+    color: #262626 !important;
+    padding: 12px 14px !important;
+    border-bottom: 1px solid #f0f0f0 !important;
+}
+
+.absenteeism-table .ant-table-tbody > tr:hover > td {
+    background-color: #fafafa !important;
+}
+
+@media (max-width: 768px) {
+    .absenteeism-container {
+        padding: 12px;
+    }
+}

@@ -62,7 +62,7 @@
 }
 
 body {
-    font-family: "Poppins", serif;
+    font-family: var(--font-family);
     font-weight: var(--fw-regular);
     letter-spacing: 0;
 }
@@ -149,7 +149,7 @@ h6 {
 /* Style for the buttons */
 .clear-red-outline,
 .primary-btn {
-    font-family: Poppins;
+    font-family: var(--font-family);
     font-weight: var(--fw-medium);
     font-size: var(--paragraph);
     line-height: 1.44;
@@ -493,9 +493,9 @@ th {
 }
 
 td {
-    font-family: "Poppins", serif;
+    font-family: var(--font-family);
     font-weight: var(--fw-regular);
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--river-bed);
 }
@@ -972,7 +972,7 @@ th.compact-filter-column .ant-table-column-title {
   }
 }
 
-/* Global Back Link matching ShiftRoster.tsx */
+/* Global Back Link matching ShiftRoster.tsx & LogPerformance.tsx */
 .shift-back-link,
 .shift-back-link:hover,
 .shift-back-link:focus,
@@ -984,6 +984,8 @@ th.compact-filter-column .ant-table-column-title {
   gap: 8px;
   font-size: 14px;
   font-weight: 500;
+  user-select: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
 }
 
 .shift-back-link-desktop,
@@ -997,4 +999,45 @@ th.compact-filter-column .ant-table-column-title {
   gap: 8px;
   font-size: 16px;
   font-weight: 500;
+  user-select: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
 }
+
+/* Shared hover & active micro-animations for all back links */
+.shift-back-link:hover,
+.shift-back-link-desktop:hover {
+  opacity: 0.7;
+}
+
+.shift-back-link:active,
+.shift-back-link-desktop:active {
+  opacity: 0.5;
+  transform: translateX(-3px);
+}
+
+/* Universal Breadcrumb Hand Cursor across the entire website */
+.ant-breadcrumb,
+.ant-breadcrumb * {
+  cursor: pointer !important;
+}
+
+/* Universal Breadcrumb Hover Highlight across the entire website */
+.ant-breadcrumb-link {
+  transition: color 0.2s ease !important;
+}
+
+.ant-breadcrumb-link:hover,
+.ant-breadcrumb-link:hover * {
+  color: #1677ff !important;
+}
+
+
+/*Santhosh vro have asked to remove the Back button from the Entity page*/
+/* Hide page header back buttons globally */
+span:has(> .anticon-arrow-left),
+.shift-back-link,
+.shift-back-link-desktop {
+  display: none !important;
+}
+
+

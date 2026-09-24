@@ -26,6 +26,8 @@ import {
   Dropdown,
   Tabs,
   Upload,
+  Grid,
+  Breadcrumb,
 } from "antd";
 import {
   UserOutlined,
@@ -46,10 +48,12 @@ import {
   DownloadOutlined,
   EllipsisOutlined,
   CameraOutlined,
+  HomeOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import "./ViewEmployee.css";
+import "../../Shift/Shift.css";
 import { superAdmin, fileUploadService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
@@ -80,6 +84,7 @@ import RefreshableAvatar from "../../../components/RefreshableAvatar";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 // ─── Status Dropdown ────────────────────────────────────────────────────────
 
@@ -196,6 +201,8 @@ function EmployeeStatusDropdown({ employee }: { employee: any }) {
 export default function ViewEmployee() {
   const { empNo } = useParams<{ empNo: string }>();
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
 
   // Page data
@@ -292,6 +299,7 @@ export default function ViewEmployee() {
 
   // Login / password
   const [isUserEnabled, setIsUserEnabled] = useState<boolean>(false);
+  const [is2faEnabled, setIs2faEnabled] = useState<boolean>(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState(false);
   const [passwordForm] = Form.useForm();
   const [passwordLoading, setPasswordLoading] = useState(false);
@@ -359,6 +367,7 @@ export default function ViewEmployee() {
       if (payload) {
         setData(payload);
         setIsUserEnabled(!!payload.employee?.isUser || !!payload.employee?.userId);
+        setIs2faEnabled(!!payload.employee?.is2faEnabled);
         // Seed reporting managers so their labels show correctly in job edit
         const jobData = payload.employeeJob || payload.jobDetail;
         if (jobData?.reportingManagers?.length > 0) {
@@ -540,7 +549,10 @@ export default function ViewEmployee() {
     try {
       const res = await superAdmin.getEmployeeById(empNo);
       const payload = res?.data || res?.result || res;
-      if (payload) setData(payload);
+      if (payload) {
+        setData(payload);
+        setIs2faEnabled(!!payload.employee?.is2faEnabled);
+      }
     } catch { /* silent */ }
   };
 
@@ -1239,6 +1251,27 @@ export default function ViewEmployee() {
     });
   };
 
+  const handle2FaToggle = async (checked: boolean) => {
+    const empNoVal = data?.employee?.employeeNo;
+    if (!empNoVal) { toastService.error("Employee Number not found"); return; }
+    modal.confirm({
+      title: `${checked ? "Enable" : "Disable"} two-factor authentication?`,
+      content: checked
+        ? "The employee will be asked for an OTP sent to their email on every login."
+        : "The employee will be able to log in with password only.",
+      zIndex: 2000,
+      onOk: async () => {
+        try {
+          await superAdmin.toggleUser2Fa(empNoVal, checked);
+          setIs2faEnabled(checked);
+          toastService.success(`Two-factor authentication ${checked ? "enabled" : "disabled"}.`);
+        } catch (err: any) {
+          toastService.error(typeof err === "string" ? err : err.message || "Failed");
+        }
+      },
+    });
+  };
+
   const handlePasswordSubmit = async () => {
     try {
       const values = await passwordForm.validateFields();
@@ -1554,89 +1587,155 @@ export default function ViewEmployee() {
   };
 
   return (
-    <div className="view-employee-container">
+    <div className={`view-employee-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
       {contextHolder}
 
       {/* Page Header */}
-      <Flex align="center" gap="middle" className="page-header">
-        <Flex align="center" gap="middle">
-          <Button
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate("/Employee")}
-            size="large"
-          >
-            Back to Employees
-          </Button>
-          <Divider type="vertical" className="header-divider" />
-          <Title level={3} className="page-title">Employee Details</Title>
-        </Flex>
-        <Flex align="center" gap="small">
-          <Select
-            value={exportLang}
-            onChange={(v) => setExportLang(v)}
-            options={[
-              { value: "ta", label: "English + Tamil" },
-              { value: "hi", label: "English + Hindi" },
-            ]}
-            style={{ width: 160 }}
-          />
-          <Button
-            type="primary"
-            icon={<DownloadOutlined />}
-            loading={exporting}
-            disabled={regenerating}
-            onClick={() => handleExportReport(exportLang)}
-          >
-            Export Report
-          </Button>
-          <Dropdown
-            disabled={regenerating}
-            menu={{
-              items: [
-                {
-                  key: "regenerate",
-                  label: "Regenerate Report",
-                  onClick: () => handleRegenerateReport(exportLang),
-                },
-                {
-                  type: "divider",
-                },
-                {
-                  key: "1",
-                  label: "Release IT Declaration",
-                },
-                {
-                  key: "2",
-                  label: "Release Proof Of Investments",
-                },
-                {
-                  type: "divider",
-                },
-                {
-                  key: "3",
-                  label: "Initiate Exit Process",
-                  danger: true,
-                  onClick: () => navigate(`/employee/${empNo}/exit-process`),
-                },
-              ],
-            }}
-          >
-            <Button icon={<EllipsisOutlined />} className="more-actions-btn" />
-          </Dropdown>
-          {/* The dropdown item's own "Regenerating..." label is invisible for the entire
-              regeneration: picking that item closes the menu immediately, and the item
-              (and its label) only exist while the menu is open. Without this, the button
-              row went quiet for several seconds with nothing on screen suggesting work
-              was happening. This sits in the toolbar itself, so it stays visible for the
-              whole run regardless of the dropdown's open/closed state. */}
-          {regenerating && (
-            <Flex align="center" gap={8}>
-              <Spin size="small" />
-              <Text type="secondary" style={{ fontSize: 13 }}>Regenerating report…</Text>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} className="shift-title">Employee Details</Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employee", onClick: () => navigate("/Employee") },
+                      { title: fullName || "Employee Details" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="small" wrap="wrap">
+                <Select
+                  value={exportLang}
+                  onChange={(v) => setExportLang(v)}
+                  options={[
+                    { value: "ta", label: "EN + TA" },
+                    { value: "hi", label: "EN + HI" },
+                  ]}
+                  size="small"
+                  style={{ width: 96 }}
+                />
+                <Button
+                  type="primary"
+                  icon={<DownloadOutlined />}
+                  loading={exporting}
+                  disabled={regenerating}
+                  size="small"
+                  onClick={() => handleExportReport(exportLang)}
+                >
+                  Export
+                </Button>
+                <Dropdown
+                  disabled={regenerating}
+                  menu={{
+                    items: [
+                      {
+                        key: "regenerate",
+                        label: "Regenerate Report",
+                        onClick: () => handleRegenerateReport(exportLang),
+                      },
+                      { type: "divider" },
+                      { key: "1", label: "Release IT Declaration" },
+                      { key: "2", label: "Release Proof Of Investments" },
+                      { type: "divider" },
+                      {
+                        key: "3",
+                        label: "Initiate Exit Process",
+                        danger: true,
+                        onClick: () => navigate(`/employee/${empNo}/exit-process`),
+                      },
+                    ],
+                  }}
+                >
+                  <Button icon={<EllipsisOutlined />} size="small" className="more-actions-btn" />
+                </Dropdown>
+              </Flex>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="shift-title">Employee Details</Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employee", onClick: () => navigate("/Employee") },
+                      { title: fullName || "Employee Details" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="small">
+                <Select
+                  value={exportLang}
+                  onChange={(v) => setExportLang(v)}
+                  options={[
+                    { value: "ta", label: "English + Tamil" },
+                    { value: "hi", label: "English + Hindi" },
+                  ]}
+                  style={{ width: 160 }}
+                />
+                <Button
+                  type="primary"
+                  icon={<DownloadOutlined />}
+                  loading={exporting}
+                  disabled={regenerating}
+                  onClick={() => handleExportReport(exportLang)}
+                >
+                  Export Report
+                </Button>
+                <Dropdown
+                  disabled={regenerating}
+                  menu={{
+                    items: [
+                      {
+                        key: "regenerate",
+                        label: "Regenerate Report",
+                        onClick: () => handleRegenerateReport(exportLang),
+                      },
+                      { type: "divider" },
+                      { key: "1", label: "Release IT Declaration" },
+                      { key: "2", label: "Release Proof Of Investments" },
+                      { type: "divider" },
+                      {
+                        key: "3",
+                        label: "Initiate Exit Process",
+                        danger: true,
+                        onClick: () => navigate(`/employee/${empNo}/exit-process`),
+                      },
+                    ],
+                  }}
+                >
+                  <Button icon={<EllipsisOutlined />} className="more-actions-btn" />
+                </Dropdown>
+                {regenerating && (
+                  <Flex align="center" gap={8}>
+                    <Spin size="small" />
+                    <Text type="secondary" style={{ fontSize: 13 }}>Regenerating report…</Text>
+                  </Flex>
+                )}
+              </Flex>
             </Flex>
           )}
-        </Flex>
-      </Flex>
+        </Col>
+      </Row>
 
       <style>{`
         .employee-view-left-col { display: flex; flex-direction: column; gap: 24px; }
@@ -1773,6 +1872,13 @@ export default function ViewEmployee() {
                 <Tooltip title={!canEdit ? "No permission" : !employee.emailId ? "Email required" : ""}>
                   <Switch checked={isUserEnabled} onChange={handleUserToggle} disabled={!canEdit || !employee.emailId}
                     className={isUserEnabled ? "profile-login-switch--active" : ""} />
+                </Tooltip>
+              </div>
+              <div className="profile-info-box">
+                <Text strong className="profile-info-box-title">2FA</Text>
+                <Tooltip title={!canEdit ? "No permission" : !isUserEnabled ? "No user account" : ""}>
+                  <Switch checked={is2faEnabled} onChange={handle2FaToggle} disabled={!canEdit || !isUserEnabled}
+                    className={is2faEnabled ? "profile-login-switch--active" : ""} />
                 </Tooltip>
               </div>
             </Flex>

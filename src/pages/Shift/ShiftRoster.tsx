@@ -3,7 +3,7 @@ import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb
 import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
-import { shiftRosterService, superAdmin, shiftRotationService } from "../../services/api.services";
+import { shiftRosterService, superAdmin } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
 import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
@@ -28,82 +28,6 @@ const ShiftRoster: React.FC = () => {
     const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
     const [searchText, setSearchText] = useState("");
 
-    // Rotation loop health and manual trigger
-    const [rotation, setRotation] = useState<any>(null);
-    const [rotationBusy, setRotationBusy] = useState(false);
-
-    const fetchRotationStatus = async () => {
-        try {
-            const resp = await shiftRotationService.getStatus();
-            setRotation(resp?.data ?? resp ?? null);
-        } catch {
-            setRotation(null); // A missing status must never block the roster page itself.
-        }
-    };
-
-    const handlePreviewRotation = async () => {
-        setRotationBusy(true);
-        try {
-            const resp = await shiftRotationService.preview(undefined, true);
-            const result = resp?.data ?? resp;
-            const moves = result?.moved ?? [];
-
-            Modal.confirm({
-                title: `Rotation preview for ${result?.asOf ?? "today"}`,
-                width: 620,
-                okText: moves.length ? `Run rotation for ${moves.length} employees` : "Close",
-                okButtonProps: { disabled: !moves.length },
-                cancelText: "Cancel",
-                content: (
-                    <div>
-                        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-                            {result?.message}
-                        </Typography.Paragraph>
-                        {moves.length > 0 && (
-                            <List
-                                size="small"
-                                bordered
-                                style={{ maxHeight: 260, overflowY: "auto" }}
-                                dataSource={moves.slice(0, 100)}
-                                renderItem={(m: any) => (
-                                    <List.Item>
-                                        <span style={{ fontSize: 13 }}>
-                                            <strong>{m.empName}</strong> ({m.empNo}){" "}
-                                            <Tag color="default" style={{ marginInline: 6 }}>{m.fromShiftName}</Tag>
-                                            →
-                                            <Tag color="blue" style={{ marginLeft: 6 }}>{m.toShiftName}</Tag>
-                                        </span>
-                                    </List.Item>
-                                )}
-                            />
-                        )}
-                        {(result?.skipped ?? []).length > 0 && (
-                            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>
-                                Skipped: {result.skipped.map((k: any) => `${k.empName} (${k.reason})`).join("; ")}
-                            </Typography.Paragraph>
-                        )}
-                    </div>
-                ),
-                onOk: async () => {
-                    if (!moves.length) return;
-                    try {
-                        const runResp = await shiftRotationService.run(undefined, true);
-                        const runResult = runResp?.data ?? runResp;
-                        toastService.success(runResult?.message || "Rotation complete");
-                        fetchRotationStatus();
-                        fetchData();
-                    } catch (e: any) {
-                        toastService.error(typeof e === "string" ? e : e?.message || "Rotation failed");
-                    }
-                },
-            });
-        } catch (e: any) {
-            toastService.error(typeof e === "string" ? e : e?.message || "Could not preview the rotation");
-        } finally {
-            setRotationBusy(false);
-        }
-    };
-
     // Filters
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
     const [branches, setBranches] = useState<any[]>([]);
@@ -115,6 +39,8 @@ const ShiftRoster: React.FC = () => {
     const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
     const [shifts, setShifts] = useState<any[]>([]);
     const [selectedShift, setSelectedShift] = useState<number | null>(null);
+    const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
+    const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
     // Live search timeout
@@ -127,12 +53,12 @@ const ShiftRoster: React.FC = () => {
         shiftId: null as number | null,
         deptId: null as number | null,
         designationId: null as number | null,
+        salaryCategoryId: null as number | null,
         searchTerm: ""
     });
 
     useEffect(() => {
         fetchDropdowns();
-        fetchRotationStatus();
     }, []);
 
     useEffect(() => {
@@ -141,13 +67,14 @@ const ShiftRoster: React.FC = () => {
 
     const fetchDropdowns = async () => {
         try {
-            const [branchRes, deptRes, desgRes, shiftRes, divRes] = await Promise.all([
+            const [branchRes, deptRes, desgRes, shiftRes, divRes, catRes] = await Promise.all([
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
                 // Active shifts only — filtering by a retired shift would return rows nobody can act on.
                 superAdmin.getActiveShiftList(),
-                superAdmin.getCommonLookups("DIV")
+                superAdmin.getCommonLookups("DIV"),
+                superAdmin.getAllCategories()
             ]);
 
             const branchList = branchRes.data?.result || branchRes.data || branchRes || [];
@@ -155,6 +82,7 @@ const ShiftRoster: React.FC = () => {
             const desgList = desgRes.data?.result || desgRes.data || desgRes || [];
             const shiftList = shiftRes?.data?.result || shiftRes?.data || shiftRes || [];
             const divList = divRes.data?.result || divRes.data || divRes || [];
+            const catList = catRes?.data?.content || catRes?.data || catRes || [];
 
             setBranches(Array.isArray(branchList) ? branchList.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })) : []);
             setDivisions(Array.isArray(divList) ? divList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
@@ -170,6 +98,10 @@ const ShiftRoster: React.FC = () => {
                 code: sh.shiftCode,
                 isRotational: sh.isRotational
             })).filter((sh: any) => sh.id != null) : []);
+            setSalaryCategories(Array.isArray(catList) ? catList.map((c: any) => ({
+                id: c.categoryId ?? c.id,
+                name: c.categoryName ?? c.name
+            })).filter((c: any) => c.id != null) : []);
         } catch (_error) {
             // Silently fail - filters will be empty
         }
@@ -191,6 +123,7 @@ const ShiftRoster: React.FC = () => {
                 shiftId: appliedFilters.shiftId || undefined,
                 deptId: appliedFilters.deptId || undefined,
                 designationId: appliedFilters.designationId || undefined,
+                salaryCategoryId: appliedFilters.salaryCategoryId || undefined,
                 page: page - 1,
                 size: size,
                 sortBy: 'createdDateTime',
@@ -242,6 +175,7 @@ const ShiftRoster: React.FC = () => {
             shiftId: selectedShift,
             deptId: selectedDept,
             designationId: selectedDesignation,
+            salaryCategoryId: selectedSalaryCategory,
             searchTerm: searchText // Sync search as well just in case
         }));
         setPagination(prev => ({ ...prev, current: 1 }));
@@ -254,12 +188,14 @@ const ShiftRoster: React.FC = () => {
         setSelectedShift(null);
         setSelectedDept(null);
         setSelectedDesignation(null);
+        setSelectedSalaryCategory(null);
         setAppliedFilters({
             branchId: null,
             divisionId: null,
             shiftId: null,
             deptId: null,
             designationId: null,
+            salaryCategoryId: null,
             searchTerm: ""
         });
         setPagination(prev => ({ ...prev, current: 1 }));
@@ -270,7 +206,6 @@ const ShiftRoster: React.FC = () => {
             await shiftRosterService.deleteRoster(id);
             toastService.success("Shift assignment deleted");
             fetchData();
-            fetchRotationStatus();
         } catch (error: any) {
             toastService.error(error.message || "Failed to delete assignment");
         }
@@ -293,15 +228,15 @@ const ShiftRoster: React.FC = () => {
 
     const columns = [
         {
-            title: 'Employee',
+            title: 'EMP ID',
+            dataIndex: 'empNo',
+            key: 'empNo',
+            width: 120,
+        },
+        {
+            title: 'NAME',
             dataIndex: 'empName',
             key: 'empName',
-            render: (text: string, record: any) => (
-                <div>
-                    <div>{text}</div>
-                    <small className="shift-text-muted">{record.empNo}</small>
-                </div>
-            )
         },
         {
             title: 'Shift',
@@ -360,14 +295,16 @@ const ShiftRoster: React.FC = () => {
             key: 'actions',
             render: (_: any, record: any) => (
                 <Space>
-                    <Button
-                        type="text"
-                        icon={<EditOutlined className="shift-edit-icon" />}
-                        onClick={() => {
-                            setEditData(record);
-                            setModalOpen(true);
-                        }}
-                    />
+                    <Tooltip title="Edit Shift Assignment">
+                        <Button
+                            type="text"
+                            icon={<EditOutlined className="shift-edit-icon" />}
+                            onClick={() => {
+                                setEditData(record);
+                                setModalOpen(true);
+                            }}
+                        />
+                    </Tooltip>
                     {record.shiftIsRotational && (
                         <Tooltip title={record.isLocked
                             ? "Release — the rotation will move this employee again"
@@ -400,11 +337,11 @@ const ShiftRoster: React.FC = () => {
                     {isMobile ? (
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
-                                <span 
-                                    onClick={() => navigate("/payrollsettings/shift")} 
-                                    className="shift-back-link"
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
                                     <Button type="primary" icon={<PlusOutlined />} onClick={() => {
@@ -422,11 +359,11 @@ const ShiftRoster: React.FC = () => {
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span 
-                                    onClick={() => navigate("/payrollsettings/shift")} 
-                                    className="shift-back-link-desktop"
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} className="shift-title">Shift Roster</Title>
@@ -456,55 +393,6 @@ const ShiftRoster: React.FC = () => {
                     )}
                 </Col>
             </Row>
-
-            {rotation && rotation.state !== "NO_ROTATION" && (
-                <Alert
-                    style={{ marginBottom: 16 }}
-                    type={rotation.valid ? "success" : "warning"}
-                    showIcon
-                    icon={rotation.valid ? <CheckCircleOutlined /> : <WarningOutlined />}
-                    message={rotation.message}
-                    description={
-                        rotation.valid ? (
-                            <Space wrap size={4} style={{ marginTop: 4 }}>
-                                {(rotation.loop ?? []).map((step: any, i: number) => (
-                                    <span key={step.shiftId}>
-                                        <Tag color="blue" style={{ marginRight: 4 }}>
-                                            {step.shiftName}
-                                            {typeof step.employeeCount === "number" && (
-                                                <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>
-                                                    {step.employeeCount}
-                                                </Typography.Text>
-                                            )}
-                                        </Tag>
-                                        <span style={{ marginRight: 4, opacity: 0.6 }}>→</span>
-                                        {i === (rotation.loop.length - 1) && (
-                                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                                                back to {rotation.loop[0].shiftName}
-                                            </Typography.Text>
-                                        )}
-                                    </span>
-                                ))}
-                            </Space>
-                        ) : (
-                            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-                                {(rotation.problems ?? []).map((problem: string, i: number) => (
-                                    <li key={i} style={{ fontSize: 13 }}>{problem}</li>
-                                ))}
-                            </ul>
-                        )
-                    }
-                    action={
-                        rotation.valid && (hasPermission("SHIFT:CREATE") || hasPermission("SHIFT_ROSTER:CREATE")) ? (
-                            <Tooltip title="Show who would move, before writing anything">
-                                <Button size="small" icon={<SyncOutlined />} loading={rotationBusy} onClick={handlePreviewRotation}>
-                                    Run rotation
-                                </Button>
-                            </Tooltip>
-                        ) : undefined
-                    }
-                />
-            )}
 
             {/* Search bar section: Branch, Division, Shift, Dep, Design, Searchbar */}
             <Card variant="borderless" className="shift-search-card" styles={{ body: { padding: "16px 24px" } }}>
@@ -610,7 +498,23 @@ const ShiftRoster: React.FC = () => {
                         </Select>
                     </div>
 
-                    {/* 6. Search Employee (Searchbar) */}
+                    {/* 6. Salary Category */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Salary Category</div>
+                        <Select 
+                            placeholder="Select Category" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="children" 
+                            value={selectedSalaryCategory} 
+                            onChange={(val) => setSelectedSalaryCategory(val)}
+                        >
+                            {salaryCategories.map(c => <Option key={c.id} value={c.id}>{c.name}</Option>)}
+                        </Select>
+                    </div>
+
+                    {/* 7. Search Employee (Searchbar) */}
                     <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
                         <div className="shift-filter-label">Search Employee</div>
                         <Input
@@ -660,7 +564,9 @@ const ShiftRoster: React.FC = () => {
                                     <Col xs={24} sm={12} md={8} lg={6} key={row.rosterId}>
                                         <Card hoverable size="small" title={<span className="shift-card-title">{row.empName}</span>} extra={
                                             <Space>
-                                                <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
+                                                <Tooltip title="Edit Shift Assignment">
+                                                    <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
+                                                </Tooltip>
                                                 <Popconfirm title="Delete Assignment" onConfirm={() => handleDelete(row.rosterId)}><Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>
                                             </Space>
                                         } className="shift-roster-card">
@@ -698,7 +604,6 @@ const ShiftRoster: React.FC = () => {
                 onCancel={() => setModalOpen(false)}
                 onSave={() => {
                     fetchData();
-                    fetchRotationStatus();
                 }}
             />
         </div>

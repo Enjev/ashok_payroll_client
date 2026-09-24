@@ -24,7 +24,7 @@ import { performanceLogService } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import RefreshableImg from "../../../../../components/RefreshableImg";
 import WarningDialog from "../../../../../components/WarningDialog";
-import AddLogModal from "../../../LogPerformance/AddLogModal";
+import AddLogModal from "../../../LogPerformance/Dialog/AddLogModal";
 import dayjs from "dayjs";
 
 const { Title, Text } = Typography;

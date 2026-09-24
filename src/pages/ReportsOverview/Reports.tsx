@@ -11,7 +11,8 @@ import {
     LineChartOutlined,
     DashboardOutlined,
     FileTextOutlined,
-    ScanOutlined
+    ScanOutlined,
+    WarningOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -71,7 +72,7 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: 'DASHBOARD:VIEW_ALL'
+            permission: ['DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
         },
         {
             title: 'Work Validation',
@@ -80,7 +81,7 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL']
+            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
         },
         {
             title: 'Custom Reports',
@@ -99,6 +100,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
             permission: 'ATTENDANCE:VIEW_ALL'
+        },
+        {
+            title: 'Attendance & Exception Report',
+            description: 'Track uninformed continuous absences, late punch-ins, and attendance exceptions over a period.',
+            icon: <WarningOutlined />,
+            color: '#cf1322',
+            bgColor: '#fff1f0',
+            path: '/reports/absenteeism-report',
+            permission: 'ATTENDANCE:VIEW_ALL'
         }
     ];
 
@@ -114,26 +124,32 @@ const ReportsOverview: React.FC = () => {
                 <Col span={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <Flex justify="flex-start" align="center">
-                                <span onClick={() => navigate(-1)} className="shift-back-link">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
                                     <ArrowLeftOutlined /> Back
                                 </span>
+                                <div>
+                                    <Title level={3} style={{ margin: 0 }}>Reports Overview</Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports' },
+                                        ]}
+                                    />
+                                </div>
                             </Flex>
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>Reports Overview</Title>
-                                <Breadcrumb
-                                    style={{ marginTop: 4 }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Reports' },
-                                    ]}
-                                />
-                            </div>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
                                     <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>

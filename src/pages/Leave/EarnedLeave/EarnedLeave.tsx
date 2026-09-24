@@ -36,7 +36,6 @@ import {
   DeleteOutlined,
   UndoOutlined,
   ArrowLeftOutlined,
-  CheckOutlined,
   TeamOutlined,
   CheckSquareOutlined,
 } from "@ant-design/icons";
@@ -588,7 +587,7 @@ const EarnedLeave: React.FC = () => {
             <Button
               type="text"
               size="small"
-              icon={<EditOutlined style={{ color: "#d97706", fontSize: 16 }} />}
+              icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
               onClick={() => handleEdit(record)}
             />
           </Tooltip>
@@ -623,63 +622,65 @@ const EarnedLeave: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span
-                  onClick={() => navigate(-1)}
-                  className="shift-back-link"
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
-                <Space size="middle" wrap>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "4px 8px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
-                    <Text strong style={{ color: "#334155", fontSize: 12 }}>Year:</Text>
-                    <Select
-                      value={selectedYear}
-                      onChange={(yr) => {
-                        setSelectedYear(yr);
-                        setSelectedRowKeys([]);
-                      }}
-                      style={{ width: 90 }}
-                      size="small"
-                    >
-                      {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
-                        <Option key={yr} value={yr}>
-                          {yr}
-                        </Option>
-                      ))}
-                    </Select>
-                  </div>
-                  <Button
-                    type="primary"
-                    icon={<SyncOutlined spin={syncing} />}
-                    loading={syncing}
-                    onClick={handleSyncYear}
-                    size="small"
-                    style={{ background: "#2563eb" }}
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                   >
-                    Sync
-                  </Button>
-                </Space>
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                  <Title level={3} style={{ margin: 0 }}>
+                                    Earned Leave (EL) Calculation
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: 4 }}
+                                    items={[
+                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                      { title: "Leave", onClick: () => navigate("/leave/calendar") },
+                                      { title: "Earned Leave Calculation" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
+                <Space size="middle" wrap>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "4px 8px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
+                                    <Text strong style={{ color: "#334155", fontSize: 12 }}>Year:</Text>
+                                    <Select
+                                      value={selectedYear}
+                                      onChange={(yr) => {
+                                        setSelectedYear(yr);
+                                        setSelectedRowKeys([]);
+                                      }}
+                                      style={{ width: 90 }}
+                                      size="small"
+                                    >
+                                      {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
+                                        <Option key={yr} value={yr}>
+                                          {yr}
+                                        </Option>
+                                      ))}
+                                    </Select>
+                                  </div>
+                                  <Button
+                                    type="primary"
+                                    icon={<SyncOutlined spin={syncing} />}
+                                    loading={syncing}
+                                    onClick={handleSyncYear}
+                                    size="small"
+                                    style={{ background: "#2563eb" }}
+                                  >
+                                    Sync
+                                  </Button>
+                                </Space>
               </Flex>
-              <div>
-                <Title level={3} style={{ margin: 0 }}>
-                  Earned Leave (EL) Calculation
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave", onClick: () => navigate("/leave/calendar") },
-                    { title: "Earned Leave Calculation" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -893,7 +894,7 @@ const EarnedLeave: React.FC = () => {
 
           {/* Actions */}
           <div className="filter-actions">
-            <Button icon={<CheckOutlined />} type="primary" onClick={handleSearch}>
+            <Button icon={<SearchOutlined />} type="primary" onClick={handleSearch}>
               Apply
             </Button>
             <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>

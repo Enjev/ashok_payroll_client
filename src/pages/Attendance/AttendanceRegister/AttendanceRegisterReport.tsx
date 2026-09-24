@@ -226,12 +226,18 @@ const AttendanceRegisterReport: React.FC = () => {
         render: (r: any) => <Text strong>{r.attendedDays}</Text>,
       },
       {
-        title: "",
+        title: "Action",
         fixed: "right" as const,
-        width: 60,
+        width: 70,
+        align: "center" as const,
         render: (r: any) => (
-          <Button type="text" icon={<EyeOutlined style={{ color: "#1890ff" }} />}
-                  onClick={() => setDetail(r)} />
+          <Tooltip title="View Details">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => setDetail(r)}
+            />
+          </Tooltip>
         ),
       },
     );
@@ -259,7 +265,7 @@ const AttendanceRegisterReport: React.FC = () => {
               <Flex justify="space-between" align="center">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
@@ -283,7 +289,7 @@ const AttendanceRegisterReport: React.FC = () => {
               <Flex align="center" gap="large">
                 <span
                   onClick={() => navigate(-1)}
-                  className="shift-back-link-desktop"
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
                 </span>

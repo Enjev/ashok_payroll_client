@@ -1,0 +1,19 @@
+/* CompanyBankAccount.css */
+.company-bank-account-container {
+    background-color: #ffffff;
+    min-height: 100vh;
+    position: relative;
+}
+
+.company-bank-account-table .ant-table-thead > tr > th {
+    background-color: #fafafa;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.company-bank-account-table .ant-table-sticky-holder {
+    background: #fafafa;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+

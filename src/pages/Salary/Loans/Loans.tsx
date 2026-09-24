@@ -303,7 +303,9 @@ const Loans: React.FC = () => {
 
         return (
           <Dropdown menu={{ items }} trigger={["click"]}>
-            <Button type="text" icon={<EditOutlined style={{ fontSize: 18 }} />} />
+            <Tooltip title="Actions">
+              <Button type="text" icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />} />
+            </Tooltip>
           </Dropdown>
         );
       },
@@ -317,9 +319,27 @@ const Loans: React.FC = () => {
           {isMobile ? (
             <Flex vertical gap="middle">
               <Flex justify="space-between" align="center" wrap="wrap" gap="small">
-                <span onClick={() => navigate(-1)} className="shift-back-link">
-                  <ArrowLeftOutlined /> Back
-                </span>
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Loans & Advances
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: <a onClick={(e) => { e.preventDefault(); navigate("/salary"); }}>Salary</a> },
+                        { title: "Loans" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
                 <Space wrap>
                   <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
                     Types
@@ -331,24 +351,14 @@ const Loans: React.FC = () => {
                   )}
                 </Space>
               </Flex>
-              <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                  Loans & Advances
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: <a onClick={(e) => { e.preventDefault(); navigate("/salary"); }}>Salary</a> },
-                    { title: "Loans" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
-                <span onClick={() => navigate(-1)} className="shift-back-link-desktop">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>

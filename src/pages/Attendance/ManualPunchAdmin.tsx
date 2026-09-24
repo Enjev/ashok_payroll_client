@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Tag, Input, Breadcrumb, Flex, Divider, Space,
-    Spin, Empty, Badge, Tooltip, Alert, Modal, Grid, Checkbox
+    Spin, Empty, Badge, Tooltip, Alert, Modal, Grid, Checkbox, Steps, Descriptions
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -31,6 +31,7 @@ interface EmployeeOption {
     shiftName?: string;
     shiftStart?: string;
     shiftEnd?: string;
+    categoryName?: string;
 }
 
 interface PunchRecord {
@@ -48,6 +49,8 @@ interface PunchRecord {
 const fmt12 = (t: string | null | undefined) => formatWireTime(t);
 
 // ─────────────────────────────────────────────────────────────────────────────
+
+const { Option } = Select;
 
 const ManualPunchAdmin: React.FC = () => {
     const screens = Grid.useBreakpoint();
@@ -88,6 +91,22 @@ const ManualPunchAdmin: React.FC = () => {
     const [conflictModalVisible, setConflictModalVisible] = useState(false);
     const [blockedError, setBlockedError] = useState<string | null>(null);
 
+    // Machine Assignment for Workers — 2-step modal
+    const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+    const [assignModalStep, setAssignModalStep] = useState(0); // 0 = Assign Machine, 1 = Log Performance
+    const [modalPunchDate, setModalPunchDate] = useState<string>("");
+    const [assignForm] = Form.useForm();
+    const [performanceForm] = Form.useForm();
+    const [assignLoading, setAssignLoading] = useState(false);
+    const [availableMachines, setAvailableMachines] = useState<any[]>([]);
+    const [availableGrades, setAvailableGrades] = useState<{id: number, grade: string}[]>([]);
+    const [workCapacities, setWorkCapacities] = useState<any[]>([]);
+    const [jobDescriptions, setJobDescriptions] = useState<any[]>([]);
+    const [divList, setDivList] = useState<any[]>([]);
+    const [empAssignDefaults, setEmpAssignDefaults] = useState<any>(null); // Stores backend defaults for the worker
+    const [savedAssignmentId, setSavedAssignmentId] = useState<number | null>(null); // ID returned after step 1 save
+    const selectedAssignModalDivision = Form.useWatch("modalDivisionId", assignForm);
+
     // ── Init ──────────────────────────────────────────────────────
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -108,6 +127,7 @@ const ManualPunchAdmin: React.FC = () => {
             hasOnDuty: false,
             remarks: "",
         });
+        
     }, []);
 
     // ── Search Employees ──────────────────────────────────────────
@@ -127,6 +147,7 @@ const ManualPunchAdmin: React.FC = () => {
                     shiftName: r.shiftName,
                     shiftStart: r.shiftStartTime,
                     shiftEnd: r.shiftEndTime,
+                    categoryName: r.salaryCategoryName
                 }]);
             } else {
                 setEmployeeOptions([]);
@@ -154,7 +175,8 @@ const ManualPunchAdmin: React.FC = () => {
                             phone: r.mobileNo || r.mobile,
                             shiftName: r.shiftName,
                             shiftStart: r.shiftStartTime,
-                            shiftEnd: r.shiftEndTime
+                            shiftEnd: r.shiftEndTime,
+                            categoryName: r.salaryCategoryName || prev.categoryName
                         }
                         : null
                 );
@@ -204,7 +226,8 @@ const ManualPunchAdmin: React.FC = () => {
             const emp: EmployeeOption = {
                 empNo: matchedEmp.empNo,
                 empName: matchedEmp.empName,
-                department: matchedEmp.department || "—"
+                department: matchedEmp.department || "—",
+                categoryName: matchedEmp.categoryName
             };
 
             setSelectedEmployee(emp);
@@ -246,6 +269,135 @@ const ManualPunchAdmin: React.FC = () => {
             // Form validation errors shown inline
         }
     };
+    const filteredModalMachines = useMemo(() => {
+        if (!selectedAssignModalDivision) return availableMachines;
+        return availableMachines.filter(m => m.divisionId === selectedAssignModalDivision);
+    }, [selectedAssignModalDivision, availableMachines]);
+
+    const openAssignMachineModal = async (empNo: string, punchDate: string) => {
+        try {
+            setAssignLoading(true);
+            setAssignModalStep(0);
+            setSavedAssignmentId(null);
+            setModalPunchDate(punchDate);
+            performanceForm.resetFields();
+
+            const [machRes, divRes, wcRes, jdRes, empRes] = await Promise.all([
+                superAdmin.getAllActiveMachines(),
+                superAdmin.getCommonLookups("DIV"),
+                superAdmin.getAllActiveWorkCapacities(),
+                superAdmin.getAllActiveJobDetails(),
+                superAdmin.getUnassignedEmployeeByEmpNoForMachine(empNo, punchDate)
+            ]);
+
+            const defaults = empRes ?? null;
+            const cat = (selectedEmployee?.categoryName || '').trim().toUpperCase();
+            const isWorker = cat === 'WORKER' || cat.includes('WORKER');
+            if (!isWorker && (!defaults || (!defaults.grade && (!defaults.availableGrades || defaults.availableGrades.length === 0)))) {
+                return;
+            }
+
+            setAvailableMachines(machRes?.data || machRes || []);
+            const rawDiv = divRes?.data && Array.isArray(divRes.data) ? divRes.data : [];
+            setDivList(rawDiv.map((item: any) => ({ id: item.lookupId ?? item.id, name: item.lookupValue ?? item.name })).filter((item: any) => item.id != null && item.name != null));
+            setWorkCapacities(wcRes?.data || wcRes || []);
+            setJobDescriptions(jdRes?.data || jdRes || []);
+
+            setEmpAssignDefaults(defaults);
+
+            if (defaults) {
+                setAvailableGrades(defaults.availableGrades || []);
+                assignForm.setFieldsValue({
+                    workGradeId: defaults.availableGrades?.length === 1
+                        ? defaults.availableGrades[0].id
+                        : (defaults.grade ? defaults.availableGrades?.find((g: any) => g.grade === defaults.grade)?.id : undefined),
+                    modalDivisionId: undefined,
+                    machineIds: [],
+                    workCapacityIds: defaults.workCapacityIds || [],
+                    jobDetailIds: defaults.jobDetailIds || []
+                });
+            } else {
+                assignForm.resetFields();
+            }
+
+            setIsAssignModalOpen(true);
+        } catch (e: any) {
+            toastService.error("Failed to load machine assignment details: " + (e.message || e));
+        } finally {
+            setAssignLoading(false);
+        }
+    };
+
+    /** Step 1: Save the machine assignment, receive the new ID, then move to Step 2. */
+    const handleSaveAndNext = async () => {
+        try {
+            const values = await assignForm.validateFields();
+            if (!selectedEmployee) return;
+            setAssignLoading(true);
+            const res = await superAdmin.assignMachine({
+                empNo: selectedEmployee.empNo,
+                machineIds: values.machineIds,
+                workGradeId: values.workGradeId,
+                workCapacityIds: values.workCapacityIds,
+                jobDetailIds: values.jobDetailIds,
+                date: modalPunchDate || pendingValues?.punchDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD')
+            });
+            const assignmentId = res?.data?.id ?? res?.id ?? null;
+            setSavedAssignmentId(assignmentId);
+            toastService.success("Machine assigned! Now log performance (optional).");
+            setAssignModalStep(1);
+        } catch (e: any) {
+            if (typeof e === 'string') toastService.error(e);
+        } finally {
+            setAssignLoading(false);
+        }
+    };
+
+    /** Step 1 alternate: Save and close without going to Step 2. */
+    const handleSaveAssignAndClose = async () => {
+        try {
+            const values = await assignForm.validateFields();
+            if (!selectedEmployee) return;
+            setAssignLoading(true);
+            await superAdmin.assignMachine({
+                empNo: selectedEmployee.empNo,
+                machineIds: values.machineIds,
+                workGradeId: values.workGradeId,
+                workCapacityIds: values.workCapacityIds,
+                jobDetailIds: values.jobDetailIds,
+                date: modalPunchDate || pendingValues?.punchDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD')
+            });
+            toastService.success("Machine assigned successfully.");
+            setIsAssignModalOpen(false);
+        } catch (e: any) {
+            if (typeof e === 'string') toastService.error(e);
+        } finally {
+            setAssignLoading(false);
+        }
+    };
+
+    /** Step 2: Log performance and close. */
+    const handleSavePerformance = async () => {
+        if (!savedAssignmentId) {
+            toastService.error("No assignment found to log performance for.");
+            return;
+        }
+        try {
+            setAssignLoading(true);
+            const values = await performanceForm.validateFields();
+            await superAdmin.updateMachinePerformance(String(savedAssignmentId), {
+                efficiencyText: values.efficiencyText,
+                workHours: values.workHours,
+                performance: values.performance
+            });
+            toastService.success("Performance logged successfully!");
+            setIsAssignModalOpen(false);
+        } catch (e: any) {
+            if (typeof e === 'string') toastService.error(e);
+        } finally {
+            setAssignLoading(false);
+        }
+    };
 
     const handleConfirm = async () => {
         if (!pendingValues || !selectedEmployee) return;
@@ -271,6 +423,12 @@ const ManualPunchAdmin: React.FC = () => {
 
             setConfirmVisible(false);
             await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
+
+            const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
+            const isWorker = cat === 'WORKER' || cat.includes('WORKER');
+            if (isWorker || !cat) {
+                await openAssignMachineModal(selectedEmployee.empNo, punchDate);
+            }
 
             form.setFieldsValue({
                 status: "PRESENT",
@@ -383,10 +541,10 @@ const ManualPunchAdmin: React.FC = () => {
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
                                 <span
-                                    onClick={() => navigate(-1)}
-                                    className="shift-back-link"
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
                                     <Button
@@ -417,10 +575,10 @@ const ManualPunchAdmin: React.FC = () => {
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span
-                                    onClick={() => navigate(-1)}
-                                    className="shift-back-link-desktop"
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} style={{ margin: 0 }}>
@@ -849,6 +1007,109 @@ const ManualPunchAdmin: React.FC = () => {
                 )}
             </Modal>
 
+            {/* Assign Machine – 2-Step Modal */}
+            <Modal
+                title={
+                    <div>
+                        <div style={{ marginBottom: 12 }}>{`Machine Assignment — ${selectedEmployee?.empName}`}</div>
+                        <Steps
+                            size="small"
+                            current={assignModalStep}
+                            items={[
+                                { title: 'Assign Machine' },
+                                { title: 'Log Performance' }
+                            ]}
+                        />
+                    </div>
+                }
+                open={isAssignModalOpen}
+                onCancel={() => setIsAssignModalOpen(false)}
+                footer={null}
+                destroyOnClose
+                width={600}
+            >
+                {assignModalStep === 0 && (
+                    <div>
+                        {/* Worker summary info */}
+                        {empAssignDefaults && (
+                            <Descriptions
+                                size="small"
+                                bordered
+                                column={2}
+                                style={{ marginBottom: 20, marginTop: 8 }}
+                            >
+                                <Descriptions.Item label="Skill" span={2}>{empAssignDefaults.skill || '—'}</Descriptions.Item>
+                                <Descriptions.Item label="Grade">{empAssignDefaults.grade || '—'}</Descriptions.Item>
+                                <Descriptions.Item label="Work Capacity">{empAssignDefaults.displayWorkCapacity || '—'}</Descriptions.Item>
+                                <Descriptions.Item label="Efficiency">{empAssignDefaults.displayEfficiency || '—'}</Descriptions.Item>
+                                <Descriptions.Item label="Division">{empAssignDefaults.division || '—'}</Descriptions.Item>
+                                <Descriptions.Item label="Department" span={2}>{empAssignDefaults.department || '—'}</Descriptions.Item>
+                            </Descriptions>
+                        )}
+
+                        <Form form={assignForm} layout="vertical">
+                            <Form.Item name="workGradeId" label="Working Grade" rules={[{ required: true, message: 'Please select a working grade' }]}>
+                                <Select placeholder="Select Working Grade" showSearch optionFilterProp="label">
+                                    {availableGrades.map(g => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
+                                </Select>
+                            </Form.Item>
+                            <Form.Item name="modalDivisionId" label="Division (to filter machines)">
+                                <Select placeholder="Select Division" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
+                                    {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
+                                </Select>
+                            </Form.Item>
+                            <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
+                                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label" disabled={!selectedAssignModalDivision && divList.length > 0}>
+                                    {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
+                                </Select>
+                            </Form.Item>
+                            <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true, message: 'Please select work capacity' }]}>
+                                <Select placeholder="Select Work Capacity" mode="multiple" showSearch optionFilterProp="label">
+                                    {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
+                                </Select>
+                            </Form.Item>
+                            <Form.Item name="jobDetailIds" label="Skill / Job Description" rules={[{ required: true, message: 'Please select job description' }]}>
+                                <Select placeholder="Select Job Description" mode="multiple" showSearch optionFilterProp="label">
+                                    {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
+                                </Select>
+                            </Form.Item>
+                        </Form>
+
+                        <Flex justify="end" gap={8} style={{ marginTop: 8 }}>
+                            <Button onClick={() => setIsAssignModalOpen(false)}>Cancel</Button>
+                            <Button onClick={handleSaveAssignAndClose} loading={assignLoading}>Save & Close</Button>
+                            <Button type="primary" onClick={handleSaveAndNext} loading={assignLoading}>Save & Log Performance →</Button>
+                        </Flex>
+                    </div>
+                )}
+
+                {assignModalStep === 1 && (
+                    <div>
+                        <Alert
+                            type="success"
+                            showIcon
+                            message="Machine assigned successfully! You can optionally log the performance for this shift now."
+                            style={{ marginBottom: 20 }}
+                        />
+                        <Form form={performanceForm} layout="vertical">
+                            <Form.Item name="efficiencyText" label="Efficiency">
+                                <Input placeholder="e.g. 90%, High, Normal" />
+                            </Form.Item>
+                            <Form.Item name="workHours" label="Work Hours">
+                                <Input placeholder="e.g. 8.5" />
+                            </Form.Item>
+                            <Form.Item name="performance" label="Performance Notes">
+                                <Input.TextArea rows={3} placeholder="Notes about this worker's performance today" />
+                            </Form.Item>
+                        </Form>
+
+                        <Flex justify="end" gap={8} style={{ marginTop: 8 }}>
+                            <Button onClick={() => setIsAssignModalOpen(false)}>Skip</Button>
+                            <Button type="primary" onClick={handleSavePerformance} loading={assignLoading}>Save Performance</Button>
+                        </Flex>
+                    </div>
+                )}
+            </Modal>
 
         </div>
     );

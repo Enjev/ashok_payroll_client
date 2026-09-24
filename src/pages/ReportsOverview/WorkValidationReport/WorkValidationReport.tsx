@@ -111,7 +111,7 @@ const WorkValidationReport: React.FC = () => {
     const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<string | undefined>();
     
     const [exportingPdf, setExportingPdf] = useState(false);
-    const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'category' | 'shift'>('division_dept');
+    const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division_dept' | 'category' | 'shift'>('overall');
     
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -224,6 +224,13 @@ const WorkValidationReport: React.FC = () => {
             width: 150,
         },
         {
+            title: 'Salary Category',
+            dataIndex: 'categoryName',
+            key: 'categoryName',
+            width: 130,
+            render: (text: string) => text || '-',
+        },
+        {
             title: 'Date',
             dataIndex: 'attendDate',
             key: 'attendDate',
@@ -294,7 +301,7 @@ const WorkValidationReport: React.FC = () => {
         },
     ];
 
-    const handleDownloadPDF = (reportType: 'division_dept' | 'category' | 'shift' = 'division_dept') => {
+    const handleDownloadPDF = (reportType: 'overall' | 'division_dept' | 'category' | 'shift' = 'overall') => {
         if (data.length === 0) {
             toastService.warning("No data available to export.");
             return;
@@ -324,16 +331,22 @@ const WorkValidationReport: React.FC = () => {
             doc.text(`Date: ${dateStr}`, 14, 32);
 
             // Grouping Logic
-            const groupedData = data.reduce((acc, curr) => {
-                let groupKey = "Unknown";
+            let dataToProcess = [...data];
+            if (reportType === 'category') {
+                dataToProcess.sort((a, b) => (a.categoryName || "").localeCompare(b.categoryName || ""));
+            }
+
+            const groupedData = dataToProcess.reduce((acc, curr) => {
+                let groupKey = "All Employees";
+                
                 if (reportType === 'division_dept') {
                     const div = curr.division || "Unknown Division";
                     const dept = curr.department || "Unknown Department";
                     groupKey = `${div} - ${dept}`;
-                } else if (reportType === 'category') {
-                    groupKey = curr.categoryName || "Unknown Category";
                 } else if (reportType === 'shift') {
                     groupKey = curr.shiftName || "Unknown Shift";
+                } else if (reportType === 'category') {
+                    groupKey = curr.categoryName || "Unknown Category";
                 }
 
                 if (!acc[groupKey]) {
@@ -349,6 +362,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "S.No", dataKey: "sno" },
                 { header: "Emp ID", dataKey: "empNo" },
                 { header: "Emp Name", dataKey: "empName" },
+                { header: "Salary Category", dataKey: "categoryName" },
                 { header: "Date", dataKey: "attendDate" },
                 { header: "Shift", dataKey: "shiftName" },
                 { header: "In", dataKey: "firstInTime" },
@@ -377,17 +391,21 @@ const WorkValidationReport: React.FC = () => {
                 
                 let labelPrefix = "";
                 if (reportType === 'division_dept') labelPrefix = "Division & Dept: ";
-                else if (reportType === 'category') labelPrefix = "Salary Category: ";
                 else if (reportType === 'shift') labelPrefix = "Shift: ";
+                else if (reportType === 'category') labelPrefix = "Salary Category: ";
 
-                doc.text(`${labelPrefix}${groupName}`, 14, currentY);
+                if (reportType === 'overall') {
+                    doc.text("Overall Report", 14, currentY);
+                } else {
+                    doc.text(`${labelPrefix}${groupName}`, 14, currentY);
+                }
                 currentY += 5;
 
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
                     body: groupRecords.map((r, i) => [
-                        i + 1, r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
+                        i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
                         r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
                     styles: { fontSize: 8, cellPadding: 3 },
@@ -400,33 +418,32 @@ const WorkValidationReport: React.FC = () => {
                 });
             });
 
-            // Signatures Section
-            if (currentY > pageHeight - 40) {
+            // Signatures Section - anchored near the bottom with ample signing space
+            if (currentY > pageHeight - 45) {
                 doc.addPage();
-                currentY = 40;
-            } else {
-                currentY += 40;
+                currentY = 30;
             }
+
+            const sigLineY = Math.max(currentY + 35, pageHeight - 32);
+            const sigTextY = sigLineY + 6;
 
             doc.setFontSize(10);
             doc.setTextColor(24, 43, 73);
             doc.setFont("helvetica", "bold");
-            
-            const lineY = currentY - 8;
-            doc.setDrawColor(100);
-            doc.setLineWidth(0.5);
-            
-            // Supervisor (Left)
-            doc.text("Supervisor", 40, currentY, { align: "center" });
-            doc.line(20, lineY, 60, lineY);
-            
-            // Manager (Center)
-            doc.text("Manager", pageWidth / 2, currentY, { align: "center" });
-            doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
-            
-            // General Manager (Right)
-            doc.text("General Manager", pageWidth - 40, currentY, { align: "center" });
-            doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+            doc.setDrawColor(120, 140, 160);
+            doc.setLineWidth(0.75);
+
+            // Supervisor (Left) - centered around 50mm
+            doc.line(20, sigLineY, 80, sigLineY);
+            doc.text("Supervisor", 50, sigTextY, { align: "center" });
+
+            // Manager (Center) - centered around pageWidth / 2
+            doc.line(pageWidth / 2 - 30, sigLineY, pageWidth / 2 + 30, sigLineY);
+            doc.text("Manager", pageWidth / 2, sigTextY, { align: "center" });
+
+            // General Manager (Right) - centered around pageWidth - 50mm
+            doc.line(pageWidth - 80, sigLineY, pageWidth - 20, sigLineY);
+            doc.text("General Manager", pageWidth - 50, sigTextY, { align: "center" });
 
             // Footer
             const pageCount = (doc as any).internal.getNumberOfPages();
@@ -457,16 +474,8 @@ const WorkValidationReport: React.FC = () => {
             <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
                 <Flex align="center" gap="large">
                     <span
-                        onClick={() => navigate("/reports")}
-                        style={{
-                            cursor: "pointer",
-                            color: "black",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            fontSize: "16px",
-                            fontWeight: 500,
-                        }}
+                        onClick={() => navigate(-1)}
+                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                     >
                         <ArrowLeftOutlined /> Back
                     </span>
@@ -485,12 +494,13 @@ const WorkValidationReport: React.FC = () => {
                 <Flex gap="small" align="center">
                     <Select
                         value={selectedReportType}
-                        onChange={(value: 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
-                        style={{ width: 230 }}
+                        onChange={(value: 'overall' | 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
+                        style={{ width: 250 }}
                         options={[
+                            { value: "overall", label: "Overall" },
                             { value: "division_dept", label: "Group by Division & Department" },
-                            { value: "shift", label: "Group by Shift" },
-                            { value: "category", label: "Group by Salary Category" }
+                            { value: "category", label: "Group by Salary Category" },
+                            { value: "shift", label: "Group by Shift" }
                         ]}
                     />
                     <Button

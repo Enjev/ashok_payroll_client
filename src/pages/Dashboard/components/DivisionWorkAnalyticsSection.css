@@ -3,6 +3,12 @@
 .division-analytics-section {
   margin-top: 24px;
   margin-bottom: 32px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.division-analytics-section,
+.division-analytics-section * {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 .division-analytics-header {
@@ -21,10 +27,10 @@
 }
 
 .division-analytics-main-title {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   font-size: 18px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
   line-height: 1.4 !important;
   margin: 0 !important;
 }
@@ -32,6 +38,7 @@
 .division-analytics-subtitle {
   font-size: 13px;
   color: #64748b;
+  font-weight: 400;
   margin: 0;
 }
 
@@ -135,6 +142,7 @@
     opacity: 0;
     transform: translateY(4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -355,4 +363,3 @@
   border-radius: 4px;
   transition: transform 0.1s ease-out;
 }
-

@@ -41,6 +41,11 @@
   transition: all 0.3s;
 }
 
+.stats-card .ant-statistic-title {
+  font-weight: 500 !important;
+  color: #595959;
+}
+
 .stats-card:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   transform: translateY(-2px);
