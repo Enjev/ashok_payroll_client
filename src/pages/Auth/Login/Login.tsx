@@ -17,6 +17,7 @@ import {
   ClockCircleOutlined
 } from "@ant-design/icons";
 import { authService, userService } from "../../../services/api.services";
+import { permissionService } from "../../../services/permission.services";
 import { useAuth } from "../../../route/AppContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import toastService from "../../../utils/toastService";
@@ -141,22 +142,6 @@ const LoginScreen: React.FC = () => {
           };
           login(userDetails as any);
 
-          // Use roles/permissions from the login response if available
-          // (Backend mapToUserResponse puts roles in 'roles' array)
-          if (userInfo.roles && Array.isArray(userInfo.roles)) {
-            console.log('Setting roles/permissions from login response:', userInfo.roles);
-            // In current backend, roles are returned. 
-            // If we need permissions specifically, we might need to fetch them or assume roles map to permissions.
-            // For now, setting whatever string array came back (likely roles)
-            setPermissions(userInfo.roles);
-          } else {
-            // Fallback or fetch permissions via permissionService if needed
-            // But since we want to avoid extra calls if possible, we'll try to rely on what's here.
-            // If permissions are absolutely needed and not in login response, we might still need to fetch permissions.
-            // But let's stick to cleaning up the getUserProfile call first.
-            console.warn('No roles/permissions in login response');
-            setPermissions([]);
-          }
         } else {
           // Fallback
           const user = {
@@ -169,22 +154,44 @@ const LoginScreen: React.FC = () => {
             empNo: response?.data?.user?.empNo
           };
           login(user as any);
+        }
+
+        // Fetch user permissions dynamically from permissionService
+        const userId = userInfo?.userId || userInfo?.id;
+        let permissions: string[] = [];
+        if (userId) {
+          try {
+            permissions = await permissionService.getUserPermissions(String(userId));
+            setPermissions(permissions);
+          } catch (err) {
+            console.error("Failed to load permissions:", err);
+            setPermissions([]);
+          }
+        } else {
           setPermissions([]);
         }
 
         toastService.success("Login successful!");
-        const roles = userInfo?.roles || [];
-        const hasDashboardViewAll = roles.includes("DASHBOARD:VIEW_ALL");
-        const hasAttendanceViewAll = roles.includes("ATTENDANCE:VIEW_ALL");
-        const hasAttendanceViewOwn = roles.includes("ATTENDANCE:VIEW_OWN");
+        const hasDashboardViewAll = permissions.includes("DASHBOARD:VIEW_ALL");
+        const hasAttendanceAdmin = permissions.includes("ATTENDANCE:ADMIN");
+        const hasAttendanceViewAll = permissions.includes("ATTENDANCE:VIEW_ALL");
+        const hasAttendanceViewOwn = permissions.includes("ATTENDANCE:VIEW_OWN");
+        const hasWorkerApply = permissions.includes("WORKER:APPLY");
+        const hasPayrollSettings = permissions.includes("PAYROLL_SETTINGS:VIEW_ALL");
 
         let redirectRoute = "/"; // Default fallback
         if (hasDashboardViewAll) {
           redirectRoute = "/";
-        } else if (hasAttendanceViewAll) {
+        } else if (hasAttendanceAdmin) {
           redirectRoute = "/attendance/register";
+        } else if (hasAttendanceViewAll) {
+          redirectRoute = "/attendance/work-management";
         } else if (hasAttendanceViewOwn) {
           redirectRoute = "/attendance";
+        } else if (hasWorkerApply) {
+          redirectRoute = "/employee/worker-promotion";
+        } else if (hasPayrollSettings) {
+          redirectRoute = "/payrollsettings";
         } else {
           redirectRoute = "/unauthorized"; // Fallback if no relevant permissions
         }
@@ -257,26 +264,44 @@ const LoginScreen: React.FC = () => {
           };
           login(userDetails as any);
 
-          if (userInfo.roles && Array.isArray(userInfo.roles)) {
-            setPermissions(userInfo.roles);
-          } else {
+        }
+
+        // Fetch user permissions dynamically from permissionService
+        const userId = userInfo?.userId || userInfo?.id;
+        let permissions: string[] = [];
+        if (userId) {
+          try {
+            permissions = await permissionService.getUserPermissions(String(userId));
+            setPermissions(permissions);
+          } catch (err) {
+            console.error("Failed to load permissions:", err);
             setPermissions([]);
           }
+        } else {
+          setPermissions([]);
         }
 
         toastService.success("Login successful!");
-        const roles = userInfo?.roles || [];
-        const hasDashboardViewAll = roles.includes("DASHBOARD:VIEW_ALL");
-        const hasAttendanceViewAll = roles.includes("ATTENDANCE:VIEW_ALL");
-        const hasAttendanceViewOwn = roles.includes("ATTENDANCE:VIEW_OWN");
+        const hasDashboardViewAll = permissions.includes("DASHBOARD:VIEW_ALL");
+        const hasAttendanceAdmin = permissions.includes("ATTENDANCE:ADMIN");
+        const hasAttendanceViewAll = permissions.includes("ATTENDANCE:VIEW_ALL");
+        const hasAttendanceViewOwn = permissions.includes("ATTENDANCE:VIEW_OWN");
+        const hasWorkerApply = permissions.includes("WORKER:APPLY");
+        const hasPayrollSettings = permissions.includes("PAYROLL_SETTINGS:VIEW_ALL");
 
         let redirectRoute = "/"; // Default fallback
         if (hasDashboardViewAll) {
           redirectRoute = "/";
-        } else if (hasAttendanceViewAll) {
+        } else if (hasAttendanceAdmin) {
           redirectRoute = "/attendance/register";
+        } else if (hasAttendanceViewAll) {
+          redirectRoute = "/attendance/work-management";
         } else if (hasAttendanceViewOwn) {
           redirectRoute = "/attendance";
+        } else if (hasWorkerApply) {
+          redirectRoute = "/employee/worker-promotion";
+        } else if (hasPayrollSettings) {
+          redirectRoute = "/payrollsettings";
         } else {
           redirectRoute = "/unauthorized";
         }

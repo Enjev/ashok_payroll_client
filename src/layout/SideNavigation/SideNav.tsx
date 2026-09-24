@@ -53,12 +53,16 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Shift Management
+    const shiftChildren = [];
     if (hasAnyPermission(['SHIFT:VIEW_ALL'])) {
-      const shiftChildren = [
-        { key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" },
-        { key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" }
-      ];
+      shiftChildren.push({ key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" });
+      shiftChildren.push({ key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" });
+    }
+    if (hasPermission('SHIFT:CREATE')) {
+      shiftChildren.push({ key: "/shift/bulk-assign", label: "Shift Assign", path: "/shift/bulk-assign" });
+    }
 
+    if (shiftChildren.length > 0) {
       baseItems.push({
         key: "/shift",
         icon: <CarryOutOutlined />,
@@ -80,10 +84,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     if (hasAnyPermission(['EMPLOYEE:VIEW_ALL', 'EMPLOYEE:CREATE', 'EMPLOYEE:UPDATE'])) {
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
-      employeeChildren.push({ key: "/employee/worker-promotion", label: "Worker Promotion", path: "/employee/worker-promotion" });
     }
 
-    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+    if (hasPermission('WORKER:APPLY')) {
+      employeeChildren.push({ key: "/employee/worker-promotion", label: "Worker Promotion", path: "/employee/worker-promotion" });
       employeeChildren.push({ key: "/employee/log-performance", label: "Log Performance", path: "/employee/log-performance" });
     }
 
@@ -114,11 +118,11 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       attendanceChildren.push({ key: "/attendance", label: "My Attendance", path: "/attendance" });
     }
     if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'ATTENDANCE:ADMIN'])) {
-      attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
-      attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
+      attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
+      attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/monthly-summary", label: "Monthly Summary", path: "/attendance/monthly-summary" });
       attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Attendance", path: "/attendance/manual-punch" });
     }
@@ -310,7 +314,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Reports Module
-    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'OVERTIME:VIEW_ALL', 'LEAVE:VIEW_ALL', 'ON_DUTY:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL'])) {
+    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'OVERTIME:VIEW_ALL', 'LEAVE:VIEW_ALL', 'ON_DUTY:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL', 'WORKER:VIEW_ALL'])) {
       baseItems.push({
         key: "/reports",
         icon: <BarChartOutlined />,
