@@ -449,7 +449,7 @@ const RolePermission: React.FC = () => {
                 type="primary"
                 icon={<TableOutlined />}
                 onClick={exportToExcel}
-                style={{ backgroundColor: "#52c41a", borderColor: "#52c41a" }}
+                style={{ backgroundColor: "#1890ff", borderColor: "#1890ff" }}
               >
                 Download Excel
               </Button>
