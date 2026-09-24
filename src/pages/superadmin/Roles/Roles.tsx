@@ -25,7 +25,6 @@ import {
   AppstoreOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
-  SettingOutlined,
   DeleteOutlined,
   SearchOutlined,
   ReloadOutlined,
@@ -270,12 +269,7 @@ const Roles: React.FC = () => {
                       onClick: () => navigate("/"),
                     },
                     {
-                      title: (
-                        <>
-                          <SettingOutlined />
-                          <span>Settings</span>
-                        </>
-                      ),
+                      title: "Website Settings",
                       onClick: () => navigate("/superadmin/website-settings"),
                     },
                     {

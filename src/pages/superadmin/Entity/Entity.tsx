@@ -26,7 +26,6 @@ import {
   AppstoreOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
-  SettingOutlined,
   SearchOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
@@ -275,12 +274,7 @@ const Entity: React.FC = () => {
                       onClick: () => navigate("/"),
                     },
                     {
-                      title: (
-                        <>
-                          <SettingOutlined />
-                          <span>Settings</span>
-                        </>
-                      ),
+                      title: "Website Settings",
                       onClick: () => navigate("/superadmin/website-settings"),
                     },
                     {
