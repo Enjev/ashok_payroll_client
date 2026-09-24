@@ -474,7 +474,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/shift",
               element: (
-                <PermissionRoute permission="SHIFT:VIEW_ALL">
+                <PermissionRoute permissionsAny={["PAYROLL_SETTINGS:VIEW_ALL", "SHIFT:ADMIN"]}>
                   <Shift />
                 </PermissionRoute>
               ),
@@ -1046,7 +1046,7 @@ export function AppRoutes() {
             {
               path: "shift/bulk-assign",
               element: (
-                <PermissionRoute permission="SHIFT:CREATE">
+                <PermissionRoute permissionsAny={["SHIFT:CREATE", "SHIFT:ASSIGN"]}>
                   <BulkAssignShift />
                 </PermissionRoute>
               ),

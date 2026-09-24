@@ -36,7 +36,7 @@ const ReportsOverview: React.FC = () => {
             color: '#1890ff',
             bgColor: '#e6f7ff',
             path: '/attendance/register',
-            permission: 'ATTENDANCE:VIEW_ALL'
+            permission: 'ATTENDANCE:ADMIN'
         },
         {
             title: 'Overtime Reports',
@@ -99,7 +99,7 @@ const ReportsOverview: React.FC = () => {
             color: '#08979c',
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
-            permission: 'ATTENDANCE:VIEW_ALL'
+            permission: 'ATTENDANCE:ADMIN'
         },
         {
             title: 'Attendance & Exception Report',
@@ -108,7 +108,7 @@ const ReportsOverview: React.FC = () => {
             color: '#cf1322',
             bgColor: '#fff1f0',
             path: '/reports/absenteeism-report',
-            permission: 'ATTENDANCE:VIEW_ALL'
+            permission: 'ATTENDANCE:ADMIN'
         }
     ];
 

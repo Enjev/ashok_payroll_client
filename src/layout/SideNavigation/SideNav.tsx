@@ -54,11 +54,13 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     // Shift Management
     const shiftChildren = [];
-    if (hasAnyPermission(['SHIFT:VIEW_ALL'])) {
+    if (hasAnyPermission(['PAYROLL_SETTINGS:VIEW_ALL', 'SHIFT:ADMIN'])) {
       shiftChildren.push({ key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" });
+    }
+    if (hasAnyPermission(['SHIFT:VIEW_ALL'])) {
       shiftChildren.push({ key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" });
     }
-    if (hasPermission('SHIFT:CREATE')) {
+    if (hasAnyPermission(['SHIFT:CREATE', 'SHIFT:ASSIGN'])) {
       shiftChildren.push({ key: "/shift/bulk-assign", label: "Shift Assign", path: "/shift/bulk-assign" });
     }
 
