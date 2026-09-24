@@ -57,9 +57,9 @@ const LogPerformance: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission('EMPLOYEE:CREATE') || hasPermission('EMPLOYEE:UPDATE');
-  const canUpdate = hasPermission('EMPLOYEE:UPDATE');
-  const canDelete = hasPermission('EMPLOYEE:DELETE');
+  const canCreate = hasPermission('EMPLOYEE:CREATE') || hasPermission('EMPLOYEE:UPDATE') || hasPermission('WORKER:APPLY');
+  const canUpdate = hasPermission('EMPLOYEE:UPDATE') || hasPermission('WORKER:APPLY');
+  const canDelete = hasPermission('EMPLOYEE:DELETE') || hasPermission('WORKER:APPLY');
   const [tableCardMode, setTableCardMode] = useState<"table" | "card">("table");
   const currentViewMode = isMobile ? "card" : tableCardMode;
 

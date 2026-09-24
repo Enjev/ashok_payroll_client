@@ -682,7 +682,7 @@ export function AppRoutes() {
             {
               path: "salary/payment-distribution",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL", "PROCESS_PAYROLL"]}>
+                <PermissionRoute permissionsAny={["PAYMENT_DISTRIBUTION:VIEW_ALL", "PAYMENT_DISTRIBUTION:CREATE"]}>
                   <PaymentDistribution />
                 </PermissionRoute>
               ),
@@ -690,7 +690,7 @@ export function AppRoutes() {
             {
               path: "salary/bonus",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["BONUS:VIEW_ALL", "BONUS:CREATE"]}>
                   <BonusCalculation />
                 </PermissionRoute>
               ),
@@ -746,7 +746,7 @@ export function AppRoutes() {
             {
               path: "salary/calculation",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                <PermissionRoute permissionsAny={["PAYROLL_RUN:VIEW_ALL", "PAYROLL_RUN:CREATE"]}>
                   <SalaryCalculation />
                 </PermissionRoute>
               ),
@@ -754,7 +754,7 @@ export function AppRoutes() {
             {
               path: "salary/payroll-runs",
               element: (
-                <PermissionRoute permissionsAny={["PROCESS_PAYROLL", "APPROVE_PAYROLL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["PAYROLL_RUN:VIEW_ALL", "PAYROLL_RUN:CREATE"]}>
                   <PayrollRuns />
                 </PermissionRoute>
               ),

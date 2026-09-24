@@ -72,7 +72,7 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: ['DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
+            permission: ['WORKER:VIEW_ALL']
         },
         {
             title: 'Work Validation',
@@ -81,7 +81,7 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'WORKER:VIEW_ALL']
+            permission: ['ATTENDANCE:VIEW_ALL', 'WORKER:VIEW_ALL']
         },
         {
             title: 'Custom Reports',
@@ -99,7 +99,7 @@ const ReportsOverview: React.FC = () => {
             color: '#08979c',
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
-            permission: 'ATTENDANCE:ADMIN'
+            permission: ['ATTENDANCE:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL']
         },
         {
             title: 'Attendance & Exception Report',
@@ -108,13 +108,13 @@ const ReportsOverview: React.FC = () => {
             color: '#cf1322',
             bgColor: '#fff1f0',
             path: '/reports/absenteeism-report',
-            permission: 'ATTENDANCE:ADMIN'
+            permission: ['ATTENDANCE:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL']
         }
     ];
 
-    const availableReports = reportModules.filter(r => 
-        Array.isArray(r.permission) 
-            ? hasAnyPermission(r.permission) 
+    const availableReports = reportModules.filter(r =>
+        Array.isArray(r.permission)
+            ? hasAnyPermission(r.permission)
             : hasPermission(r.permission as any)
     );
 

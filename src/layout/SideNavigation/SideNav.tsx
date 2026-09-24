@@ -272,25 +272,18 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     ]);
 
     // Salary menu, ordered by what people actually come here to do.
-    //
-    // Two naming problems fixed here:
-    //  1. "Apply" meant "apply a salary structure to an employee" — it read as a filter button, not
-    //     a page. It is now "Salary Assignment", which is what it is.
-    //  2. Running payroll had NO menu entry at all: /salary/calculation was only reachable by
-    //     finding a card on the Overview dashboard, even though it is the single most important
-    //     action in the module. It is now a first-class item, named for the action.
     const salaryChildren = [];
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
       salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
     }
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:CREATE', 'PROCESS_PAYROLL'])) {
+    if (hasAnyPermission(['PAYROLL_RUN:VIEW_ALL', 'PAYROLL_RUN:CREATE'])) {
       salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
       salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll History", path: "/salary/payroll-runs" });
     }
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN', 'PAYROLL:VIEW_ALL', 'PROCESS_PAYROLL'])) {
+    if (hasAnyPermission(['PAYMENT_DISTRIBUTION:VIEW_ALL', 'PAYMENT_DISTRIBUTION:CREATE'])) {
       salaryChildren.push({ key: "/salary/payment-distribution", label: "Payment Distribution", path: "/salary/payment-distribution" });
     }
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN', 'PAYROLL:VIEW_ALL'])) {
+    if (hasAnyPermission(['BONUS:VIEW_ALL', 'BONUS:CREATE'])) {
       salaryChildren.push({ key: "/salary/bonus", label: "Bonus", path: "/salary/bonus" });
     }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
