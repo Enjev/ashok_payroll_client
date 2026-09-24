@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
@@ -12,9 +12,12 @@ import {
     ArrowLeftOutlined, HistoryOutlined, ReloadOutlined, TeamOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
+
+dayjs.extend(customParseFormat);
 
 /** Statuses that describe time actually spent at work, and so take an in/out pair. */
 const TIMED_STATUSES = ["PRESENT", "HALF_DAY", "HALF_DAY_LEAVE", "HALF_DAY_ON_DUTY",
@@ -28,10 +31,21 @@ interface EmployeeOption {
     empName: string;
     department: string;
     phone?: string;
+    shiftId?: number;
     shiftName?: string;
     shiftStart?: string;
     shiftEnd?: string;
     categoryName?: string;
+}
+
+interface ShiftItem {
+    shiftId: number;
+    shiftName: string;
+    shiftCode?: string;
+    startTime: string;
+    endTime: string;
+    isNextDay?: boolean;
+    isActive?: boolean;
 }
 
 interface PunchRecord {
@@ -47,6 +61,22 @@ interface PunchRecord {
 
 // ── Helpers ────────────────────────────────────────────────────
 const fmt12 = (t: string | null | undefined) => formatWireTime(t);
+
+const parseTimeToDayjs = (timeStr?: string | null): dayjs.Dayjs | null => {
+    if (!timeStr) return null;
+    const clean = timeStr.trim();
+    const parts = clean.split(":");
+    if (parts.length >= 2) {
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        const s = parts[2] ? parseInt(parts[2], 10) : 0;
+        if (!isNaN(h) && !isNaN(m)) {
+            return dayjs().hour(h).minute(m).second(s);
+        }
+    }
+    const d = dayjs(clean, ["HH:mm:ss", "HH:mm", "hh:mm A", "h:mm A"]);
+    return d.isValid() ? d : null;
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -65,6 +95,12 @@ const ManualPunchAdmin: React.FC = () => {
     // Admin user info
     const [adminName, setAdminName] = useState("");
     const [adminEmpNo, setAdminEmpNo] = useState("");
+
+    // Shifts dropdown state
+    const [shifts, setShifts] = useState<ShiftItem[]>([]);
+    const [shiftsLoading, setShiftsLoading] = useState(false);
+    const shiftsRef = useRef<ShiftItem[]>([]);
+    shiftsRef.current = shifts;
 
     // Employee search / roster
     const [empSearch, setEmpSearch] = useState("");
@@ -107,6 +143,42 @@ const ManualPunchAdmin: React.FC = () => {
     const [savedAssignmentId, setSavedAssignmentId] = useState<number | null>(null); // ID returned after step 1 save
     const selectedAssignModalDivision = Form.useWatch("modalDivisionId", assignForm);
 
+    // ── Load Shifts ───────────────────────────────────────────────
+    const loadShifts = useCallback(async () => {
+        setShiftsLoading(true);
+        try {
+            let res: any;
+            try {
+                res = await superAdmin.getActiveShiftList();
+            } catch {
+                res = await superAdmin.getAllShifts();
+            }
+
+            const rawList = res?.data?.result || res?.data?.content || res?.data || (Array.isArray(res) ? res : []);
+            if (Array.isArray(rawList)) {
+                const mapped: ShiftItem[] = rawList
+                    .map((s: any) => ({
+                        shiftId: s.shiftId ?? s.id,
+                        shiftName: s.shiftName ?? s.shift_name ?? s.name,
+                        shiftCode: s.shiftCode ?? s.shift_code ?? s.code,
+                        startTime: s.startTime ?? s.start_time ?? s.shiftStartTime,
+                        endTime: s.endTime ?? s.end_time ?? s.shiftEndTime,
+                        isNextDay: s.isNextDay ?? s.is_next_day ?? false,
+                        isActive: s.isActive ?? s.is_active ?? (s.status === 1 || s.status === undefined),
+                    }))
+                    .filter((s: any) => s.shiftId != null && s.shiftName && s.isActive !== false);
+                setShifts(mapped);
+                shiftsRef.current = mapped;
+                return mapped;
+            }
+        } catch (error) {
+            console.error("Failed to load shifts:", error);
+        } finally {
+            setShiftsLoading(false);
+        }
+        return [];
+    }, []);
+
     // ── Init ──────────────────────────────────────────────────────
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -120,6 +192,7 @@ const ManualPunchAdmin: React.FC = () => {
         form.setFieldsValue({
             punchDate: dayjs(),
             status: "PRESENT",
+            shiftId: undefined,
             inTime: dayjs().hour(9).minute(0),
             outTime: dayjs().hour(18).minute(0),
             hasOvertime: false,
@@ -127,8 +200,9 @@ const ManualPunchAdmin: React.FC = () => {
             hasOnDuty: false,
             remarks: "",
         });
-        
-    }, []);
+
+        loadShifts();
+    }, [loadShifts]);
 
     // ── Search Employees ──────────────────────────────────────────
     const searchEmployees = useCallback(async (query: string) => {
@@ -160,12 +234,15 @@ const ManualPunchAdmin: React.FC = () => {
     }, []);
 
     // ── Fetch roster for selected employee ────────────────────────
-    const loadEmployeeRoster = async (empNo: string) => {
+    const loadEmployeeRoster = async (empNo: string, currentShifts: ShiftItem[] = shiftsRef.current) => {
         setRosterLoading(true);
         try {
             const res = await attendanceService.getCurrentRoster(empNo);
             if (res?.data) {
                 const r = res.data;
+                const empShiftStart = r.shiftStartTime || r.startTime;
+                const empShiftEnd = r.shiftEndTime || r.endTime;
+
                 setSelectedEmployee((prev) =>
                     prev
                         ? {
@@ -173,18 +250,62 @@ const ManualPunchAdmin: React.FC = () => {
                             empName: r.empName || prev.empName,
                             department: r.branchName || prev.department,
                             phone: r.mobileNo || r.mobile,
+                            shiftId: r.shiftId,
                             shiftName: r.shiftName,
-                            shiftStart: r.shiftStartTime,
-                            shiftEnd: r.shiftEndTime,
+                            shiftStart: empShiftStart ?? r.shiftStartTime,
+                            shiftEnd: empShiftEnd ?? r.shiftEndTime,
                             categoryName: r.salaryCategoryName || prev.categoryName
                         }
                         : null
                 );
+
+                // Auto-match shift from loaded shifts if available
+                const matched = currentShifts.find(
+                    (s) => (r.shiftId && s.shiftId === r.shiftId) ||
+                           (r.shiftName && s.shiftName?.toLowerCase() === r.shiftName?.toLowerCase())
+                );
+
+                if (matched) {
+                    form.setFieldValue("shiftId", matched.shiftId);
+                    const sTime = parseTimeToDayjs(matched.startTime);
+                    const eTime = parseTimeToDayjs(matched.endTime);
+                    if (sTime && eTime) {
+                        form.setFieldsValue({
+                            inTime: sTime,
+                            outTime: eTime,
+                        });
+                    }
+                } else if (empShiftStart && empShiftEnd) {
+                    const sTime = parseTimeToDayjs(empShiftStart);
+                    const eTime = parseTimeToDayjs(empShiftEnd);
+                    if (sTime && eTime) {
+                        form.setFieldsValue({
+                            inTime: sTime,
+                            outTime: eTime,
+                        });
+                    }
+                }
             }
         } catch {
             // No roster — continue anyway
         } finally {
             setRosterLoading(false);
+        }
+    };
+
+    // ── Handle Shift Selection ────────────────────────────────────
+    const handleShiftChange = (shiftId?: number) => {
+        if (!shiftId) return;
+        const found = shifts.find((s) => s.shiftId === shiftId);
+        if (found && found.startTime && found.endTime) {
+            const startDayjs = parseTimeToDayjs(found.startTime);
+            const endDayjs = parseTimeToDayjs(found.endTime);
+            if (startDayjs && endDayjs) {
+                form.setFieldsValue({
+                    inTime: startDayjs,
+                    outTime: endDayjs,
+                });
+            }
         }
     };
 
@@ -233,7 +354,8 @@ const ManualPunchAdmin: React.FC = () => {
             setSelectedEmployee(emp);
             form.setFieldValue("empNo", matchedEmp.empNo); // Update input to exact empNo
 
-            await loadEmployeeRoster(matchedEmp.empNo);
+            const loadedShifts = shiftsRef.current.length > 0 ? shiftsRef.current : await loadShifts();
+            await loadEmployeeRoster(matchedEmp.empNo, loadedShifts);
             const date = form.getFieldValue("punchDate") || dayjs();
             await loadPunchLog(matchedEmp.empNo, date);
         } catch (error) {
@@ -405,12 +527,13 @@ const ManualPunchAdmin: React.FC = () => {
         try {
             const punchDate = pendingValues.punchDate.format("YYYY-MM-DD");
 
-            const payload = {
+            const payload: any = {
                 empNo: selectedEmployee.empNo,
                 attendDate: punchDate,
                 status: pendingValues.status,
                 inTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
                 outTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
+                ...(pendingValues.shiftId ? { shiftId: pendingValues.shiftId } : {}),
                 overtimeMins: pendingValues.hasOvertime ? parseInt(pendingValues.overtimeMins, 10) : undefined,
                 permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
                 onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
@@ -432,6 +555,7 @@ const ManualPunchAdmin: React.FC = () => {
 
             form.setFieldsValue({
                 status: "PRESENT",
+                shiftId: undefined,
                 inTime: dayjs().hour(9).minute(0),
                 outTime: dayjs().hour(18).minute(0),
                 hasOvertime: false,
@@ -531,6 +655,19 @@ const ManualPunchAdmin: React.FC = () => {
             ),
         },
     ];
+
+    const shiftOptions = shifts.map((s) => {
+        const timeDisplay = s.startTime && s.endTime
+            ? ` (${fmt12(s.startTime)} – ${fmt12(s.endTime)}${s.isNextDay ? " +1d" : ""})`
+            : "";
+        const codeDisplay = s.shiftCode && !s.shiftName.toLowerCase().includes(s.shiftCode.toLowerCase())
+            ? ` [${s.shiftCode}]`
+            : "";
+        return {
+            value: s.shiftId,
+            label: `${s.shiftName}${codeDisplay}${timeDisplay}`,
+        };
+    });
 
     return (
         <div style={{ padding: 24 }}>
@@ -760,6 +897,30 @@ const ManualPunchAdmin: React.FC = () => {
                                                 { value: "WEEK_OFF", label: "Week Off" },
                                                 { value: "ON_DUTY", label: "On Duty (Full Day)" },
                                             ]}
+                                        />
+                                    </Form.Item>
+                                </Col>
+                            </Row>
+
+                            {/* Shift Field Dropdown */}
+                            <Row gutter={16}>
+                                <Col span={24}>
+                                    <Form.Item
+                                        name="shiftId"
+                                        label="Shift"
+                                        tooltip="Selecting a shift automatically populates the IN Time and OUT Time"
+                                    >
+                                        <Select
+                                            placeholder="Select Shift (Auto-populates IN & OUT times)"
+                                            allowClear
+                                            showSearch
+                                            loading={shiftsLoading}
+                                            optionFilterProp="label"
+                                            filterOption={(input, option) =>
+                                                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+                                            }
+                                            onChange={handleShiftChange}
+                                            options={shiftOptions}
                                         />
                                     </Form.Item>
                                 </Col>

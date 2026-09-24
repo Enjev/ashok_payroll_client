@@ -1,9 +1,15 @@
-import React, { useEffect, useState } from "react";
-import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space, Tooltip } from "antd";
+import React, { useEffect, useState, useMemo } from "react";
+import { Card, Spin, Empty, Typography, Row, Col, Divider, Alert, Button, Tag, Space, Tooltip, DatePicker } from "antd";
 import { useNavigate } from "react-router-dom";
 import { DollarOutlined, PlusOutlined, EditOutlined, CalendarOutlined, DownloadOutlined } from "@ant-design/icons";
+import dayjs, { Dayjs } from "dayjs";
+import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
+import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
 import { employeeTabsService } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+
+dayjs.extend(isSameOrBefore);
+dayjs.extend(isSameOrAfter);
 
 const { Title, Text } = Typography;
 
@@ -17,7 +23,9 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [assignment, setAssignment] = useState<any>(null);
+  const [history, setHistory] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<Dayjs>(dayjs());
 
   useEffect(() => {
     if (empNo) {
@@ -29,9 +37,20 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     try {
       setLoading(true);
       setError(null);
-      const res = await employeeTabsService.getSalaryAssignment(empNo);
-      const data = res?.data !== undefined ? res.data : res;
-      setAssignment(data);
+      const [currentRes, historyRes] = await Promise.allSettled([
+        employeeTabsService.getSalaryAssignment(empNo),
+        employeeTabsService.getSalaryAssignmentHistory(empNo)
+      ]);
+
+      const currentData = currentRes.status === "fulfilled"
+        ? (currentRes.value?.data !== undefined ? currentRes.value.data : currentRes.value)
+        : null;
+      setAssignment(currentData);
+
+      const historyData = historyRes.status === "fulfilled"
+        ? (historyRes.value?.data !== undefined ? historyRes.value.data : historyRes.value)
+        : [];
+      setHistory(Array.isArray(historyData) ? historyData : []);
     } catch (err: any) {
       setError(err?.message || err || "Failed to fetch salary details");
     } finally {
@@ -60,6 +79,24 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     }
   };
 
+  // Find assignment active for the selected month, defaulting to current assignment
+  const activeAssignment = useMemo(() => {
+    if (history && history.length > 0) {
+      const monthStart = selectedMonth.startOf('month');
+      const monthEnd = selectedMonth.endOf('month');
+
+      const match = history.find((a: any) => {
+        if (!a.effectiveDate) return false;
+        const from = dayjs(a.effectiveDate);
+        const to = a.effectiveTo ? dayjs(a.effectiveTo) : null;
+        return from.isSameOrBefore(monthEnd) && (!to || to.isSameOrAfter(monthStart));
+      });
+
+      if (match) return match;
+    }
+    return assignment;
+  }, [history, assignment, selectedMonth]);
+
   if (loading) {
     return <div style={{ textAlign: "center", padding: "40px" }}><Spin size="large" /></div>;
   }
@@ -68,10 +105,13 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     return <Alert message="Error" description={error} type="error" showIcon style={{ marginTop: 16 }} />;
   }
 
-  const variables = assignment?.variables || [];
+  const variables = activeAssignment?.variables || [];
 
-  // basicSalary from API is the GROSS total (sum of all variables), NOT the Basic component.
-  // Extract actual Basic and DA from the variables array.
+  // Determine if Worker Type vs Employee Type
+  const categoryName = (activeAssignment?.salaryCategoryName || "").trim();
+  const isWorker = categoryName.toLowerCase().includes("worker");
+
+  // Extract actual Basic and DA from the variables array
   const basicComponent = variables.find((v: any) => v.variableName && v.variableName.toUpperCase() === "BASIC");
   const basicAmount = basicComponent ? (Number(basicComponent.amount) || 0) : 0;
 
@@ -84,12 +124,23 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     const name = (v.variableName || "").toUpperCase();
     return name !== "BASIC" && name !== "DA";
   });
-  const totalAllowances = allowanceVariables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
+  const totalDailyAllowances = allowanceVariables.reduce((sum: number, v: any) => sum + (Number(v.amount) || 0), 0);
 
-  const grossSalary = basicPlusDa + totalAllowances;
-  const netSalary = Number(assignment?.netSalary) || grossSalary;
-  const annualCtc = grossSalary * 12;
-  const hasSalary = !!assignment && (basicAmount > 0 || variables.length > 0 || grossSalary > 0);
+  const dailyGrossSalary = basicPlusDa + totalDailyAllowances;
+
+  // Monthly and Yearly calculations:
+  // For Worker Type:
+  //   - Monthly Allowances = daily allowances * 26
+  //   - Monthly Gross Salary = daily gross salary * 26
+  //   - Annual CTC = monthly gross salary * 12
+  // For Employee Type:
+  //   - Monthly value fetched by default based on selected month
+  //   - Annual CTC = monthly gross salary * 12
+  const monthlyAllowances = isWorker ? totalDailyAllowances * 26 : totalDailyAllowances;
+  const monthlyGrossSalary = isWorker ? dailyGrossSalary * 26 : dailyGrossSalary;
+  const annualCtc = monthlyGrossSalary * 12;
+
+  const hasSalary = !!activeAssignment && (basicAmount > 0 || variables.length > 0 || dailyGrossSalary > 0);
 
   if (!hasSalary) {
     return (
@@ -112,24 +163,35 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
   return (
     <Card style={{ marginTop: 16, borderRadius: "8px", border: "1px solid #e5e7eb" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-        <Space size="middle" align="center">
+        <Space size="middle" align="center" wrap>
           <Title level={4} style={{ margin: 0 }}>Current Salary Structure</Title>
-          {assignment.salaryCategoryName && (
-            <Tag color="blue" style={{ fontSize: 13, padding: "2px 8px" }}>
-              {assignment.salaryCategoryName}
+          {activeAssignment.salaryCategoryName && (
+            <Tag color={isWorker ? "blue" : "purple"} style={{ fontSize: 13, padding: "2px 8px", fontWeight: 500 }}>
+              {activeAssignment.salaryCategoryName}
             </Tag>
           )}
-          {assignment.status && (
+          {activeAssignment.status && (
             <Tag
-              color={assignment.status === "ACTIVE" ? "green" : assignment.status === "PENDING_APPROVAL" ? "orange" : "default"}
+              color={activeAssignment.status === "ACTIVE" ? "green" : activeAssignment.status === "PENDING_APPROVAL" ? "orange" : "default"}
               style={{ fontSize: 13, padding: "2px 8px" }}
             >
-              {assignment.status}
+              {activeAssignment.status}
             </Tag>
           )}
         </Space>
 
-        <Space>
+        <Space size="small" align="center" wrap>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <Text type="secondary" style={{ fontSize: 12, whiteSpace: "nowrap" }}>Select Month:</Text>
+            <DatePicker
+              picker="month"
+              value={selectedMonth}
+              onChange={(d) => setSelectedMonth(d || dayjs())}
+              allowClear={false}
+              style={{ width: 135 }}
+            />
+          </div>
+
           <Tooltip title="Download Salary Certificate">
             <Button
               icon={<DownloadOutlined />}
@@ -158,42 +220,63 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
         </Space>
       </div>
 
-
-      {assignment.effectiveDate && (
+      {activeAssignment.effectiveDate && (
         <Text type="secondary" style={{ display: "block", marginBottom: 16, fontSize: 13 }}>
           <CalendarOutlined style={{ marginRight: 6 }} />
-          Effective From: <strong>{assignment.effectiveDate}</strong>
-          {assignment.effectiveTo ? ` to ${assignment.effectiveTo}` : " (Current)"}
+          Effective From: <strong>{activeAssignment.effectiveDate}</strong>
+          {activeAssignment.effectiveTo ? ` to ${activeAssignment.effectiveTo}` : " (Current)"}
         </Text>
       )}
 
       {/* Salary Overview Metric Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        {/* Card 1: Basic + DA */}
         <Col xs={24} sm={12} md={6}>
           <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center", border: "1px solid #f1f5f9" }}>
             <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13 }}>Basic + DA</Text>
-            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{basicPlusDa.toLocaleString()}</Title>
-            <Text type="secondary" style={{ fontSize: 12 }}>Basic: ₹{basicAmount.toLocaleString()} + DA: ₹{daAmount.toLocaleString()}</Text>
+            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>
+              ₹{basicPlusDa.toLocaleString(undefined, { minimumFractionDigits: isWorker && basicPlusDa % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+            </Title>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Basic: ₹{basicAmount.toLocaleString()} + DA: ₹{daAmount.toLocaleString()}
+              {isWorker && " / day"}
+            </Text>
           </div>
         </Col>
+
+        {/* Card 2: Allowances (Multiplied by 26 for Worker Type) */}
         <Col xs={24} sm={12} md={6}>
           <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center", border: "1px solid #f1f5f9" }}>
             <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13 }}>Allowances</Text>
-            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>₹{totalAllowances.toLocaleString()}</Title>
-            <Text type="secondary" style={{ fontSize: 12 }}>/ month</Text>
+            <Title level={3} style={{ margin: 0, color: "#0f172a" }}>
+              ₹{monthlyAllowances.toLocaleString(undefined, { minimumFractionDigits: isWorker && monthlyAllowances % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+            </Title>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {isWorker ? `/ month (₹${totalDailyAllowances.toLocaleString()} × 26)` : "/ month"}
+            </Text>
           </div>
         </Col>
+
+        {/* Card 3: Gross Salary (Multiplied by 26 for Worker Type) */}
         <Col xs={24} sm={12} md={6}>
           <div style={{ padding: "16px", backgroundColor: "#f0fdf4", borderRadius: "8px", textAlign: "center", border: "1px solid #dcfce7" }}>
             <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13, color: "#166534" }}>Gross Salary</Text>
-            <Title level={3} style={{ margin: 0, color: "#16a34a" }}>₹{grossSalary.toLocaleString()}</Title>
-            <Text type="secondary" style={{ fontSize: 12, color: "#166534" }}>/ month</Text>
+            <Title level={3} style={{ margin: 0, color: "#16a34a" }}>
+              ₹{monthlyGrossSalary.toLocaleString(undefined, { minimumFractionDigits: isWorker && monthlyGrossSalary % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+            </Title>
+            <Text type="secondary" style={{ fontSize: 12, color: "#166534" }}>
+              {isWorker ? `/ month (₹${dailyGrossSalary.toLocaleString()} × 26)` : "/ month"}
+            </Text>
           </div>
         </Col>
+
+        {/* Card 4: Annual CTC (Monthly value * 12) */}
         <Col xs={24} sm={12} md={6}>
           <div style={{ padding: "16px", backgroundColor: "#eff6ff", borderRadius: "8px", textAlign: "center", border: "1px solid #dbeafe" }}>
             <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13, color: "#1e40af" }}>Annual CTC</Text>
-            <Title level={3} style={{ margin: 0, color: "#2563eb" }}>₹{annualCtc.toLocaleString()}</Title>
+            <Title level={3} style={{ margin: 0, color: "#2563eb" }}>
+              ₹{annualCtc.toLocaleString(undefined, { minimumFractionDigits: isWorker && annualCtc % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+            </Title>
             <Text type="secondary" style={{ fontSize: 12, color: "#1e40af" }}>/ year</Text>
           </div>
         </Col>
@@ -210,14 +293,26 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
             {variables.map((v: any, idx: number) => (
               <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px dashed #f1f5f9" }}>
                 <Text>{v.variableName || `Component #${v.variableId}`}</Text>
-                <Text>₹{(Number(v.amount) || 0).toLocaleString()}</Text>
+                <Text>
+                  ₹{(Number(v.amount) || 0).toLocaleString(undefined, { minimumFractionDigits: isWorker && Number(v.amount) % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+                  {isWorker && <span style={{ color: '#8c8c8c', fontSize: 11, marginLeft: 4 }}>/ day</span>}
+                </Text>
               </div>
             ))}
 
             <Divider style={{ margin: "16px 0" }} />
-            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
-              <Text strong style={{ fontSize: 15 }}>Total Monthly Gross Earnings</Text>
-              <Text strong style={{ color: "#16a34a", fontSize: 16 }}>₹{grossSalary.toLocaleString()}</Text>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", alignItems: "center" }}>
+              <div>
+                <Text strong style={{ fontSize: 15 }}>Total Monthly Gross Earnings</Text>
+                {isWorker && (
+                  <div style={{ color: "#8c8c8c", fontSize: 12 }}>
+                    Daily Gross: ₹{dailyGrossSalary.toLocaleString()} × 26 days
+                  </div>
+                )}
+              </div>
+              <Text strong style={{ color: "#16a34a", fontSize: 18 }}>
+                ₹{monthlyGrossSalary.toLocaleString(undefined, { minimumFractionDigits: isWorker && monthlyGrossSalary % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+              </Text>
             </div>
           </div>
         </Col>
@@ -229,34 +324,34 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
           <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <Text type="secondary">Employee No:</Text>
-              <Text strong>{assignment.empNo}</Text>
+              <Text strong>{activeAssignment.empNo}</Text>
             </div>
-            {assignment.empName && (
+            {activeAssignment.empName && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <Text type="secondary">Employee Name:</Text>
-                <Text strong>{assignment.empName}</Text>
+                <Text strong>{activeAssignment.empName}</Text>
               </div>
             )}
-            {assignment.departmentName && (
+            {activeAssignment.departmentName && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <Text type="secondary">Department:</Text>
-                <Text>{assignment.departmentName}</Text>
+                <Text>{activeAssignment.departmentName}</Text>
               </div>
             )}
-            {assignment.designationName && (
+            {activeAssignment.designationName && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <Text type="secondary">Designation:</Text>
-                <Text>{assignment.designationName}</Text>
+                <Text>{activeAssignment.designationName}</Text>
               </div>
             )}
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <Text type="secondary">Calculation Mode:</Text>
-              <Text>{assignment.isPercentageMode ? "Percentage Based" : "Manual / Direct"}</Text>
+              <Text>{activeAssignment.isPercentageMode ? "Percentage Based" : "Manual / Direct"}</Text>
             </div>
-            {assignment.approvedByEmpNo && (
+            {activeAssignment.approvedByEmpNo && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <Text type="secondary">Approved By:</Text>
-                <Text>{assignment.approvedByEmpNo}</Text>
+                <Text>{activeAssignment.approvedByEmpNo}</Text>
               </div>
             )}
           </div>

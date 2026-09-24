@@ -160,6 +160,7 @@ export interface ManualAttendanceRequest {
   empNo: string;
   attendDate: string;       // YYYY-MM-DD
   status: string;
+  shiftId?: number;
   inTime?: string;          // HH:mm:ss
   outTime?: string;         // HH:mm:ss
   overtimeMins?: number;
@@ -167,6 +168,130 @@ export interface ManualAttendanceRequest {
   onDutyMins?: number;
   remarks?: string;
   branchId?: number;
+}
+
+/** Manual Attendance Report record row */
+export interface ManualAttendanceReportRow {
+  punchId: number;
+  empNo: string;
+  empName: string;
+  salaryCategory: string;
+  division: string;
+  department: string;
+  designation: string;
+  branchId: number;
+  branchName: string;
+  attendDate?: string;
+  status?: string;
+  shiftId?: number;
+  shiftName?: string;
+  punchTime: string;
+  punchDirection: string; // IN, OUT
+  punchLocation?: string;
+  punchSource: string; // MANUAL
+  inTime?: string;
+  outTime?: string;
+}
+
+/** Query params for manual attendance report */
+export interface ManualAttendanceReportParams {
+  startDate: string;
+  endDate: string;
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  shiftId?: number;
+  designationId?: number;
+  salaryCategoryId?: number;
+  punchDirection?: string;
+  searchTerm?: string;
+}
+
+/** Current Salary Detail Report record item */
+export interface CurrentSalaryDetailItem {
+  empNo: string;
+  empName: string;
+  department: string;
+  division?: string;
+  designation?: string;
+  salaryCategory?: string;
+  branchId?: number;
+  branchName?: string;
+  grade?: string;
+  dos?: string; // Last Date of Increment
+  doj?: string; // Date of Joining
+  basic: number;
+  da: number;
+  hra: number;
+  waAndOther: number;
+  total: number;
+  variables?: Record<string, number>;
+}
+
+/** Current Salary Detail Report API response */
+export interface CurrentSalaryReportResponse {
+  masterVariables: string[];
+  records: CurrentSalaryDetailItem[];
+}
+
+/** Query params for current salary report */
+export interface CurrentSalaryReportParams {
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  designationId?: number;
+  salaryCategoryId?: number;
+  grade?: string;
+  searchTerm?: string;
+}
+
+/** Allowance & Deduction Periodical Report Item */
+export interface AllowanceDeductionReportItem {
+  sno?: number;
+  empNo: string;
+  empName: string;
+  category?: string;
+  department?: string;
+  division?: string;
+  designation?: string;
+  branchName?: string;
+  branchId?: number;
+  gender?: string;
+  accommodation?: string;
+  variableId?: number;
+  variableName: string;
+  amount: number;
+  variableType: string;
+  payMonth?: string;
+  calculationDetail?: string;
+  source?: 'MASTER_RULE' | 'ASSIGNED';
+}
+
+/** Allowance & Deduction Periodical Report API Response */
+export interface AllowanceDeductionReportResponse {
+  payMonth: string;
+  totalRecords: number;
+  totalEmployees: number;
+  totalIncentives: number;
+  totalDeductions: number;
+  netAmount: number;
+  records: AllowanceDeductionReportItem[];
+}
+
+/** Query params for Allowance & Deduction Periodical Report */
+export interface AllowanceDeductionReportParams {
+  payMonth?: string;
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  designationId?: number;
+  gender?: string;
+  accommodation?: string;
+  categoryId?: number;
+  variableType?: string;
+  variableId?: number;
+  variableName?: string;
+  searchTerm?: string;
 }
 
 /** Query params for the work-validation report endpoint */
