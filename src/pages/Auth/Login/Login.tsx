@@ -176,7 +176,8 @@ const LoginScreen: React.FC = () => {
         const hasAttendanceAdmin = permissions.includes("ATTENDANCE:ADMIN");
         const hasAttendanceViewAll = permissions.includes("ATTENDANCE:VIEW_ALL");
         const hasAttendanceViewOwn = permissions.includes("ATTENDANCE:VIEW_OWN");
-        const hasWorkerApply = permissions.includes("WORKER:APPLY");
+        const hasWorkManagement = permissions.some((p: string) => p.startsWith("WORK_MANAGEMENT:"));
+        const hasWorkerPromotion = permissions.some((p: string) => p.startsWith("WORKER_PROMOTION:"));
         const hasPayrollSettings = permissions.includes("PAYROLL_SETTINGS:VIEW_ALL");
 
         let redirectRoute = "/"; // Default fallback
@@ -185,10 +186,12 @@ const LoginScreen: React.FC = () => {
         } else if (hasAttendanceAdmin) {
           redirectRoute = "/attendance/register";
         } else if (hasAttendanceViewAll) {
-          redirectRoute = "/attendance/work-management";
+          redirectRoute = "/attendance/register";
         } else if (hasAttendanceViewOwn) {
           redirectRoute = "/attendance";
-        } else if (hasWorkerApply) {
+        } else if (hasWorkManagement) {
+          redirectRoute = "/attendance/work-management";
+        } else if (hasWorkerPromotion) {
           redirectRoute = "/employee/worker-promotion";
         } else if (hasPayrollSettings) {
           redirectRoute = "/payrollsettings";
@@ -286,7 +289,8 @@ const LoginScreen: React.FC = () => {
         const hasAttendanceAdmin = permissions.includes("ATTENDANCE:ADMIN");
         const hasAttendanceViewAll = permissions.includes("ATTENDANCE:VIEW_ALL");
         const hasAttendanceViewOwn = permissions.includes("ATTENDANCE:VIEW_OWN");
-        const hasWorkerApply = permissions.includes("WORKER:APPLY");
+        const hasWorkManagement = permissions.some((p: string) => p.startsWith("WORK_MANAGEMENT:"));
+        const hasWorkerPromotion = permissions.some((p: string) => p.startsWith("WORKER_PROMOTION:"));
         const hasPayrollSettings = permissions.includes("PAYROLL_SETTINGS:VIEW_ALL");
 
         let redirectRoute = "/"; // Default fallback
@@ -295,10 +299,12 @@ const LoginScreen: React.FC = () => {
         } else if (hasAttendanceAdmin) {
           redirectRoute = "/attendance/register";
         } else if (hasAttendanceViewAll) {
-          redirectRoute = "/attendance/work-management";
+          redirectRoute = "/attendance/register";
         } else if (hasAttendanceViewOwn) {
           redirectRoute = "/attendance";
-        } else if (hasWorkerApply) {
+        } else if (hasWorkManagement) {
+          redirectRoute = "/attendance/work-management";
+        } else if (hasWorkerPromotion) {
           redirectRoute = "/employee/worker-promotion";
         } else if (hasPayrollSettings) {
           redirectRoute = "/payrollsettings";

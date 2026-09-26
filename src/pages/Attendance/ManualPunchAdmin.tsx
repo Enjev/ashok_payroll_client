@@ -135,12 +135,12 @@ const ManualPunchAdmin: React.FC = () => {
     const [performanceForm] = Form.useForm();
     const [assignLoading, setAssignLoading] = useState(false);
     const [availableMachines, setAvailableMachines] = useState<any[]>([]);
-    const [availableGrades, setAvailableGrades] = useState<{id: number, grade: string}[]>([]);
+    const [availableGrades, setAvailableGrades] = useState<{ id: number; grade: string }[]>([]);
     const [workCapacities, setWorkCapacities] = useState<any[]>([]);
     const [jobDescriptions, setJobDescriptions] = useState<any[]>([]);
-    const [divList, setDivList] = useState<any[]>([]);
+    const [divList, setDivList] = useState<{ id: number; name: string }[]>([]);
     const [empAssignDefaults, setEmpAssignDefaults] = useState<any>(null); // Stores backend defaults for the worker
-    const [savedAssignmentId, setSavedAssignmentId] = useState<number | null>(null); // ID returned after step 1 save
+    const [savedAssignmentId, setSavedAssignmentId] = useState<number | string | null>(null); // ID returned after step 1 save
     const selectedAssignModalDivision = Form.useWatch("modalDivisionId", assignForm);
 
     // ── Load Shifts ───────────────────────────────────────────────
@@ -393,7 +393,7 @@ const ManualPunchAdmin: React.FC = () => {
     };
     const filteredModalMachines = useMemo(() => {
         if (!selectedAssignModalDivision) return availableMachines;
-        return availableMachines.filter(m => m.divisionId === selectedAssignModalDivision);
+        return availableMachines.filter((m: any) => m.divisionId === selectedAssignModalDivision);
     }, [selectedAssignModalDivision, availableMachines]);
 
     const openAssignMachineModal = async (empNo: string, punchDate: string) => {
@@ -1211,27 +1211,27 @@ const ManualPunchAdmin: React.FC = () => {
                         <Form form={assignForm} layout="vertical">
                             <Form.Item name="workGradeId" label="Working Grade" rules={[{ required: true, message: 'Please select a working grade' }]}>
                                 <Select placeholder="Select Working Grade" showSearch optionFilterProp="label">
-                                    {availableGrades.map(g => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
+                                    {availableGrades.map((g: any) => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
                                 </Select>
                             </Form.Item>
                             <Form.Item name="modalDivisionId" label="Division (to filter machines)">
                                 <Select placeholder="Select Division" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
-                                    {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
+                                    {divList.map((d: any) => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
                                 </Select>
                             </Form.Item>
                             <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
                                 <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label" disabled={!selectedAssignModalDivision && divList.length > 0}>
-                                    {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
+                                    {filteredModalMachines.map((m: any) => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                                 </Select>
                             </Form.Item>
                             <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true, message: 'Please select work capacity' }]}>
                                 <Select placeholder="Select Work Capacity" mode="multiple" showSearch optionFilterProp="label">
-                                    {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
+                                    {workCapacities.map((w: any) => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
                                 </Select>
                             </Form.Item>
                             <Form.Item name="jobDetailIds" label="Skill / Job Description" rules={[{ required: true, message: 'Please select job description' }]}>
                                 <Select placeholder="Select Job Description" mode="multiple" showSearch optionFilterProp="label">
-                                    {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
+                                    {jobDescriptions.map((j: any) => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
                                 </Select>
                             </Form.Item>
                         </Form>

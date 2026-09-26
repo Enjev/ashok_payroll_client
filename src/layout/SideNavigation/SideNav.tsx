@@ -18,6 +18,8 @@ import {
   BarChartOutlined,
   LayoutOutlined,
   CustomerServiceOutlined,
+  AppstoreOutlined,
+  RiseOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/logo/ashok_logo_landscape.png";
@@ -89,7 +91,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     if (hasPermission('WORKER:APPLY')) {
-      employeeChildren.push({ key: "/employee/worker-promotion", label: "Worker Promotion", path: "/employee/worker-promotion" });
       employeeChildren.push({ key: "/employee/log-performance", label: "Log Performance", path: "/employee/log-performance" });
     }
 
@@ -111,6 +112,16 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       }
     }
 
+    // Worker Promotion Module
+    if (hasAnyPermission(['WORKER_PROMOTION:VIEW', 'WORKER_PROMOTION:VIEW_ALL', 'WORKER_PROMOTION:APPROVE', 'WORKER_PROMOTION:REVIEW', 'WORKER_PROMOTION:CREATE', 'WEBSITE_SETTINGS:VIEW_ALL'])) {
+      baseItems.push({
+        key: "/employee/worker-promotion",
+        icon: <RiseOutlined />,
+        label: "Worker Promotion",
+        path: "/employee/worker-promotion",
+      });
+    }
+
     // Attendance Module
     // My Attendance → ATTENDANCE:VIEW_OWN (Employee)
     // Attendance Register → ATTENDANCE:VIEW_ALL (HR/Admin/higher)
@@ -118,9 +129,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     const attendanceChildren = [];
     if (hasPermission('ATTENDANCE:VIEW_OWN')) {
       attendanceChildren.push({ key: "/attendance", label: "My Attendance", path: "/attendance" });
-    }
-    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'ATTENDANCE:ADMIN'])) {
-      attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
     }
     if (hasPermission('ATTENDANCE:ADMIN')) {
       attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
@@ -135,6 +143,16 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         icon: <ScheduleOutlined />,
         label: "Attendance",
         children: attendanceChildren,
+      });
+    }
+
+    // Work Management Module
+    if (hasAnyPermission(['WORK_MANAGEMENT:VIEW_ALL', 'WORK_MANAGEMENT:VIEW_OWN', 'WORK_MANAGEMENT:CREATE', 'WORK_MANAGEMENT:UPDATE', 'WORK_MANAGEMENT:DELETE', 'WORK_MANAGEMENT:APPROVE', 'WORK_MANAGEMENT:ADMIN', 'WEBSITE_SETTINGS:VIEW_ALL'])) {
+      baseItems.push({
+        key: "/attendance/work-management",
+        icon: <AppstoreOutlined />,
+        label: "Work Management",
+        path: "/attendance/work-management",
       });
     }
 
