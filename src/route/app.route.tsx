@@ -341,7 +341,15 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion",
               element: (
-                <PermissionRoute permission="WORKER:APPLY">
+                <PermissionRoute permissionsAny={["WORKER_PROMOTION:VIEW", "WORKER_PROMOTION:VIEW_ALL", "WORKER_PROMOTION:APPROVE", "WORKER_PROMOTION:REVIEW", "WORKER_PROMOTION:CREATE", "WEBSITE_SETTINGS:VIEW_ALL"]}>
+                  <WorkerGradePromotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "worker-promotion",
+              element: (
+                <PermissionRoute permissionsAny={["WORKER_PROMOTION:VIEW", "WORKER_PROMOTION:VIEW_ALL", "WORKER_PROMOTION:APPROVE", "WORKER_PROMOTION:REVIEW", "WORKER_PROMOTION:CREATE", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <WorkerGradePromotion />
                 </PermissionRoute>
               ),
@@ -349,7 +357,7 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion/initiate",
               element: (
-                <PermissionRoute permission="WORKER:APPLY">
+                <PermissionRoute permissionsAny={["WORKER_PROMOTION:CREATE", "WORKER_PROMOTION:APPROVE", "WORKER_PROMOTION:VIEW_ALL", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <InitiateWorkerPromotion />
                 </PermissionRoute>
               ),
@@ -357,7 +365,7 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion/dossier/:id",
               element: (
-                <PermissionRoute permissionsAny={["WORKER_PROMOTION:APPROVE", "WORKER_PROMOTION:VIEW_ALL", "WEBSITE_SETTINGS:VIEW_ALL"]}>
+                <PermissionRoute permissionsAny={["WORKER_PROMOTION:VIEW", "WORKER_PROMOTION:APPROVE", "WORKER_PROMOTION:VIEW_ALL", "WORKER_PROMOTION:REVIEW", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <WorkerPromotionDossier />
                 </PermissionRoute>
               ),
@@ -365,7 +373,7 @@ export function AppRoutes() {
             {
               path: "employee/worker-promotion/audit-history",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute permissionsAny={["WORKER_PROMOTION:VIEW", "WORKER_PROMOTION:VIEW_ALL", "WEBSITE_SETTINGS:VIEW_ALL", "EMPLOYEE:VIEW_ALL"]}>
                   <WorkerPromotionAuditHistory />
                 </PermissionRoute>
               ),
@@ -373,7 +381,15 @@ export function AppRoutes() {
             {
               path: "attendance/work-management",
               element: (
-                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                <PermissionRoute permissionsAny={["WORK_MANAGEMENT:VIEW_ALL", "WORK_MANAGEMENT:VIEW_OWN", "WORK_MANAGEMENT:CREATE", "WORK_MANAGEMENT:UPDATE", "WORK_MANAGEMENT:DELETE", "WORK_MANAGEMENT:APPROVE", "WORK_MANAGEMENT:ADMIN", "WEBSITE_SETTINGS:VIEW_ALL"]}>
+                  <MachineAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "work-management",
+              element: (
+                <PermissionRoute permissionsAny={["WORK_MANAGEMENT:VIEW_ALL", "WORK_MANAGEMENT:VIEW_OWN", "WORK_MANAGEMENT:CREATE", "WORK_MANAGEMENT:UPDATE", "WORK_MANAGEMENT:DELETE", "WORK_MANAGEMENT:APPROVE", "WORK_MANAGEMENT:ADMIN", "WEBSITE_SETTINGS:VIEW_ALL"]}>
                   <MachineAssignment />
                 </PermissionRoute>
               ),

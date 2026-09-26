@@ -462,7 +462,6 @@ const MachineAssignment: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
-                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
                       { title: "Work Management" },
                     ]}
                   />
@@ -486,7 +485,6 @@ const MachineAssignment: React.FC = () => {
                     className="breadcrumb-nav"
                     items={[
                       { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
-                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
                       { title: "Work Management" },
                     ]}
                   />

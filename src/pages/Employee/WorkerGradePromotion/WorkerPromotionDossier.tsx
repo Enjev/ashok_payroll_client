@@ -170,7 +170,6 @@ const WorkerPromotionDossier: React.FC = () => {
   const pageTitle = `Worker Promotion Dossier #${promotion?.id ?? id}`;
   const breadcrumbItems = [
     { title: <HomeOutlined />, onClick: () => navigate('/') },
-    { title: 'Employees', onClick: () => navigate('/employee') },
     { title: 'Worker Promotion', onClick: () => navigate('/employee/worker-promotion') },
     ...(cameFromAuditHistory
       ? [{ title: 'Audit History', onClick: () => navigate('/employee/worker-promotion/audit-history') }]
