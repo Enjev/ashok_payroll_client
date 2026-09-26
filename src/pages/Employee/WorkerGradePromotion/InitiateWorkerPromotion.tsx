@@ -381,7 +381,6 @@ const InitiateWorkerPromotion: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <Link to="/"><HomeOutlined /></Link> },
-                      { title: <Link to="/employee">Employees</Link> },
                       { title: <Link to="/employee/worker-promotion">Worker Promotion</Link> },
                       { title: 'Initiate Promotion' }
                     ]}
@@ -406,7 +405,6 @@ const InitiateWorkerPromotion: React.FC = () => {
                     className="breadcrumb-nav"
                     items={[
                       { title: <Link to="/"><HomeOutlined /></Link> },
-                      { title: <Link to="/employee">Employees</Link> },
                       { title: <Link to="/employee/worker-promotion">Worker Promotion</Link> },
                       { title: 'Initiate Promotion' }
                     ]}

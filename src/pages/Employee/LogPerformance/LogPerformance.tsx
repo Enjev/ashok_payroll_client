@@ -66,6 +66,10 @@ const LogPerformance: React.FC = () => {
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
+  const [employeeSearchText, setEmployeeSearchText] = useState('');
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalElements, setTotalElements] = useState(0);
@@ -96,7 +100,7 @@ const LogPerformance: React.FC = () => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [logToDelete, setLogToDelete] = useState<number | null>(null);
 
-  // Fetch lookups (branches, divisions, depts, desigs, categories) on mount
+  // Fetch lookups (branches, divisions, depts, desigs, categories, employees) on mount
   useEffect(() => {
     const fetchLookups = async () => {
       try {
@@ -142,12 +146,112 @@ const LogPerformance: React.FC = () => {
           const rawCats = extractApiData(catsRes.value);
           setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
         }
+
+        // Fetch employees / subordinates for dropdown
+        try {
+          setLoadingEmployees(true);
+          const subRes = await superAdmin.getSubordinates();
+          const subData = extractApiData(subRes);
+          if (Array.isArray(subData) && subData.length > 0) {
+            setEmployees(subData);
+          } else {
+            const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
+            const searchData = extractApiData(searchRes);
+            if (Array.isArray(searchData)) setEmployees(searchData);
+          }
+        } catch {
+          try {
+            const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
+            const searchData = extractApiData(searchRes);
+            if (Array.isArray(searchData)) setEmployees(searchData);
+          } catch {}
+        } finally {
+          setLoadingEmployees(false);
+        }
       } catch (error) {
         toastService.error("Failed to fetch lookups");
       }
     };
     fetchLookups();
   }, []);
+
+  // Merge any employees present in loaded logs into options
+  useEffect(() => {
+    if (logs && logs.length > 0) {
+      setEmployees((prev) => {
+        const map = new Map<string, any>();
+        prev.forEach((e) => {
+          const id = e.empNo || e.employeeNo || e.id;
+          if (id) map.set(String(id), e);
+        });
+        logs.forEach((log) => {
+          if (log.empNo && !map.has(String(log.empNo))) {
+            map.set(String(log.empNo), {
+              empNo: log.empNo,
+              empName: log.empName,
+              branchId: log.branchId,
+              departmentId: log.departmentId,
+            });
+          }
+        });
+        return Array.from(map.values());
+      });
+    }
+  }, [logs]);
+
+  // Autocomplete remote search handler
+  const handleEmployeeSearch = async (val: string) => {
+    setEmployeeSearchText(val);
+    if (!val || val.trim().length < 2) return;
+    try {
+      setLoadingEmployees(true);
+      const res = await superAdmin.searchEmployeesQuick(
+        val.trim(),
+        selectedDepartment,
+        selectedDesignation,
+        selectedBranch,
+        50
+      );
+      const newEmployees = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(newEmployees) && newEmployees.length > 0) {
+        setEmployees((prev) => {
+          const map = new Map<string, any>();
+          prev.forEach((e) => {
+            const id = e.empNo || e.employeeNo || e.id;
+            if (id) map.set(String(id), e);
+          });
+          newEmployees.forEach((e: any) => {
+            const id = e.empNo || e.employeeNo || e.id;
+            if (id) map.set(String(id), e);
+          });
+          return Array.from(map.values());
+        });
+      }
+    } catch {
+      // ignore search error
+    } finally {
+      setLoadingEmployees(false);
+    }
+  };
+
+  const employeeOptions = useMemo(() => {
+    let list = employees;
+    if (selectedBranch) {
+      const branchMatches = list.filter((e) => !e.branchId || e.branchId === selectedBranch);
+      if (branchMatches.length > 0) {
+        list = branchMatches;
+      }
+    }
+    return list.map((emp) => {
+      const empNo = emp.empNo || emp.employeeNo || String(emp.id);
+      const name = emp.empName || (emp.firstName ? `${emp.firstName} ${emp.lastName || ''}`.trim() : '') || emp.name || '';
+      const label = name ? `${empNo} - ${name}` : empNo;
+      return {
+        value: empNo,
+        label: label,
+      };
+    });
+  }, [employees, selectedBranch]);
 
   const filteredDepartments = useMemo(() => {
     if (!selectedDivision) return departments;
@@ -161,7 +265,7 @@ const LogPerformance: React.FC = () => {
   const fetchLogs = async (
     currentPage: number,
     size: number,
-    search: string = searchText,
+    search: string = selectedEmployee || employeeSearchText || searchText,
     mode: ViewMode = viewMode,
     date: dayjs.Dayjs = selectedDate,
     range: [dayjs.Dayjs | null, dayjs.Dayjs | null] = dateRange,
@@ -202,10 +306,25 @@ const LogPerformance: React.FC = () => {
 
   const handleSearch = () => {
     setPage(1);
-    fetchLogs(1, pageSize);
+    const searchVal = selectedEmployee || employeeSearchText || searchText || '';
+    fetchLogs(
+      1,
+      pageSize,
+      searchVal,
+      viewMode,
+      selectedDate,
+      dateRange,
+      selectedBranch,
+      selectedDivision,
+      selectedDepartment,
+      selectedDesignation,
+      selectedCategory
+    );
   };
 
   const handleReset = () => {
+    setSelectedEmployee(null);
+    setEmployeeSearchText('');
     setSearchText('');
     setViewMode('monthly');
     setSelectedDate(dayjs());
@@ -588,15 +707,31 @@ const LogPerformance: React.FC = () => {
             />
           </div>
           <div className="filter-item-flex">
-            <div className="filter-label">Search</div>
-            <Input
-              placeholder="Search by Employee ID or Name"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={handleSearch}
+            <div className="filter-label">Employee</div>
+            <Select
+              placeholder="All Employees"
               allowClear
-              prefix={<SearchOutlined />}
-              className="h-32"
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedEmployee}
+              onChange={(v) => {
+                setSelectedEmployee(v ?? null);
+                if (!v) {
+                  setEmployeeSearchText('');
+                  setSearchText('');
+                }
+              }}
+              onSearch={handleEmployeeSearch}
+              onInputKeyDown={(e) => {
+                if (e.key === 'Enter') handleSearch();
+              }}
+              filterOption={(input, option) =>
+                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+              }
+              options={employeeOptions}
+              loading={loadingEmployees}
+              notFoundContent={loadingEmployees ? <Spin size="small" /> : "No employees found"}
             />
           </div>
           <div className="filter-actions">
