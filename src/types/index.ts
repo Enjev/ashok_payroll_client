@@ -170,6 +170,73 @@ export interface ManualAttendanceRequest {
   branchId?: number;
 }
 
+export type ManualPunchRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+/**
+ * A manual punch-in awaiting (or past) approval. `current*` is the day as it stood when the
+ * request was raised; `proposed*` is what approving it will change the day to.
+ */
+export interface ManualPunchRequest {
+  id: number;
+  empNo: string;
+  empName: string;
+  departmentName?: string;
+  branchName?: string;
+  attendDate: string;
+  branchId?: number;
+  shiftId?: number;
+  shiftName?: string;
+
+  currentStatus?: string;
+  currentFirstIn?: string;
+  currentLastOut?: string;
+  currentWorkHours?: number;
+  currentPunchCount?: number;
+  currentIsManualOverride?: boolean;
+
+  proposedStatus: string;
+  proposedInTime?: string;
+  proposedOutTime?: string;
+  proposedOvertimeMins?: number;
+  proposedPermissionMins?: number;
+  proposedOnDutyMins?: number;
+  remarks?: string;
+
+  status: ManualPunchRequestStatus;
+  currentLevel: number;
+
+  requestedByEmpNo?: string;
+  requestedByName?: string;
+  requestedAt?: string;
+
+  approverEmpNo?: string;
+  approverName?: string;
+  approverNotes?: string;
+  approvedAt?: string;
+
+  rejectedBy?: string;
+  rejectedByName?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
+
+  appliedSummaryId?: number;
+}
+
+export interface ManualPunchSummary {
+  totalRequests: number;
+  pendingApprovals: number;
+  approved: number;
+  rejected: number;
+  cancelled: number;
+}
+
+export interface ManualPunchAction {
+  action: 'APPROVE' | 'REJECT';
+  notes?: string;
+  rejectionReason?: string;
+  level?: number;
+}
+
 /** Manual Attendance Report record row */
 export interface ManualAttendanceReportRow {
   punchId: number;

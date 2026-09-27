@@ -108,6 +108,7 @@ import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
 import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
 import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
 import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+import ManualPunchApproval from "../pages/Attendance/ManualPunchApproval/ManualPunchApproval";
 import UnregisteredPunches from "../pages/Attendance/UnregisteredPunches/UnregisteredPunches";
 import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 
@@ -1019,6 +1020,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute permission="ATTENDANCE:ADMIN">
                   <BulkManualPunchAdmin />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/manual-punch/approvals",
+              element: (
+                <PermissionRoute permissionsAny={["MANUAL_PUNCH:APPROVE", "MANUAL_PUNCH:VIEW", "ATTENDANCE:ADMIN"]}>
+                  <ManualPunchApproval />
                 </PermissionRoute>
               ),
             },

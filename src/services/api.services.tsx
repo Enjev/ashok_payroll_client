@@ -1,7 +1,7 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
 import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
-import type { ManualAttendanceRequest, WorkValidationParams } from "../types";
+import type { ManualAttendanceRequest, ManualPunchAction, WorkValidationParams } from "../types";
 
 /**
  * Pulls the server's reason out of a failed **blob** download.
@@ -4939,6 +4939,87 @@ const attendanceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to record manual attendance";
+    }
+  },
+
+  // ---- Manual punch approval: an entry is a request until it is approved ----
+
+  createManualPunchRequest: async (data: ManualAttendanceRequest) => {
+    try {
+      const response = await api.post("attendance/manual-punch-requests", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to submit manual punch for approval";
+    }
+  },
+
+  processManualPunchAction: async (id: number, action: ManualPunchAction) => {
+    try {
+      const response = await api.post(`attendance/manual-punch-requests/${id}/action`, action);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to process manual punch request";
+    }
+  },
+
+  cancelManualPunchRequest: async (id: number) => {
+    try {
+      const response = await api.post(`attendance/manual-punch-requests/${id}/cancel`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to cancel manual punch request";
+    }
+  },
+
+  getManualPunchRequestById: async (id: number) => {
+    try {
+      const response = await api.get(`attendance/manual-punch-requests/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch manual punch request";
+    }
+  },
+
+  getManualPunchRequestsForDay: async (empNo: string, date: string) => {
+    try {
+      const response = await api.get(`attendance/manual-punch-requests/employee/${empNo}`, { params: { date } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch manual punch requests";
+    }
+  },
+
+  searchManualPunchRequests: async (params: {
+    search?: string;
+    status?: string;
+    empNo?: string;
+    branchId?: number | null;
+    departmentId?: number | null;
+    fromDate?: string | null;
+    toDate?: string | null;
+    page?: number;
+    size?: number;
+    sortBy?: string;
+    sortDir?: "asc" | "desc";
+  }) => {
+    try {
+      const clean: Record<string, any> = {};
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") clean[k] = v;
+      });
+      const response = await api.get("attendance/manual-punch-requests/search", { params: clean });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to search manual punch requests";
+    }
+  },
+
+  getManualPunchSummary: async () => {
+    try {
+      const response = await api.get("attendance/manual-punch-requests/summary");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch manual punch summary";
     }
   },
 

@@ -230,6 +230,7 @@ const BulkManualPunchAdmin: React.FC = () => {
 
         let successCount = 0;
         let failCount = 0;
+        let firstFailure = "";
 
         for (const empNo of selectedRowKeys) {
             const emp = employees.find(e => e.empNo === empNo);
@@ -248,10 +249,11 @@ const BulkManualPunchAdmin: React.FC = () => {
                     branchId: emp?.branchId || 1
                 };
 
-                await attendanceService.recordManualAttendance(payload);
+                await attendanceService.createManualPunchRequest(payload);
                 successCount++;
             } catch (err) {
-                console.error(`Failed to record attendance for ${empNo}`, err);
+                console.error(`Failed to submit manual attendance for ${empNo}`, err);
+                if (!firstFailure) firstFailure = `${empNo}: ${typeof err === "string" ? err : "request failed"}`;
                 failCount++;
             }
             setProgress(prev => prev + 1);
@@ -261,9 +263,9 @@ const BulkManualPunchAdmin: React.FC = () => {
         setConfirmVisible(false);
 
         if (failCount === 0) {
-            toastService.success(`Successfully recorded attendance for all ${successCount} employees.`);
+            toastService.success(`Submitted ${successCount} entries for approval. They become attendance once approved.`);
         } else {
-            toastService.warning(`Recorded ${successCount} entries. ${failCount} failed.`);
+            toastService.warning(`Submitted ${successCount} entries for approval. ${failCount} failed — ${firstFailure}`);
         }
         
         // Optional: reload employees or clear selection
@@ -546,7 +548,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 onClick={handleFormSubmit}
                                 disabled={selectedRowKeys.length === 0}
                             >
-                                Record Bulk Attendance ({selectedRowKeys.length})
+                                Submit For Approval ({selectedRowKeys.length})
                             </Button>
                         </Form>
                     </Card>
@@ -554,7 +556,7 @@ const BulkManualPunchAdmin: React.FC = () => {
             </Row>
 
             <Modal
-                title={<Flex align="center" gap={8}><WarningOutlined style={{ color: "#faad14" }} /> Confirm Bulk Attendance</Flex>}
+                title={<Flex align="center" gap={8}><WarningOutlined style={{ color: "#faad14" }} /> Submit Bulk Attendance For Approval</Flex>}
                 open={confirmVisible}
                 onCancel={() => !submitting && setConfirmVisible(false)}
                 footer={null}
@@ -568,12 +570,17 @@ const BulkManualPunchAdmin: React.FC = () => {
                 ) : (
                     <div>
                         <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
-                            You are about to record manual attendance for <strong>{selectedRowKeys.length}</strong> employees.
+                            You are about to submit manual attendance for <strong>{selectedRowKeys.length}</strong> employees for approval.
                         </Text>
-                        <Alert type="info" showIcon message="This action cannot be easily undone." style={{ marginBottom: 24 }} />
+                        <Alert
+                            type="info"
+                            showIcon
+                            message="Each entry waits in Manual Punch Approvals and becomes attendance only once it is approved."
+                            style={{ marginBottom: 24 }}
+                        />
                         <Flex gap={12} justify="flex-end">
                             <Button onClick={() => setConfirmVisible(false)}>Cancel</Button>
-                            <Button type="primary" onClick={handleConfirm}>Yes, Record Attendance</Button>
+                            <Button type="primary" onClick={handleConfirm}>Submit For Approval</Button>
                         </Flex>
                     </div>
                 )}
