@@ -10,6 +10,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
+import { usePermissions } from '../../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './WorkValidationReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -85,6 +87,12 @@ const WorkValidationReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    const canExport = hasAnyPermission([
+        perm(ENTITY.REPORT_WORK_VALIDATION, OP.EXPORT),
+        perm(ENTITY.REPORT_WORK_VALIDATION, OP.VIEW_ALL),
+        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+    ]);
 
     const [loading, setLoading] = useState<boolean>(false);
     const [data, setData] = useState<WorkValidationData[]>([]);
@@ -509,6 +517,7 @@ const WorkValidationReport: React.FC = () => {
                         icon={<FilePdfOutlined />}
                         onClick={() => handleDownloadPDF(selectedReportType)}
                         loading={exportingPdf}
+                        disabled={!canExport}
                     >
                         Export PDF
                     </Button>

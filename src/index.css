@@ -1040,4 +1040,11 @@ span:has(> .anticon-arrow-left),
   display: none !important;
 }
 
+/* Zebra striping for dense admin tables (Entity & Operation, Role Permissions).
+   Opt-in per table via className="zebra-rows"; odd rows get a light band so long
+   operation/toggle rows stay easy to track across the wide column set. */
+.zebra-rows .ant-table-tbody > tr.zebra-odd > td {
+  background-color: #fafafa;
+}
+
 

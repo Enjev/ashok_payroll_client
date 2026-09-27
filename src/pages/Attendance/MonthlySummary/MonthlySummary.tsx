@@ -40,6 +40,8 @@ import dayjs from "dayjs";
 import { attendanceService, superAdmin, payrollCalculationService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { usePermissions } from "../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./MonthlySummary.css";
 import "../../Shift/Shift.css";
 
@@ -125,6 +127,12 @@ export const MonthlySummary: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasAnyPermission } = usePermissions();
+  const canExport = hasAnyPermission([
+    perm(ENTITY.MONTHLY_SUMMARY, OP.EXPORT),
+    perm(ENTITY.ATTENDANCE, OP.EXPORT),
+    perm(ENTITY.ATTENDANCE, OP.ADMIN),
+  ]);
 
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<MonthlySummaryData[]>([]);
@@ -773,6 +781,7 @@ export const MonthlySummary: React.FC = () => {
                     size="small"
                     loading={exporting !== null}
                     onClick={() => setIsDownloadModalOpen(true)}
+                    disabled={!canExport}
                   >
                     Download
                   </Button>
@@ -835,6 +844,7 @@ export const MonthlySummary: React.FC = () => {
                     icon={<DownloadOutlined />}
                     loading={exporting !== null}
                     onClick={() => setIsDownloadModalOpen(true)}
+                    disabled={!canExport}
                   >
                     Download Report
                   </Button>

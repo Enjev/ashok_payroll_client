@@ -43,6 +43,8 @@ import { saveAs } from 'file-saver';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
+import { usePermissions } from '../../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './AutomaticReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -118,6 +120,12 @@ const AutomaticReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    const canExport = hasAnyPermission([
+        perm(ENTITY.REPORT_AUTOMATIC, OP.EXPORT),
+        perm(ENTITY.REPORT_AUTOMATIC, OP.VIEW_ALL),
+        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+    ]);
 
     // View mode & Period state (defaults to today or yesterday)
     const [viewMode, setViewMode] = useState<ViewMode>('daily');
@@ -707,7 +715,7 @@ const AutomaticReport: React.FC = () => {
                                         icon={<FilePdfOutlined />}
                                         onClick={handleDownloadPDF}
                                         loading={exportingPdf}
-                                        disabled={data.length === 0}
+                                        disabled={data.length === 0 || !canExport}
                                         size="small"
                                     >
                                         PDF
@@ -715,7 +723,7 @@ const AutomaticReport: React.FC = () => {
                                     <Button
                                         icon={<DownloadOutlined />}
                                         onClick={handleDownloadExcel}
-                                        disabled={data.length === 0}
+                                        disabled={data.length === 0 || !canExport}
                                         size="small"
                                     >
                                         Excel
@@ -762,14 +770,14 @@ const AutomaticReport: React.FC = () => {
                                     icon={<FilePdfOutlined />}
                                     onClick={handleDownloadPDF}
                                     loading={exportingPdf}
-                                    disabled={data.length === 0}
+                                    disabled={data.length === 0 || !canExport}
                                 >
                                     Export PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}
                                     onClick={handleDownloadExcel}
-                                    disabled={data.length === 0}
+                                    disabled={data.length === 0 || !canExport}
                                 >
                                     Excel
                                 </Button>

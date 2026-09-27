@@ -43,6 +43,8 @@ import { superAdmin } from '../../../services/api.services';
 import type { ManualAttendanceReportRow } from '../../../types';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
+import { usePermissions } from '../../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './ManualAttendanceReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -97,6 +99,12 @@ const ManualAttendanceReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    const canExport = hasAnyPermission([
+        perm(ENTITY.REPORT_MANUAL_ATTENDANCE, OP.EXPORT),
+        perm(ENTITY.REPORT_MANUAL_ATTENDANCE, OP.VIEW_ALL),
+        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+    ]);
 
     // View mode & Period state
     const [viewMode, setViewMode] = useState<ViewMode>('daily');
@@ -708,7 +716,7 @@ const ManualAttendanceReport: React.FC = () => {
                                         icon={<FilePdfOutlined />}
                                         onClick={handleDownloadPDF}
                                         loading={exportingPdf}
-                                        disabled={data.length === 0}
+                                        disabled={data.length === 0 || !canExport}
                                         size="small"
                                     >
                                         PDF
@@ -716,7 +724,7 @@ const ManualAttendanceReport: React.FC = () => {
                                     <Button
                                         icon={<DownloadOutlined />}
                                         onClick={handleDownloadExcel}
-                                        disabled={data.length === 0}
+                                        disabled={data.length === 0 || !canExport}
                                         size="small"
                                     >
                                         Excel
@@ -763,14 +771,14 @@ const ManualAttendanceReport: React.FC = () => {
                                     icon={<FilePdfOutlined />}
                                     onClick={handleDownloadPDF}
                                     loading={exportingPdf}
-                                    disabled={data.length === 0}
+                                    disabled={data.length === 0 || !canExport}
                                 >
                                     Export PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}
                                     onClick={handleDownloadExcel}
-                                    disabled={data.length === 0}
+                                    disabled={data.length === 0 || !canExport}
                                 >
                                     Excel
                                 </Button>

@@ -30,6 +30,8 @@ import type { ColumnsType } from "antd/es/table";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import AssignEmployeesModal from "./Dialog/AssignEmployeesModal";
 import "./TravelDeductionEmployees.css";
 
@@ -67,6 +69,10 @@ const TravelDeductionEmployees: React.FC = () => {
   const effectiveRule = currentRule || ruleRecord;
   const effectiveTitle = (location.state as any)?.ruleTitle || (effectiveRule ? `${effectiveRule.salaryCategoryName || "Travel Deduction"} - ${effectiveRule.variableName || "Rule"}` : ruleTitle);
   usePageTitle(`${effectiveTitle} - Assigned Employees`);
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.CREATE));
+  const canDelete = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.DELETE));
 
   const [assignments, setAssignments] = useState<AssignedEmployeeRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -261,22 +267,24 @@ const TravelDeductionEmployees: React.FC = () => {
       width: 90,
       align: "center",
       render: (_, record) => (
-        <Popconfirm
-          title="Unassign Employee"
-          description={`Are you sure you want to remove ${record.empName} (${record.empNo}) from this travel deduction rule?`}
-          onConfirm={() => handleRemove(record.id)}
-          okText="Yes, Remove"
-          cancelText="Cancel"
-          okButtonProps={{ danger: true }}
-        >
-          <Tooltip title="Remove Employee">
-            <Button
-              type="text"
-              danger
-              icon={<DeleteOutlined style={{ fontSize: 16 }} />}
-            />
-          </Tooltip>
-        </Popconfirm>
+        canDelete ? (
+          <Popconfirm
+            title="Unassign Employee"
+            description={`Are you sure you want to remove ${record.empName} (${record.empNo}) from this travel deduction rule?`}
+            onConfirm={() => handleRemove(record.id)}
+            okText="Yes, Remove"
+            cancelText="Cancel"
+            okButtonProps={{ danger: true }}
+          >
+            <Tooltip title="Remove Employee">
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+              />
+            </Tooltip>
+          </Popconfirm>
+        ) : null
       ),
     },
   ];
@@ -316,13 +324,15 @@ const TravelDeductionEmployees: React.FC = () => {
               </div>
             </Flex>
             <Flex align="center" gap="middle">
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => setAddModalOpen(true)}
-              >
-                Add Employee
-              </Button>
+              {canCreate && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => setAddModalOpen(true)}
+                >
+                  Add Employee
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>

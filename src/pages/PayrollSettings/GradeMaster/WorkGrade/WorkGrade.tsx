@@ -27,6 +27,8 @@ import {
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import CreateWorkGrade, { WorkGradeData } from "./Dialog/CreateWorkGrade";
@@ -40,6 +42,9 @@ const WorkGrade: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Work Grade");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.WORK_GRADE, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.WORK_GRADE, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -232,9 +237,11 @@ const WorkGrade: React.FC = () => {
       width: 80,
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -284,9 +291,11 @@ const WorkGrade: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Work Grade
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Work Grade
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -338,11 +347,13 @@ const WorkGrade: React.FC = () => {
                 title={item.grade}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">

@@ -19,6 +19,7 @@ import {
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { usePermissions } from '../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../constants/permissions';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -38,7 +39,7 @@ const ReportsOverview: React.FC = () => {
             color: '#1890ff',
             bgColor: '#e6f7ff',
             path: '/attendance/register',
-            permission: 'ATTENDANCE:ADMIN'
+            permission: [perm(ENTITY.ATTENDANCE_REGISTER, OP.VIEW_ALL), perm(ENTITY.ATTENDANCE, OP.ADMIN), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL)]
         },
         {
             title: 'Overtime Reports',
@@ -47,7 +48,7 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/overtime/report',
-            permission: 'OVERTIME:VIEW_ALL'
+            permission: [perm(ENTITY.OVERTIME_REPORT, OP.VIEW_ALL), perm(ENTITY.OVERTIME, OP.VIEW_ALL)]
         },
         {
             title: 'Leave Reports',
@@ -56,7 +57,7 @@ const ReportsOverview: React.FC = () => {
             color: '#52c41a',
             bgColor: '#f6ffed',
             path: '/leave/report',
-            permission: 'LEAVE:VIEW_ALL'
+            permission: [perm(ENTITY.LEAVE_REPORT, OP.VIEW_ALL), perm(ENTITY.LEAVE, OP.VIEW_ALL)]
         },
         {
             title: 'Permission & On-Duty Reports',
@@ -65,7 +66,7 @@ const ReportsOverview: React.FC = () => {
             color: '#722ed1',
             bgColor: '#f9f0ff',
             path: '/permission/report',
-            permission: 'ON_DUTY:VIEW_ALL'
+            permission: [perm(ENTITY.ON_DUTY, OP.VIEW_ALL)]
         },
         {
             title: 'Work Performance',
@@ -74,7 +75,7 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: ['WORKER:VIEW_ALL']
+            permission: [perm(ENTITY.PERFORMANCE_DASHBOARD, OP.VIEW_ALL), 'WORKER:VIEW_ALL']
         },
         {
             title: 'Work Validation',
@@ -83,7 +84,7 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ['ATTENDANCE:VIEW_ALL', 'WORKER:VIEW_ALL']
+            permission: [perm(ENTITY.REPORT_WORK_VALIDATION, OP.VIEW_ALL), perm(ENTITY.REPORT_WORK_VALIDATION, OP.EXPORT), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL), 'WORKER:VIEW_ALL']
         },
         {
             title: 'Custom Reports',
@@ -92,7 +93,7 @@ const ReportsOverview: React.FC = () => {
             color: '#eb2f96',
             bgColor: '#fff0f6',
             path: '/hr-overview',
-            permission: 'HR_OVERVIEW:VIEW_ALL'
+            permission: [perm(ENTITY.HR_OVERVIEW, OP.VIEW_ALL)]
         },
         {
             title: 'Biometric Report',
@@ -101,7 +102,7 @@ const ReportsOverview: React.FC = () => {
             color: '#08979c',
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
-            permission: ['ATTENDANCE:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL']
+            permission: [perm(ENTITY.REPORT_AUTOMATIC, OP.VIEW_ALL), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL), perm(ENTITY.HR_OVERVIEW, OP.VIEW_ALL)]
         },
         {
             title: 'Attendance & Exception Report',
@@ -110,7 +111,7 @@ const ReportsOverview: React.FC = () => {
             color: '#cf1322',
             bgColor: '#fff1f0',
             path: '/reports/absenteeism-report',
-            permission: ['ATTENDANCE:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL']
+            permission: [perm(ENTITY.REPORT_ABSENTEEISM, OP.VIEW_ALL), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL), perm(ENTITY.HR_OVERVIEW, OP.VIEW_ALL)]
         },
         {
             title: 'Manual Attendance Report',
@@ -119,7 +120,7 @@ const ReportsOverview: React.FC = () => {
             color: '#722ed1',
             bgColor: '#f9f0ff',
             path: '/reports/manual-attendance-report',
-            permission: 'ATTENDANCE:VIEW_ALL'
+            permission: [perm(ENTITY.REPORT_MANUAL_ATTENDANCE, OP.VIEW_ALL), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL)]
         },
         {
             title: 'Current Salary Detail Report',
@@ -128,7 +129,7 @@ const ReportsOverview: React.FC = () => {
             color: '#10b981',
             bgColor: '#ecfdf5',
             path: '/reports/current-salary-detail-report',
-            permission: ['SALARY:VIEW_ALL', 'ATTENDANCE:VIEW_ALL']
+            permission: [perm(ENTITY.REPORT_CURRENT_SALARY, OP.VIEW_ALL), perm(ENTITY.SALARY, OP.VIEW_ALL), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL)]
         },
         {
             title: 'Allowance & Deduction Periodical Report',
@@ -137,7 +138,7 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/reports/allowance-deduction-report',
-            permission: ['SALARY:VIEW_ALL', 'ALLOWANCE_DEDUCTION:VIEW_ALL', 'ATTENDANCE:VIEW_ALL']
+            permission: [perm(ENTITY.REPORT_ALLOWANCE_DEDUCTION, OP.VIEW_ALL), perm(ENTITY.SALARY, OP.VIEW_ALL), perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL), perm(ENTITY.ATTENDANCE, OP.VIEW_ALL)]
         }
     ];
 

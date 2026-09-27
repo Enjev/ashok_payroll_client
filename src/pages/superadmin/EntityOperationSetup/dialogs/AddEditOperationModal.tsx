@@ -10,7 +10,7 @@ import {
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import "./addoperation.css";
-import { AuthProvider, useAuth } from "../../../../route/AppContext";
+import { useAuth } from "../../../../route/AppContext";
 
 const { Option } = Select;
 

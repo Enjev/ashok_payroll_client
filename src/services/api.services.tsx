@@ -2850,17 +2850,6 @@ const superAdmin = {
     }
   },
 
-  searchEntityOperations: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
-    try {
-      const response = await api.get("entity-operations/search", {
-        params: { searchTerm, page, size },
-      });
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || error.message || "Failed to search entity operations";
-    }
-  },
-
   insertEntityOperation: async (entityOperationData: any) => {
     try {
       // Backend endpoint: POST /api/v1/entity-operations
@@ -2986,23 +2975,6 @@ const superAdmin = {
         errmessage: error.response?.data?.message || error.message || "Failed to fetch operations",
         data: { result: [], pageData: { pageNumber: 1, total: 0 } },
       };
-    }
-  },
-
-  searchOperations: async (searchTerm: string = "", page: number = 0, size: number = 10) => {
-    try {
-      const response = await api.get("operations/search", {
-        params: {
-          searchTerm,
-          page,
-          size,
-          sortBy: "operationName",
-          sortDir: "asc",
-        },
-      });
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || error.message || "Failed to search operations";
     }
   },
 

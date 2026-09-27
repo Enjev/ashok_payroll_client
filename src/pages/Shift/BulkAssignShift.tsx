@@ -14,6 +14,8 @@ import {
 import dayjs from "dayjs";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import { usePermissions } from "../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../constants/permissions";
 
 const { Title, Text } = Typography;
 
@@ -33,6 +35,8 @@ interface ShiftOption {
 
 const BulkAssignShift: React.FC = () => {
     const navigate = useNavigate();
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.CREATE));
     const [form] = Form.useForm();
     const [filterForm] = Form.useForm();
     const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
@@ -444,7 +448,7 @@ const BulkAssignShift: React.FC = () => {
                                 block
                                 icon={<CheckCircleOutlined />}
                                 onClick={handleFormSubmit}
-                                disabled={selectedRowKeys.length === 0}
+                                disabled={selectedRowKeys.length === 0 || !canCreate}
                             >
                                 Assign Shift to ({selectedRowKeys.length})
                             </Button>

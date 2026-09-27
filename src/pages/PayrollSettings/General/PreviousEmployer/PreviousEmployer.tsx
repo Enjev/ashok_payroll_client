@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditPreviousEmployer, { PreviousEmployerData } from "./Dialog/AddEditPreviousEmployer";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./PreviousEmployer.css";
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const PreviousEmployerPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Previous Employers");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.PREVIOUS_EMPLOYER, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.PREVIOUS_EMPLOYER, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -162,9 +167,11 @@ const PreviousEmployerPage: React.FC = () => {
       width: "20%",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -208,13 +215,15 @@ const PreviousEmployerPage: React.FC = () => {
               <AppstoreOutlined />
             </Space>
           )}
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleAdd}
-          >
-            Add Previous Employer
-          </Button>
+          {canCreate && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={handleAdd}
+            >
+              Add Previous Employer
+            </Button>
+          )}
         </Flex>
       </Flex>
 
@@ -263,7 +272,7 @@ const PreviousEmployerPage: React.FC = () => {
               <Col xs={24} sm={12} md={8} lg={6} key={employer.employerId}>
                 <Card
                   hoverable
-                  actions={[
+                  actions={canUpdate ? [
                     <Button
                       type="text"
                       icon={<EditOutlined />}
@@ -271,7 +280,7 @@ const PreviousEmployerPage: React.FC = () => {
                     >
                       Edit
                     </Button>
-                  ]}
+                  ] : undefined}
                 >
                   <Card.Meta
                     title={

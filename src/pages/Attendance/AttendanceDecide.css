@@ -105,3 +105,35 @@
   border: 1px solid #f0f0f0;
   margin-bottom: 16px;
 }
+
+/* Work sessions: the stints a split day's taps show */
+.work-sessions-panel {
+  border: 1px solid #b5f5ec;
+  background: #e6fffb;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.work-sessions-list {
+  margin-top: 6px;
+}
+.work-sessions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0;
+}
+.work-sessions-gap {
+  padding: 2px 0 2px 12px;
+  border-left: 2px dashed #87e8de;
+  margin-left: 18px;
+  font-size: 12px;
+}
+.work-sessions-totals {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #b5f5ec;
+  font-size: 13px;
+}
+

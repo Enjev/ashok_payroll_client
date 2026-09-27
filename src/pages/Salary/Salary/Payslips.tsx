@@ -32,6 +32,8 @@ import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { usePermissions } from "../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -40,6 +42,14 @@ const Payslips: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const navigate = useNavigate();
+  const { hasAnyPermission } = usePermissions();
+  // Wage-slip download is the PAYSLIP export action; VIEW_ALL/VIEW_OWN kept as legacy
+  // fallbacks so employees and payroll viewers are not locked out during transition.
+  const canDownloadPayslip = hasAnyPermission([
+    perm(ENTITY.PAYSLIP, OP.EXPORT),
+    perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
+    perm(ENTITY.PAYSLIP, OP.VIEW_OWN),
+  ]);
 
   const [payslips, setPayslips] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -305,12 +315,14 @@ const Payslips: React.FC = () => {
             />
           </Tooltip>
           <Tooltip title="Download Payslip">
+            {canDownloadPayslip && (
             <Button
               type="text"
               icon={<DownloadOutlined />}
               loading={downloading === record.employee?.empNo}
               onClick={() => handleDownloadWageSlip(record.employee?.empNo, record.payMonth)}
             />
+            )}
           </Tooltip>
         </Space>
       )
@@ -538,6 +550,7 @@ const Payslips: React.FC = () => {
         extra={
           <Space>
             <Button icon={<PrinterOutlined />} onClick={() => window.print()}>Print</Button>
+            {canDownloadPayslip && (
             <Button
               type="primary"
               icon={<DownloadOutlined />}
@@ -546,6 +559,7 @@ const Payslips: React.FC = () => {
             >
               Download PDF
             </Button>
+            )}
           </Space>
         }
       >

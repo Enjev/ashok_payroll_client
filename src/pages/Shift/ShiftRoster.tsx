@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../constants/permissions";
 import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
@@ -20,6 +21,9 @@ const ShiftRoster: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.UPDATE));
+    const canDelete = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.DELETE));
 
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<any[]>([]);
@@ -295,17 +299,19 @@ const ShiftRoster: React.FC = () => {
             key: 'actions',
             render: (_: any, record: any) => (
                 <Space>
-                    <Tooltip title="Edit Shift Assignment">
-                        <Button
-                            type="text"
-                            icon={<EditOutlined className="shift-edit-icon" />}
-                            onClick={() => {
-                                setEditData(record);
-                                setModalOpen(true);
-                            }}
-                        />
-                    </Tooltip>
-                    {record.shiftIsRotational && (
+                    {canUpdate && (
+                        <Tooltip title="Edit Shift Assignment">
+                            <Button
+                                type="text"
+                                icon={<EditOutlined className="shift-edit-icon" />}
+                                onClick={() => {
+                                    setEditData(record);
+                                    setModalOpen(true);
+                                }}
+                            />
+                        </Tooltip>
+                    )}
+                    {canUpdate && record.shiftIsRotational && (
                         <Tooltip title={record.isLocked
                             ? "Release — the rotation will move this employee again"
                             : "Pin to this shift — the rotation will skip this employee"}>
@@ -316,15 +322,17 @@ const ShiftRoster: React.FC = () => {
                             />
                         </Tooltip>
                     )}
-                    <Popconfirm
-                        title="Delete Assignment"
-                        description="Are you sure you want to remove this shift assignment?"
-                        onConfirm={() => handleDelete(record.rosterId)}
-                        okText="Yes"
-                        cancelText="No"
-                    >
-                        <Button type="text" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
+                    {canDelete && (
+                        <Popconfirm
+                            title="Delete Assignment"
+                            description="Are you sure you want to remove this shift assignment?"
+                            onConfirm={() => handleDelete(record.rosterId)}
+                            okText="Yes"
+                            cancelText="No"
+                        >
+                            <Button type="text" danger icon={<DeleteOutlined />} />
+                        </Popconfirm>
+                    )}
                 </Space>
             )
         }
@@ -344,11 +352,15 @@ const ShiftRoster: React.FC = () => {
                                   <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
-                                    <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-                                        setEditData(null);
-                                        setModalOpen(true);
-                                    }} size="small">Assign Shift</Button>
-                                    <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")} size="small">Bulk Assign</Button>
+                                    {canCreate && (
+                                        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+                                            setEditData(null);
+                                            setModalOpen(true);
+                                        }} size="small">Assign Shift</Button>
+                                    )}
+                                    {canCreate && (
+                                        <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")} size="small">Bulk Assign</Button>
+                                    )}
                                 </Space>
                             </Flex>
                             <div>
@@ -382,11 +394,15 @@ const ShiftRoster: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                                 <Space>
-                                    <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-                                        setEditData(null);
-                                        setModalOpen(true);
-                                    }}>Assign Shift</Button>
-                                    <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")}>Bulk Assign Shift</Button>
+                                    {canCreate && (
+                                        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+                                            setEditData(null);
+                                            setModalOpen(true);
+                                        }}>Assign Shift</Button>
+                                    )}
+                                    {canCreate && (
+                                        <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")}>Bulk Assign Shift</Button>
+                                    )}
                                 </Space>
                             </Flex>
                         </Flex>
@@ -564,10 +580,14 @@ const ShiftRoster: React.FC = () => {
                                     <Col xs={24} sm={12} md={8} lg={6} key={row.rosterId}>
                                         <Card hoverable size="small" title={<span className="shift-card-title">{row.empName}</span>} extra={
                                             <Space>
-                                                <Tooltip title="Edit Shift Assignment">
-                                                    <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
-                                                </Tooltip>
-                                                <Popconfirm title="Delete Assignment" onConfirm={() => handleDelete(row.rosterId)}><Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>
+                                                {canUpdate && (
+                                                    <Tooltip title="Edit Shift Assignment">
+                                                        <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
+                                                    </Tooltip>
+                                                )}
+                                                {canDelete && (
+                                                    <Popconfirm title="Delete Assignment" onConfirm={() => handleDelete(row.rosterId)}><Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>
+                                                )}
                                             </Space>
                                         } className="shift-roster-card">
                                             <div className="shift-roster-card-detail">

@@ -31,6 +31,8 @@ import toastService from "../../../../utils/toastService";
 import { superAdmin } from "../../../../services/api.services";
 import AddEditAttendanceReward, { AttendanceRewardData } from "./Dialog/AddEditAttendanceReward";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -40,6 +42,10 @@ const AttendanceRewardPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Attendance Reward");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.ATTENDANCE_REWARD, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.ATTENDANCE_REWARD, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -172,9 +178,11 @@ const AttendanceRewardPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -224,9 +232,11 @@ const AttendanceRewardPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Reward
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Reward
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -291,13 +301,13 @@ const AttendanceRewardPage: React.FC = () => {
               <Card
                 title={`${item.salaryCategoryName} - ${item.variableName}`}
                 size={isMobile ? "default" : "small"}
-                extra={
+                extra={canUpdate ? (
                   <Button
                     type="text"
                     icon={<EditOutlined />}
                     onClick={() => handleEdit(item)}
                   />
-                }
+                ) : null}
               >
                 <Flex vertical gap="small">
                   <Flex justify="space-between">

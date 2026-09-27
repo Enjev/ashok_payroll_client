@@ -39,6 +39,8 @@ import { superAdmin } from '../../../services/api.services';
 import type { AllowanceDeductionReportItem, AllowanceDeductionReportResponse } from '../../../types';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
+import { usePermissions } from '../../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './AllowanceDeductionReport.css';
 
 const { Title, Text } = Typography;
@@ -49,6 +51,13 @@ const AllowanceDeductionReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    const canExport = hasAnyPermission([
+        perm(ENTITY.REPORT_ALLOWANCE_DEDUCTION, OP.EXPORT),
+        perm(ENTITY.REPORT_ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
+        perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
+        perm(ENTITY.SALARY, OP.VIEW_ALL),
+    ]);
 
     // Filters state (matching Assign Allowance & Deductions filter layout)
     const [selectedBranch, setSelectedBranch] = useState<number | undefined>();
@@ -600,14 +609,14 @@ const AllowanceDeductionReport: React.FC = () => {
                                 icon={<FilePdfOutlined />}
                                 onClick={handleDownloadPDF}
                                 loading={exportingPdf}
-                                disabled={data.length === 0}
+                                disabled={data.length === 0 || !canExport}
                             >
                                 Export PDF
                             </Button>
                             <Button
                                 icon={<DownloadOutlined />}
                                 onClick={handleDownloadExcel}
-                                disabled={data.length === 0}
+                                disabled={data.length === 0 || !canExport}
                             >
                                 Excel
                             </Button>

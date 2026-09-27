@@ -38,6 +38,8 @@ import toastService from "../../../../utils/toastService";
 import AddEditBranch from "./Dialog/AddEditBranch";
 import ViewBranchModal from "./Dialog/ViewBranchModal";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Branch.css";
 
 const { Title, Text } = Typography;
@@ -77,6 +79,9 @@ const BranchPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Branch Management");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.BRANCH, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.BRANCH, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -354,9 +359,11 @@ const BranchPage: React.FC = () => {
                     <Tooltip title="View">
                         <Button type="text" icon={<EyeOutlined />} onClick={() => handleView(record)} />
                     </Tooltip>
-                    <Tooltip title="Edit">
-                        <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
-                    </Tooltip>
+                    {canUpdate && (
+                        <Tooltip title="Edit">
+                            <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+                        </Tooltip>
+                    )}
 
                 </Space>
             ),
@@ -407,9 +414,11 @@ const BranchPage: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                             )}
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Branch
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Branch
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>
@@ -516,11 +525,13 @@ const BranchPage: React.FC = () => {
                                             icon={<EyeOutlined />}
                                             onClick={() => handleView(item)}
                                         />
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(item)}
-                                        />
+                                        {canUpdate && (
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(item)}
+                                            />
+                                        )}
                                     </Space>
                                 }
                             >

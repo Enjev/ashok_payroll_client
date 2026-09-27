@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Table,
   Button,
@@ -10,8 +9,6 @@ import {
   Spin,
   Row,
   Col,
-  Typography,
-  Breadcrumb,
   Flex,
   Grid,
   Pagination,
@@ -24,27 +21,33 @@ import {
   PlusOutlined,
   TableOutlined,
   AppstoreOutlined,
-  ArrowLeftOutlined,
-  HomeOutlined,
   SearchOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
-import { superAdmin } from "../../../services/api.services";
-import toastService from "../../../utils/toastService";
-import "./Entity.css";
-import AddEditEntityModal from "./dialogs/AddEditEntityModal";
-import { usePermissions } from "../../../hooks/usePermission";
-import { usePageTitle } from "../../../hooks/usePageTitle";
+import { superAdmin } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
+import AddEditEntityModal from "../dialogs/AddEditEntityModal";
+import { usePermissions } from "../../../../hooks/usePermission";
 
-const { Title } = Typography;
 const { useBreakpoint } = Grid;
 
-const Entity: React.FC = () => {
-  const navigate = useNavigate();
+export interface EntityData {
+  entityId: number;
+  entityCode: string;
+  entityName: string;
+  status: any;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface EntitiesPanelProps {
+  onDataLoaded?: (total: number) => void;
+}
+
+const EntitiesPanel: React.FC<EntitiesPanelProps> = ({ onDataLoaded }) => {
   const screens = useBreakpoint();
-  const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
-  usePageTitle("Entities");
+  const { hasPermission } = usePermissions();
 
   const isMobile = !screens.md; // Mobile when screen is smaller than md (768px)
 
@@ -64,16 +67,6 @@ const Entity: React.FC = () => {
   // Force card view on mobile
   const currentViewMode = isMobile ? "card" : viewMode;
 
-  // Entity data interface
-  interface EntityData {
-    entityId: number;
-    entityCode: string;
-    entityName: string;
-    status: any;
-    createdAt?: string;
-    updatedAt?: string;
-  }
-
   const isEntityActive = (status: any) =>
     status === 1 || status === "1" || status === "A" || status === "Y" || status === "Active" || status === true;
 
@@ -91,6 +84,7 @@ const Entity: React.FC = () => {
     if (!hasPermission("WEBSITE_SETTINGS:VIEW_ALL")) {
       toastService.error("You do not have permission to view entities");
       setLoading(false);
+      onDataLoaded?.(0);
       return;
     }
     try {
@@ -115,14 +109,17 @@ const Entity: React.FC = () => {
           pageSize: pageSize,
           total: total,
         });
+        onDataLoaded?.(total);
       } else {
         toastService.error(response?.message || "Failed to fetch entities");
         setEntitiesData([]);
         setPagination(prev => ({ ...prev, total: 0 }));
+        onDataLoaded?.(0);
       }
     } catch (error: any) {
       toastService.error(error?.message || error || "Failed to fetch entities");
       setEntitiesData([]);
+      onDataLoaded?.(0);
       console.error("Error fetching entities:", error);
     } finally {
       setLoading(false);
@@ -242,77 +239,33 @@ const Entity: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
-      {/* Header Section */}
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-        <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/superadmin/website-settings")}
-                style={{
-                  cursor: "pointer",
-                  color: "black",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "16px",
-                  fontWeight: 500,
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Entities
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    {
-                      title: <HomeOutlined />,
-                      onClick: () => navigate("/"),
-                    },
-                    {
-                      title: "Website Settings",
-                      onClick: () => navigate("/superadmin/website-settings"),
-                    },
-                    {
-                      title: "Entities",
-                    },
-                  ]}
-                />
-              </div>
-            </Flex>
-
-            <Flex align="center" gap="middle">
-              {!isMobile && (
-                <Space>
-                  <TableOutlined />
-                  <Switch
-                    checked={viewMode === "table"}
-                    onChange={(checked) =>
-                      setViewMode(checked ? "table" : "card")
-                    }
-                    checkedChildren="Table"
-                    unCheckedChildren="Card"
-                  />
-                  <AppstoreOutlined />
-                </Space>
-              )}
-              {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAdd}
-                >
-                  Add Entity
-                </Button>
-              )}
-            </Flex>
-          </Flex>
-        </Col>
-      </Row>
+    <div>
+      {/* Toolbar section */}
+      <Flex justify="flex-end" align="center" gap="middle" style={{ marginBottom: 16 }}>
+        {!isMobile && (
+          <Space>
+            <TableOutlined />
+            <Switch
+              checked={viewMode === "table"}
+              onChange={(checked) =>
+                setViewMode(checked ? "table" : "card")
+              }
+              checkedChildren="Table"
+              unCheckedChildren="Card"
+            />
+            <AppstoreOutlined />
+          </Space>
+        )}
+        {hasPermission('WEBSITE_SETTINGS:CREATE') && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleAdd}
+          >
+            Add Entity
+          </Button>
+        )}
+      </Flex>
 
       {/* Search bar section */}
       {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
@@ -437,4 +390,4 @@ const Entity: React.FC = () => {
   );
 };
 
-export default Entity;
+export default EntitiesPanel;

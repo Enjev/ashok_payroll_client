@@ -11,6 +11,8 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
@@ -53,6 +55,15 @@ const SalaryAbstract: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasAnyPermission } = usePermissions();
+  // Export the abstract -> SALARY_ABSTRACT:EXPORT; the route's view authorities are kept as
+  // legacy fallbacks so existing payroll viewers are not locked out during transition.
+  const canExport = hasAnyPermission([
+    perm(ENTITY.SALARY_ABSTRACT, OP.EXPORT),
+    perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
+    "PROCESS_PAYROLL",
+    "APPROVE_PAYROLL",
+  ]);
 
   const [payMonth, setPayMonth] = useState<any>(dayjs());
   const [loading, setLoading] = useState(false);
@@ -312,7 +323,7 @@ const SalaryAbstract: React.FC = () => {
                   <Button
                     icon={<DownloadOutlined />}
                     loading={downloading !== null}
-                    disabled={!data?.rows?.length}
+                    disabled={!data?.rows?.length || !canExport}
                     onClick={() => download(downloadFormat)}
                   >
                     Download
@@ -357,7 +368,7 @@ const SalaryAbstract: React.FC = () => {
                 <Button
                   icon={<DownloadOutlined />}
                   loading={downloading !== null}
-                  disabled={!data?.rows?.length}
+                  disabled={!data?.rows?.length || !canExport}
                   onClick={() => download(downloadFormat)}
                 >
                   Download

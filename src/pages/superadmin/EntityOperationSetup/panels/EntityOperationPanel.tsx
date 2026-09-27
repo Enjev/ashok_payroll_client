@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Table,
   Button,
@@ -10,7 +9,6 @@ import {
   Col,
   Switch,
   Typography,
-  Breadcrumb,
   Flex,
   Input,
   Space,
@@ -24,19 +22,14 @@ import {
   PlusOutlined,
   TableOutlined,
   AppstoreOutlined,
-  ArrowLeftOutlined,
-  HomeOutlined,
   DeleteOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
-import { superAdmin } from "../../../services/api.services";
-import toastService from "../../../utils/toastService";
-import "./EntityAndOperation.css";
-import AddEditEntityOperationModal from "./dialogs/AddEditEntityOperationModal";
-import { usePermissions } from "../../../hooks/usePermission";
-import { usePageTitle } from "../../../hooks/usePageTitle";
+import { superAdmin } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
+import AddEditEntityOperationModal from "../dialogs/AddEditEntityOperationModal";
+import { usePermissions } from "../../../../hooks/usePermission";
 
-const { Title } = Typography;
 const { useBreakpoint } = Grid;
 
 export interface EntityOperation {
@@ -62,11 +55,13 @@ interface RowType {
   groupRowSpan?: number; // rowSpan count for merged cells
 }
 
-const EntityAndOperation: React.FC = () => {
-  const navigate = useNavigate();
+interface EntityOperationPanelProps {
+  onDataLoaded?: (total: number) => void;
+}
+
+const EntityOperationPanel: React.FC<EntityOperationPanelProps> = ({ onDataLoaded }) => {
   const screens = useBreakpoint();
-  const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
-  usePageTitle("Entity and Operation");
+  const { hasPermission } = usePermissions();
 
   const isMobile = !screens.md; // Mobile when screen is smaller than md (768px)
 
@@ -98,6 +93,7 @@ const EntityAndOperation: React.FC = () => {
     if (!hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
       toastService.error('You do not have permission to view entity operations');
       setLoading(false);
+      onDataLoaded?.(0);
       return;
     }
     try {
@@ -126,11 +122,14 @@ const EntityAndOperation: React.FC = () => {
           pageSize: size,
           total: response.data.pageData?.total || 0,
         });
+        onDataLoaded?.(response.data.pageData?.total || 0);
       } else {
         toastService.error(response.errmessage || "Failed to fetch entity and operations");
+        onDataLoaded?.(0);
       }
     } catch (error: any) {
       toastService.error(error || "Failed to fetch entity and operations");
+      onDataLoaded?.(0);
       console.error("Error fetching entity and operations:", error);
     } finally {
       setLoading(false);
@@ -273,77 +272,33 @@ const EntityAndOperation: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
-      {/* Header Section */}
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-        <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/superadmin/website-settings")}
-                style={{
-                  cursor: "pointer",
-                  color: "black",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "16px",
-                  fontWeight: 500,
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Entity and Operation
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    {
-                      title: <HomeOutlined />,
-                      onClick: () => navigate("/"),
-                    },
-                    {
-                      title: "Website Settings",
-                      onClick: () => navigate("/superadmin/website-settings"),
-                    },
-                    {
-                      title: "Entity and Operation",
-                    },
-                  ]}
-                />
-              </div>
-            </Flex>
-
-            <Flex align="center" gap="middle">
-              {!isMobile && (
-                <Space>
-                  <TableOutlined />
-                  <Switch
-                    checked={viewMode === "table"}
-                    onChange={(checked) =>
-                      setViewMode(checked ? "table" : "card")
-                    }
-                    checkedChildren="Table"
-                    unCheckedChildren="Card"
-                  />
-                  <AppstoreOutlined />
-                </Space>
-              )}
-              {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAdd}
-                >
-                  Add Entity & Operation
-                </Button>
-              )}
-            </Flex>
-          </Flex>
-        </Col>
-      </Row>
+    <div>
+      {/* Toolbar section */}
+      <Flex justify="flex-end" align="center" gap="middle" style={{ marginBottom: 16 }}>
+        {!isMobile && (
+          <Space>
+            <TableOutlined />
+            <Switch
+              checked={viewMode === "table"}
+              onChange={(checked) =>
+                setViewMode(checked ? "table" : "card")
+              }
+              checkedChildren="Table"
+              unCheckedChildren="Card"
+            />
+            <AppstoreOutlined />
+          </Space>
+        )}
+        {hasPermission('WEBSITE_SETTINGS:CREATE') && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleAdd}
+          >
+            Add Entity & Operation
+          </Button>
+        )}
+      </Flex>
 
       {/* Search bar section */}
       {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
@@ -382,6 +337,8 @@ const EntityAndOperation: React.FC = () => {
       ) : currentViewMode === "table" ? (
         <Table<RowType>
           rowKey={(record) => `${record.entityOperationId}`}
+          className="zebra-rows"
+          rowClassName={(_, index) => (index % 2 === 1 ? "zebra-odd" : "")}
           columns={columns}
           dataSource={rows}
           pagination={{
@@ -464,4 +421,4 @@ const EntityAndOperation: React.FC = () => {
   );
 };
 
-export default EntityAndOperation;
+export default EntityOperationPanel;

@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditDivision, { DivisionData } from "./Dialog/AddEditDivision";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Division.css";
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const DivisionPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Divisions");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.DIVISION, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.DIVISION, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -161,9 +166,11 @@ const DivisionPage: React.FC = () => {
             key: "action",
             render: (_, record) => (
                 <Space>
-                    <Button type="link" onClick={() => handleEdit(record)}>
-                        <EditOutlined />
-                    </Button>
+                    {canUpdate && (
+                        <Button type="link" onClick={() => handleEdit(record)}>
+                            <EditOutlined />
+                        </Button>
+                    )}
                 </Space>
             ),
         },
@@ -213,9 +220,11 @@ const DivisionPage: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                             )}
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Division
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Division
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>
@@ -269,11 +278,13 @@ const DivisionPage: React.FC = () => {
                                 title={item.divisionName}
                                 size={isMobile ? "default" : "small"}
                                 extra={
-                                    <Button
-                                        type="text"
-                                        icon={<EditOutlined />}
-                                        onClick={() => handleEdit(item)}
-                                    />
+                                    canUpdate ? (
+                                        <Button
+                                            type="text"
+                                            icon={<EditOutlined />}
+                                            onClick={() => handleEdit(item)}
+                                        />
+                                    ) : null
                                 }
                             >
                                 <Flex vertical gap="small">

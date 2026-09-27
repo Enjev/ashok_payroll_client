@@ -23,13 +23,41 @@ concurrency:
   group: deploy-${{ github.ref_name }}
   cancel-in-progress: true
 
+# ─────────────────────────────────────────────────────────────
+# WHERE THESE JOBS RUN
+#
+# Every job picks its runner from the repository variable CI_RUNNER
+# (Settings -> Secrets and variables -> Actions -> Variables):
+#
+#   CI_RUNNER unset / anything else -> self-hosted Linux runner on the VPS
+#                                      (labels: self-hosted, linux, x64, payroll-vps)
+#   CI_RUNNER = github              -> GitHub-hosted ubuntu-latest
+#
+# The self-hosted runner is the default because the org's GitHub Actions
+# minutes ran out (Sep 2026); self-hosted jobs do not consume minutes. Once
+# minutes are available again, switching back is just setting CI_RUNNER=github
+# - no edit to this file. To make GitHub-hosted the permanent default instead,
+# swap the two branches of the runs-on expression in each job below.
+#
+# The linux/x64/payroll-vps labels are required on purpose: a runner that only
+# carries the generic "self-hosted" label (e.g. an earlier Windows machine)
+# will not pick these jobs up. The expression is repeated per job because
+# runs-on cannot read the workflow-level env context; it can read vars.
+# ─────────────────────────────────────────────────────────────
+
+# All run: scripts are bash. Explicit so they behave the same on any runner,
+# including a Windows one, where steps would otherwise default to PowerShell.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # ─────────────────────────────────────────────────────────────
   # Determine environment from branch
   # ─────────────────────────────────────────────────────────────
   setup:
     name: Resolve Environment
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER == 'github' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","payroll-vps"]') }}  # see WHERE THESE JOBS RUN
     outputs:
       environment: ${{ steps.resolve.outputs.environment }}
       env_tag: ${{ steps.resolve.outputs.env_tag }}
@@ -50,7 +78,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   build-and-push:
     name: Build & Push Image
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER == 'github' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","payroll-vps"]') }}  # see WHERE THESE JOBS RUN
     needs: setup
     timeout-minutes: 15
     environment: ${{ needs.setup.outputs.environment }}
@@ -126,7 +154,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   deploy:
     name: Trigger Coolify Deploy
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER == 'github' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","payroll-vps"]') }}  # see WHERE THESE JOBS RUN
     needs: [setup, build-and-push]
     timeout-minutes: 5
     environment: ${{ needs.setup.outputs.environment }}

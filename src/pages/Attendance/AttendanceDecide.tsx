@@ -45,6 +45,8 @@ import "./AttendanceDecide.css";
 import toastService from "../../utils/toastService";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { formatWireTime } from "../../utils/timeFormat";
+import WorkSessionsPanel from "./components/WorkSessionsPanel";
+import { formatMins } from "../../utils/workSessions";
 
 dayjs.extend(customParseFormat);
 
@@ -129,6 +131,9 @@ export const AttendanceDecide: React.FC = () => {
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
+  // Worked minutes the reviewer took from the work-sessions panel; sent so the day's hours are the
+  // stints, not first-in to last-out.
+  const [settledWorkMins, setSettledWorkMins] = useState<number | null>(null);
   const [form] = Form.useForm();
   const [bulkForm] = Form.useForm();
   
@@ -381,6 +386,7 @@ export const AttendanceDecide: React.FC = () => {
   const openEditModal = (record: any, mode: "EDIT" | "APPROVE" = "EDIT") => {
     setEditingRecord(record);
     setModalMode(mode);
+    setSettledWorkMins(null);
     // Pre-fill with previously decided values if record was already EDITED,
     // otherwise fall back to the original values
     const inTime = record.decision === "PENDING" ? record.originalInTime : (record.decidedInTime || record.originalInTime);
@@ -409,6 +415,7 @@ export const AttendanceDecide: React.FC = () => {
         decidedOtMins: values.decidedOtMins,
         decidedStatus: values.decidedStatus,
         adminRemarks: values.adminRemarks,
+        ...(settledWorkMins !== null ? { decidedWorkMins: settledWorkMins } : {}),
       };
       
       await attendanceService.editDecideRecord(editingRecord.decideId, payload);
@@ -486,6 +493,7 @@ export const AttendanceDecide: React.FC = () => {
   // Helpers
   const getFlagColor = (flag: string | undefined | null) => {
     if (!flag) return "default";
+    if (flag === "SPLIT_SESSIONS") return "cyan";
     if (flag.includes("OT")) return "purple";
     if (flag.includes("MISSED")) return "volcano";
     if (flag === "ANOMALY") return "purple";
@@ -502,6 +510,7 @@ export const AttendanceDecide: React.FC = () => {
       LATE_IN: "Late In",
       EARLY_OUT: "Early Out",
       OT_ABOVE_THRESHOLD: "OT Above Threshold",
+      SPLIT_SESSIONS: "Split Work Sessions",
       HOLIDAY_PUNCH: "Holiday Punch",
       WEEKOFF_PUNCH: "Weekoff Punch",
       ANOMALY: "Anomaly",
@@ -519,6 +528,7 @@ export const AttendanceDecide: React.FC = () => {
     { text: "Late In", value: "LATE_IN" },
     { text: "Early Out", value: "EARLY_OUT" },
     { text: "OT Above Threshold", value: "OT_ABOVE_THRESHOLD" },
+    { text: "Split Work Sessions", value: "SPLIT_SESSIONS" },
     { text: "Holiday Punch", value: "HOLIDAY_PUNCH" },
     { text: "Weekoff Punch", value: "WEEKOFF_PUNCH" },
     { text: "Anomaly", value: "ANOMALY" },
@@ -656,10 +666,28 @@ export const AttendanceDecide: React.FC = () => {
         const inTime = r.decision === "PENDING" ? r.originalInTime : r.decidedInTime || r.originalInTime;
         const outTime = r.decision === "PENDING" ? r.originalOutTime : r.decidedOutTime || r.originalOutTime;
         
+        const stints: any[] = r.sessions || [];
         return (
           <>
             <div>IN: {formatWireTime(inTime)}</div>
             <div>OUT: {formatWireTime(outTime)}</div>
+            {stints.length > 1 && (
+              <Tooltip
+                title={
+                  <>
+                    {stints.map((s: any, i: number) => (
+                      <div key={i}>
+                        {s.inTime ? dayjs(s.inTime).format("DD MMM hh:mm A") : "No punch-in"} →{" "}
+                        {s.outTime ? dayjs(s.outTime).format("DD MMM hh:mm A") : "No punch-out"}
+                      </div>
+                    ))}
+                    <div>At work {formatMins(r.workedMins)} of {formatMins(r.spanMins)}</div>
+                  </>
+                }
+              >
+                <Tag color="cyan" style={{ marginTop: 4 }}>{stints.length} stints</Tag>
+              </Tooltip>
+            )}
           </>
         );
       },
@@ -1147,6 +1175,20 @@ export const AttendanceDecide: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {editingRecord.sessions && editingRecord.sessions.length > 1 && (
+              <WorkSessionsPanel
+                sessions={editingRecord.sessions}
+                spanMins={editingRecord.spanMins}
+                breakMins={editingRecord.breakMins}
+                expectedWorkMins={editingRecord.expectedWorkMins}
+                onApply={(workedMins, overtimeMins) => {
+                  setSettledWorkMins(workedMins);
+                  form.setFieldsValue({ decidedOtMins: overtimeMins });
+                  toastService.success(`Using ${formatMins(workedMins)} worked and ${overtimeMins} OT mins`);
+                }}
+              />
+            )}
 
             <div style={{ marginBottom: 12 }}>
               <Text type="secondary" style={{ fontSize: 12 }}>

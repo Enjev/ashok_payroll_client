@@ -2,6 +2,7 @@ import '@ant-design/v5-patch-for-react-19';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import './styles/modal-viewport.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 

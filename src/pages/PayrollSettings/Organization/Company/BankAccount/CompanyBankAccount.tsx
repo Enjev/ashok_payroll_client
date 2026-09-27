@@ -36,6 +36,8 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import { CompanyBankAccountData } from "../../../../../types";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import AddEditCompanyBankAccount from "./Dialog/AddEditCompanyBankAccount";
 import ViewCompanyBankAccountModal from "./Dialog/ViewCompanyBankAccountModal";
 import "./CompanyBankAccount.css";
@@ -73,6 +75,10 @@ const CompanyBankAccountPage: React.FC = () => {
             ? `${companyInfo.companyName} - Bank Account Details`
             : "Company Bank Account Details"
     );
+
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.COMPANY_BANK_ACCOUNT, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.COMPANY_BANK_ACCOUNT, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [accounts, setAccounts] = useState<CompanyBankAccountData[]>([]);
@@ -305,13 +311,15 @@ const CompanyBankAccountPage: React.FC = () => {
                             onClick={() => handleView(record)}
                         />
                     </Tooltip>
-                    <Tooltip title="Edit">
-                        <Button
-                            type="text"
-                            icon={<EditOutlined />}
-                            onClick={() => handleEdit(record)}
-                        />
-                    </Tooltip>
+                    {canUpdate && (
+                        <Tooltip title="Edit">
+                            <Button
+                                type="text"
+                                icon={<EditOutlined />}
+                                onClick={() => handleEdit(record)}
+                            />
+                        </Tooltip>
+                    )}
                 </Space>
             ),
         },
@@ -381,9 +389,11 @@ const CompanyBankAccountPage: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                             )}
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Account
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Account
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>
@@ -472,11 +482,13 @@ const CompanyBankAccountPage: React.FC = () => {
                                                 icon={<EyeOutlined />}
                                                 onClick={() => handleView(item)}
                                             />
-                                            <Button
-                                                type="text"
-                                                icon={<EditOutlined />}
-                                                onClick={() => handleEdit(item)}
-                                            />
+                                            {canUpdate && (
+                                                <Button
+                                                    type="text"
+                                                    icon={<EditOutlined />}
+                                                    onClick={() => handleEdit(item)}
+                                                />
+                                            )}
                                         </Space>
                                     }
                                 >

@@ -32,6 +32,8 @@ import toastService from "../../../../utils/toastService";
 import { useNavigate } from "react-router-dom";
 import AddEditVariableModal from "./Dialogs/AddEditVariableModal";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Variable.css";
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "net";
 
@@ -73,6 +75,10 @@ const VariablePage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Variables");
+
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.SALARY_VARIABLE, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.SALARY_VARIABLE, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [modalOpen, setModalOpen] = useState(false);
@@ -233,9 +239,11 @@ const VariablePage: React.FC = () => {
             key: "action",
             render: (_, record) => (
                 <Space>
-                    <Button type="link" onClick={() => handleEdit(record)}>
-                        <EditOutlined />
-                    </Button>
+                    {canUpdate && (
+                        <Button type="link" onClick={() => handleEdit(record)}>
+                            <EditOutlined />
+                        </Button>
+                    )}
                 </Space>
             ),
         },
@@ -279,14 +287,16 @@ const VariablePage: React.FC = () => {
                                         />
                                     </div>
                                 </Flex>
-                                <Button
-                                    type="primary"
-                                    icon={<PlusOutlined />}
-                                    onClick={handleAdd}
-                                    size="small"
-                                >
-                                    Add Variable
-                                </Button>
+                                {canCreate && (
+                                    <Button
+                                        type="primary"
+                                        icon={<PlusOutlined />}
+                                        onClick={handleAdd}
+                                        size="small"
+                                    >
+                                        Add Variable
+                                    </Button>
+                                )}
                             </Flex>
                         </Flex>
                     ) : (
@@ -310,9 +320,11 @@ const VariablePage: React.FC = () => {
                                     />
                                 </div>
                             </Flex>
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Variable
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Variable
+                                </Button>
+                            )}
                         </Flex>
                     )}
                 </Col>
@@ -368,13 +380,15 @@ const VariablePage: React.FC = () => {
                                     size={isMobile ? "default" : "small"}
                                     extra={
                                         <Space>
-                                            <Button
-                                                type="text"
-                                                icon={<EditOutlined />}
-                                                onClick={() => handleEdit(item)}
-                                                title="Edit Variable"
-                                                size={isMobile ? "small" : "middle"}
-                                            />
+                                            {canUpdate && (
+                                                <Button
+                                                    type="text"
+                                                    icon={<EditOutlined />}
+                                                    onClick={() => handleEdit(item)}
+                                                    title="Edit Variable"
+                                                    size={isMobile ? "small" : "middle"}
+                                                />
+                                            )}
                                         </Space>
                                     }
                                     style={{ height: "100%" }}
