@@ -9,13 +9,16 @@ import type { ColumnsType } from "antd/es/table";
 import {
     LoginOutlined, LogoutOutlined, SearchOutlined, UserOutlined,
     PlusOutlined, CheckCircleOutlined, WarningOutlined, HomeOutlined,
-    ArrowLeftOutlined, HistoryOutlined, ReloadOutlined, TeamOutlined
+    ArrowLeftOutlined, HistoryOutlined, ReloadOutlined, TeamOutlined,
+    ClockCircleOutlined, AuditOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
+import type { ManualPunchRequest } from "../../types";
+import { ManualPunchStatusTag } from "./ManualPunchApproval/ManualPunchStatusTag";
 
 dayjs.extend(customParseFormat);
 
@@ -48,15 +51,12 @@ interface ShiftItem {
     isActive?: boolean;
 }
 
-interface PunchRecord {
-    key: string;
-    empNo: string;
-    empName: string;
-    punchDateTime: string;
-    punchDirection: "IN" | "OUT";
-    punchLocation?: string;
-    recordedBy: string;
-    status: "SUCCESS" | "PENDING" | "FAILED";
+/** The day as it stands before the entry, shown against what the entry will change it to. */
+interface DayState {
+    status?: string;
+    firstInTime?: string;
+    lastOutTime?: string;
+    totalWorkHours?: number;
 }
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -113,8 +113,12 @@ const ManualPunchAdmin: React.FC = () => {
     const [punchLog, setPunchLog] = useState<any[]>([]);
     const [punchLogLoading, setPunchLogLoading] = useState(false);
 
-    // Bulk / recent actions table
-    const [recentPunches, setRecentPunches] = useState<PunchRecord[]>([]);
+    // The selected day as it stands, and any requests for it still awaiting approval
+    const [dayState, setDayState] = useState<DayState | null>(null);
+    const [dayRequests, setDayRequests] = useState<ManualPunchRequest[]>([]);
+
+    // Requests submitted from this screen during this session
+    const [recentRequests, setRecentRequests] = useState<ManualPunchRequest[]>([]);
 
     // Confirm modal
     const [confirmVisible, setConfirmVisible] = useState(false);
@@ -313,17 +317,43 @@ const ManualPunchAdmin: React.FC = () => {
     const loadPunchLog = async (empNo: string, date: dayjs.Dayjs) => {
         setPunchLogLoading(true);
         try {
-            const res = await attendanceService.getDailySummary(empNo, date.format("YYYY-MM-DD"));
+            const day = date.format("YYYY-MM-DD");
+            const [res, reqRes] = await Promise.all([
+                attendanceService.getDailySummary(empNo, day).catch(() => null),
+                attendanceService.getManualPunchRequestsForDay(empNo, day).catch(() => null),
+            ]);
             const punches: any[] = Array.isArray(res?.data?.punches) ? res.data.punches : [];
             setPunchLog(punches);
+            setDayState(res?.data ? {
+                status: res.data.status,
+                firstInTime: res.data.firstInTime,
+                lastOutTime: res.data.lastOutTime,
+                totalWorkHours: res.data.totalWorkHours,
+            } : null);
+            const reqs: ManualPunchRequest[] = Array.isArray(reqRes?.data) ? reqRes.data : [];
+            setDayRequests(reqs.filter((r) => r.status === "PENDING"));
 
             // Default to PRESENT
             form.setFieldValue("status", "PRESENT");
         } catch {
             setPunchLog([]);
+            setDayState(null);
+            setDayRequests([]);
             form.setFieldValue("status", "PRESENT");
         } finally {
             setPunchLogLoading(false);
+        }
+    };
+
+    const handleCancelRequest = async (req: ManualPunchRequest) => {
+        try {
+            const res = await attendanceService.cancelManualPunchRequest(req.id);
+            const updated: ManualPunchRequest = res?.data;
+            toastService.success("Manual punch request cancelled");
+            setDayRequests((prev) => prev.filter((r) => r.id !== req.id));
+            if (updated) setRecentRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+        } catch (err: any) {
+            toastService.error(typeof err === "string" ? err : "Failed to cancel request");
         }
     };
 
@@ -541,8 +571,10 @@ const ManualPunchAdmin: React.FC = () => {
                 branchId: 1
             };
 
-            await attendanceService.recordManualAttendance(payload);
-            toastService.success(`Attendance recorded for ${selectedEmployee.empName}`);
+            const res = await attendanceService.createManualPunchRequest(payload);
+            const created: ManualPunchRequest | undefined = res?.data;
+            if (created) setRecentRequests((prev) => [created, ...prev]);
+            toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
 
             setConfirmVisible(false);
             await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
@@ -567,7 +599,7 @@ const ManualPunchAdmin: React.FC = () => {
                 remarks: "",
             });
         } catch (err: any) {
-            toastService.error(typeof err === "string" ? err : "Failed to record attendance");
+            toastService.error(typeof err === "string" ? err : "Failed to submit manual punch for approval");
         } finally {
             setSubmitting(false);
         }
@@ -599,12 +631,12 @@ const ManualPunchAdmin: React.FC = () => {
         },
     ];
 
-    // ── Recent actions columns ────────────────────────────────────
-    const recentCols: ColumnsType<PunchRecord> = [
+    // ── Requests submitted this session ───────────────────────────
+    const recentCols: ColumnsType<ManualPunchRequest> = [
         {
             title: "Employee",
             key: "emp",
-            render: (_: any, r: PunchRecord) => (
+            render: (_: any, r: ManualPunchRequest) => (
                 <Space>
                     <UserOutlined style={{ color: "#1890ff" }} />
                     <div>
@@ -615,44 +647,40 @@ const ManualPunchAdmin: React.FC = () => {
             ),
         },
         {
-            title: "Punch",
-            key: "punch",
-            render: (_: any, r: PunchRecord) => (
-                <Tag
-                    icon={r.punchDirection === "IN" ? <LoginOutlined /> : <LogoutOutlined />}
-                    color={r.punchDirection === "IN" ? "success" : "warning"}
-                >
-                    {r.punchDirection}
-                </Tag>
-            ),
+            title: "Date",
+            dataIndex: "attendDate",
+            render: (d: string) => dayjs(d).format("DD MMM YYYY"),
         },
         {
-            title: "Date & Time",
-            dataIndex: "punchDateTime",
-            render: (dt: string) => (
+            title: "Entry",
+            key: "entry",
+            render: (_: any, r: ManualPunchRequest) => (
                 <div>
-                    <div>{dayjs(dt).format("DD MMM YYYY")}</div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>{dayjs(dt).format("hh:mm A")}</Text>
+                    <Tag>{r.proposedStatus}</Tag>
+                    {(r.proposedInTime || r.proposedOutTime) && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                            {fmt12(r.proposedInTime) || "—"} → {fmt12(r.proposedOutTime) || "—"}
+                        </Text>
+                    )}
                 </div>
             ),
         },
         {
-            title: "Location",
-            dataIndex: "punchLocation",
-            render: (v: string) => v || "—",
-        },
-        {
-            title: "Recorded By",
-            dataIndex: "recordedBy",
-        },
-        {
-            title: "Status",
-            dataIndex: "status",
-            render: (s: string) => (
-                <Tag color={s === "SUCCESS" ? "success" : s === "PENDING" ? "processing" : "error"}>
-                    {s}
-                </Tag>
+            title: "Requested",
+            key: "requested",
+            render: (_: any, r: ManualPunchRequest) => (
+                <div>
+                    <div>{r.requestedByName || r.requestedByEmpNo || "—"}</div>
+                    {r.requestedAt && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>{dayjs(r.requestedAt).format("DD MMM, hh:mm A")}</Text>
+                    )}
+                </div>
             ),
+        },
+        {
+            title: "Approval",
+            dataIndex: "status",
+            render: (_: any, r: ManualPunchRequest) => <ManualPunchStatusTag status={r.status} />,
         },
     ];
 
@@ -691,6 +719,13 @@ const ManualPunchAdmin: React.FC = () => {
                                         size="small"
                                     >
                                         Bulk Manual Attendance
+                                    </Button>
+                                    <Button
+                                        icon={<AuditOutlined />}
+                                        onClick={() => navigate("/attendance/manual-punch/approvals")}
+                                        size="small"
+                                    >
+                                        Approvals
                                     </Button>
                                 </Space>
                             </Flex>
@@ -738,6 +773,12 @@ const ManualPunchAdmin: React.FC = () => {
                                     onClick={() => navigate("/attendance/manual-punch/bulk")}
                                 >
                                     Bulk Manual Attendance
+                                </Button>
+                                <Button
+                                    icon={<AuditOutlined />}
+                                    onClick={() => navigate("/attendance/manual-punch/approvals")}
+                                >
+                                    Manual Punch Approvals
                                 </Button>
                             </Space>
                         </Flex>
@@ -1027,7 +1068,7 @@ const ManualPunchAdmin: React.FC = () => {
                                 disabled={!selectedEmployee}
                                 loading={submitting}
                             >
-                                {"Record Attendance Entry"}
+                                {"Submit For Approval"}
                             </Button>
                             {!selectedEmployee && (
                                 <Text type="secondary" style={{ display: "block", textAlign: "center", marginTop: 8, fontSize: 12 }}>
@@ -1071,6 +1112,34 @@ const ManualPunchAdmin: React.FC = () => {
                         }
                         style={{ height: "100%" }}
                     >
+                        {selectedEmployee && !punchLogLoading && dayRequests.length > 0 && (
+                            <Alert
+                                type="warning"
+                                showIcon
+                                icon={<ClockCircleOutlined />}
+                                style={{ marginBottom: 12 }}
+                                message="Awaiting approval — not yet part of attendance"
+                                description={
+                                    <Space direction="vertical" style={{ width: "100%" }}>
+                                        {dayRequests.map((r) => (
+                                            <Flex key={r.id} justify="space-between" align="center" wrap="wrap" gap={8}>
+                                                <span>
+                                                    <Tag>{r.proposedStatus}</Tag>
+                                                    {(r.proposedInTime || r.proposedOutTime) &&
+                                                        `${fmt12(r.proposedInTime) || "—"} → ${fmt12(r.proposedOutTime) || "—"}`}
+                                                    <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
+                                                        by {r.requestedByName || r.requestedByEmpNo}
+                                                    </Text>
+                                                </span>
+                                                <Button size="small" danger onClick={() => handleCancelRequest(r)}>
+                                                    Cancel request
+                                                </Button>
+                                            </Flex>
+                                        ))}
+                                    </Space>
+                                }
+                            />
+                        )}
                         {!selectedEmployee ? (
                             <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -1098,20 +1167,26 @@ const ManualPunchAdmin: React.FC = () => {
             </Row>
 
             {/* ── Recent Manual Entries Table ────────────────────────────────── */}
-            {recentPunches.length > 0 && (
+            {recentRequests.length > 0 && (
                 <Card
                     bordered={false}
                     title={
                         <Flex align="center" gap={8}>
                             <CheckCircleOutlined style={{ color: "#52c41a" }} />
-                            <span>Recent Manual Entries This Session</span>
-                            <Badge count={recentPunches.length} style={{ backgroundColor: "#52c41a" }} />
+                            <span>Submitted For Approval This Session</span>
+                            <Badge count={recentRequests.length} style={{ backgroundColor: "#52c41a" }} />
                         </Flex>
+                    }
+                    extra={
+                        <Button type="link" onClick={() => navigate("/attendance/manual-punch/approvals")}>
+                            View all requests
+                        </Button>
                     }
                     style={{ marginTop: 24 }}
                 >
                     <Table
-                        dataSource={recentPunches}
+                        rowKey="id"
+                        dataSource={recentRequests}
                         columns={recentCols}
                         pagination={false}
                         size="small"
@@ -1124,22 +1199,22 @@ const ManualPunchAdmin: React.FC = () => {
                 title={
                     <Flex align="center" gap={8}>
                         <WarningOutlined style={{ color: "#faad14" }} />
-                        Confirm Manual Attendance Entry
+                        Submit Manual Attendance For Approval
                     </Flex>
                 }
                 open={confirmVisible}
                 onCancel={() => setConfirmVisible(false)}
                 onOk={handleConfirm}
-                okText="Yes, Record Attendance"
+                okText="Submit For Approval"
                 cancelText="Cancel"
                 confirmLoading={submitting}
                 okButtonProps={{ danger: false, type: "primary" }}
-                width={440}
+                width={520}
             >
                 {pendingValues && selectedEmployee && (
                     <div>
                         <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
-                            You are about to record the following manual attendance entry:
+                            This entry will be sent for approval. It becomes attendance only once it is approved.
                         </Text>
                         {[
                             { label: "Employee", value: `${selectedEmployee.empName} (${selectedEmployee.empNo})` },
@@ -1151,17 +1226,44 @@ const ManualPunchAdmin: React.FC = () => {
                             ...(pendingValues.hasOvertime ? [{ label: "Overtime", value: `${pendingValues.overtimeMins} mins` }] : []),
                             ...(pendingValues.hasPermission ? [{ label: "Permission", value: `${pendingValues.permissionMins} mins` }] : []),
                             ...(pendingValues.hasOnDuty ? [{ label: "On Duty", value: `${pendingValues.onDutyMins} mins` }] : []),
-                            { label: "Recorded By", value: adminName },
+                            { label: "Requested By", value: adminName },
                         ].map(({ label, value }) => (
                             <Flex justify="space-between" key={label} style={{ padding: "6px 0", borderBottom: "1px solid #f5f5f5" }}>
                                 <Text type="secondary">{label}</Text>
                                 <Text strong>{value}</Text>
                             </Flex>
                         ))}
+                        <Descriptions
+                            size="small"
+                            bordered
+                            column={1}
+                            style={{ marginTop: 16 }}
+                            title={<Text style={{ fontSize: 13 }}>What will change once approved</Text>}
+                            items={[
+                                {
+                                    key: "status",
+                                    label: "Status",
+                                    children: <span>{dayState?.status || "No record"} → <Text strong>{pendingValues.status}</Text></span>,
+                                },
+                                ...(TIMED_STATUSES.includes(pendingValues.status) ? [{
+                                    key: "time",
+                                    label: "In / Out",
+                                    children: (
+                                        <span>
+                                            {fmt12(dayState?.firstInTime) || "—"} – {fmt12(dayState?.lastOutTime) || "—"}
+                                            {" → "}
+                                            <Text strong>
+                                                {pendingValues.inTime?.format("hh:mm A") || "—"} – {pendingValues.outTime?.format("hh:mm A") || "—"}
+                                            </Text>
+                                        </span>
+                                    ),
+                                }] : []),
+                            ]}
+                        />
                         <Alert
                             type="info"
                             showIcon
-                            message="Attendance record will be saved and locked."
+                            message="Pending until approved. Approved entries are recorded and locked."
                             style={{ marginTop: 16 }}
                         />
                     </div>

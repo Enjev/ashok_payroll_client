@@ -1,0 +1,96 @@
+.manual-punch-approval-container {
+  padding: 24px;
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+.mpa-header-row {
+  margin-bottom: 16px;
+}
+
+.mpa-metrics {
+  margin-bottom: 24px;
+}
+
+.mpa-metric-total {
+  background: linear-gradient(135deg, #f0f5ff 0%, #d6e4ff 100%);
+  border-radius: 12px;
+}
+
+.mpa-metric-pending {
+  background: linear-gradient(135deg, #fff2e8 0%, #ffd8bf 100%);
+  border-radius: 12px;
+}
+
+.mpa-metric-approved {
+  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  border-radius: 12px;
+}
+
+.mpa-metric-rejected {
+  background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%);
+  border-radius: 12px;
+}
+
+.mpa-filter-card {
+  margin-bottom: 16px;
+}
+
+.mpa-filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+.mpa-filter-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+}
+
+.mpa-filter-item {
+  width: 200px;
+}
+
+.mpa-filter-item-flex {
+  flex: 1;
+  min-width: 200px;
+}
+
+.mpa-filter-label {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.mpa-diff-table .ant-table-cell {
+  vertical-align: top;
+}
+
+.mpa-diff-changed {
+  background: #fffbe6;
+}
+
+.mpa-change-cell {
+  white-space: normal;
+  min-width: 200px;
+}
+
+.mpa-before {
+  color: #8c8c8c;
+}
+
+.mpa-after {
+  font-weight: 600;
+  color: #1f1f1f;
+}
+
+@media (max-width: 767px) {
+  .manual-punch-approval-container {
+    padding: 16px;
+  }
+
+  .mpa-filter-item {
+    width: 100%;
+  }
+}

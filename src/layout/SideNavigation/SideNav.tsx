@@ -126,6 +126,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     // My Attendance → ATTENDANCE:VIEW_OWN (Employee)
     // Attendance Register → ATTENDANCE:VIEW_ALL (HR/Admin/higher)
     // Manual Attendance → ATTENDANCE:ADMIN (HR/Admin/higher)
+    // Manual Punch Approvals → MANUAL_PUNCH:APPROVE / VIEW
     const attendanceChildren = [];
     if (hasPermission('ATTENDANCE:VIEW_OWN')) {
       attendanceChildren.push({ key: "/attendance", label: "My Attendance", path: "/attendance" });
@@ -135,6 +136,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
       attendanceChildren.push({ key: "/attendance/monthly-summary", label: "Monthly Summary", path: "/attendance/monthly-summary" });
       attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Attendance", path: "/attendance/manual-punch" });
+    }
+    if (hasAnyPermission(['MANUAL_PUNCH:APPROVE', 'MANUAL_PUNCH:VIEW', 'ATTENDANCE:ADMIN'])) {
+      attendanceChildren.push({ key: "/attendance/manual-punch/approvals", label: "Manual Punch Approvals", path: "/attendance/manual-punch/approvals" });
     }
 
     if (attendanceChildren.length > 0) {
