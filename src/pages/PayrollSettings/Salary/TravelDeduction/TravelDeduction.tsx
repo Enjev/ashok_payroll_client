@@ -33,6 +33,8 @@ import toastService from "../../../../utils/toastService";
 import { superAdmin } from "../../../../services/api.services";
 import AddEditTravelDeduction, { TravelDeductionData } from "./Dialog/AddEditTravelDeduction";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -42,6 +44,10 @@ const TravelDeductionPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Travel Deduction");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -224,13 +230,15 @@ const TravelDeductionPage: React.FC = () => {
       width: 110,
       render: (_, record) => (
         <Space size="middle">
-          <Tooltip title="Edit Rule">
-            <Button
-              type="text"
-              icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
+          {canUpdate && (
+            <Tooltip title="Edit Rule">
+              <Button
+                type="text"
+                icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                onClick={() => handleEdit(record)}
+              />
+            </Tooltip>
+          )}
           <Tooltip title="Assign Employees">
             <Button
               type="text"
@@ -294,9 +302,11 @@ const TravelDeductionPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Rule
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Rule
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -361,13 +371,13 @@ const TravelDeductionPage: React.FC = () => {
               <Card
                 title={`${item.salaryCategoryName} - ${item.variableName}`}
                 size={isMobile ? "default" : "small"}
-                extra={
+                extra={canUpdate ? (
                   <Button
                     type="text"
                     icon={<EditOutlined />}
                     onClick={() => handleEdit(item)}
                   />
-                }
+                ) : null}
               >
                 <Flex vertical gap="small">
                   <Flex justify="space-between">

@@ -38,6 +38,8 @@ import toastService from "../../../../utils/toastService";
 import AddEditCompany from "./Dialog/AddEditCompany";
 import ViewCompanyModal from "./Dialog/ViewCompanyModal";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Company.css";
 
 const { Title } = Typography;
@@ -72,6 +74,9 @@ const CompanyPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Company Management");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.COMPANY, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.COMPANY, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -325,9 +330,11 @@ const CompanyPage: React.FC = () => {
                     <Tooltip title="View">
                         <Button type="text" icon={<EyeOutlined />} onClick={() => handleView(record)} />
                     </Tooltip>
-                    <Tooltip title="Edit">
-                        <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
-                    </Tooltip>
+                    {canUpdate && (
+                        <Tooltip title="Edit">
+                            <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+                        </Tooltip>
+                    )}
                     <Tooltip title="Bank Account Details">
                         <Button
                             type="text"
@@ -384,9 +391,11 @@ const CompanyPage: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                             )}
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Company
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Company
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>
@@ -457,13 +466,15 @@ const CompanyPage: React.FC = () => {
                                                 onClick={() => handleView(item)}
                                             />
                                         </Tooltip>
-                                        <Tooltip title="Edit">
-                                            <Button
-                                                type="text"
-                                                icon={<EditOutlined />}
-                                                onClick={() => handleEdit(item)}
-                                            />
-                                        </Tooltip>
+                                        {canUpdate && (
+                                            <Tooltip title="Edit">
+                                                <Button
+                                                    type="text"
+                                                    icon={<EditOutlined />}
+                                                    onClick={() => handleEdit(item)}
+                                                />
+                                            </Tooltip>
+                                        )}
                                         <Tooltip title="Bank Account Details">
                                             <Button
                                                 type="text"

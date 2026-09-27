@@ -39,6 +39,7 @@ import { overtimeService, superAdmin } from "../../../services/api.services";
 import { useGridFiller } from "../../../hooks/useGridFiller";
 import toastService from "../../../utils/toastService";
 import { useAuth } from "../../../route/AppContext";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 import * as ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { jsPDF } from 'jspdf';
@@ -133,7 +134,13 @@ const OvertimeReport: React.FC = () => {
   const [selectedRecord, setSelectedRecord] = useState<OvertimeReportRecord | null>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
 
-  const canViewReport = hasPermission("OVERTIME:VIEW_ALL");
+  const canViewReport =
+    hasPermission(perm(ENTITY.OVERTIME_REPORT, OP.VIEW_ALL)) ||
+    hasPermission(perm(ENTITY.OVERTIME, OP.VIEW_ALL));
+  const canExportReport =
+    hasPermission(perm(ENTITY.OVERTIME_REPORT, OP.EXPORT)) ||
+    hasPermission(perm(ENTITY.OVERTIME, OP.EXPORT)) ||
+    hasPermission(perm(ENTITY.OVERTIME, OP.VIEW_ALL));
 
   const [loading, setLoading] = useState(false);
   const [overtimeHistory, setOvertimeHistory] = useState<OvertimeReportRecord[]>([]);
@@ -755,6 +762,7 @@ const OvertimeReport: React.FC = () => {
                       />
                     </div>
                   </Flex>
+                  {canExportReport && (
                   <Button
                     type="primary"
                     icon={<FilePdfOutlined />}
@@ -763,6 +771,7 @@ const OvertimeReport: React.FC = () => {
                   >
                     Export Report
                   </Button>
+                  )}
                 </Flex>
               </Flex>
             ) : (
@@ -789,6 +798,7 @@ const OvertimeReport: React.FC = () => {
                   </div>
                 </Flex>
                 <Flex align="center" gap="small">
+                  {canExportReport && (
                   <Button
                     type="primary"
                     icon={<FilePdfOutlined />}
@@ -796,6 +806,7 @@ const OvertimeReport: React.FC = () => {
                   >
                     Export Report
                   </Button>
+                  )}
                 </Flex>
               </Flex>
             )}
@@ -1000,6 +1011,7 @@ const OvertimeReport: React.FC = () => {
               variant="borderless"
               styles={{ body: { padding: 0 } }}
               extra={
+                canExportReport ? (
                 <Button
                   type="default"
                   size="small"
@@ -1009,6 +1021,7 @@ const OvertimeReport: React.FC = () => {
                 >
                   Export Excel
                 </Button>
+                ) : null
               }
             >
               <Table

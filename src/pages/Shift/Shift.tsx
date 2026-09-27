@@ -33,6 +33,7 @@ import { useAuth } from "../../route/AppContext";
 import toastService from "../../utils/toastService";
 import { superAdmin } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../constants/permissions";
 import AddEditShiftModal, { ShiftRow } from "./Dialogs/AddEditShiftModal";
 import './Shift.css';
 import dayjs from "dayjs";
@@ -213,7 +214,7 @@ const Shift: React.FC = () => {
       width: 100,
       render: (_: any, record: ShiftRow) => (
         <Space>
-          {hasPermission("SHIFT:UPDATE") && (
+          {hasPermission(perm(ENTITY.SHIFT, OP.UPDATE)) && (
             <Button
               type="text"
               icon={<EditOutlined />}
@@ -245,7 +246,7 @@ const Shift: React.FC = () => {
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                {hasPermission("SHIFT:CREATE") && (
+                {hasPermission(perm(ENTITY.SHIFT, OP.CREATE)) && (
                   <Button type="primary" icon={<PlusOutlined />} onClick={() => {
                     setModalMode("add");
                     setSelected(null);
@@ -278,7 +279,7 @@ const Shift: React.FC = () => {
                   <Switch checked={viewMode === "table"} onChange={(c) => setViewMode(c ? "table" : "card")} checkedChildren="Table" unCheckedChildren="Card" />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission("SHIFT:CREATE") && (
+                {hasPermission(perm(ENTITY.SHIFT, OP.CREATE)) && (
                   <Button type="primary" icon={<PlusOutlined />} onClick={() => {
                     setModalMode("add");
                     setSelected(null);
@@ -379,7 +380,7 @@ const Shift: React.FC = () => {
                           <Tag color={row.isActive ? "success" : "error"}>
                             {row.isActive ? "Active" : "Inactive"}
                           </Tag>
-                          {hasPermission("SHIFT:UPDATE") && (
+                          {hasPermission(perm(ENTITY.SHIFT, OP.UPDATE)) && (
                             <Button
                               type="text"
                               icon={<EditOutlined />}

@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Modal, Form, Select, Button, Space } from "antd";
 import { SaveOutlined, CloseOutlined } from "@ant-design/icons";
-import { authService, superAdmin } from "../../../../services/api.services";
+import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
-import "./AddEditEntityOperationModal.css";
-import { EntityOperation } from "../EntityAndOperation";
-import { AuthProvider, useAuth } from "../../../../route/AppContext";
+import { EntityOperation } from "../panels/EntityOperationPanel";
+import { useAuth } from "../../../../route/AppContext";
 
 interface EntityOperationModalProps {
   open: boolean;
@@ -167,18 +166,3 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
 };
 
 export default AddEditEntityOperationModal;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

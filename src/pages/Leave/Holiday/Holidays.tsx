@@ -38,6 +38,7 @@ import dayjs from "dayjs";
 import toastService from "../../../utils/toastService";
 import { leaveService, superAdmin } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 import AddEditHolidayModal, { HolidayRow } from "./AddEditHolidayModal";
 import "./Holidays.css";
 
@@ -200,7 +201,7 @@ const Holidays: React.FC = () => {
       fixed: "right" as const,
       render: (_: any, record: HolidayRow) => (
         <Space>
-          {hasPermission("HOLIDAY:UPDATE") && (
+          {hasPermission(perm(ENTITY.HOLIDAY, OP.UPDATE)) && (
             <Button
               type="text"
               icon={<EditOutlined />}
@@ -211,7 +212,7 @@ const Holidays: React.FC = () => {
               }}
             />
           )}
-          {hasPermission("HOLIDAY:DELETE") && (
+          {hasPermission(perm(ENTITY.HOLIDAY, OP.DELETE)) && (
             <Button
               type="text"
               danger
@@ -282,7 +283,7 @@ const Holidays: React.FC = () => {
                                     />
                                     <CalendarOutlined />
                                   </Space>
-                                  {hasPermission("HOLIDAY:CREATE") && (
+                                  {hasPermission(perm(ENTITY.HOLIDAY, OP.CREATE)) && (
                                     <Button
                                       type="primary"
                                       icon={<PlusOutlined />}
@@ -332,7 +333,7 @@ const Holidays: React.FC = () => {
                   />
                   <CalendarOutlined />
                 </Space>
-                {hasPermission("HOLIDAY:CREATE") && (
+                {hasPermission(perm(ENTITY.HOLIDAY, OP.CREATE)) && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}

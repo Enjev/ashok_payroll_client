@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditKycCategory, { KycCategoryData } from "./Dialog/AddEditKycCategory";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./KycCategory.css";
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const KycCategoryPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("KYC Types");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.KYC_CATEGORY, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.KYC_CATEGORY, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -165,9 +170,11 @@ const KycCategoryPage: React.FC = () => {
             key: "action",
             render: (_, record) => (
                 <Space>
-                    <Button type="link" onClick={() => handleEdit(record)}>
-                        <EditOutlined />
-                    </Button>
+                    {canUpdate && (
+                        <Button type="link" onClick={() => handleEdit(record)}>
+                            <EditOutlined />
+                        </Button>
+                    )}
                 </Space>
             ),
         },
@@ -217,9 +224,11 @@ const KycCategoryPage: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                             )}
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Category
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Category
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>
@@ -273,11 +282,13 @@ const KycCategoryPage: React.FC = () => {
                                 title={item.lookupValue}
                                 size={isMobile ? "default" : "small"}
                                 extra={
-                                    <Button
-                                        type="text"
-                                        icon={<EditOutlined />}
-                                        onClick={() => handleEdit(item)}
-                                    />
+                                    canUpdate ? (
+                                        <Button
+                                            type="text"
+                                            icon={<EditOutlined />}
+                                            onClick={() => handleEdit(item)}
+                                        />
+                                    ) : null
                                 }
                             >
                                 <Flex vertical gap="small">

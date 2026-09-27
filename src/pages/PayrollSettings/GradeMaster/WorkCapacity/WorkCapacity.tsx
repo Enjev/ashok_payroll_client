@@ -27,6 +27,8 @@ import {
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import CreateWorkCapacity, { WorkCapacityData } from "./Dialog/CreateWorkCapacity";
@@ -40,6 +42,9 @@ const WorkCapacity: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Work Capacity");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.WORK_CAPACITY, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.WORK_CAPACITY, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -162,9 +167,11 @@ const WorkCapacity: React.FC = () => {
       width: "34%",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -214,9 +221,11 @@ const WorkCapacity: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Work Capacity
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Work Capacity
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -268,11 +277,13 @@ const WorkCapacity: React.FC = () => {
                 title={item.capacityName}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">

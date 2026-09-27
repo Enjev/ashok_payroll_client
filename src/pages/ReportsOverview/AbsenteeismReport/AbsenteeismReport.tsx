@@ -13,6 +13,8 @@ import dayjs, { Dayjs } from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
+import { usePermissions } from '../../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './AbsenteeismReport.css';
 
 const { Title, Text } = Typography;
@@ -61,6 +63,14 @@ const AbsenteeismReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    // Mirrors the backend gate on AbsenteeismReportController (REPORT_ABSENTEEISM:EXPORT or
+    // ATTENDANCE:VIEW_ALL); VIEW_ALL kept so existing viewers are not locked out.
+    const canExport = hasAnyPermission([
+        perm(ENTITY.REPORT_ABSENTEEISM, OP.EXPORT),
+        perm(ENTITY.REPORT_ABSENTEEISM, OP.VIEW_ALL),
+        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+    ]);
 
     const [branches, setBranches] = useState<any[]>([]);
     const [divisions, setDivisions] = useState<any[]>([]);
@@ -400,6 +410,7 @@ const AbsenteeismReport: React.FC = () => {
                                         icon={<FilePdfOutlined />}
                                         onClick={handleDownload}
                                         loading={exportingPdf}
+                                        disabled={!canExport}
                                     >
                                         Export PDF
                                     </Button>
@@ -554,7 +565,7 @@ const AbsenteeismReport: React.FC = () => {
                                         { value: 'shift', label: 'Group by Shift' }
                                     ]}
                                 />
-                                <Button size="small" type="primary" ghost icon={<FilePdfOutlined />} onClick={handleDownload} loading={exportingPdf}>
+                                <Button size="small" type="primary" ghost icon={<FilePdfOutlined />} onClick={handleDownload} loading={exportingPdf} disabled={!canExport}>
                                     Export PDF
                                 </Button>
                             </Flex>

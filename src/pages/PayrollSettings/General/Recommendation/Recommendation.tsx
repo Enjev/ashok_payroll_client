@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditRecommendation, { RecommendationData } from "./Dialog/AddEditRecommendation";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Recommendation.css";
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const RecommendationPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Recommendations");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.RECOMMENDATION, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.RECOMMENDATION, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -170,9 +175,11 @@ const RecommendationPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -222,9 +229,11 @@ const RecommendationPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Recommendation
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Recommendation
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -278,11 +287,13 @@ const RecommendationPage: React.FC = () => {
                 title={item.name}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">

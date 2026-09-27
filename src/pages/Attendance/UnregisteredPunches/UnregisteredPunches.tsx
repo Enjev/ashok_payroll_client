@@ -40,6 +40,8 @@ import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { attendanceService, api } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
+import { usePermissions } from "../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./UnregisteredPunches.css";
 import { useNavigate } from "react-router-dom";
 
@@ -78,6 +80,13 @@ const UnregisteredPunches: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasAnyPermission } = usePermissions();
+  // All map / ignore / reconcile actions mutate staged punches -> UNREGISTERED_PUNCH:UPDATE
+  // (ATTENDANCE:ADMIN kept as legacy fallback).
+  const canModify = hasAnyPermission([
+    perm(ENTITY.UNREGISTERED_PUNCH, OP.UPDATE),
+    perm(ENTITY.ATTENDANCE, OP.ADMIN),
+  ]);
   const [activeTab, setActiveTab] = useState<string>("summary");
 
   // Summary state
@@ -320,6 +329,7 @@ const UnregisteredPunches: React.FC = () => {
       title: "Action",
       key: "action",
       render: (_, record) => {
+        if (!canModify) return null;
         if (record.employeeExistsInMaster && record.matchedEmpNo) {
           return (
             <Button
@@ -425,7 +435,7 @@ const UnregisteredPunches: React.FC = () => {
       title: "Action",
       key: "action",
       render: (_, r) => {
-        if (r.status !== "PENDING") return null;
+        if (r.status !== "PENDING" || !canModify) return null;
         return (
           <Space>
             <Tooltip title="Map this punch to an employee">
@@ -487,7 +497,7 @@ const UnregisteredPunches: React.FC = () => {
                   type="primary"
                   icon={<SendOutlined />}
                   loading={reconcilingAll}
-                  disabled={readyToReconcileCount === 0}
+                  disabled={readyToReconcileCount === 0 || !canModify}
                   onClick={handleReconcileAll}
                   style={{ backgroundColor: "#2563eb", borderColor: "#2563eb", color: "#ffffff" }}
                   size="small"
@@ -527,7 +537,7 @@ const UnregisteredPunches: React.FC = () => {
                   type="primary"
                   icon={<SendOutlined />}
                   loading={reconcilingAll}
-                  disabled={readyToReconcileCount === 0}
+                  disabled={readyToReconcileCount === 0 || !canModify}
                   onClick={handleReconcileAll}
                   style={{ backgroundColor: "#2563eb", borderColor: "#2563eb", color: "#ffffff" }}
                 >

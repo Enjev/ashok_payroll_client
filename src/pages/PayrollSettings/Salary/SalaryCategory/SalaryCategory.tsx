@@ -32,6 +32,8 @@ import EditSalaryCategoryModal from "./Dialogs/EditSalaryCategoryModal";
 import ViewSalaryCategoryModal from "./Dialogs/ViewSalaryCategoryModal";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./SalaryCategory.css";
 
 const { Title } = Typography;
@@ -64,6 +66,10 @@ const CategoryPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Salary Category");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.SALARY_CATEGORY, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.SALARY_CATEGORY, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [modalOpen, setModalOpen] = useState(false);
@@ -225,9 +231,11 @@ const CategoryPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space key={record.id}>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
           <Button type="link" onClick={() => handleView(record)}>
             <EyeOutlined />
           </Button>
@@ -270,9 +278,11 @@ const CategoryPage: React.FC = () => {
               </div>
             </Flex>
 
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-              Add Category
-            </Button>
+            {canCreate && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                Add Category
+              </Button>
+            )}
           </Flex>
         </Col>
       </Row>
@@ -324,13 +334,13 @@ const CategoryPage: React.FC = () => {
               <Card
                 title={item.categoryName}
                 size={isMobile ? "default" : "small"}
-                extra={
+                extra={canUpdate ? (
                   <Button
                     type="text"
                     icon={<EditOutlined />}
                     onClick={() => handleEdit(item)}
                   />
-                }
+                ) : null}
               >
               </Card>
             </Col>

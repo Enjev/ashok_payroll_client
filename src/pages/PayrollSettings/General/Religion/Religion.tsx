@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditReligion, { ReligionData } from "./Dialog/AddEditReligion";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Religion.css";
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const ReligionPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Religions");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.RELIGION, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.RELIGION, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -152,9 +157,11 @@ const ReligionPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -202,9 +209,11 @@ const ReligionPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Religion
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Religion
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -258,11 +267,13 @@ const ReligionPage: React.FC = () => {
                 title={item.religionName}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">

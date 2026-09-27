@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditBloodGroup, { BloodGroupData } from "./Dialog/AddEditBloodGroup";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./BloodGroup.css";
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const BloodGroupPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Blood Groups");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.BLOOD_GROUP, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.BLOOD_GROUP, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -161,9 +166,11 @@ const BloodGroupPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -213,9 +220,11 @@ const BloodGroupPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Blood Group
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Blood Group
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -269,11 +278,13 @@ const BloodGroupPage: React.FC = () => {
                 title={item.bloodGroupName}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">

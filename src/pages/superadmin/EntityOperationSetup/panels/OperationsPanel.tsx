@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Table,
   Button,
@@ -10,8 +9,6 @@ import {
   Spin,
   Row,
   Col,
-  Typography,
-  Breadcrumb,
   Flex,
   Grid,
   Pagination,
@@ -23,28 +20,31 @@ import {
   PlusOutlined,
   TableOutlined,
   AppstoreOutlined,
-  ArrowLeftOutlined,
-  HomeOutlined,
   DeleteOutlined,
   SearchOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
-import { superAdmin } from "../../../services/api.services";
-import toastService from "../../../utils/toastService";
-import "./Operation.css";
-import AddEditOperationModal from "./dialogs/AddEditOperationModal";
-import { usePermissions } from "../../../hooks/usePermission";
-import { usePageTitle } from "../../../hooks/usePageTitle";
+import { superAdmin } from "../../../../services/api.services";
+import toastService from "../../../../utils/toastService";
+import AddEditOperationModal from "../dialogs/AddEditOperationModal";
+import { usePermissions } from "../../../../hooks/usePermission";
 
-const { Title } = Typography;
 const { useBreakpoint } = Grid;
 
-const Operation: React.FC = () => {
-  const navigate = useNavigate();
+export interface OperationData {
+  operationId?: number;
+  operationName: string;
+  status: 0 | 1; // 0 = Inactive, 1 = Active
+}
+
+interface OperationsPanelProps {
+  onDataLoaded?: (total: number) => void;
+}
+
+const OperationsPanel: React.FC<OperationsPanelProps> = ({ onDataLoaded }) => {
   const screens = useBreakpoint();
-  const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
-  usePageTitle("Operations");
+  const { hasPermission } = usePermissions();
 
   const isMobile = !screens.md;
   const [modalOpen, setModalOpen] = useState(false);
@@ -62,12 +62,6 @@ const Operation: React.FC = () => {
 
   // Force card view on mobile
   const currentViewMode = isMobile ? "card" : viewMode;
-
-  interface OperationData {
-    operationId?: number;
-    operationName: string;
-    status: 0 | 1; // 0 = Inactive, 1 = Active
-  }
 
   // Helper functions for status conversion
   const getStatusText = (status: 0 | 1): string => {
@@ -92,6 +86,7 @@ const Operation: React.FC = () => {
     if (!hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
       toastService.error('You do not have permission to view operations');
       setLoading(false);
+      onDataLoaded?.(0);
       return;
     }
 
@@ -115,9 +110,11 @@ const Operation: React.FC = () => {
           pageSize: size,
           total: response.data.pageData?.total || 0,
         });
+        onDataLoaded?.(response.data.pageData?.total || 0);
       } else {
         toastService.error(response?.errmessage || "Failed to fetch operations - Invalid response");
         setOperationsData([]);
+        onDataLoaded?.(0);
       }
     } catch (error: any) {
       console.error("Error fetching operations:", error);
@@ -138,6 +135,7 @@ const Operation: React.FC = () => {
         pageSize: 10,
         total: 0,
       });
+      onDataLoaded?.(0);
     } finally {
       setLoading(false);
     }
@@ -252,77 +250,33 @@ const Operation: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
-      {/* Header Section */}
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-        <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/superadmin/website-settings")}
-                style={{
-                  cursor: "pointer",
-                  color: "black",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "16px",
-                  fontWeight: 500,
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Operations
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    {
-                      title: <HomeOutlined />,
-                      onClick: () => navigate("/"),
-                    },
-                    {
-                      title: "Website Settings",
-                      onClick: () => navigate("/superadmin/website-settings"),
-                    },
-                    {
-                      title: "Operations",
-                    },
-                  ]}
-                />
-              </div>
-            </Flex>
-
-            <Flex align="center" gap="middle">
-              {!isMobile && (
-                <Space>
-                  <TableOutlined />
-                  <Switch
-                    checked={viewMode === "table"}
-                    onChange={(checked) =>
-                      setViewMode(checked ? "table" : "card")
-                    }
-                    checkedChildren="Table"
-                    unCheckedChildren="Card"
-                  />
-                  <AppstoreOutlined />
-                </Space>
-              )}
-              {hasPermission('WEBSITE_SETTINGS:CREATE') && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAdd}
-                >
-                  Add Operation
-                </Button>
-              )}
-            </Flex>
-          </Flex>
-        </Col>
-      </Row>
+    <div>
+      {/* Toolbar section */}
+      <Flex justify="flex-end" align="center" gap="middle" style={{ marginBottom: 16 }}>
+        {!isMobile && (
+          <Space>
+            <TableOutlined />
+            <Switch
+              checked={viewMode === "table"}
+              onChange={(checked) =>
+                setViewMode(checked ? "table" : "card")
+              }
+              checkedChildren="Table"
+              unCheckedChildren="Card"
+            />
+            <AppstoreOutlined />
+          </Space>
+        )}
+        {hasPermission('WEBSITE_SETTINGS:CREATE') && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleAdd}
+          >
+            Add Operation
+          </Button>
+        )}
+      </Flex>
 
       {/* Search bar section */}
       {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
@@ -448,4 +402,4 @@ const Operation: React.FC = () => {
   );
 };
 
-export default Operation;
+export default OperationsPanel;

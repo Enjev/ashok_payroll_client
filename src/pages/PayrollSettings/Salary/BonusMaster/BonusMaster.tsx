@@ -30,6 +30,8 @@ import type { ColumnsType } from "antd/es/table";
 import { bonusMasterService, superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import AddEditBonusMaster, { BonusMasterData } from "./Dialog/AddEditBonusMaster";
 
 const { Title } = Typography;
@@ -38,6 +40,11 @@ const { useBreakpoint } = Grid;
 
 const BonusMaster: React.FC = () => {
   usePageTitle("Bonus Master");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.BONUS_MASTER, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.BONUS_MASTER, OP.UPDATE));
+  const canDelete = hasPermission(perm(ENTITY.BONUS_MASTER, OP.DELETE));
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
@@ -253,31 +260,35 @@ const BonusMaster: React.FC = () => {
               style={{ padding: 0 }}
             />
           </Tooltip>
-          <Tooltip title="Edit">
-            <Button
-              type="link"
-              icon={<EditOutlined style={{ color: "#d97706", fontSize: 16 }} />}
-              onClick={() => handleEdit(record)}
-              style={{ padding: 0 }}
-            />
-          </Tooltip>
-          <Tooltip title="Delete">
-            <Popconfirm
-              title="Delete Bonus Master"
-              description="Are you sure you want to delete this Bonus Master configuration?"
-              onConfirm={() => record.id && handleDelete(record.id)}
-              okText="Yes, Delete"
-              cancelText="Cancel"
-              okButtonProps={{ danger: true }}
-            >
+          {canUpdate && (
+            <Tooltip title="Edit">
               <Button
                 type="link"
-                danger
-                icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+                icon={<EditOutlined style={{ color: "#d97706", fontSize: 16 }} />}
+                onClick={() => handleEdit(record)}
                 style={{ padding: 0 }}
               />
-            </Popconfirm>
-          </Tooltip>
+            </Tooltip>
+          )}
+          {canDelete && (
+            <Tooltip title="Delete">
+              <Popconfirm
+                title="Delete Bonus Master"
+                description="Are you sure you want to delete this Bonus Master configuration?"
+                onConfirm={() => record.id && handleDelete(record.id)}
+                okText="Yes, Delete"
+                cancelText="Cancel"
+                okButtonProps={{ danger: true }}
+              >
+                <Button
+                  type="link"
+                  danger
+                  icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+                  style={{ padding: 0 }}
+                />
+              </Popconfirm>
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -314,9 +325,11 @@ const BonusMaster: React.FC = () => {
               </div>
             </Flex>
 
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-              Create Bonus
-            </Button>
+            {canCreate && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+                Create Bonus
+              </Button>
+            )}
           </Flex>
         </Col>
       </Row>

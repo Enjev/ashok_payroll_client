@@ -31,6 +31,8 @@ import toastService from "../../../../utils/toastService";
 import { superAdmin } from "../../../../services/api.services";
 import AddEditRateMultiplier, { RateMultiplierData } from "./Dialog/AddEditRateMultiplier";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -40,6 +42,10 @@ const RateMultiplierPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Rate Multiplier");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.RATE_MULTIPLIER, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.RATE_MULTIPLIER, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -171,9 +177,11 @@ const RateMultiplierPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -223,9 +231,11 @@ const RateMultiplierPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Multiplier
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Multiplier
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -299,13 +309,13 @@ const RateMultiplierPage: React.FC = () => {
               <Card
                 title={item.salaryCategory}
                 size={isMobile ? "default" : "small"}
-                extra={
+                extra={canUpdate ? (
                   <Button
                     type="text"
                     icon={<EditOutlined />}
                     onClick={() => handleEdit(item)}
                   />
-                }
+                ) : null}
               >
                 <Flex vertical gap="small">
                   <Flex justify="space-between">

@@ -29,6 +29,8 @@ import { useNavigate } from "react-router-dom";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import AddEditBenefitsNormModal from "./Dialog/AddEditBenefitsNorm";
 
 const { Title } = Typography;
@@ -57,6 +59,10 @@ const BenefitsNormsPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Benefits Norms");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.BENEFITS_NORM, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.BENEFITS_NORM, OP.UPDATE));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [settingsList, setSettingsList] = useState<BenefitsNorm[]>([]);
@@ -187,9 +193,11 @@ const BenefitsNormsPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEditClick(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEditClick(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -240,16 +248,18 @@ const BenefitsNormsPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setEditingSetting(null);
-                  setModalOpen(true);
-                }}
-              >
-                Add Benefit Norm
-              </Button>
+              {canCreate && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    setEditingSetting(null);
+                    setModalOpen(true);
+                  }}
+                >
+                  Add Benefit Norm
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -300,13 +310,13 @@ const BenefitsNormsPage: React.FC = () => {
                 <Card
                   title={item.benefitName}
                   size={isMobile ? "default" : "small"}
-                  extra={
+                  extra={canUpdate ? (
                     <Button
                       type="text"
                       icon={<EditOutlined />}
                       onClick={() => handleEditClick(item)}
                     />
-                  }
+                  ) : null}
                 >
                   <Flex vertical gap="small">
                     <Flex justify="space-between">
@@ -363,16 +373,18 @@ const BenefitsNormsPage: React.FC = () => {
                 description="No Benefits Norms Settings Found"
                 style={{ margin: "40px 0" }}
               >
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setEditingSetting(null);
-                    setModalOpen(true);
-                  }}
-                >
-                  Add Benefit Norm
-                </Button>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditingSetting(null);
+                      setModalOpen(true);
+                    }}
+                  >
+                    Add Benefit Norm
+                  </Button>
+                )}
               </Empty>
             </Col>
           )}

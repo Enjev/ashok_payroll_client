@@ -41,6 +41,7 @@ import "./Employee.css";
 import { superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { usePermissions } from "../../hooks/usePermission";
+import { ENTITY, OP, perm, EMPLOYEE_VIEW_SCOPES } from "../../constants/permissions";
 
 import { usePageTitle } from "../../hooks/usePageTitle";
 import ExcelImportTab from "./AddEmployee/ExcelImportTab";
@@ -79,8 +80,11 @@ const initialMockData: EmployeeRecord[] = [];
 const Employee: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
-  const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
+  const { hasPermission, hasAnyPermission, checkUrlAccess, isLoading } = usePermissions();
   const isMobile = !screens.md;
+  // Any of the five EMPLOYEE view scopes grants list access; the server narrows rows to the
+  // user's branch/division/department for the scoped ops, so the client only needs "can view".
+  const canViewEmployees = hasAnyPermission(EMPLOYEE_VIEW_SCOPES);
   usePageTitle("Employees");
   const [searchText, setSearchText] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -110,7 +114,7 @@ const Employee: React.FC = () => {
   const [downloadingEmpNo, setDownloadingEmpNo] = useState<string | null>(null);
 
   const openEditModal = (record: EmployeeRecord) => {
-    if (!hasPermission("EMPLOYEE:UPDATE")) {
+    if (!hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.UPDATE), perm(ENTITY.EMPLOYEE, OP.UPDATE_OWN)])) {
       toastService.error("You do not have permission to edit employees");
       return;
     }
@@ -120,7 +124,7 @@ const Employee: React.FC = () => {
 
   useEffect(() => {
     // Initial fetch
-    if (!isLoading && hasPermission("EMPLOYEE:VIEW_ALL")) {
+    if (!isLoading && canViewEmployees) {
       fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, "ACTIVE");
       fetchLookups();
     }
@@ -128,7 +132,7 @@ const Employee: React.FC = () => {
 
   // Auto-search when search text is 3+ characters (Quick Search)
   useEffect(() => {
-    if (isLoading || !hasPermission("EMPLOYEE:VIEW_ALL")) return;
+    if (isLoading || !canViewEmployees) return;
 
     const trimmedSearch = searchText.trim();
     
@@ -258,7 +262,7 @@ const Employee: React.FC = () => {
     status: string | null = null,
     tab: "ACTIVE" | "INACTIVE" = activeTab
   ) => {
-    if (!hasPermission("EMPLOYEE:VIEW_ALL")) return;
+    if (!canViewEmployees) return;
     
     // Validation: Ensure search text has at least 3 characters if provided
     const trimmedSearch = searchText.trim();
@@ -393,7 +397,7 @@ const Employee: React.FC = () => {
   };
 
   const handleBulkExportClick = () => {
-    if (!hasPermission("EMPLOYEE:UPDATE")) {
+    if (!hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.EXPORT), "EMPLOYEE:UPDATE"])) {
       toastService.error("You do not have permission to export employee reports");
       return;
     }
@@ -706,7 +710,7 @@ const Employee: React.FC = () => {
 
         return (
           <Space size="small">
-            {hasPermission("EMPLOYEE:VIEW_ALL") && (
+            {canViewEmployees && (
               <Tooltip title="View Details">
                 <Button
                   type="text"
@@ -715,7 +719,7 @@ const Employee: React.FC = () => {
                 />
               </Tooltip>
             )}
-            {isInactiveOrResigned && hasPermission("EMPLOYEE:VIEW_ALL") && (
+            {isInactiveOrResigned && canViewEmployees && (
               <Tooltip title="Download Relieving Order">
                 <Button
                   type="primary"
@@ -771,7 +775,7 @@ const Employee: React.FC = () => {
                 </div>
               </Flex>
               <Flex gap="small" align="center" wrap="wrap">
-                {hasPermission("EMPLOYEE:CREATE") && (
+                {hasPermission(perm(ENTITY.EMPLOYEE, OP.CREATE)) && (
                   <Space size="small">
                     <Button
                       type="primary"
@@ -789,6 +793,10 @@ const Employee: React.FC = () => {
                     >
                       Promote
                     </Button>
+                  </Space>
+                )}
+                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.IMPORT), perm(ENTITY.EMPLOYEE, OP.CREATE)]) && (
+                  <Space size="small">
                     <Button
                       type="default"
                       icon={<FileExcelOutlined />}
@@ -799,7 +807,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasPermission("EMPLOYEE:UPDATE") && (
+                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.EXPORT), perm(ENTITY.EMPLOYEE, OP.UPDATE)]) && (
                   <Space size="small">
                     <Button
                       type="default"
@@ -854,7 +862,7 @@ const Employee: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission("EMPLOYEE:CREATE") && (
+                {hasPermission(perm(ENTITY.EMPLOYEE, OP.CREATE)) && (
                   <Space>
                     <Button
                       type="primary"
@@ -870,6 +878,10 @@ const Employee: React.FC = () => {
                     >
                       Promote Employee
                     </Button>
+                  </Space>
+                )}
+                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.IMPORT), perm(ENTITY.EMPLOYEE, OP.CREATE)]) && (
+                  <Space>
                     <Button
                       type="default"
                       icon={<FileExcelOutlined />}
@@ -879,7 +891,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasPermission("EMPLOYEE:UPDATE") && (
+                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.EXPORT), perm(ENTITY.EMPLOYEE, OP.UPDATE)]) && (
                   <Space>
                     <Button
                       type="default"
@@ -923,7 +935,7 @@ const Employee: React.FC = () => {
       />
 
       {/* Search bar section */}
-      {hasPermission("EMPLOYEE:VIEW_ALL") && (
+      {canViewEmployees && (
         <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
             <div style={{ width: 220 }}>
@@ -1134,7 +1146,7 @@ const Employee: React.FC = () => {
                     </Tag>
                   }
                   actions={[
-                    hasPermission("EMPLOYEE:VIEW_ALL") && (
+                    canViewEmployees && (
                       <Tooltip title="View Details" key="view">
                         <Button
                           type="text"
@@ -1147,7 +1159,7 @@ const Employee: React.FC = () => {
                       emp.status === "INACTIVE" ||
                       emp.status === "RESIGNED" ||
                       emp.status === "EXITED") &&
-                      hasPermission("EMPLOYEE:VIEW_ALL") && (
+                      canViewEmployees && (
                         <Tooltip title="Download Relieving Order" key="download">
                           <Button
                             type="text"

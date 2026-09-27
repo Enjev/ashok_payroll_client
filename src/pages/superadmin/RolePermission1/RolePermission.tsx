@@ -493,6 +493,8 @@ const RolePermission: React.FC = () => {
       ) : currentViewMode === "table" ? (
         <Table
           rowKey={(record) => record.id}
+          className="zebra-rows"
+          rowClassName={(_, index) => (index % 2 === 1 ? "zebra-odd" : "")}
           columns={columns}
           dataSource={permissions}
           bordered

@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import AddEditCountry, { CountryData } from "./Dialog/AddEditCountry";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "../../Universities/University/Universities.css"; // Reuse Universities CSS
 
 const { Title } = Typography;
@@ -41,6 +43,9 @@ const CountryPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Countries");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.COUNTRY, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.COUNTRY, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -136,9 +141,11 @@ const CountryPage: React.FC = () => {
             key: "actions",
             width: "25%",
             render: (_, record) => (
-                <Button type="link" onClick={() => handleEdit(record)}>
-                    <EditOutlined />
-                </Button>
+                canUpdate ? (
+                    <Button type="link" onClick={() => handleEdit(record)}>
+                        <EditOutlined />
+                    </Button>
+                ) : null
             ),
         },
     ];
@@ -182,13 +189,15 @@ const CountryPage: React.FC = () => {
                             <AppstoreOutlined />
                         </Space>
                     )}
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={handleAdd}
-                    >
-                        Add Country
-                    </Button>
+                    {canCreate && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={handleAdd}
+                        >
+                            Add Country
+                        </Button>
+                    )}
                 </Flex>
             </Flex>
 
@@ -243,13 +252,15 @@ const CountryPage: React.FC = () => {
                                         >
                                             States
                                         </Button>,
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(country)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        ...(canUpdate ? [
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(country)}
+                                            >
+                                                Edit
+                                            </Button>
+                                        ] : [])
                                     ]}
                                 >
                                     <Card.Meta

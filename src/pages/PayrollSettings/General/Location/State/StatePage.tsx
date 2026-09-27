@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import AddEditState, { StateData } from "./Dialog/AddEditState";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "../../Universities/University/Universities.css";
 
 const { Title } = Typography;
@@ -44,6 +46,9 @@ const StatePage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("States");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.STATE, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.STATE, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -143,9 +148,11 @@ const StatePage: React.FC = () => {
             key: "actions",
             width: "25%",
             render: (_, record) => (
-                <Button type="link" onClick={() => handleEdit(record)}>
-                    <EditOutlined />
-                </Button>
+                canUpdate ? (
+                    <Button type="link" onClick={() => handleEdit(record)}>
+                        <EditOutlined />
+                    </Button>
+                ) : null
             ),
         },
     ];
@@ -193,13 +200,15 @@ const StatePage: React.FC = () => {
                             <AppstoreOutlined />
                         </Space>
                     )}
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={handleAdd}
-                    >
-                        Add State
-                    </Button>
+                    {canCreate && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={handleAdd}
+                        >
+                            Add State
+                        </Button>
+                    )}
                 </Flex>
             </Flex>
 
@@ -254,13 +263,15 @@ const StatePage: React.FC = () => {
                                         >
                                             Districts
                                         </Button>,
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(state)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        ...(canUpdate ? [
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(state)}
+                                            >
+                                                Edit
+                                            </Button>
+                                        ] : [])
                                     ]}
                                 >
                                     <Card.Meta

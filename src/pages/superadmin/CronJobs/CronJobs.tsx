@@ -47,6 +47,7 @@ import dayjs, { Dayjs } from "dayjs";
 import { cronJobService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { usePermissions } from "../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./CronJobs.css";
 
 const { Title, Text, Paragraph } = Typography;
@@ -98,6 +99,7 @@ interface JobHealthDTO {
 const CronJobs: React.FC = () => {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
+  const canExecute = hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.UPDATE));
 
   // Dashboard & Health State
   const [healthData, setHealthData] = useState<JobHealthDTO | null>(null);
@@ -544,7 +546,7 @@ const CronJobs: React.FC = () => {
             </Tooltip>
           )}
 
-          {record.jobType === "ATTENDANCE_DAILY" && (
+          {record.jobType === "ATTENDANCE_DAILY" && canExecute && (
             <Popconfirm
               title="Re-run Daily Attendance?"
               description={`Execute attendance batch again for ${record.period}?`}
@@ -967,31 +969,33 @@ const CronJobs: React.FC = () => {
                     Need to recalculate punches for this day?
                   </Text>
 
-                  <Popconfirm
-                    title="Run Daily Attendance Cron?"
-                    description={`Process punches, overtime and attendance for ${selectedDate.format("YYYY-MM-DD")}?`}
-                    okText="Execute Now"
-                    cancelText="Cancel"
-                    disabled={isExecuting || dateSummary?.status === "RUNNING"}
-                    onConfirm={() => handleExecuteJob("ATTENDANCE_DAILY", selectedDate)}
-                  >
-                    <Button
-                      type="primary"
-                      icon={dateSummary?.status === "RUNNING" ? <SyncOutlined spin /> : <PlayCircleOutlined />}
-                      loading={isExecuting}
-                      disabled={dateSummary?.status === "RUNNING"}
-                      style={{
-                        background: dateSummary?.status === "RUNNING" ? "#1890ff" : "#52c41a",
-                        borderColor: dateSummary?.status === "RUNNING" ? "#1890ff" : "#52c41a",
-                      }}
+                  {canExecute && (
+                    <Popconfirm
+                      title="Run Daily Attendance Cron?"
+                      description={`Process punches, overtime and attendance for ${selectedDate.format("YYYY-MM-DD")}?`}
+                      okText="Execute Now"
+                      cancelText="Cancel"
+                      disabled={isExecuting || dateSummary?.status === "RUNNING"}
+                      onConfirm={() => handleExecuteJob("ATTENDANCE_DAILY", selectedDate)}
                     >
-                      {dateSummary?.status === "RUNNING"
-                        ? "Calculation in Progress..."
-                        : dateSummary
-                        ? "Re-run For This Date"
-                        : "Run Cron For This Date"}
-                    </Button>
-                  </Popconfirm>
+                      <Button
+                        type="primary"
+                        icon={dateSummary?.status === "RUNNING" ? <SyncOutlined spin /> : <PlayCircleOutlined />}
+                        loading={isExecuting}
+                        disabled={dateSummary?.status === "RUNNING"}
+                        style={{
+                          background: dateSummary?.status === "RUNNING" ? "#1890ff" : "#52c41a",
+                          borderColor: dateSummary?.status === "RUNNING" ? "#1890ff" : "#52c41a",
+                        }}
+                      >
+                        {dateSummary?.status === "RUNNING"
+                          ? "Calculation in Progress..."
+                          : dateSummary
+                          ? "Re-run For This Date"
+                          : "Run Cron For This Date"}
+                      </Button>
+                    </Popconfirm>
+                  )}
                 </div>
               </div>
             </Spin>
@@ -1129,24 +1133,26 @@ const CronJobs: React.FC = () => {
                 </Form.Item>
               )}
 
-              <Popconfirm
-                title="Execute Background Job?"
-                description="This will start processing in the background and acquire distributed lock."
-                okText="Run Now"
-                cancelText="Cancel"
-                onConfirm={() => handleExecuteJob()}
-              >
-                <Button
-                  type="primary"
-                  icon={<PlayCircleOutlined />}
-                  size="large"
-                  loading={isExecuting}
-                  block
-                  style={{ background: "#eb2f96", borderColor: "#eb2f96", marginTop: 8 }}
+              {canExecute && (
+                <Popconfirm
+                  title="Execute Background Job?"
+                  description="This will start processing in the background and acquire distributed lock."
+                  okText="Run Now"
+                  cancelText="Cancel"
+                  onConfirm={() => handleExecuteJob()}
                 >
-                  {isExecuting ? "Executing Cron Job..." : "Execute Cron Job Now"}
-                </Button>
-              </Popconfirm>
+                  <Button
+                    type="primary"
+                    icon={<PlayCircleOutlined />}
+                    size="large"
+                    loading={isExecuting}
+                    block
+                    style={{ background: "#eb2f96", borderColor: "#eb2f96", marginTop: 8 }}
+                  >
+                    {isExecuting ? "Executing Cron Job..." : "Execute Cron Job Now"}
+                  </Button>
+                </Popconfirm>
+              )}
             </Form>
           </Card>
         </Col>

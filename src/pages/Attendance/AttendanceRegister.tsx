@@ -49,6 +49,7 @@ import quarterOfYear from "dayjs/plugin/quarterOfYear";
 import weekOfYear from "dayjs/plugin/weekOfYear";
 import advancedFormat from "dayjs/plugin/advancedFormat";
 import { usePermissions } from "../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../constants/permissions";
 import { superAdmin, attendanceService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import ImportAttendanceModal from "./components/ImportAttendanceModal";
@@ -140,7 +141,20 @@ const AttendanceRegister: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
-    const { hasPermission } = usePermissions();
+    const { hasPermission, hasAnyPermission } = usePermissions();
+
+    // Button-level gating: import needs ATTENDANCE:IMPORT (ADMIN kept as legacy fallback);
+    // export/download needs the register or attendance EXPORT op.
+    const canImportAttendance = hasAnyPermission([
+        perm(ENTITY.ATTENDANCE, OP.IMPORT),
+        perm(ENTITY.ATTENDANCE, OP.ADMIN),
+    ]);
+    const canExportAttendance = hasAnyPermission([
+        perm(ENTITY.ATTENDANCE_REGISTER, OP.EXPORT),
+        perm(ENTITY.ATTENDANCE, OP.EXPORT),
+        perm(ENTITY.ATTENDANCE, OP.ADMIN),
+        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+    ]);
 
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -865,6 +879,7 @@ const AttendanceRegister: React.FC = () => {
                                 >
                                   <ArrowLeftOutlined /> Back
                                 </span>
+                                {canImportAttendance && (
                                 <Button
                                     type="primary"
                                     icon={<UploadOutlined />}
@@ -874,6 +889,7 @@ const AttendanceRegister: React.FC = () => {
                                 >
                                     Import attendance
                                 </Button>
+                                )}
                             </Flex>
                             <div>
                                 <Title level={3} style={{ margin: 0 }}>
@@ -900,6 +916,7 @@ const AttendanceRegister: React.FC = () => {
                                         style={{ width: 110 }}
                                         size="small"
                                     />
+                                    {canExportAttendance && (
                                     <Button
                                         type="primary"
                                         icon={<DownloadOutlined />}
@@ -909,6 +926,7 @@ const AttendanceRegister: React.FC = () => {
                                     >
                                         Download
                                     </Button>
+                                    )}
                                 </Space>
                             </Flex>
                         </Flex>
@@ -935,6 +953,7 @@ const AttendanceRegister: React.FC = () => {
                                 </div>
                             </Flex>
                             <Flex gap="middle" align="center">
+                                {canImportAttendance && (
                                 <Button
                                     type="primary"
                                     icon={<UploadOutlined />}
@@ -943,6 +962,7 @@ const AttendanceRegister: React.FC = () => {
                                 >
                                     Import attendance
                                 </Button>
+                                )}
                                 <Space align="center">
                                     <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
                                     <Select
@@ -954,6 +974,7 @@ const AttendanceRegister: React.FC = () => {
                                         ]}
                                         style={{ width: 130 }}
                                     />
+                                    {canExportAttendance && (
                                     <Button
                                         type="primary"
                                         icon={<DownloadOutlined />}
@@ -962,6 +983,7 @@ const AttendanceRegister: React.FC = () => {
                                     >
                                         Download
                                     </Button>
+                                    )}
                                 </Space>
                             </Flex>
                         </Flex>

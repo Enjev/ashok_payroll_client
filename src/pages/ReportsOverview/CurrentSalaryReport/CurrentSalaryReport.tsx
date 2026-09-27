@@ -38,6 +38,8 @@ import { superAdmin } from '../../../services/api.services';
 import type { CurrentSalaryDetailItem, CurrentSalaryReportResponse } from '../../../types';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
+import { usePermissions } from '../../../hooks/usePermission';
+import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './CurrentSalaryReport.css';
 
 const { Title, Text } = Typography;
@@ -48,6 +50,12 @@ const CurrentSalaryReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    const canExport = hasAnyPermission([
+        perm(ENTITY.REPORT_CURRENT_SALARY, OP.EXPORT),
+        perm(ENTITY.REPORT_CURRENT_SALARY, OP.VIEW_ALL),
+        perm(ENTITY.SALARY, OP.VIEW_ALL),
+    ]);
 
     // Filters state (Same as Biometric Report)
     const [selectedBranch, setSelectedBranch] = useState<number | undefined>();
@@ -617,7 +625,7 @@ const CurrentSalaryReport: React.FC = () => {
                                         icon={<FilePdfOutlined />}
                                         onClick={handleDownloadPDF}
                                         loading={exportingPdf}
-                                        disabled={data.length === 0}
+                                        disabled={data.length === 0 || !canExport}
                                         size="small"
                                     >
                                         PDF
@@ -625,7 +633,7 @@ const CurrentSalaryReport: React.FC = () => {
                                     <Button
                                         icon={<DownloadOutlined />}
                                         onClick={handleDownloadExcel}
-                                        disabled={data.length === 0}
+                                        disabled={data.length === 0 || !canExport}
                                         size="small"
                                     >
                                         Excel
@@ -672,14 +680,14 @@ const CurrentSalaryReport: React.FC = () => {
                                     icon={<FilePdfOutlined />}
                                     onClick={handleDownloadPDF}
                                     loading={exportingPdf}
-                                    disabled={data.length === 0}
+                                    disabled={data.length === 0 || !canExport}
                                 >
                                     Export PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}
                                     onClick={handleDownloadExcel}
-                                    disabled={data.length === 0}
+                                    disabled={data.length === 0 || !canExport}
                                 >
                                     Excel
                                 </Button>

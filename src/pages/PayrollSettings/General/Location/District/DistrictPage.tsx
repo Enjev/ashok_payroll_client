@@ -31,6 +31,8 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import AddEditDistrict, { DistrictData } from "./Dialog/AddEditDistrict";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "../../Universities/University/Universities.css";
 
 const { Title } = Typography;
@@ -48,6 +50,9 @@ const DistrictPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Districts");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission(perm(ENTITY.DISTRICT, OP.CREATE));
+    const canUpdate = hasPermission(perm(ENTITY.DISTRICT, OP.UPDATE));
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -128,9 +133,11 @@ const DistrictPage: React.FC = () => {
             width: "50%",
             render: (_, record) => (
                 <Space>
-                    <Button type="link" onClick={() => handleEdit(record)}>
-                        <EditOutlined />
-                    </Button>
+                    {canUpdate && (
+                        <Button type="link" onClick={() => handleEdit(record)}>
+                            <EditOutlined />
+                        </Button>
+                    )}
                 </Space>
             ),
         },
@@ -183,13 +190,15 @@ const DistrictPage: React.FC = () => {
                             <AppstoreOutlined />
                         </Space>
                     )}
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={handleAdd}
-                    >
-                        Add District
-                    </Button>
+                    {canCreate && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={handleAdd}
+                        >
+                            Add District
+                        </Button>
+                    )}
                 </Flex>
             </Flex>
 
@@ -236,13 +245,15 @@ const DistrictPage: React.FC = () => {
                                 <Card
                                     hoverable
                                     actions={[
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(district)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        ...(canUpdate ? [
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(district)}
+                                            >
+                                                Edit
+                                            </Button>
+                                        ] : [])
                                     ]}
                                 >
                                     <Card.Meta

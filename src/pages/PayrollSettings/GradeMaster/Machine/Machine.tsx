@@ -30,6 +30,8 @@ import type { ColumnsType } from "antd/es/table";
 import toastService from "../../../../utils/toastService";
 import AddEditMachine, { MachineData } from "./Dialog/AddEditMachine";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import "./Machine.css";
 
@@ -41,6 +43,9 @@ const MachinePage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Machines");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(perm(ENTITY.MACHINE, OP.CREATE));
+  const canUpdate = hasPermission(perm(ENTITY.MACHINE, OP.UPDATE));
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -153,9 +158,11 @@ const MachinePage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -205,9 +212,11 @@ const MachinePage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Machine
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Machine
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -261,11 +270,13 @@ const MachinePage: React.FC = () => {
                 title={item.machineName}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">
