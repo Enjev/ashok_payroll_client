@@ -36,8 +36,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   setup:
     name: Resolve Environment
-    # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     outputs:
       environment: ${{ steps.resolve.outputs.environment }}
       env_tag: ${{ steps.resolve.outputs.env_tag }}
@@ -58,8 +57,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   build-and-push:
     name: Build & Push Image
-    # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     needs: setup
     timeout-minutes: 15
     environment: ${{ needs.setup.outputs.environment }}
@@ -135,8 +133,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   deploy:
     name: Trigger Coolify Deploy
-    # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     needs: [setup, build-and-push]
     timeout-minutes: 5
     environment: ${{ needs.setup.outputs.environment }}
