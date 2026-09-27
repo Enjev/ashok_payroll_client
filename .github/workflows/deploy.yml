@@ -23,6 +23,13 @@ concurrency:
   group: deploy-${{ github.ref_name }}
   cancel-in-progress: true
 
+# The self-hosted runner is a Windows machine, where `run:` steps default to
+# PowerShell. All scripts below are written in bash, so force Git Bash to avoid
+# PowerShell parse errors like `Missing '(' after 'if'`.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # ─────────────────────────────────────────────────────────────
   # Determine environment from branch
