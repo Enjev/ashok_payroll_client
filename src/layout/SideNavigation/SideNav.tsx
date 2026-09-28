@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePermissions } from "../../hooks/usePermission"; // Import usePermissions
+import { ENTITY, OP, perm } from "../../constants/permissions";
 import { Layout, Menu, Button, Badge } from "antd";
 import { useApprovalBadges } from "../../contexts/ApprovalBadgeContext";
 import {
@@ -258,11 +259,22 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     // Salary Module
     const hasSalaryModuleAccess = hasAnyPermission([
-      'SALARY_ASSIGNMENT:VIEW_ALL',
-      'SALARY_ASSIGNMENT:VIEW_OWN',
-      'PAYSLIP:VIEW_ALL',
-      'PAYSLIP:VIEW_OWN',
-      'ALLOWANCE_DEDUCTION:VIEW_ALL',
+      perm(ENTITY.SALARY, OP.VIEW_ALL),
+      perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL),
+      perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_OWN),
+      perm(ENTITY.PAYROLL_RUN, OP.VIEW_ALL),
+      perm(ENTITY.PAYROLL_RUN, OP.CREATE),
+      perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
+      perm(ENTITY.PAYSLIP, OP.VIEW_OWN),
+      perm(ENTITY.BONUS, OP.VIEW_ALL),
+      perm(ENTITY.BONUS, OP.CREATE),
+      perm(ENTITY.LOAN, OP.VIEW_ALL),
+      perm(ENTITY.LOAN, OP.VIEW_OWN),
+      perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
+      perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE),
+      perm(ENTITY.PAYMENT_DISTRIBUTION, OP.VIEW_ALL),
+      perm(ENTITY.IT_DECLARATION, OP.VIEW_ALL),
+      perm(ENTITY.SALARY_ABSTRACT, OP.VIEW_ALL),
     ]);
 
     // Salary menu, ordered by what people actually come here to do.
@@ -274,7 +286,24 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     //     finding a card on the Overview dashboard, even though it is the single most important
     //     action in the module. It is now a first-class item, named for the action.
     const salaryChildren = [];
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
+    if (hasAnyPermission([
+      perm(ENTITY.SALARY, OP.VIEW_ALL),
+      perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL),
+      perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_OWN),
+      perm(ENTITY.PAYROLL_RUN, OP.VIEW_ALL),
+      perm(ENTITY.PAYROLL_RUN, OP.CREATE),
+      perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
+      perm(ENTITY.PAYSLIP, OP.VIEW_OWN),
+      perm(ENTITY.BONUS, OP.VIEW_ALL),
+      perm(ENTITY.BONUS, OP.CREATE),
+      perm(ENTITY.LOAN, OP.VIEW_ALL),
+      perm(ENTITY.LOAN, OP.VIEW_OWN),
+      perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
+      perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE),
+      perm(ENTITY.PAYMENT_DISTRIBUTION, OP.VIEW_ALL),
+      perm(ENTITY.IT_DECLARATION, OP.VIEW_ALL),
+      perm(ENTITY.SALARY_ABSTRACT, OP.VIEW_ALL),
+    ])) {
       salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
     }
     if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:CREATE', 'PROCESS_PAYROLL'])) {
@@ -296,7 +325,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PAYSLIP:VIEW_OWN'])) {
       salaryChildren.push({ key: "/salary/payslips", label: "Payslips", path: "/salary/payslips" });
     }
-    if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
+    if (hasAnyPermission([perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL), perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE)])) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
     }
 
