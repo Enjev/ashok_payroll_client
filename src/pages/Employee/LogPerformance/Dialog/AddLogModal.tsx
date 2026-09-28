@@ -20,7 +20,7 @@ interface AddLogModalProps {
 
 const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess, editData }) => {
   const [form] = Form.useForm();
-  const [subordinates, setSubordinates] = useState<any[]>([]);
+  const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [fetchingEmployees, setFetchingEmployees] = useState(false);
@@ -29,7 +29,7 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
 
   useEffect(() => {
     if (visible) {
-      fetchSubordinates();
+      fetchInitialEmployees();
       if (editData) {
         form.setFieldsValue({
           empNo: editData.empNo,
@@ -47,15 +47,43 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
     }
   }, [visible, editData, form]);
 
-  const fetchSubordinates = async () => {
+  const fetchInitialEmployees = async () => {
     try {
       setFetchingEmployees(true);
-      const res = await superAdmin.getSubordinates();
-      if (res?.data) {
-        setSubordinates(res.data);
+      const res = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
+      const searchData = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.content) ? res.data.content : (Array.isArray(res) ? res : []));
+      if (searchData.length > 0) {
+        setEmployees(searchData);
       }
     } catch (error: any) {
-      toastService.error(error.toString() || 'Failed to fetch subordinates');
+      toastService.error(error.toString() || 'Failed to fetch employees');
+    } finally {
+      setFetchingEmployees(false);
+    }
+  };
+
+  const handleEmployeeSearch = async (val: string) => {
+    if (!val || val.trim().length < 2) return;
+    try {
+      setFetchingEmployees(true);
+      const res = await superAdmin.searchEmployeesQuick(val.trim(), null, null, null, 50);
+      const newEmployees = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.content) ? res.data.content : (Array.isArray(res) ? res : []));
+      if (Array.isArray(newEmployees) && newEmployees.length > 0) {
+        setEmployees((prev) => {
+          const map = new Map<string, any>();
+          prev.forEach((e) => {
+            const id = e.empNo || e.employeeNo || e.id;
+            if (id) map.set(String(id), e);
+          });
+          newEmployees.forEach((e: any) => {
+            const id = e.empNo || e.employeeNo || e.id;
+            if (id) map.set(String(id), e);
+          });
+          return Array.from(map.values());
+        });
+      }
+    } catch {
+      // ignore
     } finally {
       setFetchingEmployees(false);
     }
@@ -145,7 +173,7 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
       className="add-log-modal"
     >
       <Spin spinning={loading}>
-        <Form form={form} layout="vertical" onFinish={onFinish}>
+        <Form form={form} layout="vertical" onFinish={onFinish} style={{ overflowX: 'hidden' }}>
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item
@@ -157,14 +185,16 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                   showSearch
                   placeholder="Search by ID or Name"
                   loading={fetchingEmployees}
+                  onSearch={handleEmployeeSearch}
                   filterOption={(input, option) =>
                     (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
                   }
-                  options={subordinates.map(emp => {
+                  options={employees.map(emp => {
                     const name = emp.empName || (emp.firstName ? `${emp.firstName} ${emp.lastName || ''}`.trim() : '') || emp.name || '';
+                    const empNo = emp.empNo || emp.employeeNo || emp.id;
                     return {
-                      value: emp.empNo,
-                      label: `${emp.empNo} - ${name}`,
+                      value: empNo,
+                      label: `${empNo} - ${name}`,
                     };
                   })}
                 />
