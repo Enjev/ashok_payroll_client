@@ -158,7 +158,7 @@ const ManageLoanTypes: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Salary Assignment" },
+                      { title: "Salary", onClick: () => navigate("/salary") },
                       { title: "Loans", onClick: () => navigate("/salary/loans") },
                       { title: "Loan Types" },
                     ]}
@@ -183,7 +183,7 @@ const ManageLoanTypes: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Salary Assignment" },
+                      { title: "Salary", onClick: () => navigate("/salary") },
                       { title: "Loans", onClick: () => navigate("/salary/loans") },
                       { title: "Loan Types" },
                     ]}

@@ -199,7 +199,7 @@ const PermissionSettings: React.FC = () => {
                                     style={{ marginTop: "4px" }}
                                     items={[
                                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                      { title: "Master Setting" },
+                                      { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
                                       { title: "Permission Settings" },
                                     ]}
                                   />
@@ -241,7 +241,7 @@ const PermissionSettings: React.FC = () => {
                     style={{ marginTop: "4px" }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Master Setting" },
+                      { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
                       { title: "Permission Settings" },
                     ]}
                   />
