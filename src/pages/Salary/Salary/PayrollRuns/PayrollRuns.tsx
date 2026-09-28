@@ -23,6 +23,7 @@ import {
   Checkbox,
   Select,
   DatePicker,
+  AutoComplete,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -150,6 +151,8 @@ const PayrollRuns: React.FC = () => {
   const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [salaryCategories, setSalaryCategories] = useState<{ id: number; name: string }[]>([]);
+  const [genders, setGenders] = useState<{ id: string; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
 
   // Selected Filters
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
@@ -157,8 +160,32 @@ const PayrollRuns: React.FC = () => {
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
   const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (val: string) => {
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   // Departments filtered by selected division (matching standard app behavior)
   const filteredDepartments = useMemo(() => {
@@ -178,9 +205,11 @@ const PayrollRuns: React.FC = () => {
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [branchRes, divRes, deptRes, desigRes, catRes] = results;
+      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accRes] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -221,6 +250,27 @@ const PayrollRuns: React.FC = () => {
           })).filter((c: any) => c.id != null && c.name != null)
         );
       }
+      if (genderRes.status === "fulfilled") {
+        const processed = processLookup(genderRes.value);
+        if (processed.length > 0) {
+          setGenders(processed.map((g: any) => ({ id: String(g.name || g.id), name: String(g.name) })));
+        } else {
+          setGenders([
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+      if (accRes.status === "fulfilled") {
+        setAccommodations(processLookup(accRes.value));
+      }
     } catch {
       // Silently fail - filters will simply be empty
     }
@@ -232,6 +282,8 @@ const PayrollRuns: React.FC = () => {
     setSelectedDept(null);
     setSelectedDesig(null);
     setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setSelectedStatus(null);
     setSelectedMonth(null);
     setSelectedType(null);
@@ -239,7 +291,7 @@ const PayrollRuns: React.FC = () => {
   };
 
   const filteredRuns = useMemo(() => {
-    return runs.filter((run) => {
+    return runs.filter((run: any) => {
       if (selectedBranch !== null && run.branchIds && run.branchIds.length > 0) {
         if (!run.branchIds.includes(selectedBranch)) return false;
       }
@@ -254,6 +306,12 @@ const PayrollRuns: React.FC = () => {
       }
       if (selectedSalaryCategory !== null && run.categoryIds && run.categoryIds.length > 0) {
         if (!run.categoryIds.includes(selectedSalaryCategory)) return false;
+      }
+      if (selectedGender && run.genders && run.genders.length > 0) {
+        if (!run.genders.includes(selectedGender)) return false;
+      }
+      if (selectedAccommodation && run.accommodationIds && run.accommodationIds.length > 0) {
+        if (!run.accommodationIds.includes(selectedAccommodation)) return false;
       }
       if (selectedStatus && run.status !== selectedStatus) {
         return false;
@@ -298,6 +356,8 @@ const PayrollRuns: React.FC = () => {
     selectedDept,
     selectedDesig,
     selectedSalaryCategory,
+    selectedGender,
+    selectedAccommodation,
     selectedStatus,
     selectedMonth,
     selectedType,
@@ -914,20 +974,6 @@ const PayrollRuns: React.FC = () => {
             />
           </div>
 
-          {/* Search */}
-          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
-            <Input
-              placeholder="Search run, employee name or ID..."
-              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={fetchRuns}
-              allowClear
-              style={{ width: "100%", height: "32px" }}
-            />
-          </div>
-
           {/* Salary Category */}
           <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
@@ -940,6 +986,36 @@ const PayrollRuns: React.FC = () => {
               value={selectedSalaryCategory}
               onChange={(v) => setSelectedSalaryCategory(v ?? null)}
               options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          {/* Gender */}
+          <div style={{ width: isMobile ? "100%" : 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Gender</div>
+            <Select
+              placeholder="All Genders"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedGender}
+              onChange={(v) => setSelectedGender(v ?? null)}
+              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          {/* Accommodation */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Accommodation</div>
+            <Select
+              placeholder="All Accommodations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedAccommodation}
+              onChange={(v) => setSelectedAccommodation(v ?? null)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
             />
           </div>
 
@@ -977,6 +1053,29 @@ const PayrollRuns: React.FC = () => {
                 { label: "Off Cycle", value: "OFF_CYCLE" },
               ]}
             />
+          </div>
+
+          {/* Search Employee */}
+          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => setSearchText(val)}
+              value={searchText}
+              onChange={(val: string) => setSearchText(val)}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search run, employee name or ID..."
+                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+                allowClear
+                autoComplete="off"
+                className="h-32"
+                onPressEnter={fetchRuns}
+              />
+            </AutoComplete>
           </div>
 
           {/* Actions */}

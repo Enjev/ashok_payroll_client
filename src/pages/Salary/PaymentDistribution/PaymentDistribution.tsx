@@ -20,6 +20,7 @@ import {
   Breadcrumb,
   Flex,
   Grid,
+  AutoComplete,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import toastService from "../../../utils/toastService";
@@ -92,7 +93,31 @@ const PaymentDistribution: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
   const [selectedDesig, setSelectedDesig] = useState<number | undefined>(undefined);
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
+  const [selectedGender, setSelectedGender] = useState<string | undefined>(undefined);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (val: string) => {
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   // Earnings Type is MANDATORY: 'SALARY', 'BONUS', 'EL', 'SETTLEMENT' (undefined initially)
   const [earningsType, setEarningsType] = useState<string | undefined>(undefined);
@@ -111,6 +136,8 @@ const PaymentDistribution: React.FC = () => {
   const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [genders, setGenders] = useState<{ id: string; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
   const [availablePeriods, setAvailablePeriods] = useState<string[]>([]);
   const [loadingPeriods, setLoadingPeriods] = useState<boolean>(false);
 
@@ -162,9 +189,11 @@ const PaymentDistribution: React.FC = () => {
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [branchRes, divRes, deptRes, desigRes, catRes] = results;
+      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accRes] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -204,6 +233,27 @@ const PaymentDistribution: React.FC = () => {
             name: c.categoryName || c.name,
           })).filter((c: any) => c.id != null && c.name != null)
         );
+      }
+      if (genderRes.status === "fulfilled") {
+        const processed = processLookup(genderRes.value);
+        if (processed.length > 0) {
+          setGenders(processed.map((g: any) => ({ id: String(g.name || g.id), name: String(g.name) })));
+        } else {
+          setGenders([
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+      if (accRes.status === "fulfilled") {
+        setAccommodations(processLookup(accRes.value));
       }
     } catch (err) {
       console.error("Failed to load lookups", err);
@@ -259,6 +309,8 @@ const PaymentDistribution: React.FC = () => {
         departmentId: selectedDepartment,
         designationId: selectedDesig,
         salaryCategoryId: selectedCategory,
+        gender: selectedGender,
+        accommodationId: selectedAccommodation,
         searchTerm: searchTerm.trim() || undefined,
         paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : undefined,
         page: page - 1, // Spring Data 0-indexed page
@@ -354,6 +406,8 @@ const PaymentDistribution: React.FC = () => {
     setSelectedDepartment(undefined);
     setSelectedDesig(undefined);
     setSelectedCategory(undefined);
+    setSelectedGender(undefined);
+    setSelectedAccommodation(undefined);
     setSearchTerm("");
     setEarningsType(undefined);
     setEarningPeriod(undefined);
@@ -973,7 +1027,7 @@ const PaymentDistribution: React.FC = () => {
       >
         <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
           {/* Branch */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
             <Select
               placeholder="All Branches"
@@ -988,7 +1042,7 @@ const PaymentDistribution: React.FC = () => {
           </div>
 
           {/* Division */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
             <Select
               placeholder="All Divisions"
@@ -1006,7 +1060,7 @@ const PaymentDistribution: React.FC = () => {
           </div>
 
           {/* Department */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
             <Select
               placeholder="All Departments"
@@ -1021,7 +1075,7 @@ const PaymentDistribution: React.FC = () => {
           </div>
 
           {/* Designation */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
             <Select
               placeholder="All Designations"
@@ -1035,22 +1089,8 @@ const PaymentDistribution: React.FC = () => {
             />
           </div>
 
-          {/* Search */}
-          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
-            <Input
-              placeholder="Search Emp.No or Name..."
-              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-              allowClear
-              style={{ width: "100%", height: "32px" }}
-            />
-          </div>
-
           {/* Salary Category */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
             <Select
               placeholder="All Categories"
@@ -1064,8 +1104,38 @@ const PaymentDistribution: React.FC = () => {
             />
           </div>
 
+          {/* Gender */}
+          <div style={{ width: isMobile ? "100%" : 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Gender</div>
+            <Select
+              placeholder="All Genders"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedGender}
+              onChange={(v) => setSelectedGender(v ?? undefined)}
+              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          {/* Accommodation */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Accommodation</div>
+            <Select
+              placeholder="All Accommodations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedAccommodation}
+              onChange={(v) => setSelectedAccommodation(v ?? undefined)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
           {/* Earnings Type - MANDATORY */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
+          <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
               Earnings Type <span style={{ color: "#ef4444" }}>*</span>
             </div>
@@ -1125,6 +1195,29 @@ const PaymentDistribution: React.FC = () => {
               placeholder="Select Paid Date"
               allowClear
             />
+          </div>
+
+          {/* Search Employee */}
+          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => setSearchTerm(val)}
+              value={searchTerm}
+              onChange={(val: string) => setSearchTerm(val)}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search Emp.No or Name..."
+                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+                allowClear
+                autoComplete="off"
+                className="h-32"
+                onPressEnter={handleSearch}
+              />
+            </AutoComplete>
           </div>
 
           {/* Actions */}

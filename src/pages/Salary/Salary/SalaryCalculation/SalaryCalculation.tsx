@@ -26,6 +26,7 @@ import {
   Steps,
   Progress,
   Grid,
+  AutoComplete,
 } from "antd";
 import {
   HomeOutlined,
@@ -220,11 +221,37 @@ const SalaryCalculation: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (val: string) => {
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   React.useEffect(() => {
     fetchLookups();
@@ -362,9 +389,11 @@ const SalaryCalculation: React.FC = () => {
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [branchResSettled, divResSettled, deptResSettled, desgResSettled, catResSettled] = results;
+      const [branchResSettled, divResSettled, deptResSettled, desgResSettled, catResSettled, genderResSettled, accResSettled] = results;
 
       // Shared helpers — same as Employee.tsx
       const extractApiData = (response: any) => {
@@ -428,6 +457,33 @@ const SalaryCalculation: React.FC = () => {
           );
         }
       }
+
+      // Gender
+      if (genderResSettled.status === "fulfilled") {
+        const res = genderResSettled.value;
+        const processed = processLookup(res);
+        if (processed.length > 0) {
+          setGenders(processed);
+        } else {
+          setGenders([
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+
+      // Accommodation
+      if (accResSettled.status === "fulfilled") {
+        const res = accResSettled.value;
+        if (res.status) setAccommodations(processLookup(res));
+      }
     } catch (_err) {
       // Silently fail - filters will be empty
     }
@@ -473,6 +529,8 @@ const SalaryCalculation: React.FC = () => {
         departmentId: selectedDept || undefined,
         designationId: selectedDesignation || undefined,
         categoryId: selectedCategory || undefined,
+        gender: selectedGender || undefined,
+        accommodationId: selectedAccommodation || undefined,
       };
       const res = await superAdmin.getAllEmployees(request);
       if (res?.data?.content) {
@@ -509,6 +567,8 @@ const SalaryCalculation: React.FC = () => {
     setSelectedDept(null);
     setSelectedDesignation(null);
     setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setEmployees([]);
     setCalculated(false);
     setSelectedRowKeys([]);
@@ -1143,16 +1203,30 @@ const SalaryCalculation: React.FC = () => {
               options={categories.map(c => ({ label: c.name, value: c.id }))}
             />
           </div>
-          <div style={{ flex: 1, minWidth: 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-            <Input
-              placeholder="Emp No or Name..."
-              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={fetchEmployees}
+          <div style={{ width: 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+            <Select
+              placeholder="Select Gender"
+              style={{ width: '100%' }}
               allowClear
-              style={{ height: '32px' }}
+              showSearch
+              optionFilterProp="label"
+              value={selectedGender}
+              onChange={(val) => setSelectedGender(val ?? null)}
+              options={genders.map(g => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedAccommodation}
+              onChange={(val) => setSelectedAccommodation(val ?? null)}
+              options={accommodations.map(a => ({ label: a.name, value: a.id }))}
             />
           </div>
           <div style={{ width: 180 }}>
@@ -1182,6 +1256,27 @@ const SalaryCalculation: React.FC = () => {
                 { value: 500, label: '500 (slow)' },
               ]}
             />
+          </div>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => setSearchText(val)}
+              value={searchText}
+              onChange={(val: string) => setSearchText(val)}
+              style={{ width: '100%' }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Emp No or Name..."
+                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                onPressEnter={fetchEmployees}
+                allowClear
+                autoComplete="off"
+                className="h-32"
+              />
+            </AutoComplete>
           </div>
           <div>
             <Button type="primary" icon={<SearchOutlined />} onClick={fetchEmployees} loading={loadingEmployees} style={{ height: '32px' }}>Apply</Button>

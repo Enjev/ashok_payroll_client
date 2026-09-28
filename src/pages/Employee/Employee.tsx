@@ -20,6 +20,7 @@ import {
   Modal,
   Tabs,
   Tooltip,
+  AutoComplete,
 } from "antd";
 import {
   PlusOutlined,
@@ -107,11 +108,41 @@ const Employee: React.FC = () => {
   const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [branches, setBranches] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [isBulkExportOpen, setIsBulkExportOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [downloadingEmpNo, setDownloadingEmpNo] = useState<string | null>(null);
+
+  const handleEmpSearch = async (value: string) => {
+    setSearchText(value);
+    if (value && value.trim().length >= 2) {
+      try {
+        const res = await superAdmin.searchEmployeesQuickDebounced(
+          value.trim(),
+          selectedDept,
+          selectedDesig,
+          selectedBranch
+        );
+        const raw = res?.data || (Array.isArray(res) ? res : []);
+        if (Array.isArray(raw)) {
+          setEmpOptions(
+            raw.map((e: any) => ({
+              value: e.empNo || e.employeeNo || String(e.id),
+              label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+            }))
+          );
+        }
+      } catch {}
+    } else {
+      setEmpOptions([]);
+    }
+  };
 
   const openEditModal = (record: EmployeeRecord) => {
     if (!hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.UPDATE), perm(ENTITY.EMPLOYEE, OP.UPDATE_OWN)])) {
@@ -161,9 +192,11 @@ const Employee: React.FC = () => {
         superAdmin.getActiveBranches(),
         superAdmin.getDivisions(),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [deptResSettled, desigResSettled, branchResSettled, divisionResSettled, salaryCatResSettled] = results;
+      const [deptResSettled, desigResSettled, branchResSettled, divisionResSettled, salaryCatResSettled, genderResSettled, accomResSettled] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -243,6 +276,21 @@ const Employee: React.FC = () => {
       } else {
         toastService.error("Unable to reach salary categories endpoint");
       }
+
+      // Handle Gender Response
+      if (genderResSettled && genderResSettled.status === "fulfilled") {
+        const parsed = processLookup(genderResSettled.value);
+        setGenders(parsed.length > 0 ? parsed : [
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" }
+        ]);
+      }
+
+      // Handle Accommodation Response
+      if (accomResSettled && accomResSettled.status === "fulfilled") {
+        setAccommodations(processLookup(accomResSettled.value));
+      }
     } catch (error) {
       console.error("Error fetching lookups:", error);
       toastService.error("An unexpected error occurred while fetching lookups");
@@ -260,7 +308,9 @@ const Employee: React.FC = () => {
     divisionId: number | null = null,
     categoryId: number | null = null,
     status: string | null = null,
-    tab: "ACTIVE" | "INACTIVE" = activeTab
+    tab: "ACTIVE" | "INACTIVE" = activeTab,
+    genderVal: string | null = null,
+    accommodationVal: number | null = null
   ) => {
     if (!canViewEmployees) return;
     
@@ -289,6 +339,8 @@ const Employee: React.FC = () => {
         branchId: branchId !== null ? (branchId === -1 ? undefined : branchId) : (selectedBranch || undefined),
         divisionId: divisionId !== null ? (divisionId === -1 ? undefined : divisionId) : (selectedDivision || undefined),
         categoryId: categoryId !== null ? (categoryId === -1 ? undefined : categoryId) : (selectedSalaryCategory || undefined),
+        gender: genderVal !== null ? (genderVal || undefined) : (selectedGender || undefined),
+        accommodationId: accommodationVal !== null ? (accommodationVal || undefined) : (selectedAccommodation || undefined),
         status: effectiveStatus,
       };
 
@@ -406,12 +458,12 @@ const Employee: React.FC = () => {
 
   const handleSearchClick = () => {
     // Apply button triggers search with current filters + search text
-    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab, selectedGender, selectedAccommodation);
   };
 
   // Pagination
   const handleTableChange = (page: number, pageSize?: number) => {
-    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
+    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab, selectedGender, selectedAccommodation);
   };
 
   const handleResetClick = () => {
@@ -422,8 +474,11 @@ const Employee: React.FC = () => {
     setSelectedBranch(null);
     setSelectedDivision(null);
     setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setSelectedStatus(null);
-    fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, activeTab);
+    setEmpOptions([]);
+    fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, activeTab, null, null);
   };
 
   const openViewModal = (record: EmployeeRecord) => {
@@ -938,7 +993,8 @@ const Employee: React.FC = () => {
       {canViewEmployees && (
         <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-            <div style={{ width: 220 }}>
+            {/* 1. Branch */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
               <Select
                 placeholder="Select Branch"
@@ -954,7 +1010,8 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 2. Division */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
               <Select
                 placeholder="Select Division"
@@ -970,20 +1027,8 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ flex: 1, minWidth: '200px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
-              <Input
-                placeholder="Search employee name or ID... (minimum 3 characters)"
-                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                onPressEnter={handleSearchClick}
-                allowClear
-                style={{ width: "100%", height: "32px" }}
-              />
-            </div>
-
-            <div style={{ width: 220 }}>
+            {/* 3. Department */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
               <Select
                 placeholder="Select Department"
@@ -999,7 +1044,8 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 4. Designation */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
               <Select
                 placeholder="Select Designation"
@@ -1015,7 +1061,8 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 5. Salary Category */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
               <Select
                 placeholder="Select Salary Category"
@@ -1031,7 +1078,42 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 6. Gender */}
+            <div style={{ width: 160 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+              <Select
+                placeholder="Select Gender"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedGender}
+                onChange={(val) => {
+                  setSelectedGender(val ?? null);
+                }}
+                options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+              />
+            </div>
+
+            {/* 7. Accommodation */}
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+              <Select
+                placeholder="Select Accommodation"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedAccommodation}
+                onChange={(val) => {
+                  setSelectedAccommodation(val ?? null);
+                }}
+                options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+              />
+            </div>
+
+            {/* 8. Status */}
+            <div style={{ width: 160 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Status</div>
               <Select
                 placeholder="Select Status"
@@ -1055,6 +1137,45 @@ const Employee: React.FC = () => {
               />
             </div>
 
+            {/* 9. Search Employee */}
+            <div style={{ flex: 1, minWidth: '220px' }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+              <AutoComplete
+                options={empOptions}
+                onSearch={handleEmpSearch}
+                onSelect={(val: string) => {
+                  setSearchText(val);
+                  fetchEmployees(
+                    1,
+                    pagination.pageSize,
+                    selectedDept,
+                    selectedDesig,
+                    selectedBranch,
+                    selectedDivision,
+                    selectedSalaryCategory,
+                    val,
+                    activeTab,
+                    selectedGender,
+                    selectedAccommodation
+                  );
+                }}
+                value={searchText}
+                onChange={(val: string) => setSearchText(val)}
+                style={{ width: "100%" }}
+                popupMatchSelectWidth={false}
+              >
+                <Input
+                  placeholder="Search employee name or ID..."
+                  prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                  onPressEnter={handleSearchClick}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                />
+              </AutoComplete>
+            </div>
+
+            {/* Actions */}
             <div>
               <Button 
                 type="primary" 
