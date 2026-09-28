@@ -48,6 +48,7 @@ import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./PayrollRuns.css";
 
 const { Title, Text } = Typography;
@@ -128,13 +129,17 @@ const PayrollRuns: React.FC = () => {
   usePageTitle("Payroll Runs");
 
   const canApprove =
+    hasPermission(perm(ENTITY.PAYROLL_RUN, OP.CREATE)) ||
+    hasPermission(perm(ENTITY.PAYROLL_RUN, OP.UPDATE)) ||
+    hasPermission(perm(ENTITY.SALARY_ASSIGNMENT, OP.APPROVE)) ||
     hasPermission("APPROVE_PAYROLL") ||
-    hasPermission("SALARY_ASSIGNMENT:APPROVE") ||
-    hasPermission("HR_OVERVIEW:VIEW_ALL");
+    hasPermission(perm(ENTITY.HR_OVERVIEW, OP.VIEW_ALL));
   const canProcess =
+    hasPermission(perm(ENTITY.PAYROLL_RUN, OP.CREATE)) ||
+    hasPermission(perm(ENTITY.PAYROLL_RUN, OP.UPDATE)) ||
     hasPermission("PROCESS_PAYROLL") ||
     hasPermission("PAYSLIP:GENERATE") ||
-    hasPermission("HR_OVERVIEW:VIEW_ALL");
+    hasPermission(perm(ENTITY.HR_OVERVIEW, OP.VIEW_ALL));
 
   // ── state ──
   const [runs, setRuns] = useState<PayrollRun[]>([]);

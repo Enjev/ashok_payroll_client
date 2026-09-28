@@ -557,7 +557,7 @@ const AddSalaryIncrement: React.FC = () => {
     return [...baseColumns, ...variableColumns];
   }, [categoryVariables, isPercentageMode]);
 
-  const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
+  const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE") || hasPermission("SALARY_INCREMENT:CREATE");
 
   if (!canCreate) {
     return (

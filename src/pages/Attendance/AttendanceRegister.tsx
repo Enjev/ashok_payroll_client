@@ -899,6 +899,7 @@ const AttendanceRegister: React.FC = () => {
                                     style={{ marginTop: "4px" }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                        { title: "Attendance", onClick: () => navigate("/attendance") },
                                         { title: "Attendance Register" },
                                     ]}
                                 />
@@ -947,6 +948,7 @@ const AttendanceRegister: React.FC = () => {
                                         style={{ marginTop: "4px" }}
                                         items={[
                                             { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Attendance", onClick: () => navigate("/attendance") },
                                             { title: "Attendance Register" },
                                         ]}
                                     />
