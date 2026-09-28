@@ -36,6 +36,7 @@ import {
     Switch,
     Popconfirm,
     Checkbox,
+    AutoComplete,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -72,6 +73,13 @@ interface OvertimeApprovalRow {
     status: string;
     source: string;
     createdDateTime: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    gender?: string;
+    accommodationId?: number;
 }
 
 // Helper: derive start/end dates from view mode selection
@@ -138,23 +146,54 @@ const OvertimeApprovals: React.FC = () => {
     const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
     const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
+    const [empSearchText, setEmpSearchText] = useState<string>("");
+    const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
     const [filteredApprovals, setFilteredApprovals] = useState<OvertimeApprovalRow[]>([]);
     const [activeTab, setActiveTab] = useState<string>("pending");
     const [historyApprovals, setHistoryApprovals] = useState<OvertimeApprovalRow[]>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
-    const [employees, setEmployees] = useState<{ label: string, value: string }[]>([]);
     const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+    const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+    const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
     const [departments, setDepartments] = useState<any[]>([]);
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [designations, setDesignations] = useState<any[]>([]);
     const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+    const [categories, setCategories] = useState<any[]>([]);
+    const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+    const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+    const [selectedGender, setSelectedGender] = useState<string | null>(null);
+    const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+    const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
 
     // Row selection and delete state
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [singleDeletingId, setSingleDeletingId] = useState<number | null>(null);
+
+    const handleEmpSearch = async (val: string) => {
+        setEmpSearchText(val);
+        if (!val || val.trim().length < 2) {
+            setEmpOptions([]);
+            return;
+        }
+        try {
+            const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
+            const raw = res?.data || (Array.isArray(res) ? res : []);
+            if (Array.isArray(raw)) {
+                setEmpOptions(
+                    raw.map((e: any) => ({
+                        value: e.empNo || e.employeeNo || String(e.id),
+                        label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+                    }))
+                );
+            }
+        } catch {
+            setEmpOptions([]);
+        }
+    };
 
     useEffect(() => {
         setSelectedRowKeys([]);
@@ -173,9 +212,11 @@ const OvertimeApprovals: React.FC = () => {
             fetchApprovals();
             fetchHistory();
             fetchBranches();
+            fetchDivisions();
             fetchDepartments();
             fetchDesignations();
-            fetchSubordinates();
+            fetchCategories();
+            fetchGenderAndAccom();
         }
     }, [approverEmpNo]);
 
@@ -183,9 +224,37 @@ const OvertimeApprovals: React.FC = () => {
         const source = activeTab === "pending" ? approvals : historyApprovals;
         let filtered = [...source];
 
-        // Filter by selected employee
-        if (selectedEmployeeNo) {
+        // Filter by employee search / selection
+        if (empSearchText.trim()) {
+            const q = empSearchText.trim().toLowerCase();
+            filtered = filtered.filter((item) =>
+                (item.empNo && item.empNo.toLowerCase().includes(q)) ||
+                (item.empName && item.empName.toLowerCase().includes(q))
+            );
+        } else if (selectedEmployeeNo) {
             filtered = filtered.filter((item) => item.empNo === selectedEmployeeNo);
+        }
+
+        if (selectedBranch) {
+            filtered = filtered.filter((item) => item.branchId === selectedBranch);
+        }
+        if (selectedDivision) {
+            filtered = filtered.filter((item) => item.divisionId === selectedDivision);
+        }
+        if (selectedDept) {
+            filtered = filtered.filter((item) => item.departmentId === selectedDept);
+        }
+        if (selectedDesig) {
+            filtered = filtered.filter((item) => item.designationId === selectedDesig);
+        }
+        if (selectedCategory) {
+            filtered = filtered.filter((item) => item.salaryCategoryId === selectedCategory);
+        }
+        if (selectedGender) {
+            filtered = filtered.filter((item) => item.gender && item.gender.toLowerCase() === selectedGender.toLowerCase());
+        }
+        if (selectedAccommodation) {
+            filtered = filtered.filter((item) => item.accommodationId === selectedAccommodation);
         }
 
         // Apply date range filter based on view mode
@@ -202,7 +271,7 @@ const OvertimeApprovals: React.FC = () => {
         }
 
         setFilteredApprovals(filtered);
-    }, [approvals, historyApprovals, selectedEmployeeNo, selectedBranch, selectedDept, selectedDesig, displayMode, selectedDate, dateRange, activeTab]);
+    }, [approvals, historyApprovals, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange, activeTab]);
 
     const mapRows = (data: any[]): OvertimeApprovalRow[] =>
         data.map((row: any, index: number) => ({
@@ -220,6 +289,13 @@ const OvertimeApprovals: React.FC = () => {
             status: row.status,
             source: row.source || "EMPLOYEE_REQUEST",
             createdDateTime: row.createdDateTime,
+            branchId: row.branchId || row.branch?.id,
+            divisionId: row.divisionId || row.division?.id,
+            departmentId: row.departmentId || row.department?.id,
+            designationId: row.designationId || row.designation?.id,
+            salaryCategoryId: row.salaryCategoryId || row.salaryCategory?.id,
+            gender: row.gender,
+            accommodationId: row.accommodationId || row.accommodation?.id,
         }));
 
     const fetchApprovals = async () => {
@@ -254,21 +330,6 @@ const OvertimeApprovals: React.FC = () => {
         }
     };
 
-    const fetchSubordinates = async () => {
-        try {
-            const resp = await superAdmin.getSubordinates();
-            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const subordinatesList = raw.map((emp: any) => ({
-                label: `${emp.empName} (${emp.empNo})`,
-                value: emp.empNo,
-            }));
-            setEmployees(subordinatesList);
-        } catch (e: any) {
-            console.error("Error fetching subordinates:", e);
-            setEmployees([]);
-        }
-    };
-
     const fetchBranches = async () => {
         try {
             const resp = await superAdmin.getActiveBranches();
@@ -281,6 +342,20 @@ const OvertimeApprovals: React.FC = () => {
         } catch (e: any) {
             console.error("Error fetching branches:", e);
             setBranches([]);
+        }
+    };
+
+    const fetchDivisions = async () => {
+        try {
+            const resp = await superAdmin.getCommonLookups("DIV");
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+            const list = raw.map((item: any) => ({
+                id: item.lookupId ?? item.id,
+                name: item.lookupValue ?? item.name
+            })).filter((item: any) => item.id != null && item.name != null);
+            setDivisions(list);
+        } catch (e: any) {
+            setDivisions([]);
         }
     };
 
@@ -314,11 +389,59 @@ const OvertimeApprovals: React.FC = () => {
         }
     };
 
+    const fetchCategories = async () => {
+        try {
+            const resp = await superAdmin.getAllCategories();
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+            setCategories(raw.map((c: any) => ({
+                id: c.id,
+                name: c.categoryName || c.name,
+            })));
+        } catch (e: any) {
+            setCategories([]);
+        }
+    };
+
+    const fetchGenderAndAccom = async () => {
+        try {
+            const [gRes, aRes] = await Promise.allSettled([
+                superAdmin.getCommonLookups("GENDER"),
+                superAdmin.getCommonLookups("ACCOMMODATION"),
+            ]);
+            if (gRes.status === "fulfilled") {
+                const raw = gRes.value?.data && Array.isArray(gRes.value.data) ? gRes.value.data : [];
+                const list = raw.map((item: any) => ({
+                    id: item.lookupValue ?? item.lookupId ?? item.name ?? item.id,
+                    name: item.lookupValue ?? item.name
+                })).filter((item: any) => item.name != null);
+                setGenders(list.length > 0 ? list : [
+                    { id: "Male", name: "Male" },
+                    { id: "Female", name: "Female" },
+                    { id: "Other", name: "Other" }
+                ]);
+            }
+            if (aRes.status === "fulfilled") {
+                const raw = aRes.value?.data && Array.isArray(aRes.value.data) ? aRes.value.data : [];
+                const list = raw.map((item: any) => ({
+                    id: item.lookupId ?? item.id,
+                    name: item.lookupValue ?? item.name
+                })).filter((item: any) => item.id != null && item.name != null);
+                setAccommodations(list);
+            }
+        } catch {}
+    };
+
     const handleReset = () => {
+        setEmpSearchText("");
         setSelectedEmployeeNo(undefined);
+        setEmpOptions([]);
         setSelectedBranch(null);
+        setSelectedDivision(null);
         setSelectedDept(null);
         setSelectedDesig(null);
+        setSelectedCategory(null);
+        setSelectedGender(null);
+        setSelectedAccommodation(null);
         setDisplayMode("custom");
         setSelectedDate(dayjs());
         setDateRange([null, null]);
@@ -780,7 +903,7 @@ const OvertimeApprovals: React.FC = () => {
                         {getDatePicker()}
                     </div>
 
-                    <div style={{ width: 180 }}>
+                    <div style={{ width: 170 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
                         <Select
                             placeholder="Select Branch"
@@ -794,19 +917,17 @@ const OvertimeApprovals: React.FC = () => {
                         />
                     </div>
 
-                    <div style={{ flex: 1, minWidth: '120px' }}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee</div>
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
                         <Select
-                            placeholder="Select employee..."
-                            value={selectedEmployeeNo}
-                            onChange={(value) => setSelectedEmployeeNo(value)}
+                            placeholder="Select Division"
+                            value={selectedDivision}
+                            onChange={(value) => setSelectedDivision(value)}
                             allowClear
                             showSearch
+                            optionFilterProp="label"
                             style={{ width: "100%" }}
-                            filterOption={(input, option) =>
-                                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-                            }
-                            options={employees}
+                            options={divisions.map(d => ({ label: d.name, value: d.id }))}
                         />
                     </div>
 
@@ -836,6 +957,78 @@ const OvertimeApprovals: React.FC = () => {
                             style={{ width: "100%" }}
                             options={designations.map(d => ({ label: d.name, value: d.id }))}
                         />
+                    </div>
+
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+                        <Select
+                            placeholder="Select Category"
+                            value={selectedCategory}
+                            onChange={(value) => setSelectedCategory(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={categories.map(c => ({ label: c.name, value: c.id }))}
+                        />
+                    </div>
+
+                    <div style={{ width: 130 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+                        <Select
+                            placeholder="Select Gender"
+                            value={selectedGender}
+                            onChange={(value) => setSelectedGender(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+                        />
+                    </div>
+
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+                        <Select
+                            placeholder="Select Accommodation"
+                            value={selectedAccommodation}
+                            onChange={(value) => setSelectedAccommodation(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+                        />
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+                        <AutoComplete
+                            options={empOptions}
+                            onSearch={handleEmpSearch}
+                            onSelect={(val: string) => {
+                                setEmpSearchText(val);
+                                setSelectedEmployeeNo(val);
+                            }}
+                            value={empSearchText}
+                            onChange={(val: string) => {
+                                setEmpSearchText(val);
+                                if (!val) setSelectedEmployeeNo(undefined);
+                            }}
+                            style={{ width: "100%" }}
+                            popupMatchSelectWidth={false}
+                        >
+                            <Input
+                                placeholder="Search by Emp No or Name..."
+                                prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+                                onPressEnter={() => {
+                                    fetchApprovals();
+                                    fetchHistory();
+                                }}
+                                allowClear
+                                className="h-32"
+                            />
+                        </AutoComplete>
                     </div>
 
                     <Button

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex } from 'antd';
+import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex, AutoComplete } from 'antd';
 import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined, DollarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ResignationApprovals.css';
@@ -32,6 +32,11 @@ interface ResignationData {
   approvalDate?: string;
   branch?: string;
   division?: string;
+  salaryCategory?: string;
+  salaryCategoryId?: number;
+  gender?: string;
+  accommodation?: string;
+  accommodationId?: number;
   createdAt: string;
 }
 
@@ -68,6 +73,40 @@ const ResignationApprovals: React.FC = () => {
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
   const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [salaryCategories, setSalaryCategories] = useState<{ id: any; name: string }[]>([]);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (value: string) => {
+    setSearchText(value);
+    if (value && value.trim().length >= 2) {
+      try {
+        const res = await superAdmin.searchEmployeesQuickDebounced(
+          value.trim(),
+          selectedDept,
+          selectedDesignation,
+          selectedBranch
+        );
+        const raw = res?.data || (Array.isArray(res) ? res : []);
+        if (Array.isArray(raw)) {
+          setEmpOptions(
+            raw.map((e: any) => ({
+              value: e.empNo || e.employeeNo || String(e.id),
+              label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+            }))
+          );
+        }
+      } catch {
+        setEmpOptions([]);
+      }
+    } else {
+      setEmpOptions([]);
+    }
+  };
 
   // Helper: derive start/end dates from view mode selection
   const getDateRange = (
@@ -207,6 +246,64 @@ const ResignationApprovals: React.FC = () => {
     }
   };
 
+  const fetchSalaryCategories = async () => {
+    try {
+      const resp = await superAdmin.getAllCategories();
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data
+        : resp?.data?.content && Array.isArray(resp.data.content) ? resp.data.content
+        : Array.isArray(resp) ? resp : [];
+      const list = raw.map((c: any) => ({
+        id: c.categoryId ?? c.id,
+        name: c.categoryName ?? c.name,
+      })).filter((item: any) => item.id != null && item.name != null);
+      setSalaryCategories(list);
+    } catch (e: any) {
+      console.error("Error fetching salary categories:", e);
+      setSalaryCategories([]);
+    }
+  };
+
+  const fetchGenders = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("GENDER");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+      if (raw.length > 0) {
+        setGenders(
+          raw.map((g: any) => ({
+            id: g.lookupValue ?? g.name ?? g.lookupId ?? g.id,
+            name: g.lookupValue ?? g.name ?? g.label ?? String(g),
+          }))
+        );
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+    } catch (e) {
+      setGenders([
+        { id: "Male", name: "Male" },
+        { id: "Female", name: "Female" },
+        { id: "Other", name: "Other" },
+      ]);
+    }
+  };
+
+  const fetchAccommodations = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("ACCOMMODATION");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+      const list = raw.map((a: any) => ({
+        id: a.lookupId ?? a.id ?? a.value,
+        name: a.lookupValue ?? a.name ?? a.label ?? a.value,
+      })).filter((item: any) => item.id != null && item.name != null);
+      setAccommodations(list);
+    } catch (e) {
+      setAccommodations([]);
+    }
+  };
+
   const getDatePicker = () => {
     switch (displayMode) {
       case "daily":
@@ -267,6 +364,10 @@ const ResignationApprovals: React.FC = () => {
     setSelectedDept(null);
     setSelectedDesignation(null);
     setSelectedDivision(null);
+    setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
+    setEmpOptions([]);
     setDisplayMode("custom");
     setSelectedDate(dayjs());
     setDateRange([null, null]);
@@ -283,6 +384,9 @@ const ResignationApprovals: React.FC = () => {
     fetchDepartments();
     fetchDesignations();
     fetchDivisions();
+    fetchSalaryCategories();
+    fetchGenders();
+    fetchAccommodations();
   }, []);
 
   const fetchPendingResignations = async () => {
@@ -379,6 +483,31 @@ const ResignationApprovals: React.FC = () => {
       filtered = filtered.filter(item =>
         item.division && item.division.toLowerCase() ===
           (divisions.find(d => d.id === selectedDivision)?.name || '').toLowerCase()
+      );
+    }
+
+    // Apply salary category filter
+    if (selectedSalaryCategory) {
+      const catName = salaryCategories.find(c => c.id === selectedSalaryCategory)?.name?.toLowerCase();
+      filtered = filtered.filter(item =>
+        (item.salaryCategory && item.salaryCategory.toLowerCase() === catName) ||
+        (item.salaryCategoryId === selectedSalaryCategory)
+      );
+    }
+
+    // Apply gender filter
+    if (selectedGender) {
+      filtered = filtered.filter(item =>
+        item.gender && item.gender.toLowerCase() === selectedGender.toLowerCase()
+      );
+    }
+
+    // Apply accommodation filter
+    if (selectedAccommodation) {
+      const accName = accommodations.find(a => a.id === selectedAccommodation)?.name?.toLowerCase();
+      filtered = filtered.filter(item =>
+        (item.accommodation && item.accommodation.toLowerCase() === accName) ||
+        (item.accommodationId === selectedAccommodation)
       );
     }
 
@@ -732,7 +861,7 @@ const ResignationApprovals: React.FC = () => {
       <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
           {/* 1. View Mode */}
-          <div style={{ width: 110 }}>
+          <div style={{ width: 120 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
             <Select
               value={displayMode}
@@ -784,22 +913,7 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
-          {/* 5. Designation */}
-          <div style={{ width: 160 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
-            <Select
-              placeholder="Select Designation"
-              value={selectedDesignation}
-              onChange={(value) => setSelectedDesignation(value)}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              options={designations.map(d => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          {/* 6. Department */}
+          {/* 5. Department */}
           <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
             <Select
@@ -814,42 +928,118 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
-          {/* 7. Search Bar */}
-          <div style={{ flex: 1, minWidth: '180px' }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
-            <Input
-              placeholder="Search employee name or ID..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={() => {
-                fetchPendingResignations();
-                fetchResignationHistory();
-              }}
+          {/* 6. Designation (Extra Filter) */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
+            <Select
+              placeholder="Select Designation"
+              value={selectedDesignation}
+              onChange={(value) => setSelectedDesignation(value)}
               allowClear
-              style={{ width: "100%", height: "32px" }}
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={designations.map(d => ({ label: d.name, value: d.id }))}
             />
           </div>
 
-          <Button
-            type="primary"
-            icon={<SearchOutlined />}
-            onClick={() => {
-              fetchPendingResignations();
-              fetchResignationHistory();
-            }}
-            style={{ height: '32px', padding: isMobile ? 0 : undefined }}
-          >
-            {!isMobile && "Apply"}
-          </Button>
+          {/* 7. Salary Category */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              value={selectedSalaryCategory}
+              onChange={(value) => setSelectedSalaryCategory(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={salaryCategories.map(c => ({ label: c.name, value: c.id }))}
+            />
+          </div>
 
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={handleReset}
-            style={{ height: '32px', padding: isMobile ? 0 : undefined }}
-          >
-            {!isMobile && "Reset"}
-          </Button>
+          {/* 8. Gender */}
+          <div style={{ width: 140 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+            <Select
+              placeholder="Select Gender"
+              value={selectedGender}
+              onChange={(value) => setSelectedGender(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={genders.map(g => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          {/* 9. Accommodation */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              value={selectedAccommodation}
+              onChange={(value) => setSelectedAccommodation(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
+          {/* 10. Search Employee */}
+          <div style={{ width: 240 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => {
+                setSearchText(val);
+                fetchPendingResignations();
+                fetchResignationHistory();
+              }}
+              value={searchText}
+              onChange={(val: string) => setSearchText(val)}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search employee name or ID..."
+                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+                onPressEnter={() => {
+                  fetchPendingResignations();
+                  fetchResignationHistory();
+                }}
+                allowClear
+                autoComplete="off"
+                style={{ height: "32px", width: "100%" }}
+              />
+            </AutoComplete>
+          </div>
+
+          {/* Action buttons */}
+          <Space>
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={() => {
+                fetchPendingResignations();
+                fetchResignationHistory();
+              }}
+              style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+            >
+              {!isMobile && "Apply"}
+            </Button>
+
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleReset}
+              style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+            >
+              {!isMobile && "Reset"}
+            </Button>
+          </Space>
         </div>
       </Card>
 

@@ -1047,4 +1047,14 @@ span:has(> .anticon-arrow-left),
   background-color: #fafafa;
 }
 
+/* Ant Design AutoComplete with nested Input: eliminate double border and extra padding */
+.ant-select-auto-complete .ant-select-selector,
+.ant-select:has(.ant-input-affix-wrapper) .ant-select-selector {
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  height: auto !important;
+}
+
 

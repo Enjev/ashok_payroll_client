@@ -15,6 +15,7 @@ import {
   Space,
   Tooltip,
   Grid,
+  AutoComplete,
 } from "antd";
 import {
   HomeOutlined,
@@ -120,6 +121,8 @@ const OvertimePayment: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>(undefined);
   const [selectedDesignation, setSelectedDesignation] = useState<number | undefined>(undefined);
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(undefined);
+  const [selectedGender, setSelectedGender] = useState<string | undefined>(undefined);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | undefined>(undefined);
   const [selectedStatus, setSelectedStatus] = useState<string | undefined>(undefined);
 
   // Lookups
@@ -129,6 +132,30 @@ const OvertimePayment: React.FC = () => {
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (val: string) => {
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   // Pagination
   const [pagination, setPagination] = useState({
@@ -189,13 +216,15 @@ const OvertimePayment: React.FC = () => {
 
   const loadLookups = async () => {
     try {
-      const [compRes, branchRes, catRes, divRes, deptRes, desgRes] = await Promise.allSettled([
+      const [compRes, branchRes, catRes, divRes, deptRes, desgRes, genderRes, accomRes] = await Promise.allSettled([
         superAdmin.getCompanies(),
         superAdmin.getActiveBranches(),
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
       if (compRes.status === "fulfilled") {
@@ -225,6 +254,19 @@ const OvertimePayment: React.FC = () => {
       if (desgRes.status === "fulfilled") {
         setDesignations(processLookup(desgRes.value));
       }
+
+      if (genderRes.status === "fulfilled") {
+        const list = processLookup(genderRes.value);
+        setGenders(list.length > 0 ? list : [
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+
+      if (accomRes.status === "fulfilled") {
+        setAccommodations(processLookup(accomRes.value));
+      }
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -243,7 +285,9 @@ const OvertimePayment: React.FC = () => {
     compId: number | undefined = selectedCompany,
     yearVal: number = selectedYear,
     monthVal: number = selectedMonth,
-    minOtHours: number | undefined = minOvertimeHours
+    minOtHours: number | undefined = minOvertimeHours,
+    genderVal: string | undefined = selectedGender,
+    accomVal: number | undefined = selectedAccommodation
   ) => {
     if (!compId) return;
     setLoading(true);
@@ -257,6 +301,8 @@ const OvertimePayment: React.FC = () => {
         departmentId: departmentId,
         designationId: designationId,
         salaryCategoryId: catId,
+        gender: genderVal || undefined,
+        accommodationId: accomVal || undefined,
         searchTerm: search.trim() || undefined,
         status: status || undefined,
         minOvertimeHours: (minOtHours !== undefined && minOtHours > 0) ? minOtHours : undefined,
@@ -300,7 +346,9 @@ const OvertimePayment: React.FC = () => {
       selectedCompany,
       selectedYear,
       selectedMonth,
-      minOvertimeHours
+      minOvertimeHours,
+      selectedGender,
+      selectedAccommodation
     );
   };
 
@@ -311,9 +359,12 @@ const OvertimePayment: React.FC = () => {
     setSelectedDepartment(undefined);
     setSelectedDesignation(undefined);
     setSelectedCategory(undefined);
+    setSelectedGender(undefined);
+    setSelectedAccommodation(undefined);
     setSelectedStatus(undefined);
     setRateMultiplierFilter(undefined);
     setMinOvertimeHours(1.0);
+    setEmpOptions([]);
     setSelectedRowKeys([]);
     setIsCalculated(false);
     fetchOvertimeRecords(
@@ -329,7 +380,9 @@ const OvertimePayment: React.FC = () => {
       selectedCompany,
       selectedYear,
       selectedMonth,
-      1.0
+      1.0,
+      undefined,
+      undefined
     );
   };
 
@@ -861,7 +914,10 @@ const OvertimePayment: React.FC = () => {
                   selectedStatus,
                   selectedCompany,
                   selectedYear,
-                  val
+                  val,
+                  minOvertimeHours,
+                  selectedGender,
+                  selectedAccommodation
                 );
               }}
               style={{ width: "100%" }}
@@ -887,7 +943,10 @@ const OvertimePayment: React.FC = () => {
                   selectedStatus,
                   selectedCompany,
                   val,
-                  selectedMonth
+                  selectedMonth,
+                  minOvertimeHours,
+                  selectedGender,
+                  selectedAccommodation
                 );
               }}
               style={{ width: "100%" }}
@@ -976,6 +1035,40 @@ const OvertimePayment: React.FC = () => {
           </div>
 
           <div style={{ width: 140 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Gender</div>
+            <Select
+              placeholder="Select Gender"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedGender}
+              onChange={(val) => setSelectedGender(val ?? undefined)}
+              options={genders.map((g) => ({
+                label: g.name,
+                value: g.id || g.name,
+              }))}
+            />
+          </div>
+
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedAccommodation}
+              onChange={(val) => setSelectedAccommodation(val ?? undefined)}
+              options={accommodations.map((a) => ({
+                label: a.name,
+                value: a.id,
+              }))}
+            />
+          </div>
+
+          <div style={{ width: 140 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Multiplier Override</div>
             <Select
               placeholder="Default"
@@ -1009,7 +1102,9 @@ const OvertimePayment: React.FC = () => {
                   selectedCompany,
                   selectedYear,
                   selectedMonth,
-                  val
+                  val,
+                  selectedGender,
+                  selectedAccommodation
                 );
               }}
               style={{ width: "100%" }}
@@ -1022,17 +1117,44 @@ const OvertimePayment: React.FC = () => {
             />
           </div>
 
-          <div style={{ flex: 1, minWidth: 180 }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
-            <Input
-              placeholder="Search by Emp No or Name..."
-              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => {
+                setSearchTerm(val);
+                fetchOvertimeRecords(
+                  1,
+                  pagination.pageSize,
+                  val,
+                  selectedBranch,
+                  selectedDivision,
+                  selectedDepartment,
+                  selectedDesignation,
+                  selectedCategory,
+                  selectedStatus,
+                  selectedCompany,
+                  selectedYear,
+                  selectedMonth,
+                  minOvertimeHours,
+                  selectedGender,
+                  selectedAccommodation
+                );
+              }}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={handleSearch}
-              allowClear
-              className="h-32"
-            />
+              onChange={(val: string) => setSearchTerm(val)}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search by Emp No or Name..."
+                prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+                onPressEnter={handleSearch}
+                allowClear
+                className="h-32"
+              />
+            </AutoComplete>
           </div>
 
           <Button

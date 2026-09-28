@@ -23,7 +23,8 @@ import {
   Progress,
   Divider,
   Alert,
-  Popconfirm
+  Popconfirm,
+  AutoComplete
 } from 'antd';
 import {
   SearchOutlined,
@@ -158,13 +159,42 @@ const WorkerGradePromotion: React.FC = () => {
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   // Lookups
   const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
   const [workGrades, setWorkGrades] = useState<any[]>([]);
   const [workerEmployees, setWorkerEmployees] = useState<any[]>([]);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (val: string) => {
+    setSearchText(val);
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   // Create Promotion Drawer
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -248,12 +278,15 @@ const WorkerGradePromotion: React.FC = () => {
   // Fetch Lookups
   const fetchLookups = async () => {
     try {
-      const [branchRes, deptRes, divRes, gradeRes, desigRes] = await Promise.allSettled([
+      const [branchRes, deptRes, divRes, gradeRes, desigRes, catRes, genderRes, accomRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getDivisions(),
         superAdmin.searchWorkGrade('', 0, 1000),
-        superAdmin.getCommonLookups('DESG')
+        superAdmin.getCommonLookups('DESG'),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups('GENDER'),
+        superAdmin.getCommonLookups('ACCOMMODATION'),
       ]);
 
       if (branchRes.status === 'fulfilled') {
@@ -274,6 +307,29 @@ const WorkerGradePromotion: React.FC = () => {
       }
       if (desigRes.status === 'fulfilled') {
         setDesignations(extractApiData(desigRes.value).map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })));
+      }
+      if (catRes.status === 'fulfilled') {
+        const rawCats = extractApiData(catRes.value);
+        setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName || c.name })));
+      }
+      if (genderRes.status === 'fulfilled') {
+        const rawGenders = extractApiData(genderRes.value);
+        const mapped = Array.isArray(rawGenders) ? rawGenders.map((g: any) => ({
+          id: g.lookupValue || g.id || g.name,
+          name: g.lookupValue || g.name
+        })).filter((g: any) => g.name) : [];
+        setGenders(mapped.length > 0 ? mapped : [
+          { id: 'Male', name: 'Male' },
+          { id: 'Female', name: 'Female' },
+          { id: 'Other', name: 'Other' },
+        ]);
+      }
+      if (accomRes.status === 'fulfilled') {
+        const rawAccom = extractApiData(accomRes.value);
+        setAccommodations(Array.isArray(rawAccom) ? rawAccom.map((a: any) => ({
+          id: a.lookupId || a.id,
+          name: a.lookupValue || a.name
+        })).filter((a: any) => a.id != null && a.name) : []);
       }
     } catch (err) {
       console.error('Failed to load lookups:', err);
@@ -305,6 +361,9 @@ const WorkerGradePromotion: React.FC = () => {
         divisionId: selectedDiv,
         workGradeId: selectedGrade,
         designationId: selectedDesignation,
+        salaryCategoryId: selectedSalaryCategory,
+        gender: selectedGender,
+        accommodationId: selectedAccommodation,
       };
       const res = await superAdmin.searchWorkerPromotions(searchText, 'PENDING', page - 1, size, filters);
       if (res && res.data) {
@@ -356,11 +415,15 @@ const WorkerGradePromotion: React.FC = () => {
 
   const handleReset = () => {
     setSearchText('');
+    setEmpOptions([]);
     setSelectedBranch(null);
     setSelectedGrade(null);
     setSelectedDept(null);
     setSelectedDiv(null);
     setSelectedDesignation(null);
+    setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     fetchPromotions(1, pagination.pageSize);
   };
 
@@ -1002,18 +1065,69 @@ const WorkerGradePromotion: React.FC = () => {
             />
           </div>
 
-
-          <div className="filter-item-flex">
-            <div className="filter-label">Search</div>
-            <Input
-              placeholder="Search by Emp No or Name..."
-              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={handleSearch}
+          <div className="filter-item-200">
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              className="w-100"
               allowClear
-              className="w-100 h-32"
+              showSearch
+              optionFilterProp="label"
+              value={selectedSalaryCategory}
+              onChange={(val) => setSelectedSalaryCategory(val ?? null)}
+              options={categories.map((c) => ({ label: c.name, value: c.id }))}
             />
+          </div>
+
+          <div className="filter-item-200" style={{ width: 140 }}>
+            <div className="filter-label">Gender</div>
+            <Select
+              placeholder="Select Gender"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedGender}
+              onChange={(val) => setSelectedGender(val ?? null)}
+              options={genders.map((g) => ({ label: g.name, value: g.id || g.name }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedAccommodation}
+              onChange={(val) => setSelectedAccommodation(val ?? null)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
+          <div className="filter-item-flex" style={{ minWidth: 200 }}>
+            <div className="filter-label">Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => {
+                setSearchText(val);
+              }}
+              value={searchText}
+              onChange={(val: string) => setSearchText(val)}
+              style={{ width: '100%' }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search by Emp No or Name..."
+                prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                onPressEnter={handleSearch}
+                allowClear
+                className="w-100 h-32"
+              />
+            </AutoComplete>
           </div>
 
           <div className="filter-actions">

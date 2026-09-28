@@ -124,7 +124,7 @@ const RecordManualPayment: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Salary Assignment" },
+                      { title: "Salary", onClick: () => navigate("/salary") },
                       { title: "Loans", onClick: () => navigate("/salary/loans") },
                       { title: "Record Payment" },
                     ]}
@@ -149,7 +149,7 @@ const RecordManualPayment: React.FC = () => {
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Salary Assignment" },
+                      { title: "Salary", onClick: () => navigate("/salary") },
                       { title: "Loans", onClick: () => navigate("/salary/loans") },
                       { title: "Record Payment" },
                     ]}

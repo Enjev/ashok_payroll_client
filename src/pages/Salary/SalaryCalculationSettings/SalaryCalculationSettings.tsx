@@ -217,8 +217,8 @@ const SalaryCalculationSettings: React.FC = () => {
                       items={[
                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                         {
-                          title: "Salary",
-                          onClick: () => navigate("/salary"),
+                          title: "Master Setting",
+                          onClick: () => navigate("/payrollsettings"),
                         },
                         { title: "Calculation Settings" },
                       ]}
@@ -267,8 +267,8 @@ const SalaryCalculationSettings: React.FC = () => {
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       {
-                        title: "Salary",
-                        onClick: () => navigate("/salary"),
+                        title: "Master Setting",
+                        onClick: () => navigate("/payrollsettings"),
                       },
                       { title: "Calculation Settings" },
                     ]}

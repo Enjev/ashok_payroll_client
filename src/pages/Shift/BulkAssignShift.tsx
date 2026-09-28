@@ -61,6 +61,8 @@ const BulkAssignShift: React.FC = () => {
     const [categories, setCategories] = useState<any[]>([]);
     const [divisions, setDivisions] = useState<any[]>([]);
     const [shifts, setShifts] = useState<ShiftOption[]>([]);
+    const [genders, setGenders] = useState<any[]>([]);
+    const [accommodations, setAccommodations] = useState<any[]>([]);
 
     // Employees data
     const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
@@ -166,6 +168,26 @@ const BulkAssignShift: React.FC = () => {
         } catch (_err) {
             console.error("Error fetching shifts", _err);
         }
+
+        try {
+            const [genderRes, accomRes] = await Promise.allSettled([
+                superAdmin.getCommonLookups("GENDER"),
+                superAdmin.getCommonLookups("ACCOMMODATION"),
+            ]);
+            if (genderRes.status === "fulfilled") {
+                const list = processLookup(genderRes.value);
+                setGenders(list.length > 0 ? list : [
+                    { id: "Male", name: "Male" },
+                    { id: "Female", name: "Female" },
+                    { id: "Other", name: "Other" }
+                ]);
+            }
+            if (accomRes.status === "fulfilled") {
+                setAccommodations(processLookup(accomRes.value));
+            }
+        } catch (_err) {
+            console.error("Error fetching gender/accommodation", _err);
+        }
     };
 
     const fetchEmployees = async (page: number = 1, size: number = pagination.pageSize) => {
@@ -180,6 +202,8 @@ const BulkAssignShift: React.FC = () => {
                 branchId: values.branchId,
                 categoryId: values.categoryId,
                 divisionId: values.divisionId,
+                gender: values.gender,
+                accommodationId: values.accommodationId,
                 unassignedShiftOnly: true,
             };
             const res = await superAdmin.getAllEmployees(request);
@@ -200,6 +224,7 @@ const BulkAssignShift: React.FC = () => {
 
     const handleResetFilters = () => {
         filterForm.resetFields();
+        setEmpOptions([]);
         setSelectedRowKeys([]);
         fetchEmployees(1, 10);
     };
@@ -321,7 +346,7 @@ const BulkAssignShift: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
                             <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
                                 <Select
                                     placeholder="Designation"
@@ -333,7 +358,7 @@ const BulkAssignShift: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
-                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
                             <Form.Item name="categoryId" label="Salary Category" style={{ marginBottom: 0 }}>
                                 <Select
                                     placeholder="Category"
@@ -345,15 +370,50 @@ const BulkAssignShift: React.FC = () => {
                                 />
                             </Form.Item>
                         </Col>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
+                            <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+                                <Select
+                                    placeholder="Gender"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
+                                    options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
+                            <Form.Item name="accommodationId" label="Accommodation" style={{ marginBottom: 0 }}>
+                                <Select
+                                    placeholder="Accommodation"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
+                                    options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+                                />
+                            </Form.Item>
+                        </Col>
                         <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
                             <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-                                <Input 
-                                    placeholder="Emp No or Name" 
-                                    prefix={<SearchOutlined />} 
-                                    onPressEnter={() => fetchEmployees(1)} 
-                                    allowClear 
-                                    style={{ height: "32px" }}
-                                />
+                                <AutoComplete
+                                    options={empOptions}
+                                    onSearch={handleEmpSearch}
+                                    onSelect={(val: string) => {
+                                        filterForm.setFieldValue("searchTerm", val);
+                                    }}
+                                    popupMatchSelectWidth={false}
+                                    style={{ width: "100%" }}
+                                >
+                                    <Input 
+                                        placeholder="Search employee name or ID..." 
+                                        prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />} 
+                                        onPressEnter={() => fetchEmployees(1)} 
+                                        allowClear 
+                                        autoComplete="off"
+                                        style={{ height: "32px" }}
+                                    />
+                                </AutoComplete>
                             </Form.Item>
                         </Col>
                         <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>
