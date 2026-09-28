@@ -147,24 +147,14 @@ const LogPerformance: React.FC = () => {
           setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
         }
 
-        // Fetch employees / subordinates for dropdown
+        // Fetch initial employees for dropdown
         try {
           setLoadingEmployees(true);
-          const subRes = await superAdmin.getSubordinates();
-          const subData = extractApiData(subRes);
-          if (Array.isArray(subData) && subData.length > 0) {
-            setEmployees(subData);
-          } else {
-            const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
-            const searchData = extractApiData(searchRes);
-            if (Array.isArray(searchData)) setEmployees(searchData);
-          }
+          const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
+          const searchData = extractApiData(searchRes);
+          if (Array.isArray(searchData)) setEmployees(searchData);
         } catch {
-          try {
-            const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
-            const searchData = extractApiData(searchRes);
-            if (Array.isArray(searchData)) setEmployees(searchData);
-          } catch {}
+          // ignore error
         } finally {
           setLoadingEmployees(false);
         }
@@ -708,30 +698,15 @@ const LogPerformance: React.FC = () => {
           </div>
           <div className="filter-item-flex">
             <div className="filter-label">Employee</div>
-            <Select
-              placeholder="All Employees"
+            <Input
+              placeholder="Search employee name or ID..."
               allowClear
-              showSearch
-              optionFilterProp="label"
+              autoComplete="off"
               className="w-100 h-32"
-              value={selectedEmployee}
-              onChange={(v) => {
-                setSelectedEmployee(v ?? null);
-                if (!v) {
-                  setEmployeeSearchText('');
-                  setSearchText('');
-                }
-              }}
-              onSearch={handleEmployeeSearch}
-              onInputKeyDown={(e) => {
-                if (e.key === 'Enter') handleSearch();
-              }}
-              filterOption={(input, option) =>
-                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
-              }
-              options={employeeOptions}
-              loading={loadingEmployees}
-              notFoundContent={loadingEmployees ? <Spin size="small" /> : "No employees found"}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleSearch}
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
             />
           </div>
           <div className="filter-actions">

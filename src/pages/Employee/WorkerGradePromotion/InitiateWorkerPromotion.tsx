@@ -164,6 +164,7 @@ const InitiateWorkerPromotion: React.FC = () => {
       const payload: any = {
         gridProperties: { pageNumber: page, pageSize: size },
         categoryId: workerCatId,
+        status: 'ACTIVE',
         ...(filterBranchId && { branchId: filterBranchId }),
         ...(filterDivisionId && { divisionId: filterDivisionId }),
         ...(filterDepartmentId && { departmentId: filterDepartmentId }),
