@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid, AutoComplete } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
@@ -58,7 +58,43 @@ const GradeAssignment: React.FC = () => {
   const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+
+  // Lookups
+  const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const handleEmpSearch = async (val: string) => {
+    setSearchText(val);
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(
+        val.trim(),
+        selectedDept,
+        null,
+        selectedBranch
+      );
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   // Lookups
   const [employees, setEmployees] = useState<any[]>([]);
@@ -94,7 +130,7 @@ const GradeAssignment: React.FC = () => {
     page = 1,
     size = status === 'ACTIVE' ? pagination.pageSize : pendingPagination.pageSize,
     search = searchText,
-    filtersOverride?: { branchId?: number | null; departmentId?: number | null; divisionId?: number | null; workGradeId?: number | null }
+    filtersOverride?: { branchId?: number | null; departmentId?: number | null; divisionId?: number | null; workGradeId?: number | null; categoryId?: number | null; gender?: string | null; accommodationId?: number | null }
   ) => {
     setLoading(true);
     try {
@@ -102,12 +138,18 @@ const GradeAssignment: React.FC = () => {
       const departmentId = filtersOverride && 'departmentId' in filtersOverride ? filtersOverride.departmentId : selectedDept;
       const divisionId = filtersOverride && 'divisionId' in filtersOverride ? filtersOverride.divisionId : selectedDiv;
       const workGradeId = filtersOverride && 'workGradeId' in filtersOverride ? filtersOverride.workGradeId : selectedGrade;
+      const categoryId = filtersOverride && 'categoryId' in filtersOverride ? filtersOverride.categoryId : selectedCategory;
+      const gender = filtersOverride && 'gender' in filtersOverride ? filtersOverride.gender : selectedGender;
+      const accommodationId = filtersOverride && 'accommodationId' in filtersOverride ? filtersOverride.accommodationId : selectedAccommodation;
 
       const filters: any = {};
       if (branchId) filters.branchId = branchId;
       if (departmentId) filters.departmentId = departmentId;
       if (divisionId) filters.divisionId = divisionId;
       if (workGradeId) filters.workGradeId = workGradeId;
+      if (categoryId) filters.salaryCategoryId = categoryId;
+      if (gender) filters.gender = gender;
+      if (accommodationId) filters.accommodationId = accommodationId;
 
       const response = await superAdmin.searchGradeAssignments(search, status, page - 1, size, filters);
       if (response && response.data && response.data.content) {
@@ -222,14 +264,17 @@ const GradeAssignment: React.FC = () => {
     try {
       const resolvedWorkerCatId = await getWorkerCategoryId();
 
-      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes] = await Promise.allSettled([
+      const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes, catRes, genderRes, accomRes] = await Promise.allSettled([
         superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, categoryId: resolvedWorkerCatId }), // Total Worker Employees count
         superAdmin.searchWorkGrade("", 0, 1000),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getDivisions(),
         superAdmin.searchGradeAssignments("", "ACTIVE", 0, 1),
-        superAdmin.searchGradeAssignments("", "PENDING_APPROVAL", 0, 1)
+        superAdmin.searchGradeAssignments("", "PENDING_APPROVAL", 0, 1),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
       if (empRes.status === "fulfilled" && empRes.value) {
@@ -255,6 +300,29 @@ const GradeAssignment: React.FC = () => {
       }
       if (pendingRes.status === "fulfilled" && pendingRes.value?.data) {
          setPendingCount(pendingRes.value.data.totalElements || 0);
+      }
+      if (catRes.status === "fulfilled") {
+        const rawCats = extractApiData(catRes.value);
+        setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName || c.name })));
+      }
+      if (genderRes.status === "fulfilled") {
+        const rawGenders = extractApiData(genderRes.value);
+        const mapped = Array.isArray(rawGenders) ? rawGenders.map((g: any) => ({
+          id: g.lookupValue || g.id || g.name,
+          name: g.lookupValue || g.name
+        })).filter((g: any) => g.name) : [];
+        setGenders(mapped.length > 0 ? mapped : [
+          { id: 'Male', name: 'Male' },
+          { id: 'Female', name: 'Female' },
+          { id: 'Other', name: 'Other' },
+        ]);
+      }
+      if (accomRes.status === "fulfilled") {
+        const rawAccom = extractApiData(accomRes.value);
+        setAccommodations(Array.isArray(rawAccom) ? rawAccom.map((a: any) => ({
+          id: a.lookupId || a.id,
+          name: a.lookupValue || a.name
+        })).filter((a: any) => a.id != null && a.name) : []);
       }
     } catch (error) {
       console.error("Failed to load lookups", error);
@@ -344,12 +412,16 @@ const GradeAssignment: React.FC = () => {
 
   const handleReset = () => {
     setSearchText("");
+    setEmpOptions([]);
     setSelectedBranch(null);
     setSelectedGrade(null);
     setSelectedDept(null);
     setSelectedDiv(null);
+    setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setSelectedStatus(null);
-    const resetFilters = { branchId: null, departmentId: null, divisionId: null, workGradeId: null };
+    const resetFilters = { branchId: null, departmentId: null, divisionId: null, workGradeId: null, categoryId: null, gender: null, accommodationId: null };
     if (activeTab === 'assigned') fetchAssignments('ACTIVE', 1, pagination.pageSize, "", resetFilters);
     else if (activeTab === 'pending') fetchAssignments('PENDING_APPROVAL', 1, pendingPagination.pageSize, "", resetFilters);
     else fetchUnassignedEmployees(1, unassignedPagination.pageSize, "", resetFilters);
@@ -847,19 +919,16 @@ const GradeAssignment: React.FC = () => {
           </div>
 
           <div className="filter-item-200">
-            <div className="filter-label">Grade</div>
+            <div className="filter-label">Division</div>
             <Select
-              placeholder="Select Grade"
+              placeholder="Select Division"
               className="w-100"
               allowClear
               showSearch
               optionFilterProp="label"
-              value={selectedGrade}
-              onChange={handleGradeChange}
-              options={workGrades.map((g: any) => ({
-                label: g.grade || g.gradeName,
-                value: g.workGradeId || g.id,
-              }))}
+              value={selectedDiv}
+              onChange={(val) => setSelectedDiv(val ?? null)}
+              options={divisionOptions.map(d => ({ label: d.name, value: d.id }))}
             />
           </div>
 
@@ -878,29 +947,61 @@ const GradeAssignment: React.FC = () => {
           </div>
 
           <div className="filter-item-200">
-            <div className="filter-label">Division</div>
+            <div className="filter-label">Grade</div>
             <Select
-              placeholder="Select Division"
+              placeholder="Select Grade"
               className="w-100"
               allowClear
               showSearch
               optionFilterProp="label"
-              value={selectedDiv}
-              onChange={(val) => setSelectedDiv(val ?? null)}
-              options={divisionOptions.map(d => ({ label: d.name, value: d.id }))}
+              value={selectedGrade}
+              onChange={handleGradeChange}
+              options={workGrades.map((g: any) => ({
+                label: g.grade || g.gradeName,
+                value: g.workGradeId || g.id,
+              }))}
             />
           </div>
 
-          <div className="filter-item-flex">
-            <div className="filter-label">Search</div>
-            <Input
-              placeholder="Search by Emp No or Grade..."
-              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={handleSearch}
+          <div className="filter-item-200">
+            <div className="filter-label">Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              className="w-100"
               allowClear
-              className="w-100 h-32"
+              showSearch
+              optionFilterProp="label"
+              value={selectedCategory}
+              onChange={(val) => setSelectedCategory(val ?? null)}
+              options={categories.map(c => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          <div className="filter-item-200" style={{ width: 130 }}>
+            <div className="filter-label">Gender</div>
+            <Select
+              placeholder="Select Gender"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedGender}
+              onChange={(val) => setSelectedGender(val ?? null)}
+              options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+            />
+          </div>
+
+          <div className="filter-item-200">
+            <div className="filter-label">Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              className="w-100"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedAccommodation}
+              onChange={(val) => setSelectedAccommodation(val ?? null)}
+              options={accommodations.map(a => ({ label: a.name, value: a.id }))}
             />
           </div>
 
@@ -917,6 +1018,29 @@ const GradeAssignment: React.FC = () => {
                 { label: "Inactive", value: "INACTIVE" }
               ]}
             />
+          </div>
+
+          <div className="filter-item-flex" style={{ minWidth: 200 }}>
+            <div className="filter-label">Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => {
+                setSearchText(val);
+              }}
+              value={searchText}
+              onChange={(val: string) => setSearchText(val)}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search by Emp No or Grade..."
+                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                onPressEnter={handleSearch}
+                allowClear
+                className="w-100 h-32"
+              />
+            </AutoComplete>
           </div>
 
           <div className="filter-actions">

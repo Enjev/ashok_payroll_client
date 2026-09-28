@@ -3,6 +3,7 @@ import { Breadcrumb, Card, Col, Row, Typography, Grid, Flex } from "antd";
 import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined, ArrowLeftOutlined, GiftOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
+import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./SalaryDashboard.css";
 
 const { Title, Text } = Typography;
@@ -22,26 +23,27 @@ const SalaryDashboard: React.FC = () => {
       icon: <GiftOutlined />,
       color: "#fa541c",
       bgColor: "#fff2e8",
-      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "PAYROLL:VIEW_ALL"]),
+      allow: hasAnyPermission([perm(ENTITY.BONUS, OP.VIEW_ALL), perm(ENTITY.BONUS, OP.CREATE)]),
     },
     {
       key: "allowance-deduction",
       title: "Allowance & Deductions",
       description: "Manage allowances and deductions assignments for employees.",
-      path: "/salary/allowance-deduction/add-assign",
+      path: "/salary/allowance-deduction",
       icon: <DollarOutlined />,
       color: "#722ed1",
       bgColor: "#f9f0ff",
-      allow: hasAnyPermission(["ALLOWANCE_DEDUCTION:VIEW_ALL"]),
+      allow: hasAnyPermission([perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL), perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE)]),
     },
     {
       key: "assignment",
-      title: "Salary Assignment",      description: "Create contract salary, revisions, and one-off adjustments.",
-      path: "/salary/assignment/add" ,
+      title: "Salary Assignment",
+      description: "Create contract salary, revisions, and one-off adjustments.",
+      path: "/salary/assignment",
       icon: <CalculatorOutlined />,
       color: "#1890ff",
       bgColor: "#e6f7ff",
-      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]),
+      allow: hasAnyPermission([perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL), perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_OWN), perm(ENTITY.SALARY_ASSIGNMENT, OP.CREATE)]),
     },
     {
       key: "calculation",
@@ -51,7 +53,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <ControlOutlined />,
       color: "#eb2f96",
       bgColor: "#fff0f6",
-      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]),
+      allow: hasAnyPermission([perm(ENTITY.PAYROLL_RUN, OP.VIEW_ALL), perm(ENTITY.PAYROLL_RUN, OP.CREATE)]),
     },
     {
       key: "payslips",
@@ -61,7 +63,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <FileTextOutlined />,
       color: "#52c41a",
       bgColor: "#f6ffed",
-      allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]),
+      allow: hasAnyPermission([perm(ENTITY.PAYSLIP, OP.VIEW_ALL), perm(ENTITY.PAYSLIP, OP.VIEW_OWN)]),
     },
     {
       key: "abstract",
@@ -71,7 +73,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <BarChartOutlined />,
       color: "#2f54eb",
       bgColor: "#f0f5ff",
-      allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]),
+      allow: hasAnyPermission([perm(ENTITY.SALARY_ABSTRACT, OP.VIEW_ALL), perm(ENTITY.PAYSLIP, OP.VIEW_ALL), "PROCESS_PAYROLL", "APPROVE_PAYROLL"]),
     },
     {
       key: "loans",
@@ -81,7 +83,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <BankOutlined />,
       color: "#fa8c16",
       bgColor: "#fff7e6",
-      allow: hasAnyPermission(["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]),
+      allow: hasAnyPermission([perm(ENTITY.LOAN, OP.VIEW_ALL), perm(ENTITY.LOAN, OP.VIEW_OWN)]),
     },
     {
       key: "it-approvals",
@@ -91,7 +93,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <CheckSquareOutlined />,
       color: "#13c2c2",
       bgColor: "#e6fffb",
-      allow: hasAnyPermission(["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]),
+      allow: hasAnyPermission([perm(ENTITY.IT_DECLARATION, OP.APPROVE), perm(ENTITY.IT_DECLARATION, OP.VIEW_ALL), perm(ENTITY.SALARY_ASSIGNMENT, OP.APPROVE), perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL)]),
     },
   ].filter((item) => item.allow);
 

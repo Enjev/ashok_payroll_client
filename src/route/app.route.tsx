@@ -717,7 +717,25 @@ export function AppRoutes() {
             {
               path: "salary",
               element: (
-                <PermissionRoute permissionsAny={[perm(ENTITY.SALARY, OP.VIEW_ALL), perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL), perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_OWN)]}>
+                <PermissionRoute permissionsAny={[
+                  perm(ENTITY.SALARY, OP.VIEW_ALL),
+                  perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL),
+                  perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_OWN),
+                  perm(ENTITY.PAYROLL_RUN, OP.VIEW_ALL),
+                  perm(ENTITY.PAYROLL_RUN, OP.CREATE),
+                  perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
+                  perm(ENTITY.PAYSLIP, OP.VIEW_OWN),
+                  perm(ENTITY.BONUS, OP.VIEW_ALL),
+                  perm(ENTITY.BONUS, OP.CREATE),
+                  perm(ENTITY.LOAN, OP.VIEW_ALL),
+                  perm(ENTITY.LOAN, OP.VIEW_OWN),
+                  perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
+                  perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE),
+                  perm(ENTITY.IT_DECLARATION, OP.VIEW_ALL),
+                  perm(ENTITY.IT_DECLARATION, OP.APPROVE),
+                  perm(ENTITY.SALARY_ABSTRACT, OP.VIEW_ALL),
+                  perm(ENTITY.PAYMENT_DISTRIBUTION, OP.VIEW_ALL),
+                ]}>
                   <SalaryDashboard />
                 </PermissionRoute>
               ),
@@ -805,7 +823,7 @@ export function AppRoutes() {
             {
               path: "salary/loans",
               element: (
-                <PermissionRoute permissionsAny={[perm(ENTITY.LOAN, OP.VIEW_ALL), perm(ENTITY.LOAN, OP.VIEW_OWN)]}>
+                <PermissionRoute permissionsAny={[perm(ENTITY.LOAN, OP.VIEW_ALL), perm(ENTITY.LOAN, OP.VIEW_OWN), perm(ENTITY.LOAN, OP.CREATE)]}>
                   <Loans />
                 </PermissionRoute>
               ),
@@ -855,7 +873,7 @@ export function AppRoutes() {
             {
               path: "salary/allowance-deduction",
               element: (
-                <PermissionRoute permission={perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL)}>
+                <PermissionRoute permissionsAny={[perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL), perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE)]}>
                   <AllowanceAndDeduction />
                 </PermissionRoute>
               ),

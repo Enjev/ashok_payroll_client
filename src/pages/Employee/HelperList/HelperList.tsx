@@ -16,6 +16,7 @@ import {
   Select,
   Tooltip,
   Empty,
+  AutoComplete,
 } from "antd";
 import {
   EyeOutlined,
@@ -23,6 +24,7 @@ import {
   SearchOutlined,
   HomeOutlined,
   ArrowLeftOutlined,
+  ReloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -55,6 +57,7 @@ export interface HelperEmployeeRecord {
   designationId?: number;
   salaryCategory?: string;
   salaryCategoryId?: number;
+  gender?: string;
   status?: string;
   age?: number | null;
   certificateNumber?: string;
@@ -89,6 +92,8 @@ export const HelperList: React.FC = () => {
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
   const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   const [selectedCertStatus, setSelectedCertStatus] = useState<string | null>(null);
 
   // Dropdown Lookups
@@ -97,11 +102,41 @@ export const HelperList: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
   const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
   // Modal States
   const [selectedEmployee, setSelectedEmployee] = useState<HelperEmployeeRecord | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  const handleEmpSearch = async (value: string) => {
+    setSearchText(value);
+    if (value && value.trim().length >= 2) {
+      try {
+        const res = await superAdmin.searchEmployeesQuickDebounced(
+          value.trim(),
+          selectedDept,
+          selectedDesig,
+          selectedBranch
+        );
+        const raw = res?.data || (Array.isArray(res) ? res : []);
+        if (Array.isArray(raw)) {
+          setEmpOptions(
+            raw.map((e: any) => ({
+              value: e.empNo || e.employeeNo || String(e.id),
+              label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+            }))
+          );
+        }
+      } catch {
+        setEmpOptions([]);
+      }
+    } else {
+      setEmpOptions([]);
+    }
+  };
 
   // Initial Load
   useEffect(() => {
@@ -119,9 +154,19 @@ export const HelperList: React.FC = () => {
         superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [deptResSettled, branchResSettled, divResSettled, desigResSettled, salaryCatResSettled] = results;
+      const [
+        deptResSettled,
+        branchResSettled,
+        divResSettled,
+        desigResSettled,
+        salaryCatResSettled,
+        genderResSettled,
+        accomResSettled,
+      ] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -182,6 +227,40 @@ export const HelperList: React.FC = () => {
           }))
         );
       }
+
+      if (genderResSettled.status === "fulfilled" && genderResSettled.value?.status) {
+        const raw = extractApiData(genderResSettled.value);
+        if (Array.isArray(raw) && raw.length > 0) {
+          setGenders(
+            raw.map((g: any) => ({
+              id: g.lookupValue ?? g.name ?? g.lookupId ?? g.id,
+              name: g.lookupValue ?? g.name ?? g.label ?? String(g),
+            }))
+          );
+        } else {
+          setGenders([
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+
+      if (accomResSettled.status === "fulfilled" && accomResSettled.value?.status) {
+        const raw = extractApiData(accomResSettled.value);
+        setAccommodations(
+          raw.map((a: any) => ({
+            id: a.lookupId ?? a.id ?? a.value,
+            name: a.lookupValue ?? a.name ?? a.label ?? a.value,
+          }))
+        );
+      }
     } catch (err) {
       toastService.error("Error fetching lookups for Helper List");
     }
@@ -204,6 +283,8 @@ export const HelperList: React.FC = () => {
       selectedDivision?: number | null;
       selectedDesig?: number | null;
       selectedSalaryCategory?: number | null;
+      selectedGender?: string | null;
+      selectedAccommodation?: number | null;
       selectedCertStatus?: string | null;
     }
   ) => {
@@ -215,6 +296,8 @@ export const HelperList: React.FC = () => {
       const currentDiv = overrideFilters ? overrideFilters.selectedDivision : selectedDivision;
       const currentDesig = overrideFilters ? overrideFilters.selectedDesig : selectedDesig;
       const currentSalaryCat = overrideFilters ? overrideFilters.selectedSalaryCategory : selectedSalaryCategory;
+      const currentGender = overrideFilters ? overrideFilters.selectedGender : selectedGender;
+      const currentAccom = overrideFilters ? overrideFilters.selectedAccommodation : selectedAccommodation;
       const currentCertStatus = overrideFilters ? overrideFilters.selectedCertStatus : selectedCertStatus;
 
       const params: any = {
@@ -227,6 +310,8 @@ export const HelperList: React.FC = () => {
       if (currentDiv !== null && currentDiv !== undefined) params.divisionId = currentDiv;
       if (currentDesig !== null && currentDesig !== undefined) params.designationId = currentDesig;
       if (currentSalaryCat !== null && currentSalaryCat !== undefined) params.salaryCategoryId = currentSalaryCat;
+      if (currentGender !== null && currentGender !== undefined) params.gender = currentGender;
+      if (currentAccom !== null && currentAccom !== undefined) params.accommodationId = currentAccom;
       if (currentCertStatus !== null && currentCertStatus !== undefined) params.certificateStatus = currentCertStatus;
 
       const response = await superAdmin.getUnder18Helpers(params);
@@ -280,7 +365,10 @@ export const HelperList: React.FC = () => {
     setSelectedDivision(null);
     setSelectedDesig(null);
     setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setSelectedCertStatus(null);
+    setEmpOptions([]);
     fetchHelpers(1, pagination.pageSize, {
       searchText: "",
       selectedDept: null,
@@ -288,6 +376,8 @@ export const HelperList: React.FC = () => {
       selectedDivision: null,
       selectedDesig: null,
       selectedSalaryCategory: null,
+      selectedGender: null,
+      selectedAccommodation: null,
       selectedCertStatus: null,
     });
   };
@@ -483,7 +573,7 @@ export const HelperList: React.FC = () => {
       >
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end" }}>
           {/* Branch Filter */}
-          <div style={{ width: 220 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
             <Select
               placeholder="Select Branch"
@@ -498,7 +588,7 @@ export const HelperList: React.FC = () => {
           </div>
 
           {/* Division Filter */}
-          <div style={{ width: 220 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
             <Select
               placeholder="Select Division"
@@ -520,24 +610,8 @@ export const HelperList: React.FC = () => {
             />
           </div>
 
-          {/* Search */}
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
-              Search Employee
-            </div>
-            <Input
-              placeholder="Search employee name or number..."
-              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={() => fetchHelpers(1, pagination.pageSize)}
-              allowClear
-              style={{ width: "100%", height: 32 }}
-            />
-          </div>
-
           {/* Department Filter */}
-          <div style={{ width: 220 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
             <Select
               placeholder="Select Department"
@@ -552,7 +626,7 @@ export const HelperList: React.FC = () => {
           </div>
 
           {/* Designation Filter */}
-          <div style={{ width: 220 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
             <Select
               placeholder="Select Designation"
@@ -567,7 +641,7 @@ export const HelperList: React.FC = () => {
           </div>
 
           {/* Salary Category Filter */}
-          <div style={{ width: 220 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
             <Select
               placeholder="Select Salary Category"
@@ -581,8 +655,38 @@ export const HelperList: React.FC = () => {
             />
           </div>
 
+          {/* Gender Filter */}
+          <div style={{ width: 150 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Gender</div>
+            <Select
+              placeholder="Select Gender"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedGender}
+              onChange={(val) => setSelectedGender(val ?? null)}
+              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          {/* Accommodation Filter */}
+          <div style={{ width: 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              style={{ width: "100%" }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedAccommodation}
+              onChange={(val) => setSelectedAccommodation(val ?? null)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
           {/* Certificate Expiry Status Filter */}
-          <div style={{ width: 200 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
               Certificate Status
             </div>
@@ -600,6 +704,34 @@ export const HelperList: React.FC = () => {
             />
           </div>
 
+          {/* Search Employee Field */}
+          <div style={{ width: 240 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
+              Search Employee
+            </div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => {
+                setSearchText(val);
+                fetchHelpers(1, pagination.pageSize, { searchText: val });
+              }}
+              value={searchText}
+              onChange={(val: string) => setSearchText(val)}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search employee name or ID..."
+                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+                onPressEnter={() => fetchHelpers(1, pagination.pageSize)}
+                allowClear
+                autoComplete="off"
+                style={{ height: 32, width: "100%" }}
+              />
+            </AutoComplete>
+          </div>
+
           {/* Action buttons */}
           <Space>
             <Button
@@ -611,7 +743,11 @@ export const HelperList: React.FC = () => {
             >
               Apply
             </Button>
-            <Button onClick={handleResetFilters} style={{ height: 32 }}>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleResetFilters}
+              style={{ height: 32 }}
+            >
               Reset
             </Button>
           </Space>

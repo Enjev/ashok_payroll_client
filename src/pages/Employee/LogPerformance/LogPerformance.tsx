@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions, Switch, Pagination, Empty, Spin } from 'antd';
+import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions, Switch, Pagination, Empty, Spin, AutoComplete } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined, TableOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { performanceLogService, superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
@@ -86,12 +86,44 @@ const LogPerformance: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+
+  const handleEmpSearch = async (val: string) => {
+    setSearchText(val);
+    if (!val || val.trim().length < 2) {
+      setEmpOptions([]);
+      return;
+    }
+    try {
+      const res = await superAdmin.searchEmployeesQuickDebounced(
+        val.trim(),
+        selectedDepartment,
+        selectedDesignation,
+        selectedBranch
+      );
+      const raw = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(raw)) {
+        setEmpOptions(
+          raw.map((e: any) => ({
+            value: e.empNo || e.employeeNo || String(e.id),
+            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
+          }))
+        );
+      }
+    } catch {
+      setEmpOptions([]);
+    }
+  };
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editData, setEditData] = useState<any>(null);
@@ -104,12 +136,14 @@ const LogPerformance: React.FC = () => {
   useEffect(() => {
     const fetchLookups = async () => {
       try {
-        const [branchesRes, divsRes, deptsRes, desigsRes, catsRes] = await Promise.allSettled([
+        const [branchesRes, divsRes, deptsRes, desigsRes, catsRes, genderRes, accomRes] = await Promise.allSettled([
           superAdmin.getActiveBranches(),
           superAdmin.getCommonLookups("DIV"),
           superAdmin.getCommonLookups("DEPT"),
           superAdmin.getCommonLookups("DESG"),
           superAdmin.getAllCategories(),
+          superAdmin.getCommonLookups("GENDER"),
+          superAdmin.getCommonLookups("ACCOMMODATION"),
         ]);
 
         const extractApiData = (response: any) => {
@@ -146,25 +180,26 @@ const LogPerformance: React.FC = () => {
           const rawCats = extractApiData(catsRes.value);
           setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
         }
+        if (genderRes.status === "fulfilled") {
+          const list = processLookup(genderRes.value);
+          setGenders(list.length > 0 ? list : [
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+        if (accomRes.status === "fulfilled") {
+          setAccommodations(processLookup(accomRes.value));
+        }
 
-        // Fetch employees / subordinates for dropdown
+        // Fetch initial employees for dropdown
         try {
           setLoadingEmployees(true);
-          const subRes = await superAdmin.getSubordinates();
-          const subData = extractApiData(subRes);
-          if (Array.isArray(subData) && subData.length > 0) {
-            setEmployees(subData);
-          } else {
-            const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
-            const searchData = extractApiData(searchRes);
-            if (Array.isArray(searchData)) setEmployees(searchData);
-          }
+          const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
+          const searchData = extractApiData(searchRes);
+          if (Array.isArray(searchData)) setEmployees(searchData);
         } catch {
-          try {
-            const searchRes = await superAdmin.searchEmployeesQuick('', null, null, null, 50);
-            const searchData = extractApiData(searchRes);
-            if (Array.isArray(searchData)) setEmployees(searchData);
-          } catch {}
+          // ignore error
         } finally {
           setLoadingEmployees(false);
         }
@@ -273,7 +308,9 @@ const LogPerformance: React.FC = () => {
     division: number | null = selectedDivision,
     department: number | null = selectedDepartment,
     designation: number | null = selectedDesignation,
-    category: number | null = selectedCategory
+    category: number | null = selectedCategory,
+    gender: string | null = selectedGender,
+    accommodation: number | null = selectedAccommodation
   ) => {
     try {
       setLoading(true);
@@ -290,6 +327,8 @@ const LogPerformance: React.FC = () => {
       if (department) params.departmentId = department;
       if (designation) params.designationId = designation;
       if (category) params.categoryId = category;
+      if (gender) params.gender = gender;
+      if (accommodation) params.accommodationId = accommodation;
 
       const res = await performanceLogService.getLogs(params);
       if (res?.data) {
@@ -318,7 +357,9 @@ const LogPerformance: React.FC = () => {
       selectedDivision,
       selectedDepartment,
       selectedDesignation,
-      selectedCategory
+      selectedCategory,
+      selectedGender,
+      selectedAccommodation
     );
   };
 
@@ -326,6 +367,7 @@ const LogPerformance: React.FC = () => {
     setSelectedEmployee(null);
     setEmployeeSearchText('');
     setSearchText('');
+    setEmpOptions([]);
     setViewMode('monthly');
     setSelectedDate(dayjs());
     setDateRange([dayjs().startOf('month'), dayjs().endOf('month')]);
@@ -334,6 +376,8 @@ const LogPerformance: React.FC = () => {
     setSelectedDepartment(null);
     setSelectedDesignation(null);
     setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setPage(1);
     fetchLogs(
       1,
@@ -342,6 +386,8 @@ const LogPerformance: React.FC = () => {
       'monthly',
       dayjs(),
       [dayjs().startOf('month'), dayjs().endOf('month')],
+      null,
+      null,
       null,
       null,
       null,
@@ -706,33 +752,58 @@ const LogPerformance: React.FC = () => {
               options={categories.map((c) => ({ label: c.name, value: c.id }))}
             />
           </div>
-          <div className="filter-item-flex">
-            <div className="filter-label">Employee</div>
+          <div className="filter-item-160" style={{ width: 130 }}>
+            <div className="filter-label">Gender</div>
             <Select
-              placeholder="All Employees"
+              placeholder="Select Gender"
               allowClear
               showSearch
               optionFilterProp="label"
               className="w-100 h-32"
-              value={selectedEmployee}
-              onChange={(v) => {
-                setSelectedEmployee(v ?? null);
-                if (!v) {
-                  setEmployeeSearchText('');
-                  setSearchText('');
-                }
-              }}
-              onSearch={handleEmployeeSearch}
-              onInputKeyDown={(e) => {
-                if (e.key === 'Enter') handleSearch();
-              }}
-              filterOption={(input, option) =>
-                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
-              }
-              options={employeeOptions}
-              loading={loadingEmployees}
-              notFoundContent={loadingEmployees ? <Spin size="small" /> : "No employees found"}
+              value={selectedGender}
+              onChange={(v) => setSelectedGender(v ?? null)}
+              options={genders.map((g) => ({ label: g.name, value: g.id || g.name }))}
             />
+          </div>
+          <div className="filter-item-160">
+            <div className="filter-label">Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100 h-32"
+              value={selectedAccommodation}
+              onChange={(v) => setSelectedAccommodation(v ?? null)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+          <div className="filter-item-flex" style={{ minWidth: 200 }}>
+            <div className="filter-label">Search Employee</div>
+            <AutoComplete
+              options={empOptions}
+              onSearch={handleEmpSearch}
+              onSelect={(val: string) => {
+                setSearchText(val);
+                setSelectedEmployee(val);
+              }}
+              value={searchText}
+              onChange={(val: string) => {
+                setSearchText(val);
+                if (!val) setSelectedEmployee(null);
+              }}
+              style={{ width: "100%" }}
+              popupMatchSelectWidth={false}
+            >
+              <Input
+                placeholder="Search employee name or ID..."
+                allowClear
+                autoComplete="off"
+                className="w-100 h-32"
+                onPressEnter={handleSearch}
+                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+              />
+            </AutoComplete>
           </div>
           <div className="filter-actions">
             <Button type="primary" onClick={handleSearch} className="h-32">

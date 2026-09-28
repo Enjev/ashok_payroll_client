@@ -844,7 +844,7 @@ const superAdmin = {
   },
 
   // Helper Module (Minor Employees < 18 & Work Certificates)
-  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null; page?: number | null; size?: number | null }) => {
+  getUnder18Helpers: async (params?: { searchTerm?: string; departmentId?: number | null; branchId?: number | null; divisionId?: number | null; designationId?: number | null; salaryCategoryId?: number | null; certificateStatus?: string | null; gender?: string | null; accommodationId?: number | null; page?: number | null; size?: number | null }) => {
     try {
       const query = new URLSearchParams();
       if (params?.searchTerm) query.set('searchTerm', params.searchTerm);
@@ -854,6 +854,8 @@ const superAdmin = {
       if (params?.designationId) query.set('designationId', String(params.designationId));
       if (params?.salaryCategoryId) query.set('salaryCategoryId', String(params.salaryCategoryId));
       if (params?.certificateStatus) query.set('certificateStatus', params.certificateStatus);
+      if (params?.gender) query.set('gender', params.gender);
+      if (params?.accommodationId) query.set('accommodationId', String(params.accommodationId));
       if (params?.page !== undefined && params?.page !== null) query.set('page', String(params.page));
       if (params?.size !== undefined && params?.size !== null) query.set('size', String(params.size));
       const url = `helpers${query.toString() ? '?' + query.toString() : ''}`;
@@ -1040,6 +1042,9 @@ const superAdmin = {
       departmentId?: number | null;
       divisionId?: number | null;
       workGradeId?: number | null;
+      salaryCategoryId?: number | null;
+      gender?: string | null;
+      accommodationId?: number | null;
     }
   ) => {
     try {
@@ -1049,6 +1054,9 @@ const superAdmin = {
       if (filters?.departmentId) params.departmentId = filters.departmentId;
       if (filters?.divisionId) params.divisionId = filters.divisionId;
       if (filters?.workGradeId) params.workGradeId = filters.workGradeId;
+      if (filters?.salaryCategoryId) params.salaryCategoryId = filters.salaryCategoryId;
+      if (filters?.gender) params.gender = filters.gender;
+      if (filters?.accommodationId) params.accommodationId = filters.accommodationId;
       const response = await api.get("employee/grade-assignment/search", { params });
       return response.data;
     } catch (error: any) {
@@ -1109,6 +1117,9 @@ const superAdmin = {
       divisionId?: number | null;
       designationId?: number | null;
       workGradeId?: number | null;
+      salaryCategoryId?: number | null;
+      gender?: string | null;
+      accommodationId?: number | null;
     }
   ) => {
     try {
@@ -1120,6 +1131,9 @@ const superAdmin = {
       if (filters?.divisionId) params.divisionId = filters.divisionId;
       if (filters?.designationId) params.designationId = filters.designationId;
       if (filters?.workGradeId) params.workGradeId = filters.workGradeId;
+      if (filters?.salaryCategoryId) params.salaryCategoryId = filters.salaryCategoryId;
+      if (filters?.gender) params.gender = filters.gender;
+      if (filters?.accommodationId) params.accommodationId = filters.accommodationId;
       const response = await api.get("employee/worker-promotions/search", { params });
       return response.data;
     } catch (error: any) {
@@ -4710,7 +4724,7 @@ const shiftRosterService = {
     }
   },
 
-  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; salaryCategoryId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
+  searchRosters: async (params: { searchTerm?: string; branchId?: number; divisionId?: number; shiftId?: number; deptId?: number; designationId?: number; salaryCategoryId?: number; gender?: string; accommodationId?: number; page?: number; size?: number; sortBy?: string; sortDir?: string }) => {
     try {
       const response = await api.get("shifts/roster/search", { params });
       return response.data;
@@ -6330,7 +6344,7 @@ const performanceLogService = {
       throw error.response?.data?.message || error.response?.data?.errmessage || "Failed to create performance log";
     }
   },
-  getLogs: async (params?: { search?: string; startDate?: string; endDate?: string; branchId?: number; divisionId?: number; departmentId?: number; designationId?: number; categoryId?: number; page?: number; size?: number }) => {
+  getLogs: async (params?: { search?: string; startDate?: string; endDate?: string; branchId?: number; divisionId?: number; departmentId?: number; designationId?: number; categoryId?: number; gender?: string; accommodationId?: number; page?: number; size?: number }) => {
     try {
       const response = await api.get('performance-logs', { params });
       return response.data;
@@ -6563,6 +6577,8 @@ const overtimeCalculationService = {
     departmentId?: number;
     designationId?: number;
     salaryCategoryId?: number;
+    gender?: string;
+    accommodationId?: number;
     searchTerm?: string;
     status?: string;
     minOvertimeHours?: number;
