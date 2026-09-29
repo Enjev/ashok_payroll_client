@@ -3314,6 +3314,43 @@ const superAdmin = {
     }
   },
 
+  // Role sync: move roles and their grants between environments as a JSON file.
+  // The file name comes from the server (role-permissions-<env>-<date>.json).
+  exportRoleSync: async (roles?: string[]): Promise<{ blob: Blob; filename: string }> => {
+    try {
+      const response = await api.get("role-sync/export", {
+        params: roles && roles.length > 0 ? { roles: roles.join(",") } : undefined,
+        responseType: "blob",
+      });
+      const disposition: string = response.headers?.["content-disposition"] || "";
+      const match = /filename="?([^";]+)"?/i.exec(disposition);
+      return { blob: response.data as Blob, filename: match ? match[1] : "role-permissions.json" };
+    } catch (error: any) {
+      throw await blobErrorMessage(error, "Failed to export roles");
+    }
+  },
+
+  previewRoleSync: async (file: File, mode: "MERGE" | "REPLACE") => {
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("mode", mode);
+      const response = await api.post("role-sync/preview", formData);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to preview the import";
+    }
+  },
+
+  applyRoleSync: async (token: string) => {
+    try {
+      const response = await api.post(`role-sync/apply/${encodeURIComponent(token)}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to apply the import";
+    }
+  },
+
   // RESTful Role-Permission APIs
   getPermissions: async () => {
     try {
