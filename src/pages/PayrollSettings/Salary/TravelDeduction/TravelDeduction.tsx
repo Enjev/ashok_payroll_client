@@ -34,7 +34,6 @@ import { superAdmin } from "../../../../services/api.services";
 import AddEditTravelDeduction, { TravelDeductionData } from "./Dialog/AddEditTravelDeduction";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -46,8 +45,8 @@ const TravelDeductionPage: React.FC = () => {
   usePageTitle("Travel Deduction");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.UPDATE));
+  const canCreate = hasPermission("TRAVEL_DEDUCTION:CREATE");
+  const canUpdate = hasPermission("TRAVEL_DEDUCTION:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

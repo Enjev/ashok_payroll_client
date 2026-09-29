@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditReligion, { ReligionData } from "./Dialog/AddEditReligion";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Religion.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const ReligionPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Religions");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.RELIGION, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.RELIGION, OP.UPDATE));
+  const canCreate = hasPermission("RELIGION:CREATE");
+  const canUpdate = hasPermission("RELIGION:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

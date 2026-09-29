@@ -33,7 +33,6 @@ import { useNavigate } from "react-router-dom";
 import AddEditVariableModal from "./Dialogs/AddEditVariableModal";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Variable.css";
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "net";
 
@@ -77,8 +76,8 @@ const VariablePage: React.FC = () => {
     usePageTitle("Variables");
 
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.SALARY_VARIABLE, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.SALARY_VARIABLE, OP.UPDATE));
+    const canCreate = hasPermission("SALARY_VARIABLE:CREATE");
+    const canUpdate = hasPermission("SALARY_VARIABLE:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [modalOpen, setModalOpen] = useState(false);

@@ -41,7 +41,6 @@ import dayjs from "dayjs";
 import { attendanceService, api } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./UnregisteredPunches.css";
 import { useNavigate } from "react-router-dom";
 
@@ -84,8 +83,8 @@ const UnregisteredPunches: React.FC = () => {
   // All map / ignore / reconcile actions mutate staged punches -> UNREGISTERED_PUNCH:UPDATE
   // (ATTENDANCE:ADMIN kept as legacy fallback).
   const canModify = hasAnyPermission([
-    perm(ENTITY.UNREGISTERED_PUNCH, OP.UPDATE),
-    perm(ENTITY.ATTENDANCE, OP.ADMIN),
+    "UNREGISTERED_PUNCH:UPDATE",
+    "ATTENDANCE:ADMIN",
   ]);
   const [activeTab, setActiveTab] = useState<string>("summary");
 

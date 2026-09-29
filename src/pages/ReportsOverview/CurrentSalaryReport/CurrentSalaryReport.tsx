@@ -39,7 +39,6 @@ import type { CurrentSalaryDetailItem, CurrentSalaryReportResponse } from '../..
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './CurrentSalaryReport.css';
 
 const { Title, Text } = Typography;
@@ -52,9 +51,9 @@ const CurrentSalaryReport: React.FC = () => {
     const isMobile = !screens.md;
     const { hasAnyPermission } = usePermissions();
     const canExport = hasAnyPermission([
-        perm(ENTITY.REPORT_CURRENT_SALARY, OP.EXPORT),
-        perm(ENTITY.REPORT_CURRENT_SALARY, OP.VIEW_ALL),
-        perm(ENTITY.SALARY, OP.VIEW_ALL),
+        "REPORT_CURRENT_SALARY:EXPORT",
+        "REPORT_CURRENT_SALARY:VIEW_ALL",
+        "SALARY:VIEW_ALL",
     ]);
 
     // Filters state (Same as Biometric Report)

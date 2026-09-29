@@ -33,7 +33,6 @@ import dayjs from "dayjs";
 import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -46,9 +45,9 @@ const Payslips: React.FC = () => {
   // Wage-slip download is the PAYSLIP export action; VIEW_ALL/VIEW_OWN kept as legacy
   // fallbacks so employees and payroll viewers are not locked out during transition.
   const canDownloadPayslip = hasAnyPermission([
-    perm(ENTITY.PAYSLIP, OP.EXPORT),
-    perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
-    perm(ENTITY.PAYSLIP, OP.VIEW_OWN),
+    "PAYSLIP:EXPORT",
+    "PAYSLIP:VIEW_ALL",
+    "PAYSLIP:VIEW_OWN",
   ]);
 
   const [payslips, setPayslips] = useState<any[]>([]);

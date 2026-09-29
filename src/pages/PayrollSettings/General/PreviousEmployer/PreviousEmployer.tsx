@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditPreviousEmployer, { PreviousEmployerData } from "./Dialog/AddEditPreviousEmployer";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./PreviousEmployer.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const PreviousEmployerPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Previous Employers");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.PREVIOUS_EMPLOYER, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.PREVIOUS_EMPLOYER, OP.UPDATE));
+  const canCreate = hasPermission("PREVIOUS_EMPLOYER:CREATE");
+  const canUpdate = hasPermission("PREVIOUS_EMPLOYER:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

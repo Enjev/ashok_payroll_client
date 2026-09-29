@@ -203,7 +203,7 @@ export default function ViewEmployee() {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
-  const { hasPermission } = usePermissions();
+  const { hasPermission, hasAnyPermission } = usePermissions();
 
   // Page data
   const [data, setData] = useState<any>(null);
@@ -347,6 +347,16 @@ export default function ViewEmployee() {
   const [deleteConfirmIndex, setDeleteConfirmIndex] = useState<number | null>(null);
 
   const canEdit = hasPermission("EMPLOYEE:UPDATE");
+  // Account operations on this detail page are separate operations: viewing the
+  // profile (or even editing it) must not imply password / login / 2FA control.
+  const canPassword = hasPermission("EMPLOYEE:PASSWORD_UPDATE");
+  const canLoginAccess = hasPermission("EMPLOYEE:LOGIN_ACCESS");
+  const can2fa = hasPermission("EMPLOYEE:TWO_FA_UPDATE");
+  // Header actions are separate operations too: being able to view the profile
+  // must not imply exporting the report, releasing IT docs, or starting an exit.
+  const canExportReport = hasPermission("EMPLOYEE:EXPORT");
+  const canExitProcess = hasAnyPermission(["EXIT_PROCESS:APPLY", "EMPLOYEE:UPDATE"]);
+  const canItDeclaration = hasAnyPermission(["IT_DECLARATION:APPROVE", "IT_DECLARATION:VIEW_ALL"]);
 
   // Track which sections have already had their dropdowns loaded
   const loadedSections = React.useRef<Set<string>>(new Set());
@@ -1586,6 +1596,25 @@ export default function ViewEmployee() {
     family: "Family"
   };
 
+  // Build the "more actions" menu from only the operations this user may perform.
+  const moreActionItems = [
+    canExportReport
+      ? { key: "regenerate", label: "Regenerate Report", onClick: () => handleRegenerateReport(exportLang) }
+      : null,
+    canItDeclaration ? { type: "divider" as const } : null,
+    canItDeclaration ? { key: "1", label: "Release IT Declaration" } : null,
+    canItDeclaration ? { key: "2", label: "Release Proof Of Investments" } : null,
+    canExitProcess ? { type: "divider" as const } : null,
+    canExitProcess
+      ? {
+          key: "3",
+          label: "Initiate Exit Process",
+          danger: true,
+          onClick: () => navigate(`/employee/${empNo}/exit-process`),
+        }
+      : null,
+  ].filter(Boolean) as any[];
+
   return (
     <div className={`view-employee-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
       {contextHolder}
@@ -1615,50 +1644,38 @@ export default function ViewEmployee() {
                 </div>
               </Flex>
               <Flex align="center" gap="small" wrap="wrap">
-                <Select
-                  value={exportLang}
-                  onChange={(v) => setExportLang(v)}
-                  options={[
-                    { value: "ta", label: "EN + TA" },
-                    { value: "hi", label: "EN + HI" },
-                  ]}
-                  size="small"
-                  style={{ width: 96 }}
-                />
-                <Button
-                  type="primary"
-                  icon={<DownloadOutlined />}
-                  loading={exporting}
-                  disabled={regenerating}
-                  size="small"
-                  onClick={() => handleExportReport(exportLang)}
-                >
-                  Export
-                </Button>
-                <Dropdown
-                  disabled={regenerating}
-                  menu={{
-                    items: [
-                      {
-                        key: "regenerate",
-                        label: "Regenerate Report",
-                        onClick: () => handleRegenerateReport(exportLang),
-                      },
-                      { type: "divider" },
-                      { key: "1", label: "Release IT Declaration" },
-                      { key: "2", label: "Release Proof Of Investments" },
-                      { type: "divider" },
-                      {
-                        key: "3",
-                        label: "Initiate Exit Process",
-                        danger: true,
-                        onClick: () => navigate(`/employee/${empNo}/exit-process`),
-                      },
-                    ],
-                  }}
-                >
-                  <Button icon={<EllipsisOutlined />} size="small" className="more-actions-btn" />
-                </Dropdown>
+                {canExportReport && (
+                  <>
+                    <Select
+                      value={exportLang}
+                      onChange={(v) => setExportLang(v)}
+                      options={[
+                        { value: "ta", label: "EN + TA" },
+                        { value: "hi", label: "EN + HI" },
+                      ]}
+                      size="small"
+                      style={{ width: 96 }}
+                    />
+                    <Button
+                      type="primary"
+                      icon={<DownloadOutlined />}
+                      loading={exporting}
+                      disabled={regenerating}
+                      size="small"
+                      onClick={() => handleExportReport(exportLang)}
+                    >
+                      Export
+                    </Button>
+                  </>
+                )}
+                {moreActionItems.length > 0 && (
+                  <Dropdown
+                    disabled={regenerating}
+                    menu={{ items: moreActionItems }}
+                  >
+                    <Button icon={<EllipsisOutlined />} size="small" className="more-actions-btn" />
+                  </Dropdown>
+                )}
               </Flex>
             </Flex>
           ) : (
@@ -1683,48 +1700,36 @@ export default function ViewEmployee() {
                 </div>
               </Flex>
               <Flex align="center" gap="small">
-                <Select
-                  value={exportLang}
-                  onChange={(v) => setExportLang(v)}
-                  options={[
-                    { value: "ta", label: "English + Tamil" },
-                    { value: "hi", label: "English + Hindi" },
-                  ]}
-                  style={{ width: 160 }}
-                />
-                <Button
-                  type="primary"
-                  icon={<DownloadOutlined />}
-                  loading={exporting}
-                  disabled={regenerating}
-                  onClick={() => handleExportReport(exportLang)}
-                >
-                  Export Report
-                </Button>
-                <Dropdown
-                  disabled={regenerating}
-                  menu={{
-                    items: [
-                      {
-                        key: "regenerate",
-                        label: "Regenerate Report",
-                        onClick: () => handleRegenerateReport(exportLang),
-                      },
-                      { type: "divider" },
-                      { key: "1", label: "Release IT Declaration" },
-                      { key: "2", label: "Release Proof Of Investments" },
-                      { type: "divider" },
-                      {
-                        key: "3",
-                        label: "Initiate Exit Process",
-                        danger: true,
-                        onClick: () => navigate(`/employee/${empNo}/exit-process`),
-                      },
-                    ],
-                  }}
-                >
-                  <Button icon={<EllipsisOutlined />} className="more-actions-btn" />
-                </Dropdown>
+                {canExportReport && (
+                  <>
+                    <Select
+                      value={exportLang}
+                      onChange={(v) => setExportLang(v)}
+                      options={[
+                        { value: "ta", label: "English + Tamil" },
+                        { value: "hi", label: "English + Hindi" },
+                      ]}
+                      style={{ width: 160 }}
+                    />
+                    <Button
+                      type="primary"
+                      icon={<DownloadOutlined />}
+                      loading={exporting}
+                      disabled={regenerating}
+                      onClick={() => handleExportReport(exportLang)}
+                    >
+                      Export Report
+                    </Button>
+                  </>
+                )}
+                {moreActionItems.length > 0 && (
+                  <Dropdown
+                    disabled={regenerating}
+                    menu={{ items: moreActionItems }}
+                  >
+                    <Button icon={<EllipsisOutlined />} className="more-actions-btn" />
+                  </Dropdown>
+                )}
                 {regenerating && (
                   <Flex align="center" gap={8}>
                     <Spin size="small" />
@@ -1863,21 +1868,21 @@ export default function ViewEmployee() {
               )}
               <div className="profile-info-box">
                 <Text strong className="profile-info-box-title">Password</Text>
-                <Button size="small" icon={<LockOutlined />} onClick={() => setPasswordModalVisible(true)} disabled={!canEdit}>
+                <Button size="small" icon={<LockOutlined />} onClick={() => setPasswordModalVisible(true)} disabled={!canPassword}>
                   {employee.hashpassword === 1 ? "Change" : "Set"}
                 </Button>
               </div>
               <div className="profile-info-box">
                 <Text strong className="profile-info-box-title">Can Login</Text>
-                <Tooltip title={!canEdit ? "No permission" : !employee.emailId ? "Email required" : ""}>
-                  <Switch checked={isUserEnabled} onChange={handleUserToggle} disabled={!canEdit || !employee.emailId}
+                <Tooltip title={!canLoginAccess ? "No permission" : !employee.emailId ? "Email required" : ""}>
+                  <Switch checked={isUserEnabled} onChange={handleUserToggle} disabled={!canLoginAccess || !employee.emailId}
                     className={isUserEnabled ? "profile-login-switch--active" : ""} />
                 </Tooltip>
               </div>
               <div className="profile-info-box">
                 <Text strong className="profile-info-box-title">2FA</Text>
-                <Tooltip title={!canEdit ? "No permission" : !isUserEnabled ? "No user account" : ""}>
-                  <Switch checked={is2faEnabled} onChange={handle2FaToggle} disabled={!canEdit || !isUserEnabled}
+                <Tooltip title={!can2fa ? "No permission" : !isUserEnabled ? "No user account" : ""}>
+                  <Switch checked={is2faEnabled} onChange={handle2FaToggle} disabled={!can2fa || !isUserEnabled}
                     className={is2faEnabled ? "profile-login-switch--active" : ""} />
                 </Tooltip>
               </div>

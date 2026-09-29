@@ -28,7 +28,6 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import CreateJobDetail, { JobDetailData } from "./Dialog/CreateJobDetail";
@@ -43,8 +42,8 @@ const JobDetail: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Job Description");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.JOB_DETAIL, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.JOB_DETAIL, OP.UPDATE));
+  const canCreate = hasPermission("JOB_DETAIL:CREATE");
+  const canUpdate = hasPermission("JOB_DETAIL:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

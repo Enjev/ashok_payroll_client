@@ -14,7 +14,6 @@ import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './AbsenteeismReport.css';
 
 const { Title, Text } = Typography;
@@ -67,9 +66,9 @@ const AbsenteeismReport: React.FC = () => {
     // Mirrors the backend gate on AbsenteeismReportController (REPORT_ABSENTEEISM:EXPORT or
     // ATTENDANCE:VIEW_ALL); VIEW_ALL kept so existing viewers are not locked out.
     const canExport = hasAnyPermission([
-        perm(ENTITY.REPORT_ABSENTEEISM, OP.EXPORT),
-        perm(ENTITY.REPORT_ABSENTEEISM, OP.VIEW_ALL),
-        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+        "REPORT_ABSENTEEISM:EXPORT",
+        "REPORT_ABSENTEEISM:VIEW_ALL",
+        "ATTENDANCE:VIEW_ALL",
     ]);
 
     const [branches, setBranches] = useState<any[]>([]);

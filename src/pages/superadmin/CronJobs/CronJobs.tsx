@@ -47,7 +47,6 @@ import dayjs, { Dayjs } from "dayjs";
 import { cronJobService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./CronJobs.css";
 
 const { Title, Text, Paragraph } = Typography;
@@ -99,7 +98,7 @@ interface JobHealthDTO {
 const CronJobs: React.FC = () => {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
-  const canExecute = hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.UPDATE));
+  const canExecute = hasPermission("WEBSITE_SETTINGS:UPDATE");
 
   // Dashboard & Health State
   const [healthData, setHealthData] = useState<JobHealthDTO | null>(null);

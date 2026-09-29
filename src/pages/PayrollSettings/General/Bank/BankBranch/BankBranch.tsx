@@ -23,7 +23,6 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import { BranchData } from "../../../../../types";
 import AddEditBankBranch from "./Dialog/AddEditBankBranch";
 import "./BankBranch.css";
@@ -41,8 +40,8 @@ const BankBranchPage: React.FC = () => {
     const bankName = (location.state as any)?.bankName || "Bank";
     usePageTitle(`${bankName} - Branches`);
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.BANK_BRANCH, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.BANK_BRANCH, OP.UPDATE));
+    const canCreate = hasPermission("BANK_BRANCH:CREATE");
+    const canUpdate = hasPermission("BANK_BRANCH:UPDATE");
 
     const [branches, setBranches] = useState<BranchData[]>([]);
     const [loading, setLoading] = useState(false);

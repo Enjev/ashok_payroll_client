@@ -42,7 +42,6 @@ import "./Employee.css";
 import { superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { usePermissions } from "../../hooks/usePermission";
-import { ENTITY, OP, perm, EMPLOYEE_VIEW_SCOPES } from "../../constants/permissions";
 
 import { usePageTitle } from "../../hooks/usePageTitle";
 import ExcelImportTab from "./AddEmployee/ExcelImportTab";
@@ -85,7 +84,11 @@ const Employee: React.FC = () => {
   const isMobile = !screens.md;
   // Any of the five EMPLOYEE view scopes grants list access; the server narrows rows to the
   // user's branch/division/department for the scoped ops, so the client only needs "can view".
-  const canViewEmployees = hasAnyPermission(EMPLOYEE_VIEW_SCOPES);
+  const canViewEmployees = hasAnyPermission(["EMPLOYEE:VIEW_ALL", "EMPLOYEE:VIEW_BRANCHWISE", "EMPLOYEE:VIEW_DIVISIONWISE", "EMPLOYEE:VIEW_DEPARTMENTWISE", "EMPLOYEE:VIEW_OWN"]);
+  // Opening the detail profile is its own operation: list access alone must not
+  // reveal the full profile, and detail access alone must not allow mutations.
+  const canViewDetail = hasPermission("EMPLOYEE:VIEW_DETAIL");
+  const canExportEmployees = hasPermission("EMPLOYEE:EXPORT");
   usePageTitle("Employees");
   const [searchText, setSearchText] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -145,7 +148,7 @@ const Employee: React.FC = () => {
   };
 
   const openEditModal = (record: EmployeeRecord) => {
-    if (!hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.UPDATE), perm(ENTITY.EMPLOYEE, OP.UPDATE_OWN)])) {
+    if (!hasAnyPermission(["EMPLOYEE:UPDATE", "EMPLOYEE:UPDATE_OWN"])) {
       toastService.error("You do not have permission to edit employees");
       return;
     }
@@ -449,7 +452,7 @@ const Employee: React.FC = () => {
   };
 
   const handleBulkExportClick = () => {
-    if (!hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.EXPORT), "EMPLOYEE:UPDATE"])) {
+    if (!hasAnyPermission(["EMPLOYEE:EXPORT", "EMPLOYEE:UPDATE"])) {
       toastService.error("You do not have permission to export employee reports");
       return;
     }
@@ -810,7 +813,7 @@ const Employee: React.FC = () => {
 
         return (
           <Space size="small">
-            {canViewEmployees && (
+            {canViewDetail && (
               <Tooltip title="View Details">
                 <Button
                   type="text"
@@ -819,7 +822,7 @@ const Employee: React.FC = () => {
                 />
               </Tooltip>
             )}
-            {isInactiveOrResigned && canViewEmployees && (
+            {isInactiveOrResigned && canExportEmployees && (
               <Tooltip title="Download Relieving Order">
                 <Button
                   type="primary"
@@ -875,7 +878,7 @@ const Employee: React.FC = () => {
                 </div>
               </Flex>
               <Flex gap="small" align="center" wrap="wrap">
-                {hasPermission(perm(ENTITY.EMPLOYEE, OP.CREATE)) && (
+                {hasPermission("EMPLOYEE:CREATE") && (
                   <Space size="small">
                     <Button
                       type="primary"
@@ -895,7 +898,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.IMPORT), perm(ENTITY.EMPLOYEE, OP.CREATE)]) && (
+                {hasAnyPermission(["EMPLOYEE:IMPORT", "EMPLOYEE:CREATE"]) && (
                   <Space size="small">
                     <Button
                       type="default"
@@ -907,7 +910,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.EXPORT), perm(ENTITY.EMPLOYEE, OP.UPDATE)]) && (
+                {hasAnyPermission(["EMPLOYEE:EXPORT", "EMPLOYEE:UPDATE"]) && (
                   <Space size="small">
                     <Button
                       type="default"
@@ -962,7 +965,7 @@ const Employee: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission(perm(ENTITY.EMPLOYEE, OP.CREATE)) && (
+                {hasPermission("EMPLOYEE:CREATE") && (
                   <Space>
                     <Button
                       type="primary"
@@ -980,7 +983,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.IMPORT), perm(ENTITY.EMPLOYEE, OP.CREATE)]) && (
+                {hasAnyPermission(["EMPLOYEE:IMPORT", "EMPLOYEE:CREATE"]) && (
                   <Space>
                     <Button
                       type="default"
@@ -991,7 +994,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasAnyPermission([perm(ENTITY.EMPLOYEE, OP.EXPORT), perm(ENTITY.EMPLOYEE, OP.UPDATE)]) && (
+                {hasAnyPermission(["EMPLOYEE:EXPORT", "EMPLOYEE:UPDATE"]) && (
                   <Space>
                     <Button
                       type="default"
@@ -1312,7 +1315,7 @@ const Employee: React.FC = () => {
                     </Tag>
                   }
                   actions={[
-                    canViewEmployees && (
+                    canViewDetail && (
                       <Tooltip title="View Details" key="view">
                         <Button
                           type="text"
@@ -1325,7 +1328,7 @@ const Employee: React.FC = () => {
                       emp.status === "INACTIVE" ||
                       emp.status === "RESIGNED" ||
                       emp.status === "EXITED") &&
-                      canViewEmployees && (
+                      canExportEmployees && (
                         <Tooltip title="Download Relieving Order" key="download">
                           <Button
                             type="text"

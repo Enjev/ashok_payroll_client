@@ -12,7 +12,6 @@ import dayjs from "dayjs";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
@@ -59,8 +58,8 @@ const SalaryAbstract: React.FC = () => {
   // Export the abstract -> SALARY_ABSTRACT:EXPORT; the route's view authorities are kept as
   // legacy fallbacks so existing payroll viewers are not locked out during transition.
   const canExport = hasAnyPermission([
-    perm(ENTITY.SALARY_ABSTRACT, OP.EXPORT),
-    perm(ENTITY.PAYSLIP, OP.VIEW_ALL),
+    "SALARY_ABSTRACT:EXPORT",
+    "PAYSLIP:VIEW_ALL",
     "PROCESS_PAYROLL",
     "APPROVE_PAYROLL",
   ]);

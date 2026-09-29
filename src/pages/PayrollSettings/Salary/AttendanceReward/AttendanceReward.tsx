@@ -32,7 +32,6 @@ import { superAdmin } from "../../../../services/api.services";
 import AddEditAttendanceReward, { AttendanceRewardData } from "./Dialog/AddEditAttendanceReward";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -44,8 +43,8 @@ const AttendanceRewardPage: React.FC = () => {
   usePageTitle("Attendance Reward");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.ATTENDANCE_REWARD, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.ATTENDANCE_REWARD, OP.UPDATE));
+  const canCreate = hasPermission("ATTENDANCE_REWARD:CREATE");
+  const canUpdate = hasPermission("ATTENDANCE_REWARD:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

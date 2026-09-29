@@ -32,7 +32,6 @@ import toastService from "../../../../../utils/toastService";
 import AddEditState, { StateData } from "./Dialog/AddEditState";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "../../Universities/University/Universities.css";
 
 const { Title } = Typography;
@@ -47,8 +46,8 @@ const StatePage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("States");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.STATE, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.STATE, OP.UPDATE));
+    const canCreate = hasPermission("STATE:CREATE");
+    const canUpdate = hasPermission("STATE:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

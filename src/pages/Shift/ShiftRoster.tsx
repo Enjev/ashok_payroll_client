@@ -5,7 +5,6 @@ import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../constants/permissions";
 import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
@@ -21,9 +20,9 @@ const ShiftRoster: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.UPDATE));
-    const canDelete = hasPermission(perm(ENTITY.SHIFT_ROSTER, OP.DELETE));
+    const canCreate = hasPermission("SHIFT_ROSTER:CREATE");
+    const canUpdate = hasPermission("SHIFT_ROSTER:UPDATE");
+    const canDelete = hasPermission("SHIFT_ROSTER:DELETE");
 
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<any[]>([]);

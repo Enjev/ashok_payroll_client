@@ -39,7 +39,6 @@ import { overtimeService, superAdmin } from "../../../services/api.services";
 import { useGridFiller } from "../../../hooks/useGridFiller";
 import toastService from "../../../utils/toastService";
 import { useAuth } from "../../../route/AppContext";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import * as ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { jsPDF } from 'jspdf';
@@ -135,12 +134,12 @@ const OvertimeReport: React.FC = () => {
   const [detailsVisible, setDetailsVisible] = useState(false);
 
   const canViewReport =
-    hasPermission(perm(ENTITY.OVERTIME_REPORT, OP.VIEW_ALL)) ||
-    hasPermission(perm(ENTITY.OVERTIME, OP.VIEW_ALL));
+    hasPermission("OVERTIME_REPORT:VIEW_ALL") ||
+    hasPermission("OVERTIME:VIEW_ALL");
   const canExportReport =
-    hasPermission(perm(ENTITY.OVERTIME_REPORT, OP.EXPORT)) ||
-    hasPermission(perm(ENTITY.OVERTIME, OP.EXPORT)) ||
-    hasPermission(perm(ENTITY.OVERTIME, OP.VIEW_ALL));
+    hasPermission("OVERTIME_REPORT:EXPORT") ||
+    hasPermission("OVERTIME:EXPORT") ||
+    hasPermission("OVERTIME:VIEW_ALL");
 
   const [loading, setLoading] = useState(false);
   const [overtimeHistory, setOvertimeHistory] = useState<OvertimeReportRecord[]>([]);

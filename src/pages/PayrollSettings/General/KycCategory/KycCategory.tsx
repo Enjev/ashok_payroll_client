@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditKycCategory, { KycCategoryData } from "./Dialog/AddEditKycCategory";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./KycCategory.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const KycCategoryPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("KYC Types");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.KYC_CATEGORY, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.KYC_CATEGORY, OP.UPDATE));
+    const canCreate = hasPermission("KYC_CATEGORY:CREATE");
+    const canUpdate = hasPermission("KYC_CATEGORY:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

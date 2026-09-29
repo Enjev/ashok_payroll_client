@@ -35,7 +35,6 @@ import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { usePermissions } from "../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../constants/permissions";
 import AddEditDevice, { DeviceData } from "./Dialog/AddEditDevice";
 
 const { Title, Text } = Typography;
@@ -46,8 +45,8 @@ const DeviceManagement: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.ATTENDANCE_DEVICE, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.ATTENDANCE_DEVICE, OP.UPDATE));
+  const canCreate = hasPermission("ATTENDANCE_DEVICE:CREATE");
+  const canUpdate = hasPermission("ATTENDANCE_DEVICE:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
