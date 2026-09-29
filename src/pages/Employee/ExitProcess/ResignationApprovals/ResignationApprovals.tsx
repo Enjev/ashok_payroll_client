@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex, AutoComplete } from 'antd';
+import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex } from 'antd';
 import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined, DollarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ResignationApprovals.css';
@@ -79,34 +79,6 @@ const ResignationApprovals: React.FC = () => {
   const [selectedGender, setSelectedGender] = useState<string | null>(null);
   const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (value: string) => {
-    setSearchText(value);
-    if (value && value.trim().length >= 2) {
-      try {
-        const res = await superAdmin.searchEmployeesQuickDebounced(
-          value.trim(),
-          selectedDept,
-          selectedDesignation,
-          selectedBranch
-        );
-        const raw = res?.data || (Array.isArray(res) ? res : []);
-        if (Array.isArray(raw)) {
-          setEmpOptions(
-            raw.map((e: any) => ({
-              value: e.empNo || e.employeeNo || String(e.id),
-              label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-            }))
-          );
-        }
-      } catch {
-        setEmpOptions([]);
-      }
-    } else {
-      setEmpOptions([]);
-    }
-  };
 
   // Helper: derive start/end dates from view mode selection
   const getDateRange = (
@@ -367,7 +339,6 @@ const ResignationApprovals: React.FC = () => {
     setSelectedSalaryCategory(null);
     setSelectedGender(null);
     setSelectedAccommodation(null);
-    setEmpOptions([]);
     setDisplayMode("custom");
     setSelectedDate(dayjs());
     setDateRange([null, null]);
@@ -989,33 +960,21 @@ const ResignationApprovals: React.FC = () => {
           </div>
 
           {/* 10. Search Employee */}
-          <div style={{ width: 240 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => {
-                setSearchText(val);
+            <Input
+              placeholder="Search employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={() => {
                 fetchPendingResignations();
                 fetchResignationHistory();
               }}
-              value={searchText}
-              onChange={(val: string) => setSearchText(val)}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search employee name or ID..."
-                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-                onPressEnter={() => {
-                  fetchPendingResignations();
-                  fetchResignationHistory();
-                }}
-                allowClear
-                autoComplete="off"
-                style={{ height: "32px", width: "100%" }}
-              />
-            </AutoComplete>
+              allowClear
+              autoComplete="off"
+              style={{ height: "32px", width: "100%" }}
+            />
           </div>
 
           {/* Action buttons */}

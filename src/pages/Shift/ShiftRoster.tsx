@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, AutoComplete, Tooltip, Alert, Modal, List } from "antd";
+import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, Tooltip, Alert, Modal, List } from "antd";
 import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -48,7 +48,6 @@ const ShiftRoster: React.FC = () => {
     const [selectedGender, setSelectedGender] = useState<string | null>(null);
     const [accommodations, setAccommodations] = useState<any[]>([]);
     const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
-    const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
     // Live search timeout
@@ -142,27 +141,6 @@ const ShiftRoster: React.FC = () => {
         return filtered.length > 0 ? filtered : departments;
     }, [departments, selectedDivision]);
 
-    const handleEmpSearch = async (value: string) => {
-        if (value && value.trim().length >= 2) {
-            try {
-                const res = await superAdmin.searchEmployeesQuickDebounced(
-                    value.trim(),
-                    selectedDept,
-                    selectedDesignation,
-                    selectedBranch
-                );
-                const raw = res?.data || (Array.isArray(res) ? res : []);
-                if (Array.isArray(raw)) {
-                    setEmpOptions(raw.map((e: any) => ({
-                        value: e.empNo || e.employeeNo || String(e.id),
-                        label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ''}`.trim()
-                    })));
-                }
-            } catch {}
-        } else {
-            setEmpOptions([]);
-        }
-    };
 
     const fetchData = async (page = pagination.current, size = pagination.pageSize) => {
         setLoading(true);
@@ -237,7 +215,6 @@ const ShiftRoster: React.FC = () => {
         setSelectedSalaryCategory(null);
         setSelectedGender(null);
         setSelectedAccommodation(null);
-        setEmpOptions([]);
         setAppliedFilters({
             branchId: null,
             divisionId: null,
@@ -610,29 +587,18 @@ const ShiftRoster: React.FC = () => {
                     </div>
 
                     {/* 9. Search Employee (Searchbar) */}
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Search Employee</div>
-                        <AutoComplete
-                            options={empOptions}
-                            onSearch={handleEmpSearch}
-                            onSelect={(val: string) => {
-                                setSearchText(val);
-                                setAppliedFilters(prev => ({ ...prev, searchTerm: val }));
-                            }}
+                        <Input
+                            onPressEnter={handleApply}
+                            placeholder="Search employee name or ID..."
+                            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                            allowClear
+                            autoComplete="off"
+                            className="shift-filter-input"
                             value={searchText}
-                            onChange={(val: string) => handleSearchChange(val)}
-                            style={{ width: '100%' }}
-                            popupMatchSelectWidth={false}
-                        >
-                            <Input
-                                onPressEnter={handleApply}
-                                placeholder="Search employee name or ID..."
-                                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                                allowClear
-                                autoComplete="off"
-                                className="shift-filter-input"
-                            />
-                        </AutoComplete>
+                            onChange={(e) => handleSearchChange(e.target.value)}
+                        />
                     </div>
 
                     {/* Actions */}

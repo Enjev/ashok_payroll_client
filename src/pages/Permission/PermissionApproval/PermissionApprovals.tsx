@@ -35,7 +35,6 @@ import {
   Switch,
   Avatar,
   Divider,
-  AutoComplete,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -170,28 +169,6 @@ const PermissionApprovals: React.FC = () => {
   const [selectedGender, setSelectedGender] = useState<string | null>(null);
   const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   useEffect(() => {
     const userData = localStorage.getItem("user");
@@ -964,29 +941,21 @@ const PermissionApprovals: React.FC = () => {
                 />
               </div>
 
-              <div style={{ minWidth: '220px', flex: 1 }}>
+              <div style={{ width: 180 }}>
                 <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-                <AutoComplete
-                  options={empOptions}
-                  onSearch={handleEmpSearch}
-                  onSelect={(val: string) => setSelectedEmployeeNo(val)}
+                <Input
+                  placeholder="Search by Emp No / Name"
+                  prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
                   value={selectedEmployeeNo}
-                  onChange={(val: string) => setSelectedEmployeeNo(val)}
-                  style={{ width: "100%" }}
-                  popupMatchSelectWidth={false}
-                >
-                  <Input
-                    placeholder="Search by Emp No / Name"
-                    prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-                    allowClear
-                    autoComplete="off"
-                    className="h-32"
-                    onPressEnter={() => {
-                      fetchApprovals();
-                      fetchHistory();
-                    }}
-                  />
-                </AutoComplete>
+                  onChange={(e) => setSelectedEmployeeNo(e.target.value)}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                  onPressEnter={() => {
+                    fetchApprovals();
+                    fetchHistory();
+                  }}
+                />
               </div>
 
               <Button

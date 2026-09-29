@@ -16,7 +16,6 @@ import {
   Select,
   Tooltip,
   Empty,
-  AutoComplete,
 } from "antd";
 import {
   EyeOutlined,
@@ -104,39 +103,11 @@ export const HelperList: React.FC = () => {
   const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
   const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
   const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
   // Modal States
   const [selectedEmployee, setSelectedEmployee] = useState<HelperEmployeeRecord | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-
-  const handleEmpSearch = async (value: string) => {
-    setSearchText(value);
-    if (value && value.trim().length >= 2) {
-      try {
-        const res = await superAdmin.searchEmployeesQuickDebounced(
-          value.trim(),
-          selectedDept,
-          selectedDesig,
-          selectedBranch
-        );
-        const raw = res?.data || (Array.isArray(res) ? res : []);
-        if (Array.isArray(raw)) {
-          setEmpOptions(
-            raw.map((e: any) => ({
-              value: e.empNo || e.employeeNo || String(e.id),
-              label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-            }))
-          );
-        }
-      } catch {
-        setEmpOptions([]);
-      }
-    } else {
-      setEmpOptions([]);
-    }
-  };
 
   // Initial Load
   useEffect(() => {
@@ -368,7 +339,6 @@ export const HelperList: React.FC = () => {
     setSelectedGender(null);
     setSelectedAccommodation(null);
     setSelectedCertStatus(null);
-    setEmpOptions([]);
     fetchHelpers(1, pagination.pageSize, {
       searchText: "",
       selectedDept: null,
@@ -656,7 +626,7 @@ export const HelperList: React.FC = () => {
           </div>
 
           {/* Gender Filter */}
-          <div style={{ width: 150 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Gender</div>
             <Select
               placeholder="Select Gender"
@@ -705,31 +675,20 @@ export const HelperList: React.FC = () => {
           </div>
 
           {/* Search Employee Field */}
-          <div style={{ width: 240 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>
               Search Employee
             </div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => {
-                setSearchText(val);
-                fetchHelpers(1, pagination.pageSize, { searchText: val });
-              }}
+            <Input
+              placeholder="Search employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               value={searchText}
-              onChange={(val: string) => setSearchText(val)}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search employee name or ID..."
-                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-                onPressEnter={() => fetchHelpers(1, pagination.pageSize)}
-                allowClear
-                autoComplete="off"
-                style={{ height: 32, width: "100%" }}
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={() => fetchHelpers(1, pagination.pageSize)}
+              allowClear
+              autoComplete="off"
+              style={{ height: "32px", width: "100%" }}
+            />
           </div>
 
           {/* Action buttons */}

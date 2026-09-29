@@ -15,7 +15,6 @@ import {
   Space,
   Tooltip,
   Grid,
-  AutoComplete,
 } from "antd";
 import {
   HomeOutlined,
@@ -134,28 +133,6 @@ const OvertimePayment: React.FC = () => {
   const [categories, setCategories] = useState<any[]>([]);
   const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
   const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   // Pagination
   const [pagination, setPagination] = useState({
@@ -364,7 +341,6 @@ const OvertimePayment: React.FC = () => {
     setSelectedStatus(undefined);
     setRateMultiplierFilter(undefined);
     setMinOvertimeHours(1.0);
-    setEmpOptions([]);
     setSelectedRowKeys([]);
     setIsCalculated(false);
     fetchOvertimeRecords(
@@ -1117,44 +1093,18 @@ const OvertimePayment: React.FC = () => {
             />
           </div>
 
-          <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => {
-                setSearchTerm(val);
-                fetchOvertimeRecords(
-                  1,
-                  pagination.pageSize,
-                  val,
-                  selectedBranch,
-                  selectedDivision,
-                  selectedDepartment,
-                  selectedDesignation,
-                  selectedCategory,
-                  selectedStatus,
-                  selectedCompany,
-                  selectedYear,
-                  selectedMonth,
-                  minOvertimeHours,
-                  selectedGender,
-                  selectedAccommodation
-                );
-              }}
+            <Input
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
               value={searchTerm}
-              onChange={(val: string) => setSearchTerm(val)}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search by Emp No or Name..."
-                prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-                onPressEnter={handleSearch}
-                allowClear
-                className="h-32"
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              autoComplete="off"
+              style={{ width: "100%", height: "32px" }}
+            />
           </div>
 
           <Button
