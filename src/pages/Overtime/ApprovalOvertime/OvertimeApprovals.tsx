@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     CheckOutlined,
@@ -220,7 +220,7 @@ const OvertimeApprovals: React.FC = () => {
         }
     }, [approverEmpNo]);
 
-    useEffect(() => {
+    const applyFilters = useCallback(() => {
         const source = activeTab === "pending" ? approvals : historyApprovals;
         let filtered = [...source];
 
@@ -271,7 +271,17 @@ const OvertimeApprovals: React.FC = () => {
         }
 
         setFilteredApprovals(filtered);
-    }, [approvals, historyApprovals, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange, activeTab]);
+    }, [approvals, historyApprovals, activeTab, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange]);
+
+    useEffect(() => {
+        applyFilters();
+    }, [approvals, historyApprovals, activeTab]);
+
+    const handleApply = () => {
+        applyFilters();
+        fetchApprovals();
+        fetchHistory();
+    };
 
     const mapRows = (data: any[]): OvertimeApprovalRow[] =>
         data.map((row: any, index: number) => ({
@@ -883,7 +893,14 @@ const OvertimeApprovals: React.FC = () => {
 
             {/* ── Filter Card ─────────────────────────── */}
             <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-                <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
+                <div
+                    style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     <div style={{ width: 100 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
                         <Select
@@ -1037,10 +1054,7 @@ const OvertimeApprovals: React.FC = () => {
                         type="primary"
                         className="apply-btn"
                         icon={<SearchOutlined />}
-                        onClick={() => {
-                            fetchApprovals();
-                            fetchHistory();
-                        }}
+                        onClick={handleApply}
                         style={{ height: '32px', padding: isMobile ? 0 : undefined }}
                     >
                         {!isMobile && "Apply"}
@@ -1067,9 +1081,6 @@ const OvertimeApprovals: React.FC = () => {
                         label: (
                             <span>
                                 Approvals
-                                {approvals.length > 0 && (
-                                    <Tag color="gold" style={{ marginLeft: 8 }}>{approvals.length}</Tag>
-                                )}
                             </span>
                         ),
                     },
