@@ -19,6 +19,7 @@ import {
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { usePermissions } from '../../hooks/usePermission';
+import { accessForPath, satisfiesAccess } from '../../constants/pageAccess';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -28,7 +29,7 @@ const ReportsOverview: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
-    const { hasPermission, hasAnyPermission } = usePermissions();
+    const { hasPermission } = usePermissions();
 
     const reportModules = [
         {
@@ -38,7 +39,6 @@ const ReportsOverview: React.FC = () => {
             color: '#1890ff',
             bgColor: '#e6f7ff',
             path: '/attendance/register',
-            permission: ["ATTENDANCE_REGISTER:VIEW_ALL", "ATTENDANCE:ADMIN", "ATTENDANCE:VIEW_ALL"]
         },
         {
             title: 'Overtime Reports',
@@ -47,7 +47,6 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/overtime/report',
-            permission: ["OVERTIME_REPORT:VIEW_ALL", "OVERTIME:VIEW_ALL"]
         },
         {
             title: 'Leave Reports',
@@ -56,7 +55,6 @@ const ReportsOverview: React.FC = () => {
             color: '#52c41a',
             bgColor: '#f6ffed',
             path: '/leave/report',
-            permission: ["LEAVE_REPORT:VIEW_ALL", "LEAVE:VIEW_ALL"]
         },
         {
             title: 'Permission & On-Duty Reports',
@@ -65,7 +63,6 @@ const ReportsOverview: React.FC = () => {
             color: '#722ed1',
             bgColor: '#f9f0ff',
             path: '/permission/report',
-            permission: ["ON_DUTY:VIEW_ALL"]
         },
         {
             title: 'Work Performance',
@@ -74,7 +71,6 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: ["PERFORMANCE_DASHBOARD:VIEW_ALL", 'WORKER:VIEW_ALL']
         },
         {
             title: 'Work Validation',
@@ -83,7 +79,6 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ["REPORT_WORK_VALIDATION:VIEW_ALL", "REPORT_WORK_VALIDATION:EXPORT", "ATTENDANCE:VIEW_ALL", 'WORKER:VIEW_ALL']
         },
         {
             title: 'Custom Reports',
@@ -92,7 +87,6 @@ const ReportsOverview: React.FC = () => {
             color: '#eb2f96',
             bgColor: '#fff0f6',
             path: '/hr-overview',
-            permission: ["HR_OVERVIEW:VIEW_ALL"]
         },
         {
             title: 'Biometric Report',
@@ -101,7 +95,6 @@ const ReportsOverview: React.FC = () => {
             color: '#08979c',
             bgColor: '#e6fffb',
             path: '/reports/automatic-report',
-            permission: ["REPORT_AUTOMATIC:VIEW_ALL", "ATTENDANCE:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]
         },
         {
             title: 'Attendance & Exception Report',
@@ -110,7 +103,6 @@ const ReportsOverview: React.FC = () => {
             color: '#cf1322',
             bgColor: '#fff1f0',
             path: '/reports/absenteeism-report',
-            permission: ["REPORT_ABSENTEEISM:VIEW_ALL", "ATTENDANCE:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]
         },
         {
             title: 'Manual Attendance Report',
@@ -119,7 +111,6 @@ const ReportsOverview: React.FC = () => {
             color: '#722ed1',
             bgColor: '#f9f0ff',
             path: '/reports/manual-attendance-report',
-            permission: ["REPORT_MANUAL_ATTENDANCE:VIEW_ALL", "ATTENDANCE:VIEW_ALL"]
         },
         {
             title: 'Current Salary Detail Report',
@@ -128,7 +119,6 @@ const ReportsOverview: React.FC = () => {
             color: '#10b981',
             bgColor: '#ecfdf5',
             path: '/reports/current-salary-detail-report',
-            permission: ["REPORT_CURRENT_SALARY:VIEW_ALL", "SALARY:VIEW_ALL", "ATTENDANCE:VIEW_ALL"]
         },
         {
             title: 'Allowance & Deduction Periodical Report',
@@ -137,14 +127,12 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/reports/allowance-deduction-report',
-            permission: ["REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL", "SALARY:VIEW_ALL", "ALLOWANCE_DEDUCTION:VIEW_ALL", "ATTENDANCE:VIEW_ALL"]
         }
     ];
 
+    // Each card opens only for a session the page's own route guard would let in.
     const availableReports = reportModules.filter(r =>
-        Array.isArray(r.permission)
-            ? hasAnyPermission(r.permission)
-            : hasPermission(r.permission as any)
+        satisfiesAccess(accessForPath(r.path), hasPermission)
     );
 
     return (

@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { Spin } from "antd";
 import { useAuth } from "./AppContext";
 import { usePermissions } from "../hooks/usePermission";
+import { PAGE_ACCESS, satisfiesAccess } from "../constants/pageAccess";
 
 /**
  * The first route a session may land on, picked from its permissions in the same
@@ -18,39 +19,29 @@ import { usePermissions } from "../hooks/usePermission";
 export const pickHomeRoute = (permissions: string[] | null | undefined): string | null => {
   const perms = Array.isArray(permissions) ? permissions : [];
   const has = (p: string) => perms.includes(p);
-  const hasAny = (list: string[]) => list.some(has);
-  const hasPrefix = (prefix: string) => perms.some((p) => p.startsWith(prefix));
 
-  if (has("DASHBOARD:VIEW_ALL")) return "/";
-  if (hasAny(["ATTENDANCE:ADMIN", "ATTENDANCE:VIEW_ALL", "ATTENDANCE_REGISTER:VIEW_ALL"]))
-    return "/attendance/register";
-  if (has("ATTENDANCE:VIEW_OWN")) return "/attendance";
-  if (hasPrefix("WORK_MANAGEMENT:")) return "/attendance/work-management";
-  if (
-    hasAny([
-      "WORKER_PROMOTION:VIEW",
-      "WORKER_PROMOTION:VIEW_ALL",
-      "WORKER_PROMOTION:APPROVE",
-      "WORKER_PROMOTION:REVIEW",
-      "WORKER_PROMOTION:CREATE",
-      "WEBSITE_SETTINGS:VIEW_ALL",
-    ])
-  )
-    return "/employee/worker-promotion";
-  if (
-    hasAny([
-      "EMPLOYEE:VIEW_ALL",
-      "EMPLOYEE:VIEW_BRANCHWISE",
-      "EMPLOYEE:VIEW_DIVISIONWISE",
-      "EMPLOYEE:VIEW_DEPARTMENTWISE",
-      "EMPLOYEE:VIEW_OWN",
-    ])
-  )
-    return "/employee";
-  if (hasAny(["SHIFT_ROSTER:VIEW_ALL", "SHIFT:VIEW_ALL"])) return "/shift/roster";
-  if (has("PAYROLL_SETTINGS:VIEW_ALL")) return "/payrollsettings";
-  if (has("WEBSITE_SETTINGS:VIEW_ALL")) return "/superadmin/role-permissions-again";
-  if (hasAny(["PERFORMANCE_LOG:CREATE", "WORKER:APPLY"])) return "/employee/log-performance";
+  // First page, in this order, that the session's view permissions allow. Reading the same registry
+  // as the routes and the menu guarantees the landing page is never one the guard would bounce.
+  const candidates: Array<[string, string]> = [
+    ["dashboard/:sectionKey", "/"],
+    ["attendance/register", "/attendance/register"],
+    ["attendance", "/attendance"],
+    ["attendance/work-management", "/attendance/work-management"],
+    ["employee/worker-promotion", "/employee/worker-promotion"],
+    ["employee", "/employee"],
+    ["leave/apply", "/leave/apply"],
+    ["leave/calendar", "/leave/calendar"],
+    ["overtime", "/overtime"],
+    ["permission", "/permission"],
+    ["salary/payslips", "/salary/payslips"],
+    ["shift/roster", "/shift/roster"],
+    ["payrollsettings", "/payrollsettings"],
+    ["superadmin/role-permissions-again", "/superadmin/role-permissions-again"],
+    ["employee/log-performance", "/employee/log-performance"],
+  ];
+  for (const [page, route] of candidates) {
+    if (satisfiesAccess(PAGE_ACCESS[page], has)) return route;
+  }
   return null;
 };
 

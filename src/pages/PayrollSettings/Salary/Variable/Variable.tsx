@@ -76,8 +76,8 @@ const VariablePage: React.FC = () => {
     usePageTitle("Variables");
 
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("SALARY_VARIABLE:CREATE");
-    const canUpdate = hasPermission("SALARY_VARIABLE:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [modalOpen, setModalOpen] = useState(false);

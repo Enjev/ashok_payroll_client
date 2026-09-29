@@ -43,8 +43,8 @@ const NationalityPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Nationality");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("NATIONALITY:CREATE");
-  const canUpdate = hasPermission("NATIONALITY:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

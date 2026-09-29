@@ -43,8 +43,8 @@ const PreviousEmployerPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Previous Employers");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("PREVIOUS_EMPLOYER:CREATE");
-  const canUpdate = hasPermission("PREVIOUS_EMPLOYER:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

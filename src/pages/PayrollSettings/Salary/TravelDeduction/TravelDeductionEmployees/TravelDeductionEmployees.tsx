@@ -70,8 +70,8 @@ const TravelDeductionEmployees: React.FC = () => {
   usePageTitle(`${effectiveTitle} - Assigned Employees`);
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("TRAVEL_DEDUCTION:CREATE");
-  const canDelete = hasPermission("TRAVEL_DEDUCTION:DELETE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canDelete = hasPermission("PAYROLL_SETTINGS:DELETE");
 
   const [assignments, setAssignments] = useState<AssignedEmployeeRecord[]>([]);
   const [loading, setLoading] = useState(false);

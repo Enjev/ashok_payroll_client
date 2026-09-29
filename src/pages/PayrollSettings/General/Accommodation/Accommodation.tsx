@@ -42,8 +42,8 @@ const AccommodationPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Accommodation");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("ACCOMMODATION:CREATE");
-    const canUpdate = hasPermission("ACCOMMODATION:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

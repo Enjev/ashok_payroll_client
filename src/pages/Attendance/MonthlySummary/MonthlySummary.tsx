@@ -130,7 +130,6 @@ export const MonthlySummary: React.FC = () => {
   const canExport = hasAnyPermission([
     "MONTHLY_SUMMARY:EXPORT",
     "ATTENDANCE:EXPORT",
-    "ATTENDANCE:ADMIN",
   ]);
 
   const [loading, setLoading] = useState(false);

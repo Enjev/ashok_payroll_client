@@ -36,7 +36,6 @@ import {
   Divider,
   Tooltip,
   Badge,
-  AutoComplete,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import weekOfYear from "dayjs/plugin/weekOfYear";
@@ -144,28 +143,6 @@ const LeaveApprovals: React.FC = () => {
 
   // Employee / Search filter
   const [searchFilter, setSearchFilter] = useState<string | undefined>(undefined);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   // View mode (table/card)
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
@@ -366,7 +343,7 @@ const LeaveApprovals: React.FC = () => {
       }
 
       const pending = mappedRows.filter((r) => r.status === "PENDING");
-      const history = mappedRows.filter((r) => r.status !== "PENDING");
+      const history = mappedRows.filter((r) => r.status === "APPROVED" || r.status === "REJECTED");
 
       setApprovals(pending);
       setHistoryApprovals(history);
@@ -504,7 +481,6 @@ const LeaveApprovals: React.FC = () => {
     setAccommodationId(undefined);
     setLeaveTypeId(undefined);
     setSearchFilter(undefined);
-    setEmpOptions([]);
     setPeriodMode("monthly");
     setSelectedDate(dayjs());
     setCustomRange([dayjs().startOf("month"), dayjs()]);
@@ -540,7 +516,7 @@ const LeaveApprovals: React.FC = () => {
       }));
 
       const pending = mappedRows.filter((r: any) => r.status === "PENDING");
-      const history = mappedRows.filter((r: any) => r.status !== "PENDING");
+      const history = mappedRows.filter((r: any) => r.status === "APPROVED" || r.status === "REJECTED");
 
       setApprovals(pending);
       setHistoryApprovals(history);
@@ -1026,24 +1002,16 @@ const LeaveApprovals: React.FC = () => {
             </div>
             <div>
               <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-              <AutoComplete
-                options={empOptions}
-                onSearch={handleEmpSearch}
-                onSelect={(val: string) => setSearchFilter(val)}
+              <Input
+                placeholder="Search by Emp No or Name..."
+                prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
                 value={searchFilter}
-                onChange={(val: string) => setSearchFilter(val)}
-                style={{ width: "100%" }}
-                popupMatchSelectWidth={false}
-              >
-                <Input
-                  placeholder="Search by Emp No or Name..."
-                  prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-                  allowClear
-                  autoComplete="off"
-                  style={{ width: "100%", height: "32px" }}
-                  onPressEnter={handleApply}
-                />
-              </AutoComplete>
+                onChange={(e) => setSearchFilter(e.target.value)}
+                allowClear
+                autoComplete="off"
+                style={{ width: "100%", height: "32px" }}
+                onPressEnter={handleApply}
+              />
             </div>
             <Flex gap="small">
               <Button
@@ -1194,26 +1162,18 @@ const LeaveApprovals: React.FC = () => {
               />
             </div>
 
-            <div style={{ flex: 1, minWidth: '180px' }}>
+            <div style={{ width: 180, flex: '0 0 auto' }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-              <AutoComplete
-                options={empOptions}
-                onSearch={handleEmpSearch}
-                onSelect={(val: string) => setSearchFilter(val)}
+              <Input
+                placeholder="Search by Emp No or Name..."
+                prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
                 value={searchFilter}
-                onChange={(val: string) => setSearchFilter(val)}
-                style={{ width: "100%" }}
-                popupMatchSelectWidth={false}
-              >
-                <Input
-                  placeholder="Search by Emp No or Name..."
-                  prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-                  allowClear
-                  autoComplete="off"
-                  style={{ width: "100%", height: "32px" }}
-                  onPressEnter={handleApply}
-                />
-              </AutoComplete>
+                onChange={(e) => setSearchFilter(e.target.value)}
+                allowClear
+                autoComplete="off"
+                style={{ width: "100%", height: "32px" }}
+                onPressEnter={handleApply}
+              />
             </div>
 
             <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>

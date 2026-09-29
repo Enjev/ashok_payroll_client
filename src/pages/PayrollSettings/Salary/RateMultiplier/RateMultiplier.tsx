@@ -43,8 +43,8 @@ const RateMultiplierPage: React.FC = () => {
   usePageTitle("Rate Multiplier");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("RATE_MULTIPLIER:CREATE");
-  const canUpdate = hasPermission("RATE_MULTIPLIER:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

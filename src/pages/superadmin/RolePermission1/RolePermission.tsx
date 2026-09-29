@@ -22,6 +22,8 @@ import {
   AppstoreOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
+  DownloadOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
@@ -30,6 +32,8 @@ import toastService from "../../../utils/toastService";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import { usePageTitle } from "../../../hooks/usePageTitle";
+import { usePermissions } from "../../../hooks/usePermission";
+import RolePermissionImportModal from "./RolePermissionImportModal";
 import "./RolePermission.css";
 
 interface PermissionRow {
@@ -60,6 +64,10 @@ const RolePermission: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [roles, setRoles] = useState<Role[]>([]);
+  const { hasPermission } = usePermissions();
+  const canImport = hasPermission("WEBSITE_SETTINGS:CREATE");
+  const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
@@ -82,7 +90,7 @@ const RolePermission: React.FC = () => {
   };
 
   // Fetch roles (REST)
-  const fetchRoles = async () => {
+  const fetchRoles = async (): Promise<Role[] | undefined> => {
     try {
       const response = await superAdmin.getRoles();
       const data = Array.isArray(response?.data) ? response.data : response?.data?.data;
@@ -92,12 +100,33 @@ const RolePermission: React.FC = () => {
           code: r.roleCode,
         }));
         setRoles(mapped);
+        return mapped;
       } else {
         toastService.error(response?.message || "Failed to fetch roles");
       }
     } catch (error: any) {
       toastService.error(error?.message || "Failed to fetch roles");
     }
+    return undefined;
+  };
+
+  // Machine-readable export of every role and its grants, to import into another environment.
+  const exportRolesJson = async () => {
+    setExporting(true);
+    try {
+      const { blob, filename } = await superAdmin.exportRoleSync();
+      saveAs(blob, filename);
+    } catch (error: any) {
+      toastService.error(typeof error === "string" ? error : error?.message || "Failed to export roles");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // After an import, new roles may exist: reload the role columns and the current page of the matrix.
+  const handleImported = async () => {
+    const freshRoles = await fetchRoles();
+    await fetchPermissions(pagination.current, pagination.pageSize, searchText.trim(), freshRoles);
   };
 
   // Fetch permissions matrix using the correct getAllRolesPermissions endpoint
@@ -445,6 +474,14 @@ const RolePermission: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
+              <Button icon={<DownloadOutlined />} loading={exporting} onClick={exportRolesJson}>
+                Export JSON
+              </Button>
+              {canImport && (
+                <Button icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>
+                  Import
+                </Button>
+              )}
               <Button
                 type="primary"
                 icon={<TableOutlined />}
@@ -563,6 +600,11 @@ const RolePermission: React.FC = () => {
           </Flex>
         </>
       )}
+      <RolePermissionImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={handleImported}
+      />
     </div>
   );
 };

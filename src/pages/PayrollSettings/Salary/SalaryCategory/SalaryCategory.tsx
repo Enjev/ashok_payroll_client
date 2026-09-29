@@ -67,8 +67,8 @@ const CategoryPage: React.FC = () => {
   usePageTitle("Salary Category");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("SALARY_CATEGORY:CREATE");
-  const canUpdate = hasPermission("SALARY_CATEGORY:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [modalOpen, setModalOpen] = useState(false);

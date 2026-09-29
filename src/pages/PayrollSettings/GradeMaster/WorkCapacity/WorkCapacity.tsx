@@ -42,8 +42,8 @@ const WorkCapacity: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Work Capacity");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("WORK_CAPACITY:CREATE");
-  const canUpdate = hasPermission("WORK_CAPACITY:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

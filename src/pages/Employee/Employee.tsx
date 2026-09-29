@@ -20,7 +20,6 @@ import {
   Modal,
   Tabs,
   Tooltip,
-  AutoComplete,
 } from "antd";
 import {
   PlusOutlined,
@@ -115,37 +114,12 @@ const Employee: React.FC = () => {
   const [selectedGender, setSelectedGender] = useState<string | null>(null);
   const [accommodations, setAccommodations] = useState<any[]>([]);
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [isBulkExportOpen, setIsBulkExportOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [downloadingEmpNo, setDownloadingEmpNo] = useState<string | null>(null);
 
-  const handleEmpSearch = async (value: string) => {
-    setSearchText(value);
-    if (value && value.trim().length >= 2) {
-      try {
-        const res = await superAdmin.searchEmployeesQuickDebounced(
-          value.trim(),
-          selectedDept,
-          selectedDesig,
-          selectedBranch
-        );
-        const raw = res?.data || (Array.isArray(res) ? res : []);
-        if (Array.isArray(raw)) {
-          setEmpOptions(
-            raw.map((e: any) => ({
-              value: e.empNo || e.employeeNo || String(e.id),
-              label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-            }))
-          );
-        }
-      } catch {}
-    } else {
-      setEmpOptions([]);
-    }
-  };
 
   const openEditModal = (record: EmployeeRecord) => {
     if (!hasAnyPermission(["EMPLOYEE:UPDATE", "EMPLOYEE:UPDATE_OWN"])) {
@@ -480,7 +454,6 @@ const Employee: React.FC = () => {
     setSelectedGender(null);
     setSelectedAccommodation(null);
     setSelectedStatus(null);
-    setEmpOptions([]);
     fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, activeTab, null, null);
   };
 
@@ -698,6 +671,38 @@ const Employee: React.FC = () => {
     };
   };
 
+  const handleStatusToggle = async (record: EmployeeRecord, checked: boolean) => {
+    const newStatus = checked ? "ACTIVE" : "INACTIVE";
+    const empNo = record.empNo || record.employeeNo;
+    if (!empNo) {
+      toastService.error("Employee ID is missing.");
+      return;
+    }
+    
+    if (record.status === "DRAFT" && newStatus === "ACTIVE") {
+      toastService.error("Draft employees must be completed from the profile view before activation.");
+      return;
+    }
+    if (record.status === "RESIGNED" || record.status === "EXITED" || record.status === "PENDING" || record.status === "APPROVAL PENDING") {
+      toastService.error(`Cannot change status from ${record.status}`);
+      return;
+    }
+
+    try {
+      await superAdmin.updateEmployeeStatus(empNo, newStatus);
+      toastService.success(`Employee ${newStatus.toLowerCase()} successfully`);
+      
+      setEmployees(prev => prev.map(emp => {
+        if ((emp.empNo || emp.employeeNo) === empNo) {
+          return { ...emp, status: newStatus };
+        }
+        return emp;
+      }));
+    } catch (err: any) {
+      toastService.error(err.message || "Failed to update status");
+    }
+  };
+
   const columns: ColumnsType<EmployeeRecord> = [
     {
       title: "EMP ID",
@@ -739,19 +744,7 @@ const Employee: React.FC = () => {
       key: "branchName",
       render: (branch: string) => branch || '-',
     },
-    {
-      title: "STATUS",
-      dataIndex: "status",
-      key: "status",
-      render: (s: string) => {
-        if (s === "DRAFT") return <Tag color="warning">Draft</Tag>;
-        if (s === "INACTIVE") return <Tag color="default">Inactive</Tag>;
-        if (s === "RESIGNED" || s === "EXITED") return <Tag color="error">Resigned</Tag>;
-        if (s === "APPROVAL PENDING" || s === "PENDING") return <Tag color="processing">Approval Pending</Tag>;
-        if (s === "ACTIVE" || !s) return <Tag color="success">Active</Tag>;
-        return <Tag color="magenta">{s}</Tag>;
-      },
-    },
+
     {
       title: "Action",
       key: "action",
@@ -1082,7 +1075,7 @@ const Employee: React.FC = () => {
             </div>
 
             {/* 6. Gender */}
-            <div style={{ width: 160 }}>
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
               <Select
                 placeholder="Select Gender"
@@ -1116,7 +1109,7 @@ const Employee: React.FC = () => {
             </div>
 
             {/* 8. Status */}
-            <div style={{ width: 160 }}>
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Status</div>
               <Select
                 placeholder="Select Status"
@@ -1141,41 +1134,18 @@ const Employee: React.FC = () => {
             </div>
 
             {/* 9. Search Employee */}
-            <div style={{ flex: 1, minWidth: '220px' }}>
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-              <AutoComplete
-                options={empOptions}
-                onSearch={handleEmpSearch}
-                onSelect={(val: string) => {
-                  setSearchText(val);
-                  fetchEmployees(
-                    1,
-                    pagination.pageSize,
-                    selectedDept,
-                    selectedDesig,
-                    selectedBranch,
-                    selectedDivision,
-                    selectedSalaryCategory,
-                    val,
-                    activeTab,
-                    selectedGender,
-                    selectedAccommodation
-                  );
-                }}
+              <Input
+                placeholder="Search employee name or ID..."
+                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
                 value={searchText}
-                onChange={(val: string) => setSearchText(val)}
-                style={{ width: "100%" }}
-                popupMatchSelectWidth={false}
-              >
-                <Input
-                  placeholder="Search employee name or ID..."
-                  prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                  onPressEnter={handleSearchClick}
-                  allowClear
-                  autoComplete="off"
-                  style={{ width: "100%", height: "32px" }}
-                />
-              </AutoComplete>
+                onChange={(e) => setSearchText(e.target.value)}
+                onPressEnter={handleSearchClick}
+                allowClear
+                autoComplete="off"
+                style={{ width: "100%", height: "32px" }}
+              />
             </div>
 
             {/* Actions */}

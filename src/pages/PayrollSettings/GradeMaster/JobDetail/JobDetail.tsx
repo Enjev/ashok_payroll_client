@@ -42,8 +42,8 @@ const JobDetail: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Job Description");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("JOB_DETAIL:CREATE");
-  const canUpdate = hasPermission("JOB_DETAIL:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

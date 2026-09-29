@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, Select,
     Button, Table, Input, Breadcrumb, Flex, Space,
-    Modal, Alert, Progress, AutoComplete
+    Modal, Alert, Progress
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -38,20 +38,6 @@ const BulkAssignShift: React.FC = () => {
     const canCreate = hasPermission("SHIFT_ROSTER:CREATE");
     const [form] = Form.useForm();
     const [filterForm] = Form.useForm();
-    const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-    const handleEmpSearch = async (value: string) => {
-        if (value.length >= 3) {
-            try {
-                const res = await superAdmin.searchEmployeesQuickDebounced(value);
-                if (res && res.data) {
-                    setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
-                }
-            } catch {}
-        } else {
-            setEmpOptions([]);
-        }
-    };
 
     // Filters data
     const [branches, setBranches] = useState<any[]>([]);
@@ -223,7 +209,6 @@ const BulkAssignShift: React.FC = () => {
 
     const handleResetFilters = () => {
         filterForm.resetFields();
-        setEmpOptions([]);
         setSelectedRowKeys([]);
         fetchEmployees(1, 10);
     };
@@ -395,24 +380,14 @@ const BulkAssignShift: React.FC = () => {
                         </Col>
                         <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={4}>
                             <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-                                <AutoComplete
-                                    options={empOptions}
-                                    onSearch={handleEmpSearch}
-                                    onSelect={(val: string) => {
-                                        filterForm.setFieldValue("searchTerm", val);
-                                    }}
-                                    popupMatchSelectWidth={false}
-                                    style={{ width: "100%" }}
-                                >
-                                    <Input 
-                                        placeholder="Search employee name or ID..." 
-                                        prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />} 
-                                        onPressEnter={() => fetchEmployees(1)} 
-                                        allowClear 
-                                        autoComplete="off"
-                                        style={{ height: "32px" }}
-                                    />
-                                </AutoComplete>
+                                <Input 
+                                    placeholder="Search employee name or ID..." 
+                                    prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />} 
+                                    onPressEnter={() => fetchEmployees(1)} 
+                                    allowClear 
+                                    autoComplete="off"
+                                    style={{ height: "32px", width: "100%" }}
+                                />
                             </Form.Item>
                         </Col>
                         <Col xs={24} sm={12} md={8} lg={6} xl={4} xxl={3}>

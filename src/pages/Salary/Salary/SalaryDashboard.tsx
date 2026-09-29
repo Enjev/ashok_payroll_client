@@ -3,13 +3,16 @@ import { Breadcrumb, Card, Col, Row, Typography, Grid, Flex } from "antd";
 import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined, ArrowLeftOutlined, GiftOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
+import { accessForPath, satisfiesAccess } from "../../../constants/pageAccess";
 import "./SalaryDashboard.css";
 
 const { Title, Text } = Typography;
 
 const SalaryDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { hasAnyPermission } = usePermissions();
+  const { hasPermission } = usePermissions();
+  // A tile shows only when the page behind it would open (same registry as the route guard).
+  const can = (path: string) => satisfiesAccess(accessForPath(path), hasPermission);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
@@ -22,7 +25,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <GiftOutlined />,
       color: "#fa541c",
       bgColor: "#fff2e8",
-      allow: hasAnyPermission(["BONUS:VIEW_ALL", "BONUS:CREATE"]),
+      allow: can("/salary/bonus"),
     },
     {
       key: "allowance-deduction",
@@ -32,7 +35,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <DollarOutlined />,
       color: "#722ed1",
       bgColor: "#f9f0ff",
-      allow: hasAnyPermission(["ALLOWANCE_DEDUCTION:VIEW_ALL", "ALLOWANCE_DEDUCTION:CREATE"]),
+      allow: can("/salary/allowance-deduction"),
     },
     {
       key: "assignment",
@@ -42,7 +45,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <CalculatorOutlined />,
       color: "#1890ff",
       bgColor: "#e6f7ff",
-      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "SALARY_ASSIGNMENT:CREATE"]),
+      allow: can("/salary/assignment"),
     },
     {
       key: "calculation",
@@ -52,7 +55,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <ControlOutlined />,
       color: "#eb2f96",
       bgColor: "#fff0f6",
-      allow: hasAnyPermission(["PAYROLL_RUN:VIEW_ALL", "PAYROLL_RUN:CREATE"]),
+      allow: can("/salary/calculation"),
     },
     {
       key: "payslips",
@@ -62,7 +65,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <FileTextOutlined />,
       color: "#52c41a",
       bgColor: "#f6ffed",
-      allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]),
+      allow: can("/salary/payslips"),
     },
     {
       key: "abstract",
@@ -72,7 +75,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <BarChartOutlined />,
       color: "#2f54eb",
       bgColor: "#f0f5ff",
-      allow: hasAnyPermission(["SALARY_ABSTRACT:VIEW_ALL", "PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]),
+      allow: can("/salary/abstract"),
     },
     {
       key: "loans",
@@ -82,7 +85,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <BankOutlined />,
       color: "#fa8c16",
       bgColor: "#fff7e6",
-      allow: hasAnyPermission(["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]),
+      allow: can("/salary/loans"),
     },
     {
       key: "it-approvals",
@@ -92,7 +95,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <CheckSquareOutlined />,
       color: "#13c2c2",
       bgColor: "#e6fffb",
-      allow: hasAnyPermission(["IT_DECLARATION:APPROVE", "IT_DECLARATION:VIEW_ALL", "SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]),
+      allow: can("/salary/it-declaration-approvals"),
     },
   ].filter((item) => item.allow);
 

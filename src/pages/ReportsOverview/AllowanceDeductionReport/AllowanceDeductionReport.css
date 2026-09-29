@@ -1,28 +1,25 @@
 .allowance-deduction-report-container {
-    padding: 0 4px;
+    padding: 24px;
 }
 
 .allowance-deduction-filter-card {
     border-radius: 8px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-    background: #ffffff;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
 }
 
 .allowance-deduction-stat-card {
     border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    background: #ffffff;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .allowance-deduction-stat-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
-.filter-label {
-    margin-bottom: 4px;
-    font-size: 12px;
-    font-weight: 500;
-    color: #475569;
+@media (max-width: 768px) {
+    .allowance-deduction-report-container {
+        padding: 12px;
+    }
 }

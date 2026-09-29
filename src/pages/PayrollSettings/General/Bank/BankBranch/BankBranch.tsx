@@ -40,8 +40,8 @@ const BankBranchPage: React.FC = () => {
     const bankName = (location.state as any)?.bankName || "Bank";
     usePageTitle(`${bankName} - Branches`);
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("BANK_BRANCH:CREATE");
-    const canUpdate = hasPermission("BANK_BRANCH:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [branches, setBranches] = useState<BranchData[]>([]);
     const [loading, setLoading] = useState(false);

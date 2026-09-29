@@ -60,8 +60,8 @@ const BenefitsNormsPage: React.FC = () => {
   usePageTitle("Benefits Norms");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("BENEFITS_NORM:CREATE");
-  const canUpdate = hasPermission("BENEFITS_NORM:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [settingsList, setSettingsList] = useState<BenefitsNorm[]>([]);

@@ -43,8 +43,8 @@ const MachinePage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Machines");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("MACHINE:CREATE");
-  const canUpdate = hasPermission("MACHINE:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

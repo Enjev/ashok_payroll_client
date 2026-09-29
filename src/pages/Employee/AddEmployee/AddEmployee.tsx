@@ -2742,14 +2742,7 @@ export const AddEmployeeModal: React.FC = () => {
               }
             } catch {}
           }
-          if (v.emailId && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.emailId.trim())) {
-            try {
-              const res = await superAdmin.checkUniqueness({ email: v.emailId.trim() });
-              if (res && res.data && res.data.emailExists) {
-                return { valid: false, errorMessage: 'This email is already registered to another employee' };
-              }
-            } catch {}
-          }
+
 
           // 4. Required fields check
           const missing3: string[] = [];
@@ -4727,24 +4720,6 @@ export const AddEmployeeModal: React.FC = () => {
                     type: 'email',
                     transform: (value) => value ? value.trim() : value,
                     message: 'Please enter a valid email address'
-                  },
-                  {
-                    validator: async (_, value) => {
-                      if (!value) return Promise.resolve();
-                      const trimmedValue = value.trim();
-                      // Skip uniqueness check if format is invalid
-                      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                      if (!emailRegex.test(trimmedValue)) return Promise.resolve();
-                      try {
-                        const res = await superAdmin.checkUniqueness({ email: trimmedValue });
-                        if (res && res.data && res.data.emailExists) {
-                          return Promise.reject(new Error("This email is already registered to another employee"));
-                        }
-                        return Promise.resolve();
-                      } catch (error) {
-                        return Promise.resolve();
-                      }
-                    }
                   }
                 ]}
               >

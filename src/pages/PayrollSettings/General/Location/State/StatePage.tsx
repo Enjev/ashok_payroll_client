@@ -46,8 +46,8 @@ const StatePage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("States");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("STATE:CREATE");
-    const canUpdate = hasPermission("STATE:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

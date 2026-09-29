@@ -421,7 +421,14 @@ const AbsenteeismReport: React.FC = () => {
             </Row>
 
             <Card className="absenteeism-filter-card" style={{ marginBottom: 24 }}>
-                <Form layout="vertical">
+                <Form
+                    layout="vertical"
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     <Row gutter={[16, 16]} align="bottom">
                         {/* Row 1: Core Parameters & Primary Scope */}
                         <Col xs={24} sm={12} md={8} lg={6}>
@@ -505,19 +512,15 @@ const AbsenteeismReport: React.FC = () => {
                                     style={{ height: 32 }}
                                     value={searchTerm} 
                                     onChange={(e) => { 
-                                        const val = e.target.value;
-                                        setSearchTerm(val);
+                                        setSearchTerm(e.target.value);
                                         setCurrentPage(1);
-                                        // Debounce backend search: wait 500ms after user stops typing
-                                        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                                        if (hasSearched) {
-                                            searchDebounceRef.current = setTimeout(() => {
-                                                // Pass val directly to avoid stale React state closure
-                                                fetchReportData(1, pageSize, val);
-                                            }, 500);
-                                        }
                                     }}
-                                    placeholder="Search by name or ID..." prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} allowClear />
+                                    onPressEnter={handleApply}
+                                    placeholder="Search by name or ID..." 
+                                    prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} 
+                                    allowClear 
+                                    autoComplete="off"
+                                />
                             </Form.Item>
                         </Col>
                         <Col xs={24} sm={12} md={queryType === 'CONTINUOUS' ? 8 : 12} lg={6}>

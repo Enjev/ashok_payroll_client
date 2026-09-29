@@ -23,6 +23,7 @@ import {
   Grid,
   Flex,
   Breadcrumb,
+  Tabs,
 } from "antd";
 import {
   CheckOutlined,
@@ -56,6 +57,7 @@ const { TextArea } = Input;
 const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+type TabKey = "PENDING" | "HISTORY";
 
 const getDateRange = (
   mode: ViewMode,
@@ -96,7 +98,9 @@ export const AttendanceDecide: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { permissions } = useAuth();
-  const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
+  // The page opens with ATTENDANCE_CORRECTION:VIEW_ALL; each action has its own operation.
+  const canApprove = permissions.includes("ATTENDANCE_CORRECTION:APPROVE"); // approve, reject, revert
+  const canEdit = permissions.includes("ATTENDANCE_CORRECTION:UPDATE");
 
   // State
   const [loading, setLoading] = useState(false);
@@ -123,7 +127,15 @@ export const AttendanceDecide: React.FC = () => {
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
+  const [activeTab, setActiveTab] = useState<TabKey>("PENDING");
+  const [pendingTotal, setPendingTotal] = useState<number>(0);
+
+  const handleTabChange = (key: string) => {
+    setSelectedRowKeys([]);
+    setFilteredFlags([]);
+    setSelectedStatus(null);
+    setActiveTab(key as TabKey);
+  };
 
   // Modal State
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -237,7 +249,14 @@ export const AttendanceDecide: React.FC = () => {
         data = res.data || [];
       }
       
-      setRecords(data.map((r: any) => ({ ...r, key: r.decideId })));
+      let fetchedData = data.map((r: any) => ({ ...r, key: r.decideId }));
+      // History tab: only show APPROVED and REJECTED
+      if (activeTab === "HISTORY") {
+        fetchedData = fetchedData.filter((r: any) =>
+          r.status === "APPROVED" || r.status === "REJECTED"
+        );
+      }
+      setRecords(fetchedData);
       setSelectedRowKeys([]);
     } catch (err: any) {
       toastService.error(err || "Failed to fetch decide records.");
@@ -248,7 +267,7 @@ export const AttendanceDecide: React.FC = () => {
 
   useEffect(() => {
     fetchRecords();
-  }, [fetchRecords]);
+  }, [activeTab]);
 
   const handleReset = () => {
     setViewMode("daily");
@@ -762,7 +781,7 @@ export const AttendanceDecide: React.FC = () => {
               <Tooltip title={r.adminRemarks || "No remarks"}>
                 <Tag color={getDecisionColor(r.decision)}>{r.decision}</Tag>
               </Tooltip>
-              {hasAdminPermission && (
+              {canApprove && (
                 <Tooltip title="Revert decision back to pending">
                   <Button
                     type="text"
@@ -789,19 +808,21 @@ export const AttendanceDecide: React.FC = () => {
         const isBroken = r.flagType && r.flagType.includes("MISSED");
         const isEdited = r.decision === "EDITED";
         return (
-          <Space size="small" className="action-buttons">
-            <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-                onClick={() => openEditModal(r, "EDIT")}
-              />
-            </Tooltip>
-            {hasAdminPermission && (
+          <Space size="small" align="center" className="action-buttons">
+            {canEdit && (
+              <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                  onClick={() => openEditModal(r, "EDIT")}
+                />
+              </Tooltip>
+            )}
+            {canApprove && (
               <>
                 <Button
-                  type="primary"
+                  className="btn-approve"
                   size="small"
                   icon={<CheckOutlined />}
                   onClick={() => openEditModal(r, "APPROVE")}
@@ -809,8 +830,7 @@ export const AttendanceDecide: React.FC = () => {
                   Approve
                 </Button>
                 <Button
-                  type="primary"
-                  danger
+                  className="btn-reject"
                   size="small"
                   icon={<CloseOutlined />}
                   onClick={() => openQuickAction("REJECT", r.decideId)}
@@ -842,7 +862,13 @@ export const AttendanceDecide: React.FC = () => {
   }, [records, selectedShift, selectedStatus]);
 
   // Stats derived from displayed (filtered) records, not raw records
-  const pendingCount = activeTab === "PENDING" ? displayedRecords.length : 0;
+  useEffect(() => {
+    if (activeTab === "PENDING") {
+      setPendingTotal(displayedRecords.length);
+    }
+  }, [activeTab, displayedRecords.length]);
+
+  const pendingCount = activeTab === "PENDING" ? displayedRecords.length : pendingTotal;
   const otCount = displayedRecords.filter(r => (r.originalOtMins || 0) >= 60).length;
   const anomalyCount = displayedRecords.filter(r => r.flagType && r.flagType.includes("MISSED")).length;
 
@@ -864,7 +890,7 @@ export const AttendanceDecide: React.FC = () => {
                 </Button>
               </Flex>
               <div>
-                                <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
+                <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
                   items={[
@@ -874,24 +900,6 @@ export const AttendanceDecide: React.FC = () => {
                   ]}
                 />
               </div>
-              <Flex justify="center">
-                <Button.Group>
-                  <Button 
-                    type={activeTab === "PENDING" ? "primary" : "default"}
-                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
-                    size="small"
-                  >
-                    Pending
-                  </Button>
-                  <Button 
-                    type={activeTab === "HISTORY" ? "primary" : "default"}
-                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
-                    size="small"
-                  >
-                    History
-                  </Button>
-                </Button.Group>
-              </Flex>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
@@ -915,20 +923,6 @@ export const AttendanceDecide: React.FC = () => {
                 </div>
               </Flex>
               <Space>
-                <Button.Group>
-                  <Button 
-                    type={activeTab === "PENDING" ? "primary" : "default"}
-                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("PENDING"); }}
-                  >
-                    Pending
-                  </Button>
-                  <Button 
-                    type={activeTab === "HISTORY" ? "primary" : "default"}
-                    onClick={() => { setSelectedRowKeys([]); setFilteredFlags([]); setSelectedStatus(null); setActiveTab("HISTORY"); }}
-                  >
-                    History
-                  </Button>
-                </Button.Group>
                 <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
                   Refresh
                 </Button>
@@ -957,7 +951,14 @@ export const AttendanceDecide: React.FC = () => {
       </Row>
 
       <Card className="filter-card">
-        <div className="filter-container">
+        <div
+          className="filter-container"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              fetchRecords();
+            }
+          }}
+        >
           <div className="filter-item-120">
             <div className="filter-label">View Mode</div>
             <Select
@@ -1095,22 +1096,38 @@ export const AttendanceDecide: React.FC = () => {
         </div>
       </Card>
 
-      <Card 
-        className="table-card" 
-        bodyStyle={{ padding: 0 }}
-        title={activeTab === "PENDING" ? "Records Needing Attention" : "Correction History"}
-        extra={
-          activeTab === "PENDING" && selectedRowKeys.length > 0 && (
-            <Space>
-              <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
-              {hasAdminPermission && (
-                <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
-              )}
-              <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
-            </Space>
-          )
-        }
-      >
+      <Card variant="borderless" className="table-card">
+        <Tabs
+          activeKey={activeTab}
+          onChange={handleTabChange}
+          tabBarExtraContent={
+            activeTab === "PENDING" && selectedRowKeys.length > 0 && (
+              <Space wrap align="center">
+                {canEdit && <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>}
+                {canApprove && (
+                  <Button className="btn-approve" onClick={handleBulkApprove}>
+                    <CheckOutlined /> Approve Selected ({selectedRowKeys.length})
+                  </Button>
+                )}
+                {canApprove && (
+                  <Button className="btn-reject" onClick={handleBulkReject}>
+                    <CloseOutlined /> Reject Selected ({selectedRowKeys.length})
+                  </Button>
+                )}
+              </Space>
+            )
+          }
+          items={[
+            {
+              key: "PENDING",
+              label: `Pending (${pendingCount})`,
+            },
+            {
+              key: "HISTORY",
+              label: "Approval History",
+            },
+          ]}
+        />
         <Table
           rowSelection={activeTab === "PENDING" ? {
             selectedRowKeys,

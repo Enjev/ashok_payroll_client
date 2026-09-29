@@ -43,8 +43,8 @@ const BankListingPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Banks");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("BANK:CREATE");
-    const canUpdate = hasPermission("BANK:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

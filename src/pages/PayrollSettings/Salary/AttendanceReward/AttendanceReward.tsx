@@ -43,8 +43,8 @@ const AttendanceRewardPage: React.FC = () => {
   usePageTitle("Attendance Reward");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("ATTENDANCE_REWARD:CREATE");
-  const canUpdate = hasPermission("ATTENDANCE_REWARD:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
