@@ -686,11 +686,12 @@ const WorkValidationReport: React.FC = () => {
                         />
                     </div>
 
-                    <div className="field search-field" style={{ minWidth: 200, flex: 1.5 }}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
+                    <div className="field search-field" style={{ width: 180, flex: "0 0 180px" }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
                         <Input
                             placeholder="Search employee, ID, machine..."
                             allowClear
+                            autoComplete="off"
                             prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}

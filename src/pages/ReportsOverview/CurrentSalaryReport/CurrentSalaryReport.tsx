@@ -793,8 +793,8 @@ const CurrentSalaryReport: React.FC = () => {
                         />
                     </div>
 
-                    <div style={{ flex: 1, minWidth: 200 }}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
+                    <div style={{ width: 180 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search Employee</div>
                         <Input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
@@ -802,6 +802,7 @@ const CurrentSalaryReport: React.FC = () => {
                             prefix={<SearchOutlined />}
                             placeholder="Search employee name or ID..."
                             allowClear
+                            autoComplete="off"
                             style={{ width: '100%', height: '32px' }}
                         />
                     </div>
