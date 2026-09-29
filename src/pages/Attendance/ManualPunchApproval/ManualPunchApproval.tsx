@@ -196,7 +196,14 @@ const ManualPunchApproval: React.FC = () => {
                 sortDir: tab === "PENDING" ? "asc" : "desc",
             });
             const data = res?.data;
-            setRows(data?.content ?? []);
+            let content = data?.content ?? [];
+            // History tab: only show APPROVED and REJECTED records
+            if (tab === "DECIDED") {
+                content = content.filter((r: any) =>
+                    r.status === "APPROVED" || r.status === "REJECTED"
+                );
+            }
+            setRows(content);
             setPagination({ current: page, pageSize, total: data?.totalElements ?? 0 });
         } catch (err: any) {
             toastService.error(typeof err === "string" ? err : "Failed to load manual punch requests");

@@ -695,6 +695,39 @@ const Employee: React.FC = () => {
     };
   };
 
+  const handleStatusToggle = async (record: EmployeeRecord, checked: boolean) => {
+    const newStatus = checked ? "ACTIVE" : "INACTIVE";
+    const empNo = record.empNo || record.employeeNo;
+    if (!empNo) {
+      toastService.error("Employee ID is missing.");
+      return;
+    }
+    
+    if (record.status === "DRAFT" && newStatus === "ACTIVE") {
+      toastService.error("Draft employees must be completed from the profile view before activation.");
+      return;
+    }
+    if (record.status === "RESIGNED" || record.status === "EXITED" || record.status === "PENDING" || record.status === "APPROVAL PENDING") {
+      toastService.error(`Cannot change status from ${record.status}`);
+      return;
+    }
+
+    try {
+      const payload = { empNo, employeeNo: empNo, status: newStatus };
+      await superAdmin.updateEmployee(payload);
+      toastService.success(`Employee ${newStatus.toLowerCase()} successfully`);
+      
+      setEmployees(prev => prev.map(emp => {
+        if ((emp.empNo || emp.employeeNo) === empNo) {
+          return { ...emp, status: newStatus };
+        }
+        return emp;
+      }));
+    } catch (err: any) {
+      toastService.error(err.message || "Failed to update status");
+    }
+  };
+
   const columns: ColumnsType<EmployeeRecord> = [
     {
       title: "EMP ID",
@@ -740,13 +773,25 @@ const Employee: React.FC = () => {
       title: "STATUS",
       dataIndex: "status",
       key: "status",
-      render: (s: string) => {
-        if (s === "DRAFT") return <Tag color="warning">Draft</Tag>;
-        if (s === "INACTIVE") return <Tag color="default">Inactive</Tag>;
-        if (s === "RESIGNED" || s === "EXITED") return <Tag color="error">Resigned</Tag>;
-        if (s === "APPROVAL PENDING" || s === "PENDING") return <Tag color="processing">Approval Pending</Tag>;
-        if (s === "ACTIVE" || !s) return <Tag color="success">Active</Tag>;
-        return <Tag color="magenta">{s}</Tag>;
+      render: (s: string, record: EmployeeRecord) => {
+        const isToggleable = s === "ACTIVE" || s === "INACTIVE" || !s;
+        if (!hasAnyPermission(["EMPLOYEE:UPDATE", "EMPLOYEE:UPDATE_OWN"]) || !isToggleable) {
+          if (s === "DRAFT") return <Tag color="warning">Draft</Tag>;
+          if (s === "INACTIVE") return <Tag color="default">Inactive</Tag>;
+          if (s === "RESIGNED" || s === "EXITED") return <Tag color="error">Resigned</Tag>;
+          if (s === "APPROVAL PENDING" || s === "PENDING") return <Tag color="processing">Approval Pending</Tag>;
+          if (s === "ACTIVE" || !s) return <Tag color="success">Active</Tag>;
+          return <Tag color="magenta">{s}</Tag>;
+        }
+
+        return (
+          <Switch 
+            checked={s === "ACTIVE" || !s} 
+            onChange={(checked) => handleStatusToggle(record, checked)} 
+            checkedChildren="Active" 
+            unCheckedChildren="Inactive" 
+          />
+        );
       },
     },
     {

@@ -320,7 +320,9 @@ const OvertimeApprovals: React.FC = () => {
         try {
             const resp = await overtimeService.getAllApprovals(approverEmpNo);
             const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const mappedRows = mapRows(raw);
+            const mappedRows = mapRows(raw).filter(
+                (r: any) => r.status === "APPROVED" || r.status === "REJECTED"
+            );
             setHistoryApprovals(mappedRows);
         } catch (e: any) {
             console.error("Error fetching approval history:", e);

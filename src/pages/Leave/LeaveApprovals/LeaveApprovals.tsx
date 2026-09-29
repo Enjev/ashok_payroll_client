@@ -366,7 +366,7 @@ const LeaveApprovals: React.FC = () => {
       }
 
       const pending = mappedRows.filter((r) => r.status === "PENDING");
-      const history = mappedRows.filter((r) => r.status !== "PENDING");
+      const history = mappedRows.filter((r) => r.status === "APPROVED" || r.status === "REJECTED");
 
       setApprovals(pending);
       setHistoryApprovals(history);
@@ -540,7 +540,7 @@ const LeaveApprovals: React.FC = () => {
       }));
 
       const pending = mappedRows.filter((r: any) => r.status === "PENDING");
-      const history = mappedRows.filter((r: any) => r.status !== "PENDING");
+      const history = mappedRows.filter((r: any) => r.status === "APPROVED" || r.status === "REJECTED");
 
       setApprovals(pending);
       setHistoryApprovals(history);

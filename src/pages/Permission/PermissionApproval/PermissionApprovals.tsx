@@ -336,7 +336,7 @@ const PermissionApprovals: React.FC = () => {
     try {
       const resp = await permissionService.getAllApprovals(approverEmpNo);
       const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-      const mappedRows = mapRows(raw).filter(r => r.status !== "PENDING");
+      const mappedRows = mapRows(raw).filter(r => r.status === "APPROVED" || r.status === "REJECTED");
       setHistoryApprovals(mappedRows);
     } catch (e: any) {
       setHistoryApprovals([]);

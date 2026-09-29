@@ -237,7 +237,14 @@ export const AttendanceDecide: React.FC = () => {
         data = res.data || [];
       }
       
-      setRecords(data.map((r: any) => ({ ...r, key: r.decideId })));
+      let fetchedData = data.map((r: any) => ({ ...r, key: r.decideId }));
+      // History tab: only show APPROVED and REJECTED
+      if (activeTab === "HISTORY") {
+        fetchedData = fetchedData.filter((r: any) =>
+          r.status === "APPROVED" || r.status === "REJECTED"
+        );
+      }
+      setRecords(fetchedData);
       setSelectedRowKeys([]);
     } catch (err: any) {
       toastService.error(err || "Failed to fetch decide records.");
