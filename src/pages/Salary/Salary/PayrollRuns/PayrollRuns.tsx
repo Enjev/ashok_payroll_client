@@ -115,8 +115,6 @@ const STATUS_COLOR: Record<string, string> = {
   REVERTED: "warning",
 };
 
-const STATUS_STEPS = ["DRAFT", "COMPUTED", "APPROVED", "PUBLISHED"];
-
 // ──────────────────────────────────────────────────────────────────────────────
 // Component
 // ──────────────────────────────────────────────────────────────────────────────
@@ -865,34 +863,6 @@ const PayrollRuns: React.FC = () => {
           )}
         </Col>
       </Row>
-
-      {/* ── Lifecycle hint ── */}
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="Payroll Run Lifecycle"
-        description={
-          <Flex gap={8} align="center" wrap="wrap">
-            {STATUS_STEPS.map((s, i) => (
-              <React.Fragment key={s}>
-                <Tag color={STATUS_COLOR[s]} style={{ fontWeight: 600 }}>
-                  {s}
-                </Tag>
-                {i < STATUS_STEPS.length - 1 && (
-                  <Text type="secondary" style={{ fontSize: 11 }}>
-                    →
-                  </Text>
-                )}
-              </React.Fragment>
-            ))}
-            <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-              Approve requires <strong>APPROVE_PAYROLL</strong> permission · Publish &amp; Revert require{" "}
-              <strong>PROCESS_PAYROLL</strong>
-            </Text>
-          </Flex>
-        }
-      />
 
       {/* ── Filters Card (matching Payslips.tsx layout & style) ── */}
       <Card

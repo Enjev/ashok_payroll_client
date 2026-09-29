@@ -806,7 +806,7 @@ export const AttendanceDecide: React.FC = () => {
         const isBroken = r.flagType && r.flagType.includes("MISSED");
         const isEdited = r.decision === "EDITED";
         return (
-          <Space size="small" className="action-buttons">
+          <Space size="small" align="center" className="action-buttons">
             <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
               <Button
                 type="text"
@@ -818,7 +818,7 @@ export const AttendanceDecide: React.FC = () => {
             {hasAdminPermission && (
               <>
                 <Button
-                  type="primary"
+                  className="btn-approve"
                   size="small"
                   icon={<CheckOutlined />}
                   onClick={() => openEditModal(r, "APPROVE")}
@@ -826,8 +826,7 @@ export const AttendanceDecide: React.FC = () => {
                   Approve
                 </Button>
                 <Button
-                  type="primary"
-                  danger
+                  className="btn-reject"
                   size="small"
                   icon={<CloseOutlined />}
                   onClick={() => openQuickAction("REJECT", r.decideId)}
@@ -1099,12 +1098,16 @@ export const AttendanceDecide: React.FC = () => {
           onChange={handleTabChange}
           tabBarExtraContent={
             activeTab === "PENDING" && selectedRowKeys.length > 0 && (
-              <Space wrap>
+              <Space wrap align="center">
                 <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
                 {hasAdminPermission && (
-                  <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
+                  <Button className="btn-approve" onClick={handleBulkApprove}>
+                    <CheckOutlined /> Approve Selected ({selectedRowKeys.length})
+                  </Button>
                 )}
-                <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
+                <Button className="btn-reject" onClick={handleBulkReject}>
+                  <CloseOutlined /> Reject Selected ({selectedRowKeys.length})
+                </Button>
               </Space>
             )
           }
