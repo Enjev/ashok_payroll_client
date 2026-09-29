@@ -244,7 +244,7 @@ const ManualAttendanceReport: React.FC = () => {
 
     useEffect(() => {
         fetchData();
-    }, [fetchData]);
+    }, []);
 
     const handleReset = () => {
         setSelectedBranch(undefined);
@@ -790,7 +790,14 @@ const ManualAttendanceReport: React.FC = () => {
 
             {/* Filter Card (Same filters as Biometric Report) */}
             <Card variant="borderless" className="manual-filter-card" style={{ marginBottom: 24 }}>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+                <div
+                    style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            fetchData();
+                        }
+                    }}
+                >
                     <div>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>View Mode</div>
                         <Select
