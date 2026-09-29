@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditSkills, { SkillData } from './Dialog/AddEditSkills';
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Skills.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const SkillsPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Skills");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.SKILL, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.SKILL, OP.UPDATE));
+  const canCreate = hasPermission("SKILL:CREATE");
+  const canUpdate = hasPermission("SKILL:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

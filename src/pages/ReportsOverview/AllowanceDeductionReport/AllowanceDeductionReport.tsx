@@ -40,7 +40,6 @@ import type { AllowanceDeductionReportItem, AllowanceDeductionReportResponse } f
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './AllowanceDeductionReport.css';
 
 const { Title, Text } = Typography;
@@ -53,10 +52,10 @@ const AllowanceDeductionReport: React.FC = () => {
     const isMobile = !screens.md;
     const { hasAnyPermission } = usePermissions();
     const canExport = hasAnyPermission([
-        perm(ENTITY.REPORT_ALLOWANCE_DEDUCTION, OP.EXPORT),
-        perm(ENTITY.REPORT_ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
-        perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL),
-        perm(ENTITY.SALARY, OP.VIEW_ALL),
+        "REPORT_ALLOWANCE_DEDUCTION:EXPORT",
+        "REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL",
+        "ALLOWANCE_DEDUCTION:VIEW_ALL",
+        "SALARY:VIEW_ALL",
     ]);
 
     // Filters state (matching Assign Allowance & Deductions filter layout)

@@ -32,7 +32,6 @@ import { superAdmin } from "../../../../services/api.services";
 import AddEditFoodDeduction, { FoodDeductionData } from "./Dialog/AddEditFoodDeduction";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -44,8 +43,8 @@ const FoodDeductionPage: React.FC = () => {
   usePageTitle("Food Deduction");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.FOOD_DEDUCTION, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.FOOD_DEDUCTION, OP.UPDATE));
+  const canCreate = hasPermission("FOOD_DEDUCTION:CREATE");
+  const canUpdate = hasPermission("FOOD_DEDUCTION:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

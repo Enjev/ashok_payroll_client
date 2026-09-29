@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditNationality, { NationalityData } from "./Dialog/AddEditNationality";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Nationality.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const NationalityPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Nationality");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.NATIONALITY, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.NATIONALITY, OP.UPDATE));
+  const canCreate = hasPermission("NATIONALITY:CREATE");
+  const canUpdate = hasPermission("NATIONALITY:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

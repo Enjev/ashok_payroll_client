@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
+import { usePermissions } from '../../../hooks/usePermission';
 import './MachineAssignment.css';
 
 const { Title } = Typography;
@@ -53,6 +54,12 @@ const MachineAssignment: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  // MACHINE_ASSIGNMENT operations gate the edit controls on this page; entering
+  // the page itself is gated by WORK_MANAGEMENT:VIEW_* at the route level.
+  const { hasPermission, hasAnyPermission } = usePermissions();
+  const canAssign = hasAnyPermission(['MACHINE_ASSIGNMENT:CREATE', 'MACHINE_ASSIGNMENT:UPDATE']);
+  const canUpdate = hasPermission('MACHINE_ASSIGNMENT:UPDATE');
+  const canDelete = hasPermission('MACHINE_ASSIGNMENT:DELETE');
   const [activeTab, setActiveTab] = useState("allotment");
   const [unassignedEmployees, setUnassignedEmployees] = useState<MachineAssignmentData[]>(INITIAL_EMPLOYEES);
   const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
@@ -351,11 +358,13 @@ const MachineAssignment: React.FC = () => {
       title: 'Action',
       key: 'action',
       render: (_: any, record: MachineAssignmentData) => (
-        <Button 
-          type="text" 
-          icon={<EditOutlined style={{ color: '#1890ff' }} />}
-          onClick={() => handleAssignClick(record)}
-        />
+        canAssign ? (
+          <Button 
+            type="text" 
+            icon={<EditOutlined style={{ color: '#1890ff' }} />}
+            onClick={() => handleAssignClick(record)}
+          />
+        ) : null
       ),
     },
   ];
@@ -385,17 +394,21 @@ const MachineAssignment: React.FC = () => {
       key: 'action',
       render: (_: any, record: MachineAssignmentData) => (
         <Space size="small">
-          <Button 
-            type="text" 
-            icon={<FormOutlined style={{ color: '#1890ff', fontSize: '18px' }} />}
-            onClick={() => handlePerformanceClick(record)}
-          />
-          <Button 
-            type="text" 
-            danger
-            icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
-            onClick={() => handleDeleteAssignment(record)}
-          />
+          {canUpdate && (
+            <Button 
+              type="text" 
+              icon={<FormOutlined style={{ color: '#1890ff', fontSize: '18px' }} />}
+              onClick={() => handlePerformanceClick(record)}
+            />
+          )}
+          {canDelete && (
+            <Button 
+              type="text" 
+              danger
+              icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
+              onClick={() => handleDeleteAssignment(record)}
+            />
+          )}
         </Space>
       ),
     },
@@ -430,12 +443,14 @@ const MachineAssignment: React.FC = () => {
       key: 'action',
       render: (_: any, record: MachineAssignmentData) => (
         <Space size="small">
-          <Button 
-            type="text" 
-            danger
-            icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
-            onClick={() => handleDeletePerformance(record)}
-          />
+          {canDelete && (
+            <Button 
+              type="text" 
+              danger
+              icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
+              onClick={() => handleDeletePerformance(record)}
+            />
+          )}
         </Space>
       ),
     },

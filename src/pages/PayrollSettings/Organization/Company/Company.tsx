@@ -39,7 +39,6 @@ import AddEditCompany from "./Dialog/AddEditCompany";
 import ViewCompanyModal from "./Dialog/ViewCompanyModal";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Company.css";
 
 const { Title } = Typography;
@@ -75,8 +74,8 @@ const CompanyPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Company Management");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.COMPANY, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.COMPANY, OP.UPDATE));
+    const canCreate = hasPermission("COMPANY:CREATE");
+    const canUpdate = hasPermission("COMPANY:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

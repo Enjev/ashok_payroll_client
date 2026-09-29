@@ -11,7 +11,6 @@ import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './WorkValidationReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -89,9 +88,9 @@ const WorkValidationReport: React.FC = () => {
     const isMobile = !screens.md;
     const { hasAnyPermission } = usePermissions();
     const canExport = hasAnyPermission([
-        perm(ENTITY.REPORT_WORK_VALIDATION, OP.EXPORT),
-        perm(ENTITY.REPORT_WORK_VALIDATION, OP.VIEW_ALL),
-        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+        "REPORT_WORK_VALIDATION:EXPORT",
+        "REPORT_WORK_VALIDATION:VIEW_ALL",
+        "ATTENDANCE:VIEW_ALL",
     ]);
 
     const [loading, setLoading] = useState<boolean>(false);

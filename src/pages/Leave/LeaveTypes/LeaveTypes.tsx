@@ -32,7 +32,6 @@ import {
 import toastService from "../../../utils/toastService";
 import { leaveService } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import AddEditLeaveTypeModal, { LeaveTypeRow } from "./AddEditLeaveTypeModal";
 import "./LeaveTypes.css";
 
@@ -99,7 +98,7 @@ const LeaveTypes: React.FC = () => {
   };
 
   useEffect(() => {
-    if (hasPermission(perm(ENTITY.LEAVE_TYPE, OP.VIEW_ALL))) {
+    if (hasPermission("LEAVE_TYPE:VIEW_ALL")) {
       fetchData(pagination.current, pagination.pageSize, searchText, statusFilter);
     }
   }, [statusFilter, hasPermission]);
@@ -178,7 +177,7 @@ const LeaveTypes: React.FC = () => {
       width: 100,
       fixed: "right" as const,
       render: (_: any, record: LeaveTypeRow) => (
-        hasPermission(perm(ENTITY.LEAVE_TYPE, OP.UPDATE)) ? (
+        hasPermission("LEAVE_TYPE:UPDATE") ? (
           <Button
             type="text"
             icon={<EditOutlined />}
@@ -238,7 +237,7 @@ const LeaveTypes: React.FC = () => {
                                     />
                                     <AppstoreOutlined />
                                   </Space>
-                                  {hasPermission(perm(ENTITY.LEAVE_TYPE, OP.CREATE)) && (
+                                  {hasPermission("LEAVE_TYPE:CREATE") && (
                                     <Button
                                       type="primary"
                                       icon={<PlusOutlined />}
@@ -288,7 +287,7 @@ const LeaveTypes: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission(perm(ENTITY.LEAVE_TYPE, OP.CREATE)) && (
+                {hasPermission("LEAVE_TYPE:CREATE") && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -439,7 +438,7 @@ const LeaveTypes: React.FC = () => {
                   }
                   size={isMobile ? "default" : "small"}
                   extra={
-                    hasPermission(perm(ENTITY.LEAVE_TYPE, OP.UPDATE)) ? (
+                    hasPermission("LEAVE_TYPE:UPDATE") ? (
                       <Button
                         type="text"
                         icon={<EditOutlined />}

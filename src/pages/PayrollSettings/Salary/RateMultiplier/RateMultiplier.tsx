@@ -32,7 +32,6 @@ import { superAdmin } from "../../../../services/api.services";
 import AddEditRateMultiplier, { RateMultiplierData } from "./Dialog/AddEditRateMultiplier";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -44,8 +43,8 @@ const RateMultiplierPage: React.FC = () => {
   usePageTitle("Rate Multiplier");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.RATE_MULTIPLIER, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.RATE_MULTIPLIER, OP.UPDATE));
+  const canCreate = hasPermission("RATE_MULTIPLIER:CREATE");
+  const canUpdate = hasPermission("RATE_MULTIPLIER:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

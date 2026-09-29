@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditDivision, { DivisionData } from "./Dialog/AddEditDivision";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Division.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const DivisionPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Divisions");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.DIVISION, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.DIVISION, OP.UPDATE));
+    const canCreate = hasPermission("DIVISION:CREATE");
+    const canUpdate = hasPermission("DIVISION:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

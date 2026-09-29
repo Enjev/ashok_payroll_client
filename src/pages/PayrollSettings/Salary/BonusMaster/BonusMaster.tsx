@@ -31,7 +31,6 @@ import { bonusMasterService, superAdmin } from "../../../../services/api.service
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import AddEditBonusMaster, { BonusMasterData } from "./Dialog/AddEditBonusMaster";
 
 const { Title } = Typography;
@@ -42,9 +41,9 @@ const BonusMaster: React.FC = () => {
   usePageTitle("Bonus Master");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.BONUS_MASTER, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.BONUS_MASTER, OP.UPDATE));
-  const canDelete = hasPermission(perm(ENTITY.BONUS_MASTER, OP.DELETE));
+  const canCreate = hasPermission("BONUS_MASTER:CREATE");
+  const canUpdate = hasPermission("BONUS_MASTER:UPDATE");
+  const canDelete = hasPermission("BONUS_MASTER:DELETE");
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;

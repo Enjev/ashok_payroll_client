@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditBank, { BankData } from "./Dialog/AddEditBank";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./BankListing.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const BankListingPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Banks");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.BANK, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.BANK, OP.UPDATE));
+    const canCreate = hasPermission("BANK:CREATE");
+    const canUpdate = hasPermission("BANK:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

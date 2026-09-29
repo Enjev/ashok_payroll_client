@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditAccommodation, { AccommodationData } from "./Dialog/AddEditAccommodation";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -43,8 +42,8 @@ const AccommodationPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Accommodation");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.ACCOMMODATION, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.ACCOMMODATION, OP.UPDATE));
+    const canCreate = hasPermission("ACCOMMODATION:CREATE");
+    const canUpdate = hasPermission("ACCOMMODATION:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

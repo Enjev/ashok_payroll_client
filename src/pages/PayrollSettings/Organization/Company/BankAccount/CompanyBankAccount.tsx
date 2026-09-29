@@ -37,7 +37,6 @@ import toastService from "../../../../../utils/toastService";
 import { CompanyBankAccountData } from "../../../../../types";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import AddEditCompanyBankAccount from "./Dialog/AddEditCompanyBankAccount";
 import ViewCompanyBankAccountModal from "./Dialog/ViewCompanyBankAccountModal";
 import "./CompanyBankAccount.css";
@@ -77,8 +76,8 @@ const CompanyBankAccountPage: React.FC = () => {
     );
 
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.COMPANY_BANK_ACCOUNT, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.COMPANY_BANK_ACCOUNT, OP.UPDATE));
+    const canCreate = hasPermission("COMPANY_BANK_ACCOUNT:CREATE");
+    const canUpdate = hasPermission("COMPANY_BANK_ACCOUNT:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [accounts, setAccounts] = useState<CompanyBankAccountData[]>([]);

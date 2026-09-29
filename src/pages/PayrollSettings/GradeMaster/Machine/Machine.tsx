@@ -31,7 +31,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditMachine, { MachineData } from "./Dialog/AddEditMachine";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import "./Machine.css";
 
@@ -44,8 +43,8 @@ const MachinePage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Machines");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.MACHINE, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.MACHINE, OP.UPDATE));
+  const canCreate = hasPermission("MACHINE:CREATE");
+  const canUpdate = hasPermission("MACHINE:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

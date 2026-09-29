@@ -44,7 +44,6 @@ import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './AutomaticReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -122,9 +121,9 @@ const AutomaticReport: React.FC = () => {
     const isMobile = !screens.md;
     const { hasAnyPermission } = usePermissions();
     const canExport = hasAnyPermission([
-        perm(ENTITY.REPORT_AUTOMATIC, OP.EXPORT),
-        perm(ENTITY.REPORT_AUTOMATIC, OP.VIEW_ALL),
-        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+        "REPORT_AUTOMATIC:EXPORT",
+        "REPORT_AUTOMATIC:VIEW_ALL",
+        "ATTENDANCE:VIEW_ALL",
     ]);
 
     // View mode & Period state (defaults to today or yesterday)

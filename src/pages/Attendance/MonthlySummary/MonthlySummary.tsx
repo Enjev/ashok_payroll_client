@@ -41,7 +41,6 @@ import { attendanceService, superAdmin, payrollCalculationService } from "../../
 import toastService from "../../../utils/toastService";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./MonthlySummary.css";
 import "../../Shift/Shift.css";
 
@@ -129,9 +128,9 @@ export const MonthlySummary: React.FC = () => {
   const isMobile = !screens.md;
   const { hasAnyPermission } = usePermissions();
   const canExport = hasAnyPermission([
-    perm(ENTITY.MONTHLY_SUMMARY, OP.EXPORT),
-    perm(ENTITY.ATTENDANCE, OP.EXPORT),
-    perm(ENTITY.ATTENDANCE, OP.ADMIN),
+    "MONTHLY_SUMMARY:EXPORT",
+    "ATTENDANCE:EXPORT",
+    "ATTENDANCE:ADMIN",
   ]);
 
   const [loading, setLoading] = useState(false);

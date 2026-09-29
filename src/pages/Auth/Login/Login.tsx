@@ -19,6 +19,7 @@ import {
 import { authService, userService } from "../../../services/api.services";
 import { permissionService } from "../../../services/permission.services";
 import { useAuth } from "../../../route/AppContext";
+import { pickHomeRoute } from "../../../route/HomeRoute";
 import { useNavigate, useLocation } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
@@ -172,32 +173,10 @@ const LoginScreen: React.FC = () => {
         }
 
         toastService.success("Login successful!");
-        const hasDashboardViewAll = permissions.includes("DASHBOARD:VIEW_ALL");
-        const hasAttendanceAdmin = permissions.includes("ATTENDANCE:ADMIN");
-        const hasAttendanceViewAll = permissions.includes("ATTENDANCE:VIEW_ALL");
-        const hasAttendanceViewOwn = permissions.includes("ATTENDANCE:VIEW_OWN");
-        const hasWorkManagement = permissions.some((p: string) => p.startsWith("WORK_MANAGEMENT:"));
-        const hasWorkerPromotion = permissions.some((p: string) => p.startsWith("WORKER_PROMOTION:"));
-        const hasPayrollSettings = permissions.includes("PAYROLL_SETTINGS:VIEW_ALL");
-
-        let redirectRoute = "/"; // Default fallback
-        if (hasDashboardViewAll) {
-          redirectRoute = "/";
-        } else if (hasAttendanceAdmin) {
-          redirectRoute = "/attendance/register";
-        } else if (hasAttendanceViewAll) {
-          redirectRoute = "/attendance/register";
-        } else if (hasAttendanceViewOwn) {
-          redirectRoute = "/attendance";
-        } else if (hasWorkManagement) {
-          redirectRoute = "/attendance/work-management";
-        } else if (hasWorkerPromotion) {
-          redirectRoute = "/employee/worker-promotion";
-        } else if (hasPayrollSettings) {
-          redirectRoute = "/payrollsettings";
-        } else {
-          redirectRoute = "/unauthorized"; // Fallback if no relevant permissions
-        }
+        // Same first-accessible-page priority as the root route (HomeRoute), so a
+        // session without dashboard permission lands on a page it may open instead
+        // of being bounced to /unauthorized.
+        const redirectRoute = pickHomeRoute(permissions) ?? "/unauthorized";
 
         // Wait for permissions to finish loading before navigating
         // (avoids the unauthorized page flash caused by the race condition)
@@ -285,32 +264,7 @@ const LoginScreen: React.FC = () => {
         }
 
         toastService.success("Login successful!");
-        const hasDashboardViewAll = permissions.includes("DASHBOARD:VIEW_ALL");
-        const hasAttendanceAdmin = permissions.includes("ATTENDANCE:ADMIN");
-        const hasAttendanceViewAll = permissions.includes("ATTENDANCE:VIEW_ALL");
-        const hasAttendanceViewOwn = permissions.includes("ATTENDANCE:VIEW_OWN");
-        const hasWorkManagement = permissions.some((p: string) => p.startsWith("WORK_MANAGEMENT:"));
-        const hasWorkerPromotion = permissions.some((p: string) => p.startsWith("WORKER_PROMOTION:"));
-        const hasPayrollSettings = permissions.includes("PAYROLL_SETTINGS:VIEW_ALL");
-
-        let redirectRoute = "/"; // Default fallback
-        if (hasDashboardViewAll) {
-          redirectRoute = "/";
-        } else if (hasAttendanceAdmin) {
-          redirectRoute = "/attendance/register";
-        } else if (hasAttendanceViewAll) {
-          redirectRoute = "/attendance/register";
-        } else if (hasAttendanceViewOwn) {
-          redirectRoute = "/attendance";
-        } else if (hasWorkManagement) {
-          redirectRoute = "/attendance/work-management";
-        } else if (hasWorkerPromotion) {
-          redirectRoute = "/employee/worker-promotion";
-        } else if (hasPayrollSettings) {
-          redirectRoute = "/payrollsettings";
-        } else {
-          redirectRoute = "/unauthorized";
-        }
+        const redirectRoute = pickHomeRoute(permissions) ?? "/unauthorized";
 
         setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {

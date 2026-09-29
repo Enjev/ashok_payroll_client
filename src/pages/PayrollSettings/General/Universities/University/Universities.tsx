@@ -32,7 +32,6 @@ import toastService from "../../../../../utils/toastService";
 import AddEditUniversities, { UniversityData } from "./Dialog/AddEditUniversities";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "./Universities.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const UniversitiesPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Universities");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.UNIVERSITY, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.UNIVERSITY, OP.UPDATE));
+    const canCreate = hasPermission("UNIVERSITY:CREATE");
+    const canUpdate = hasPermission("UNIVERSITY:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

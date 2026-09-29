@@ -4,6 +4,7 @@ import { SafetyCertificateOutlined, LineChartOutlined, CloseOutlined, CheckOutli
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
+import { usePermissions } from '../../../hooks/usePermission';
 import toastService from '../../../utils/toastService';
 import './WorkerGradePromotion.css';
 import '../../Shift/Shift.css';
@@ -73,6 +74,17 @@ const WorkerPromotionDossier: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionNotes, setActionNotes] = useState('');
   const [processingAction, setProcessingAction] = useState(false);
+
+  // The approve / reject controls belong to the role whose stage the request stands at, each
+  // stage owning its permission (V2_121): L1 APPROVE, L2 APPROVE_HOD, L3 APPROVE_GM,
+  // L4 APPROVE_MD. REVIEW / VIEW_ALL read the dossier but must not show action buttons, and
+  // the server re-checks the same permission for the record's current level.
+  const { hasPermission } = usePermissions();
+  const canSignOffAtLevel = (level: number) =>
+    level === 1 ? hasPermission('WORKER_PROMOTION:APPROVE')
+      : level === 2 ? hasPermission('WORKER_PROMOTION:APPROVE_HOD')
+        : level === 3 ? hasPermission('WORKER_PROMOTION:APPROVE_GM')
+          : hasPermission('WORKER_PROMOTION:APPROVE_MD');
 
   useEffect(() => {
     if (id) {
@@ -673,8 +685,8 @@ const WorkerPromotionDossier: React.FC = () => {
           />
         )}
 
-        {/* Review Action Input if Pending */}
-        {promotion.status.startsWith('PENDING') && (
+        {/* Review Action Input if Pending — only for the role owning the current stage */}
+        {promotion.status.startsWith('PENDING') && canSignOffAtLevel(promotion.currentLevel) && (
           <div style={{ background: '#f8fafc', padding: 20, borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 24 }}>
             <Title level={5} style={{ margin: '0 0 12px 0' }}>Reviewer Comments / Sign-off Notes</Title>
             <TextArea

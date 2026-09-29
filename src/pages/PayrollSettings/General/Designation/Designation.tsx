@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditDesignation, { DesignationData } from "./Dialog/AddEditDesignation";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Designation.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const DesignationPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Designations");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.DESIGNATION, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.DESIGNATION, OP.UPDATE));
+  const canCreate = hasPermission("DESIGNATION:CREATE");
+  const canUpdate = hasPermission("DESIGNATION:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
