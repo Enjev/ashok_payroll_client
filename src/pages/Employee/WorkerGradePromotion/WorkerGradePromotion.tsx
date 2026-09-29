@@ -219,7 +219,7 @@ const WorkerGradePromotion: React.FC = () => {
   //   L4 MD         -> WORKER_PROMOTION:APPROVE_MD
   // REVIEW / VIEW_ALL open the dossier for reading only — they no longer confer sign-off.
   const canReview = hasPermission('WORKER_PROMOTION:REVIEW');
-  const canViewAll = hasPermission('WORKER_PROMOTION:VIEW_ALL') || hasPermission('WEBSITE_SETTINGS:VIEW_ALL');
+  const canViewAll = hasPermission('WORKER_PROMOTION:VIEW_ALL');
   const canSignOffL1 = hasPermission('WORKER_PROMOTION:APPROVE');
   const canSignOffL2 = hasPermission('WORKER_PROMOTION:APPROVE_HOD');
   const canSignOffL3 = hasPermission('WORKER_PROMOTION:APPROVE_GM');

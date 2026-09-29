@@ -96,7 +96,9 @@ export const AttendanceDecide: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { permissions } = useAuth();
-  const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
+  // The page opens with ATTENDANCE_CORRECTION:VIEW_ALL; each action has its own operation.
+  const canApprove = permissions.includes("ATTENDANCE_CORRECTION:APPROVE"); // approve, reject, revert
+  const canEdit = permissions.includes("ATTENDANCE_CORRECTION:UPDATE");
 
   // State
   const [loading, setLoading] = useState(false);
@@ -762,7 +764,7 @@ export const AttendanceDecide: React.FC = () => {
               <Tooltip title={r.adminRemarks || "No remarks"}>
                 <Tag color={getDecisionColor(r.decision)}>{r.decision}</Tag>
               </Tooltip>
-              {hasAdminPermission && (
+              {canApprove && (
                 <Tooltip title="Revert decision back to pending">
                   <Button
                     type="text"
@@ -790,15 +792,17 @@ export const AttendanceDecide: React.FC = () => {
         const isEdited = r.decision === "EDITED";
         return (
           <Space size="small" className="action-buttons">
-            <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-                onClick={() => openEditModal(r, "EDIT")}
-              />
-            </Tooltip>
-            {hasAdminPermission && (
+            {canEdit && (
+              <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                  onClick={() => openEditModal(r, "EDIT")}
+                />
+              </Tooltip>
+            )}
+            {canApprove && (
               <>
                 <Button
                   type="primary"
@@ -1102,11 +1106,11 @@ export const AttendanceDecide: React.FC = () => {
         extra={
           activeTab === "PENDING" && selectedRowKeys.length > 0 && (
             <Space>
-              <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
-              {hasAdminPermission && (
+              {canEdit && <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>}
+              {canApprove && (
                 <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
               )}
-              <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
+              {canApprove && <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>}
             </Space>
           )
         }

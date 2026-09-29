@@ -142,17 +142,14 @@ const AttendanceRegister: React.FC = () => {
     const isMobile = !screens.md;
     const { hasPermission, hasAnyPermission } = usePermissions();
 
-    // Button-level gating: import needs ATTENDANCE:IMPORT (ADMIN kept as legacy fallback);
-    // export/download needs the register or attendance EXPORT op.
-    const canImportAttendance = hasAnyPermission([
-        "ATTENDANCE:IMPORT",
-        "ATTENDANCE:ADMIN",
-    ]);
+    // The page opens with ATTENDANCE_REGISTER:VIEW_ALL (everyone) or VIEW_TEAM (reporting hierarchy).
+    // Button-level gating: import needs ATTENDANCE:IMPORT; export/download needs an EXPORT op.
+    const seesEveryone = hasPermission("ATTENDANCE_REGISTER:VIEW_ALL");
+    const seesTeam = hasPermission("ATTENDANCE_REGISTER:VIEW_TEAM");
+    const canImportAttendance = hasPermission("ATTENDANCE:IMPORT");
     const canExportAttendance = hasAnyPermission([
         "ATTENDANCE_REGISTER:EXPORT",
         "ATTENDANCE:EXPORT",
-        "ATTENDANCE:ADMIN",
-        "ATTENDANCE:VIEW_ALL",
     ]);
 
     useEffect(() => {
@@ -162,12 +159,12 @@ const AttendanceRegister: React.FC = () => {
             setEmpNo(user.empNo || user.username || "");
 
             // Manager: enable manager mode if permission
-            if (hasPermission("ATTENDANCE:ADMIN")) {
+            if (seesEveryone) {
                 setManagerMode(true);
             }
         }
         fetchLookups();
-    }, [hasPermission]);
+    }, [seesEveryone]);
 
     const fetchLookups = async () => {
         try {
@@ -256,11 +253,11 @@ const AttendanceRegister: React.FC = () => {
             let records: any[] = [];
 
             // Permission logic
-            if (hasPermission("ATTENDANCE:ADMIN")) {
-                // Admin view: fetch ALL attendances in the date range
+            if (seesEveryone) {
+                // Everyone view: fetch ALL attendances in the date range
                 const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
-            } else if (hasPermission("ATTENDANCE:VIEW_ALL")) {
+            } else if (seesTeam) {
                 // Hierarchy/Manager view: fetch attendance for child employees + self
                 const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
@@ -275,14 +272,14 @@ const AttendanceRegister: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [empNo, viewMode, selectedDate, dateRange, hasPermission, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift]);
+    }, [empNo, viewMode, selectedDate, dateRange, seesEveryone, seesTeam, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift]);
 
     useEffect(() => {
         if (empNo) fetchData();
     }, [empNo, viewMode, selectedDate, fetchData]);
 
-    // Role verification: Admin or View All only
-    if (!hasPermission("ATTENDANCE:ADMIN") && !hasPermission("ATTENDANCE:VIEW_ALL")) {
+    // The route guard already requires one of these; this covers a permission removed mid-session.
+    if (!seesEveryone && !seesTeam) {
         return (
             <div style={{ padding: 40, textAlign: "center" }}>
                 <Card>

@@ -48,8 +48,8 @@ const EducationalInstitutionPage: React.FC = () => {
 
     usePageTitle(universityId ? `Institutions - ${universityName}` : "Educational Institutions");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("EDUCATIONAL_INSTITUTION:CREATE");
-    const canUpdate = hasPermission("EDUCATIONAL_INSTITUTION:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

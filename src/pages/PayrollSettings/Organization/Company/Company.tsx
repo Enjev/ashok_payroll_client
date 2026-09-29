@@ -74,8 +74,8 @@ const CompanyPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Company Management");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("COMPANY:CREATE");
-    const canUpdate = hasPermission("COMPANY:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

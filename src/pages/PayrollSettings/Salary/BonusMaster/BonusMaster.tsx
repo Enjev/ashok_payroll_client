@@ -41,9 +41,9 @@ const BonusMaster: React.FC = () => {
   usePageTitle("Bonus Master");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("BONUS_MASTER:CREATE");
-  const canUpdate = hasPermission("BONUS_MASTER:UPDATE");
-  const canDelete = hasPermission("BONUS_MASTER:DELETE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
+  const canDelete = hasPermission("PAYROLL_SETTINGS:DELETE");
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;

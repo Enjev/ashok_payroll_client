@@ -43,8 +43,8 @@ const SkillsPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Skills");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("SKILL:CREATE");
-  const canUpdate = hasPermission("SKILL:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

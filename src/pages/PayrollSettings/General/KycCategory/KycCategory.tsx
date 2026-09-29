@@ -43,8 +43,8 @@ const KycCategoryPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("KYC Types");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("KYC_CATEGORY:CREATE");
-    const canUpdate = hasPermission("KYC_CATEGORY:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

@@ -127,18 +127,10 @@ const PayrollRuns: React.FC = () => {
   const { hasPermission } = usePermissions();
   usePageTitle("Payroll Runs");
 
-  const canApprove =
-    hasPermission("PAYROLL_RUN:CREATE") ||
-    hasPermission("PAYROLL_RUN:UPDATE") ||
-    hasPermission("SALARY_ASSIGNMENT:APPROVE") ||
-    hasPermission("APPROVE_PAYROLL") ||
-    hasPermission("HR_OVERVIEW:VIEW_ALL");
-  const canProcess =
-    hasPermission("PAYROLL_RUN:CREATE") ||
-    hasPermission("PAYROLL_RUN:UPDATE") ||
-    hasPermission("PROCESS_PAYROLL") ||
-    hasPermission("PAYSLIP:GENERATE") ||
-    hasPermission("HR_OVERVIEW:VIEW_ALL");
+  // The page opens with PAYROLL_RUN:VIEW_ALL; these gate the buttons and match the API, which
+  // requires PAYROLL_RUN:CREATE for every run action.
+  const canApprove = hasPermission("PAYROLL_RUN:CREATE");
+  const canProcess = hasPermission("PAYROLL_RUN:CREATE");
 
   // ── state ──
   const [runs, setRuns] = useState<PayrollRun[]>([]);
@@ -887,8 +879,7 @@ const PayrollRuns: React.FC = () => {
               </React.Fragment>
             ))}
             <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-              Approve requires <strong>APPROVE_PAYROLL</strong> permission · Publish &amp; Revert require{" "}
-              <strong>PROCESS_PAYROLL</strong>
+              Approve, Publish &amp; Revert require <strong>PAYROLL_RUN:CREATE</strong>
             </Text>
           </Flex>
         }

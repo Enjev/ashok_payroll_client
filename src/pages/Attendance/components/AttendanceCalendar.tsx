@@ -37,7 +37,7 @@ const AttendanceCalendar: React.FC = () => {
     const [monthData, setMonthData] = useState<Record<string, DaySummary>>({});
     const [loading, setLoading] = useState(false);
     const [currentMonth, setCurrentMonth] = useState(dayjs());
-    const { hasAnyPermission } = usePermissions();
+    const { hasPermission } = usePermissions();
 
     const [actionModalVisible, setActionModalVisible] = useState(false);
     const [actionModalData, setActionModalData] = useState<any>(null);
@@ -211,11 +211,11 @@ const AttendanceCalendar: React.FC = () => {
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasAnyPermission(['ATTENDANCE:UPDATE', 'ATTENDANCE:ADMIN'])) {
+        if (hasPermission('ATTENDANCE:UPDATE')) {
             menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
         }
         
-        if (hasPunches && hasAnyPermission(['ATTENDANCE:DELETE', 'ATTENDANCE:ADMIN'])) {
+        if (hasPunches && hasPermission('ATTENDANCE:DELETE')) {
             if (menuItems.length > 0) menuItems.push({ type: 'divider' });
             menuItems.push({ key: 'delete', label: 'Delete', danger: true });
         }

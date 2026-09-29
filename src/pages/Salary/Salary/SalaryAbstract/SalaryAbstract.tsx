@@ -55,14 +55,8 @@ const SalaryAbstract: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasAnyPermission } = usePermissions();
-  // Export the abstract -> SALARY_ABSTRACT:EXPORT; the route's view authorities are kept as
-  // legacy fallbacks so existing payroll viewers are not locked out during transition.
-  const canExport = hasAnyPermission([
-    "SALARY_ABSTRACT:EXPORT",
-    "PAYSLIP:VIEW_ALL",
-    "PROCESS_PAYROLL",
-    "APPROVE_PAYROLL",
-  ]);
+  // Export the abstract -> SALARY_ABSTRACT:EXPORT (the page itself opens with SALARY_ABSTRACT:VIEW_ALL).
+  const canExport = hasAnyPermission(["SALARY_ABSTRACT:EXPORT"]);
 
   const [payMonth, setPayMonth] = useState<any>(dayjs());
   const [loading, setLoading] = useState(false);

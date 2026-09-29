@@ -3,11 +3,13 @@ import { Navigate } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermission';
 import { Spin, Alert } from 'antd';
 import { useAuth } from '../route/AppContext';
-import config from '../config.json';
+import { PAGE_ACCESS, satisfiesAccess } from '../constants/pageAccess';
 import './PermissionRoute.css';
 
 interface PermissionRouteProps {
   children: React.ReactNode;
+  /** Route path as registered in PAGE_ACCESS (constants/pageAccess.ts). Preferred over the props below. */
+  page?: string;
   permission?: string;
   permissionsAny?: string[];
   redirectTo?: string;
@@ -16,6 +18,7 @@ interface PermissionRouteProps {
 
 export const PermissionRoute: React.FC<PermissionRouteProps> = ({
   children,
+  page,
   permission,
   permissionsAny,
   redirectTo = '/unauthorized',
@@ -48,9 +51,14 @@ export const PermissionRoute: React.FC<PermissionRouteProps> = ({
     return <Navigate to="/login" replace />;
   }
 
-  const hasAccess = permissionsAny && permissionsAny.length > 0
-    ? permissionsAny.some((perm) => hasPermission(perm))
-    : (permission ? hasPermission(permission) : false);
+  let hasAccess: boolean;
+  if (page !== undefined) {
+    hasAccess = satisfiesAccess(PAGE_ACCESS[page], hasPermission);
+  } else if (permissionsAny && permissionsAny.length > 0) {
+    hasAccess = permissionsAny.some((perm) => hasPermission(perm));
+  } else {
+    hasAccess = permission ? hasPermission(permission) : false;
+  }
 
   if (!hasAccess) {
     return <Navigate to={redirectTo} replace />;

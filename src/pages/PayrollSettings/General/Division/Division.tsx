@@ -43,8 +43,8 @@ const DivisionPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Divisions");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission("DIVISION:CREATE");
-    const canUpdate = hasPermission("DIVISION:UPDATE");
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

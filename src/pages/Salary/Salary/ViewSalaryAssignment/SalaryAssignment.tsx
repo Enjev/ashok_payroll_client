@@ -91,7 +91,7 @@ const SalaryAssignment: React.FC = () => {
 
   const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
   const canDelete = hasPermission("SALARY_ASSIGNMENT:DELETE");
-  const canEdit = hasPermission("SALARY_ASSIGNMENT:UPDATE") || hasPermission("SALARY_ASSIGNMENT:EDIT");
+  const canEdit = hasPermission("SALARY_ASSIGNMENT:UPDATE");
   const canView = hasPermission("SALARY_ASSIGNMENT:VIEW_ALL") || hasPermission("SALARY_ASSIGNMENT:VIEW_OWN");
 
   // Fetch lookup data (departments, designations, etc.)

@@ -94,7 +94,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
     return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
   }, [departments, selectedDivision]);
 
-  const canApprove = hasPermission("SALARY_ASSIGNMENT:APPROVE") || hasPermission("SALARY_ASSIGNMENT:EDIT") || true; // Fallback to true if no distinct permission
+  const canApprove = hasPermission("SALARY_ASSIGNMENT:APPROVE");
 
   // Fetch salary assignments (filtered by PENDING status)
   const fetchPendingAssignments = async (

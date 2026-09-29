@@ -110,7 +110,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
     const [currentEmpNo, setCurrentEmpNo] = useState<string>(propEmpNo || empId || '');
     const [showCalendar, setShowCalendar] = useState(true);
     const [activeTab, setActiveTab] = useState('attendance');
-    const { hasAnyPermission } = usePermissions();
+    const { hasPermission } = usePermissions();
 
     // Roster & Profile
     const [rosterLoading, setRosterLoading] = useState(false);
@@ -432,11 +432,11 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasAnyPermission(['ATTENDANCE:UPDATE', 'ATTENDANCE:ADMIN'])) {
+        if (hasPermission('ATTENDANCE:UPDATE')) {
             menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
         }
         
-        if (hasPunches && hasAnyPermission(['ATTENDANCE:DELETE', 'ATTENDANCE:ADMIN'])) {
+        if (hasPunches && hasPermission('ATTENDANCE:DELETE')) {
             if (menuItems.length > 0) menuItems.push({ type: 'divider' });
             menuItems.push({ key: 'delete', label: 'Delete', danger: true });
         }

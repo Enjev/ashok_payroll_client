@@ -43,8 +43,8 @@ const RecommendationPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Recommendations");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("RECOMMENDATION:CREATE");
-  const canUpdate = hasPermission("RECOMMENDATION:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

@@ -43,8 +43,8 @@ const RequiredManPowerPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Required Man Power");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("REQUIRED_MANPOWER:CREATE");
-  const canUpdate = hasPermission("REQUIRED_MANPOWER:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

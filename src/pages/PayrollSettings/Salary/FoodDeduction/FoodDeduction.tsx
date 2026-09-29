@@ -43,8 +43,8 @@ const FoodDeductionPage: React.FC = () => {
   usePageTitle("Food Deduction");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission("FOOD_DEDUCTION:CREATE");
-  const canUpdate = hasPermission("FOOD_DEDUCTION:UPDATE");
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

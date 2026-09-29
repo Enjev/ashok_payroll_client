@@ -81,11 +81,7 @@ const UnregisteredPunches: React.FC = () => {
   const isMobile = !screens.md;
   const { hasAnyPermission } = usePermissions();
   // All map / ignore / reconcile actions mutate staged punches -> UNREGISTERED_PUNCH:UPDATE
-  // (ATTENDANCE:ADMIN kept as legacy fallback).
-  const canModify = hasAnyPermission([
-    "UNREGISTERED_PUNCH:UPDATE",
-    "ATTENDANCE:ADMIN",
-  ]);
+  const canModify = hasAnyPermission(["UNREGISTERED_PUNCH:UPDATE"]);
   const [activeTab, setActiveTab] = useState<string>("summary");
 
   // Summary state
