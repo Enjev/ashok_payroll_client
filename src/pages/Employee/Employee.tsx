@@ -716,8 +716,7 @@ const Employee: React.FC = () => {
     }
 
     try {
-      const payload = { empNo, employeeNo: empNo, status: newStatus };
-      await superAdmin.updateEmployee(payload);
+      await superAdmin.updateEmployeeStatus(empNo, newStatus);
       toastService.success(`Employee ${newStatus.toLowerCase()} successfully`);
       
       setEmployees(prev => prev.map(emp => {
@@ -772,31 +771,7 @@ const Employee: React.FC = () => {
       key: "branchName",
       render: (branch: string) => branch || '-',
     },
-    {
-      title: "STATUS",
-      dataIndex: "status",
-      key: "status",
-      render: (s: string, record: EmployeeRecord) => {
-        const isToggleable = s === "ACTIVE" || s === "INACTIVE" || !s;
-        if (!hasAnyPermission(["EMPLOYEE:UPDATE", "EMPLOYEE:UPDATE_OWN"]) || !isToggleable) {
-          if (s === "DRAFT") return <Tag color="warning">Draft</Tag>;
-          if (s === "INACTIVE") return <Tag color="default">Inactive</Tag>;
-          if (s === "RESIGNED" || s === "EXITED") return <Tag color="error">Resigned</Tag>;
-          if (s === "APPROVAL PENDING" || s === "PENDING") return <Tag color="processing">Approval Pending</Tag>;
-          if (s === "ACTIVE" || !s) return <Tag color="success">Active</Tag>;
-          return <Tag color="magenta">{s}</Tag>;
-        }
 
-        return (
-          <Switch 
-            checked={s === "ACTIVE" || !s} 
-            onChange={(checked) => handleStatusToggle(record, checked)} 
-            checkedChildren="Active" 
-            unCheckedChildren="Inactive" 
-          />
-        );
-      },
-    },
     {
       title: "Action",
       key: "action",

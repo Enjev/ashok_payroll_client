@@ -88,7 +88,7 @@ const { useBreakpoint } = Grid;
 
 // ─── Status Dropdown ────────────────────────────────────────────────────────
 
-function EmployeeStatusDropdown({ employee }: { employee: any }) {
+function EmployeeStatusDropdown({ employee, onUpdate }: { employee: any, onUpdate: () => void }) {
   const { hasPermission } = usePermissions();
   const [status, setStatus] = useState(employee.status || "");
   const [loading, setLoading] = useState(false);
@@ -137,10 +137,11 @@ function EmployeeStatusDropdown({ employee }: { employee: any }) {
     if (!status) return;
     setLoading(true);
     try {
-      const payload = { empNo: employee.employeeNo, employeeNo: employee.employeeNo, status };
-      await superAdmin.updateEmployee(payload);
+      const empNoToUpdate = employee.employeeNo || employee.empNo;
+      await superAdmin.updateEmployeeStatus(empNoToUpdate, status);
       toastService.success("Status updated successfully");
       setSaved(true);
+      if (onUpdate) onUpdate();
       setTimeout(() => setSaved(false), 2000);
     } catch (err: any) {
       toastService.error(err.message || "Failed to update status");
@@ -1845,7 +1846,7 @@ export default function ViewEmployee() {
             <Title level={3} className="profile-name">{fullName}</Title>
             <Flex gap="small" align="center" wrap="wrap">
               <Text className="profile-emp-no">{employee.employeeNo || "-"}</Text>
-              <EmployeeStatusDropdown employee={employee} />
+              <EmployeeStatusDropdown employee={employee} onUpdate={refetchEmployee} />
             </Flex>
             <div className="profile-contact-row">
               {employee.emailId && <Tag icon={<MailOutlined />} color="blue" className="profile-contact-tag">{employee.emailId}</Tag>}
