@@ -17,6 +17,7 @@ import {
   Breadcrumb,
   Grid,
   Tooltip,
+  Form,
 } from "antd";
 import {
   SearchOutlined,
@@ -52,34 +53,20 @@ const Payslips: React.FC = () => {
 
   const [payslips, setPayslips] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [filterMonth, setFilterMonth] = useState<any>(dayjs());
-
-  // Master Lookup Options
-  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
-  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
-  const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
-  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
-  const [salaryCategories, setSalaryCategories] = useState<{ id: number; name: string }[]>([]);
-
-  // Selected Filters
-  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
-  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
-  const [selectedDept, setSelectedDept] = useState<number | null>(null);
-  const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
-  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [filterForm] = Form.useForm();
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
+  const [branchOptions, setBranchOptions] = useState<any[]>([]);
 
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState<any>(null);
   /** Real company name, so the slip never says "COMPANY NAME" to an employee. */
   const [companyName, setCompanyName] = useState<string>("");
   const [downloading, setDownloading] = useState<string | null>(null);
-
-  // Departments filtered by selected division (matching standard app behavior)
-  const filteredDepartments = useMemo(() => {
-    if (!selectedDivision) return departments;
-    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
-  }, [departments, selectedDivision]);
 
   useEffect(() => {
     fetchLookups();
@@ -89,55 +76,57 @@ const Payslips: React.FC = () => {
 
   const fetchLookups = async () => {
     try {
-      const results = await Promise.allSettled([
-        superAdmin.getActiveBranches(),
-        superAdmin.getCommonLookups("DIV"),
+      const extractData = (res: any) => {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        if (res.status && res.data) {
+          return Array.isArray(res.data) ? res.data : (res.data.content || []);
+        }
+        if (res.data && Array.isArray(res.data)) return res.data;
+        if (res.content && Array.isArray(res.content)) return res.content;
+        return [];
+      };
+
+      const [deptRes, desigRes, branchRes, divRes, catRes, genderRes, accomRes] = await Promise.all([
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [branchRes, divRes, deptRes, desigRes, catRes] = results;
+      setDepartments(extractData(deptRes));
+      setDesignations(extractData(desigRes));
+      setBranchOptions(
+        extractData(branchRes).map((b: any) => ({
+          label: b.branchName || b.name,
+          value: b.branchId ?? b.id,
+        }))
+      );
+      setDivisions(extractData(divRes));
 
-      const extractApiData = (response: any) => {
-        if (!response) return [];
-        if (Array.isArray(response)) return response;
-        if (response.data !== undefined && Array.isArray(response.data)) return response.data;
-        if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
-        return response;
-      };
+      const categoriesData = extractData(catRes);
+      const transformedCategories = categoriesData.map((cat: any) => ({
+        ...cat,
+        lookupValue: cat.categoryName || cat.name,
+        lookupId: cat.categoryId || cat.id,
+      }));
+      setCategories(transformedCategories);
 
-      const processLookup = (res: any) => {
-        const raw = extractApiData(res);
-        return raw.map((item: any) => ({
-          id: item.lookupId ?? item.id ?? item.value,
-          name: item.lookupValue ?? item.name ?? item.label ?? item.value,
-          parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
-        })).filter((item: any) => item.id != null && item.name != null);
-      };
+      const rawGender = extractData(genderRes);
+      if (Array.isArray(rawGender) && rawGender.length > 0) {
+        setGenders(rawGender);
+      } else {
+        setGenders([
+          { lookupId: "MALE", lookupValue: "Male" },
+          { lookupId: "FEMALE", lookupValue: "Female" },
+          { lookupId: "OTHER", lookupValue: "Other" },
+        ]);
+      }
 
-      if (branchRes.status === "fulfilled") {
-        const raw = extractApiData(branchRes.value);
-        setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
-      }
-      if (divRes.status === "fulfilled") {
-        setDivisions(processLookup(divRes.value));
-      }
-      if (deptRes.status === "fulfilled") {
-        setDepartments(processLookup(deptRes.value));
-      }
-      if (desigRes.status === "fulfilled") {
-        setDesignations(processLookup(desigRes.value));
-      }
-      if (catRes.status === "fulfilled") {
-        const rawCats = extractApiData(catRes.value);
-        setSalaryCategories(
-          rawCats.map((c: any) => ({
-            id: c.categoryId || c.id,
-            name: c.categoryName || c.name,
-          })).filter((c: any) => c.id != null && c.name != null)
-        );
-      }
+      setAccommodations(extractData(accomRes));
     } catch (err) {
       console.error("Failed to load lookups", err);
     }
@@ -159,27 +148,20 @@ const Payslips: React.FC = () => {
     }
   };
 
-  const fetchPayslips = async (
-    branch: number | null = selectedBranch,
-    div: number | null = selectedDivision,
-    dept: number | null = selectedDept,
-    desig: number | null = selectedDesig,
-    salaryCat: number | null = selectedSalaryCategory,
-    m: any = filterMonth,
-    search: string = searchText
-  ) => {
+  const fetchPayslips = async () => {
     setLoading(true);
     try {
-      const monthStr = m ? m.format("YYYY-MM") : undefined;
+      const values = filterForm.getFieldsValue();
       const response = await api.get("salary/payslips", {
         params: {
-          empNo: search ? search.trim() : undefined,
-          month: monthStr,
-          branchId: branch ?? undefined,
-          divisionId: div ?? undefined,
-          departmentId: dept ?? undefined,
-          designationId: desig ?? undefined,
-          salaryCategoryId: salaryCat ?? undefined,
+          empNo: values.searchTerm?.trim() || undefined,
+          branchId: values.branchId || undefined,
+          divisionId: values.divisionId || undefined,
+          departmentId: values.departmentId || undefined,
+          designationId: values.designationId || undefined,
+          salaryCategoryId: values.salaryCategoryId || undefined,
+          gender: values.gender || undefined,
+          accommodation: values.accommodation || undefined,
           size: 100
         }
       });
@@ -195,15 +177,13 @@ const Payslips: React.FC = () => {
     }
   };
 
+  const handleApplyFilters = () => {
+    fetchPayslips();
+  };
+
   const handleReset = () => {
-    setSelectedBranch(null);
-    setSelectedDivision(null);
-    setSelectedDept(null);
-    setSelectedDesig(null);
-    setSelectedSalaryCategory(null);
-    setSearchText("");
-    setFilterMonth(dayjs());
-    fetchPayslips(null, null, null, null, null, dayjs(), "");
+    filterForm.resetFields();
+    fetchPayslips();
   };
 
   const handleViewPayslip = async (record: any) => {
@@ -250,6 +230,22 @@ const Payslips: React.FC = () => {
       setDownloading(null);
     }
   };
+
+  const mapOptions = (list: any[]) =>
+    list.map((item) => ({
+      label: item.lookupValue || item.name,
+      value: item.lookupId || item.id,
+    }));
+
+  const departmentOptions = mapOptions(departments);
+  const designationOptions = mapOptions(designations);
+  const divisionOptions = mapOptions(divisions);
+  const salaryCategoryOptions = categories.map((cat: any) => ({
+    label: cat.categoryName || cat.lookupValue || cat.name,
+    value: cat.categoryId || cat.lookupId || cat.id,
+  }));
+  const genderOptions = mapOptions(genders);
+  const accommodationOptions = mapOptions(accommodations);
 
   const columns = [
     {
@@ -391,142 +387,53 @@ const Payslips: React.FC = () => {
         </Col>
       </Row>
 
-      {/* ── Filter Card ────────────────────────────── */}
-      <Card
-        variant="borderless"
-        style={{ marginBottom: 24 }}
-        styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
-      >
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-          {/* Pay Month */}
-          <div style={{ width: isMobile ? "100%" : 160 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Pay Month</div>
-            <DatePicker
-              picker="month"
-              format="MMMM YYYY"
-              value={filterMonth}
-              onChange={(val) => setFilterMonth(val)}
-              style={{ width: "100%", height: "32px" }}
-              allowClear
-              placeholder="Pay Month"
-            />
+      {/* Filters Section */}
+      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
+        <Form form={filterForm} layout="vertical">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                <Input
+                  placeholder="No or Name"
+                  prefix={<SearchOutlined />}
+                  onPressEnter={handleApplyFilters}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                />
+              </Form.Item>
+              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+                <Select placeholder="Category" allowClear showSearch optionFilterProp="label" options={salaryCategoryOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+                <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>
+                  Apply
+                </Button>
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+                <Button onClick={handleReset} icon={<ReloadOutlined />} block>
+                  Reset
+                </Button>
+              </Form.Item>
           </div>
-
-          {/* Branch */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
-            <Select
-              placeholder="All Branches"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              value={selectedBranch}
-              onChange={(v) => setSelectedBranch(v ?? null)}
-              options={branches.map((b) => ({ label: b.name, value: b.id }))}
-            />
-          </div>
-
-          {/* Division */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
-            <Select
-              placeholder="All Divisions"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              value={selectedDivision}
-              onChange={(v) => {
-                setSelectedDivision(v ?? null);
-                setSelectedDept(null);
-              }}
-              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          {/* Department */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
-            <Select
-              placeholder="All Departments"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              value={selectedDept}
-              onChange={(v) => setSelectedDept(v ?? null)}
-              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          {/* Designation */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
-            <Select
-              placeholder="All Designations"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              value={selectedDesig}
-              onChange={(v) => setSelectedDesig(v ?? null)}
-              options={designations.map((d) => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
-          {/* Search */}
-          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
-            <Input
-              placeholder="Search employee name or ID..."
-              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={() => fetchPayslips()}
-              allowClear
-              style={{ width: "100%", height: "32px" }}
-            />
-          </div>
-
-          {/* Salary Category */}
-          <div style={{ width: isMobile ? "100%" : 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
-            <Select
-              placeholder="All Categories"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              value={selectedSalaryCategory}
-              onChange={(v) => setSelectedSalaryCategory(v ?? null)}
-              options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
-            />
-          </div>
-
-          {/* Actions */}
-          <div>
-            <Space>
-              <Button
-                type="primary"
-                icon={<SearchOutlined />}
-                onClick={() => fetchPayslips()}
-                loading={loading}
-                style={{ height: "32px" }}
-                title="Apply"
-              >
-                {!isMobile && "Apply"}
-              </Button>
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={handleReset}
-                style={{ height: "32px" }}
-              >
-                {!isMobile && "Reset"}
-              </Button>
-            </Space>
-          </div>
-        </div>
+        </Form>
       </Card>
 
       {/* ── Table Card ─────────────────────────────── */}

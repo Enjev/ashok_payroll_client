@@ -23,7 +23,6 @@ import {
   Checkbox,
   Select,
   DatePicker,
-  AutoComplete,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -168,28 +167,6 @@ const PayrollRuns: React.FC = () => {
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   // Departments filtered by selected division (matching standard app behavior)
   const filteredDepartments = useMemo(() => {
@@ -1060,26 +1037,18 @@ const PayrollRuns: React.FC = () => {
           </div>
 
           {/* Search Employee */}
-          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => setSearchText(val)}
+            <Input
+              placeholder="Search run, employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               value={searchText}
-              onChange={(val: string) => setSearchText(val)}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search run, employee name or ID..."
-                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-                allowClear
-                autoComplete="off"
-                className="h-32"
-                onPressEnter={fetchRuns}
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchText(e.target.value)}
+              allowClear
+              autoComplete="off"
+              style={{ width: "100%", height: "32px" }}
+              onPressEnter={fetchRuns}
+            />
           </div>
 
           {/* Actions */}

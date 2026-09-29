@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions, Switch, Pagination, Empty, Spin, AutoComplete } from 'antd';
+import { Table, Button, Input, Tag, Space, Tooltip, Row, Col, Typography, Breadcrumb, Flex, Grid, Card, Select, DatePicker, Modal, Descriptions, Switch, Pagination, Empty, Spin } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined, EyeOutlined, UserOutlined, TableOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { performanceLogService, superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
@@ -88,7 +88,6 @@ const LogPerformance: React.FC = () => {
   const [categories, setCategories] = useState<any[]>([]);
   const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
   const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
@@ -97,33 +96,6 @@ const LogPerformance: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedGender, setSelectedGender] = useState<string | null>(null);
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
-
-  const handleEmpSearch = async (val: string) => {
-    setSearchText(val);
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(
-        val.trim(),
-        selectedDepartment,
-        selectedDesignation,
-        selectedBranch
-      );
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editData, setEditData] = useState<any>(null);
@@ -367,7 +339,6 @@ const LogPerformance: React.FC = () => {
     setSelectedEmployee(null);
     setEmployeeSearchText('');
     setSearchText('');
-    setEmpOptions([]);
     setViewMode('monthly');
     setSelectedDate(dayjs());
     setDateRange([dayjs().startOf('month'), dayjs().endOf('month')]);
@@ -778,32 +749,22 @@ const LogPerformance: React.FC = () => {
               options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
             />
           </div>
-          <div className="filter-item-flex" style={{ minWidth: 200 }}>
+          <div style={{ width: 180 }}>
             <div className="filter-label">Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => {
-                setSearchText(val);
-                setSelectedEmployee(val);
-              }}
+            <Input
+              placeholder="Search employee name or ID..."
+              allowClear
+              autoComplete="off"
+              className="w-100 h-32"
               value={searchText}
-              onChange={(val: string) => {
-                setSearchText(val);
-                if (!val) setSelectedEmployee(null);
+              onChange={(e) => {
+                setSearchText(e.target.value);
+                if (!e.target.value) setSelectedEmployee(null);
+                else setSelectedEmployee(e.target.value);
               }}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search employee name or ID..."
-                allowClear
-                autoComplete="off"
-                className="w-100 h-32"
-                onPressEnter={handleSearch}
-                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-              />
-            </AutoComplete>
+              onPressEnter={handleSearch}
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+            />
           </div>
           <div className="filter-actions">
             <Button type="primary" onClick={handleSearch} className="h-32">

@@ -519,6 +519,7 @@ const AbsenteeismReport: React.FC = () => {
                                     placeholder="Search by name or ID..." 
                                     prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} 
                                     allowClear 
+                                    autoComplete="off"
                                 />
                             </Form.Item>
                         </Col>
