@@ -579,63 +579,130 @@ const AllowanceDeductionReport: React.FC = () => {
     return (
         <div className="allowance-deduction-report-container">
             {/* Header */}
-            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 20 }}>
+            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
                 <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <span
-                                onClick={() => navigate(-1)}
-                                style={{ cursor: 'pointer', color: 'black', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
-                            <div>
-                                <Title level={isMobile ? 3 : 2} style={{ margin: 0 }}>
-                                    Allowance &amp; Deduction Periodical Report
-                                </Title>
-                                <Breadcrumb
-                                    style={{ marginTop: '4px' }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Reports', onClick: () => navigate('/reports') },
-                                        { title: 'Allowance & Deduction Report' },
-                                    ]}
-                                />
-                            </div>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                                <Flex align="center" gap="large">
+                                    <span
+                                        onClick={() => navigate(-1)}
+                                        style={{ cursor: 'pointer', color: 'black', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: 500 }}
+                                    >
+                                        <ArrowLeftOutlined /> Back
+                                    </span>
+                                    <div>
+                                        <Title level={3} style={{ margin: 0 }}>
+                                            Allowance &amp; Deduction Periodical Report
+                                        </Title>
+                                        <Breadcrumb
+                                            style={{ marginTop: '4px' }}
+                                            items={[
+                                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                                { title: 'Reports', onClick: () => navigate('/reports') },
+                                                { title: 'Allowance & Deduction Report' },
+                                            ]}
+                                        />
+                                    </div>
+                                </Flex>
+                                <Space size="small" wrap>
+                                    <Button
+                                        type="primary"
+                                        icon={<FilePdfOutlined />}
+                                        onClick={handleDownloadPDF}
+                                        loading={exportingPdf}
+                                        disabled={data.length === 0 || !canExport}
+                                        size="small"
+                                    >
+                                        PDF
+                                    </Button>
+                                    <Button
+                                        icon={<DownloadOutlined />}
+                                        onClick={handleDownloadExcel}
+                                        disabled={data.length === 0 || !canExport}
+                                        size="small"
+                                    >
+                                        Excel
+                                    </Button>
+                                </Space>
+                            </Flex>
                         </Flex>
-                        <Space size="middle" wrap>
-                            <Button
-                                type="primary"
-                                icon={<FilePdfOutlined />}
-                                onClick={handleDownloadPDF}
-                                loading={exportingPdf}
-                                disabled={data.length === 0 || !canExport}
-                            >
-                                Export PDF
-                            </Button>
-                            <Button
-                                icon={<DownloadOutlined />}
-                                onClick={handleDownloadExcel}
-                                disabled={data.length === 0 || !canExport}
-                            >
-                                Excel
-                            </Button>
-                        </Space>
-                    </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: 'pointer', color: 'black', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Allowance &amp; Deduction Periodical Report
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: '4px' }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports', onClick: () => navigate('/reports') },
+                                            { title: 'Allowance & Deduction Report' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                            <Space size="middle" wrap>
+                                <Button
+                                    type="primary"
+                                    icon={<FilePdfOutlined />}
+                                    onClick={handleDownloadPDF}
+                                    loading={exportingPdf}
+                                    disabled={data.length === 0 || !canExport}
+                                >
+                                    Export PDF
+                                </Button>
+                                <Button
+                                    icon={<DownloadOutlined />}
+                                    onClick={handleDownloadExcel}
+                                    disabled={data.length === 0 || !canExport}
+                                >
+                                    Excel
+                                </Button>
+                            </Space>
+                        </Flex>
+                    )}
                 </Col>
             </Row>
 
-            {/* Filter Section (Assign Allowance & Deductions filter layout) */}
-            <Card variant="borderless" className="allowance-deduction-filter-card" style={{ marginBottom: 20 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px', marginBottom: 14 }}>
+            {/* Filter Section */}
+            <Card variant="borderless" className="allowance-deduction-filter-card" style={{ marginBottom: 24 }}>
+                <div
+                    style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            fetchData();
+                        }
+                    }}
+                >
                     <div>
-                        <div className="filter-label">Branch</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Pay Month</div>
+                        <DatePicker
+                            picker="month"
+                            style={{ width: 140, height: 32 }}
+                            value={selectedMonth}
+                            onChange={(m) => setSelectedMonth(m || dayjs())}
+                            format="YYYY-MM"
+                            allowClear={false}
+                        />
+                    </div>
+
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
                         <Select
-                            placeholder="Branch"
+                            placeholder="All Branches"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedBranch}
                             onChange={(v) => setSelectedBranch(v ?? undefined)}
                             options={branches.map((b) => ({ label: b.name, value: b.id }))}
@@ -643,13 +710,13 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Division</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
                         <Select
-                            placeholder="Division"
+                            placeholder="All Divisions"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedDivision}
                             onChange={(v) => {
                                 setSelectedDivision(v ?? undefined);
@@ -660,13 +727,13 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Department</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
                         <Select
-                            placeholder="Department"
+                            placeholder="All Departments"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedDepartment}
                             onChange={(v) => setSelectedDepartment(v ?? undefined)}
                             options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
@@ -674,13 +741,13 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Designation</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
                         <Select
-                            placeholder="Designation"
+                            placeholder="All Designations"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedDesignation}
                             onChange={(v) => setSelectedDesignation(v ?? undefined)}
                             options={designations.map((d) => ({ label: d.name, value: d.id }))}
@@ -688,39 +755,13 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Gender</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
                         <Select
-                            placeholder="Gender"
-                            allowClear
-                            style={{ width: '100%' }}
-                            value={selectedGender}
-                            onChange={(v) => setSelectedGender(v ?? undefined)}
-                            options={genders.map((g) => ({ label: g.name, value: g.name }))}
-                        />
-                    </div>
-
-                    <div>
-                        <div className="filter-label">Accommodation</div>
-                        <Select
-                            placeholder="Accommodation"
-                            allowClear
-                            style={{ width: '100%' }}
-                            value={selectedAccommodation}
-                            onChange={(v) => setSelectedAccommodation(v ?? undefined)}
-                            options={accommodations.map((a) => ({ label: a.name, value: String(a.id) }))}
-                        />
-                    </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px', alignItems: 'flex-end' }}>
-                    <div>
-                        <div className="filter-label">Salary Category</div>
-                        <Select
-                            placeholder="Salary Category"
+                            placeholder="All Categories"
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 160 }}
                             value={selectedCategory}
                             onChange={(v) => {
                                 setSelectedCategory(v ?? undefined);
@@ -731,24 +772,11 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Search Employee</div>
-                        <Input
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            onPressEnter={fetchData}
-                            prefix={<SearchOutlined />}
-                            placeholder="No or Name"
-                            allowClear
-                            style={{ width: '100%' }}
-                        />
-                    </div>
-
-                    <div>
-                        <div className="filter-label">Variable Type</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Variable Type</div>
                         <Select
-                            placeholder="Variable Type"
+                            placeholder="All Types"
                             allowClear
-                            style={{ width: '100%' }}
+                            style={{ width: 140 }}
                             value={selectedVariableType}
                             onChange={(v) => {
                                 setSelectedVariableType(v ?? undefined);
@@ -763,13 +791,13 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Variable Name</div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Variable Name</div>
                         <Select
                             placeholder={selectedCategory ? 'Variable Name' : 'Select Category first'}
                             allowClear
                             showSearch
                             optionFilterProp="label"
-                            style={{ width: '100%' }}
+                            style={{ width: 170 }}
                             value={selectedVariableName}
                             onChange={(v) => setSelectedVariableName(v ?? undefined)}
                             options={availableVariables.map((v) => ({ label: v.name, value: v.name }))}
@@ -777,19 +805,44 @@ const AllowanceDeductionReport: React.FC = () => {
                     </div>
 
                     <div>
-                        <div className="filter-label">Pay Month</div>
-                        <DatePicker
-                            picker="month"
-                            style={{ width: '100%' }}
-                            value={selectedMonth}
-                            onChange={(m) => setSelectedMonth(m || dayjs())}
-                            format="YYYY-MM"
-                            allowClear={false}
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+                        <Select
+                            placeholder="All Genders"
+                            allowClear
+                            style={{ width: 130 }}
+                            value={selectedGender}
+                            onChange={(v) => setSelectedGender(v ?? undefined)}
+                            options={genders.map((g) => ({ label: g.name, value: g.name }))}
                         />
                     </div>
 
                     <div>
-                        <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+                        <Select
+                            placeholder="All Accommodations"
+                            allowClear
+                            style={{ width: 160 }}
+                            value={selectedAccommodation}
+                            onChange={(v) => setSelectedAccommodation(v ?? undefined)}
+                            options={accommodations.map((a) => ({ label: a.name, value: String(a.id) }))}
+                        />
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
+                        <Input
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onPressEnter={fetchData}
+                            prefix={<SearchOutlined />}
+                            placeholder="Search employee name or ID..."
+                            allowClear
+                            style={{ width: '100%', height: '32px' }}
+                        />
+                    </div>
+
+                    <div>
+                        <Space>
                             <Button type="primary" icon={<SearchOutlined />} onClick={fetchData} loading={loading}>
                                 Apply
                             </Button>
@@ -802,21 +855,21 @@ const AllowanceDeductionReport: React.FC = () => {
             </Card>
 
             {/* KPI Metric Cards */}
-            <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+            <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
                 <Col xs={12} sm={8} md={4} lg={4}>
-                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '14px 18px' } }}>
-                        <div style={{ color: '#64748b', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Employees</div>
-                        <div style={{ fontSize: 22, fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <UserOutlined style={{ fontSize: 18, color: '#3b82f6' }} />
+                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+                        <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Employees</div>
+                        <div style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <UserOutlined style={{ fontSize: 20, color: '#3b82f6' }} />
                             {summary.totalEmployees}
                         </div>
                     </Card>
                 </Col>
 
                 <Col xs={12} sm={8} md={5} lg={5}>
-                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '14px 18px' } }}>
-                        <div style={{ color: '#64748b', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Records</div>
-                        <div style={{ fontSize: 22, fontWeight: 700, color: '#475569', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+                        <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Records</div>
+                        <div style={{ fontSize: 22, fontWeight: 700, color: '#475569', display: 'flex', alignItems: 'center', gap: 8 }}>
                             <FileTextOutlined style={{ fontSize: 18, color: '#6366f1' }} />
                             {summary.totalRecords}
                         </div>
@@ -824,9 +877,9 @@ const AllowanceDeductionReport: React.FC = () => {
                 </Col>
 
                 <Col xs={12} sm={8} md={5} lg={5}>
-                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '14px 18px' } }}>
-                        <div style={{ color: '#64748b', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Incentives</div>
-                        <div style={{ fontSize: 20, fontWeight: 700, color: '#16a34a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+                        <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Incentives</div>
+                        <div style={{ fontSize: 22, fontWeight: 700, color: '#16a34a', display: 'flex', alignItems: 'center', gap: 8 }}>
                             <RiseOutlined style={{ fontSize: 18, color: '#16a34a' }} />
                             ₹ {formatAmount(summary.totalIncentives)}
                         </div>
@@ -834,9 +887,9 @@ const AllowanceDeductionReport: React.FC = () => {
                 </Col>
 
                 <Col xs={12} sm={8} md={5} lg={5}>
-                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '14px 18px' } }}>
-                        <div style={{ color: '#64748b', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Deductions</div>
-                        <div style={{ fontSize: 20, fontWeight: 700, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+                        <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Deductions</div>
+                        <div style={{ fontSize: 22, fontWeight: 700, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 8 }}>
                             <FallOutlined style={{ fontSize: 18, color: '#dc2626' }} />
                             ₹ {formatAmount(summary.totalDeductions)}
                         </div>
@@ -844,9 +897,9 @@ const AllowanceDeductionReport: React.FC = () => {
                 </Col>
 
                 <Col xs={12} sm={8} md={5} lg={5}>
-                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '14px 18px' } }}>
-                        <div style={{ color: '#64748b', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Net Periodical Amount</div>
-                        <div style={{ fontSize: 20, fontWeight: 700, color: summary.netAmount >= 0 ? '#0284c7' : '#e11d48', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Card variant="borderless" className="allowance-deduction-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+                        <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Net Periodical Amount</div>
+                        <div style={{ fontSize: 22, fontWeight: 700, color: summary.netAmount >= 0 ? '#0284c7' : '#e11d48', display: 'flex', alignItems: 'center', gap: 8 }}>
                             <DollarOutlined style={{ fontSize: 18, color: '#0284c7' }} />
                             ₹ {formatAmount(summary.netAmount)}
                         </div>
@@ -856,10 +909,11 @@ const AllowanceDeductionReport: React.FC = () => {
 
             {/* Table */}
             <Card variant="borderless" style={{ borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-                <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text strong style={{ fontSize: 14 }}>
                         Report Period: <span style={{ color: '#2563eb' }}>{monthDisplay}</span>
                     </Text>
+                    <Tag color="blue">{data.length} records</Tag>
                 </div>
                 <Table
                     columns={columns}

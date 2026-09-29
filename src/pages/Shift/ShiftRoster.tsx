@@ -209,16 +209,7 @@ const ShiftRoster: React.FC = () => {
 
     const handleSearchChange = (value: string) => {
         setSearchText(value);
-        
         if (searchTimeout) clearTimeout(searchTimeout);
-        
-        const timeout = setTimeout(() => {
-            // Search is direct fetch
-            setAppliedFilters(prev => ({ ...prev, searchTerm: value }));
-            setPagination(prev => ({ ...prev, current: 1 }));
-        }, 500);
-
-        setSearchTimeout(timeout);
     };
 
     const handleApply = () => {
@@ -469,7 +460,14 @@ const ShiftRoster: React.FC = () => {
 
             {/* Search bar section: Branch, Division, Shift, Dep, Design, Searchbar */}
             <Card variant="borderless" className="shift-search-card" styles={{ body: { padding: "16px 24px" } }}>
-                <div className="shift-filter-row">
+                <div
+                    className="shift-filter-row"
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     {/* 1. Branch */}
                     <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Branch</div>

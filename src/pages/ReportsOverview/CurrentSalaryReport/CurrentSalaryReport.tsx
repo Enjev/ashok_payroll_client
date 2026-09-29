@@ -186,7 +186,7 @@ const CurrentSalaryReport: React.FC = () => {
 
     useEffect(() => {
         fetchData();
-    }, [fetchData]);
+    }, []);
 
     const handleReset = () => {
         setSelectedBranch(undefined);
@@ -699,7 +699,14 @@ const CurrentSalaryReport: React.FC = () => {
 
             {/* Filter Card (Biometric Report style) */}
             <Card variant="borderless" className="current-salary-filter-card" style={{ marginBottom: 24 }}>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+                <div
+                    style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            fetchData();
+                        }
+                    }}
+                >
                     <div>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Branch</div>
                         <Select
