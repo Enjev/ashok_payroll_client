@@ -47,7 +47,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   setup:
     name: Resolve Environment
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     outputs:
       environment: ${{ steps.resolve.outputs.environment }}
       env_tag: ${{ steps.resolve.outputs.env_tag }}
