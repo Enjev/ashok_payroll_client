@@ -20,7 +20,6 @@ import {
   Breadcrumb,
   Flex,
   Grid,
-  AutoComplete,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import toastService from "../../../utils/toastService";
@@ -96,28 +95,6 @@ const PaymentDistribution: React.FC = () => {
   const [selectedGender, setSelectedGender] = useState<string | undefined>(undefined);
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   // Earnings Type is MANDATORY: 'SALARY', 'BONUS', 'EL', 'SETTLEMENT' (undefined initially)
   const [earningsType, setEarningsType] = useState<string | undefined>(undefined);
@@ -1198,26 +1175,18 @@ const PaymentDistribution: React.FC = () => {
           </div>
 
           {/* Search Employee */}
-          <div style={{ flex: 1, minWidth: isMobile ? "100%" : 200 }}>
+          <div style={{ width: isMobile ? "100%" : 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => setSearchTerm(val)}
+            <Input
+              placeholder="Search Emp.No or Name..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               value={searchTerm}
-              onChange={(val: string) => setSearchTerm(val)}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search Emp.No or Name..."
-                prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-                allowClear
-                autoComplete="off"
-                className="h-32"
-                onPressEnter={handleSearch}
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchTerm(e.target.value)}
+              allowClear
+              autoComplete="off"
+              style={{ width: "100%", height: "32px" }}
+              onPressEnter={handleSearch}
+            />
           </div>
 
           {/* Actions */}

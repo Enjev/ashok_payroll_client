@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid, AutoComplete } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
@@ -67,34 +67,6 @@ const GradeAssignment: React.FC = () => {
   const [categories, setCategories] = useState<any[]>([]);
   const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
   const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    setSearchText(val);
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(
-        val.trim(),
-        selectedDept,
-        null,
-        selectedBranch
-      );
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   // Lookups
   const [employees, setEmployees] = useState<any[]>([]);
@@ -412,7 +384,6 @@ const GradeAssignment: React.FC = () => {
 
   const handleReset = () => {
     setSearchText("");
-    setEmpOptions([]);
     setSelectedBranch(null);
     setSelectedGrade(null);
     setSelectedDept(null);
@@ -1020,27 +991,18 @@ const GradeAssignment: React.FC = () => {
             />
           </div>
 
-          <div className="filter-item-flex" style={{ minWidth: 200 }}>
+          <div className="filter-item-200">
             <div className="filter-label">Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => {
-                setSearchText(val);
-              }}
+            <Input
+              placeholder="Search by Emp No or Grade..."
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
               value={searchText}
-              onChange={(val: string) => setSearchText(val)}
-              style={{ width: "100%" }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search by Emp No or Grade..."
-                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                onPressEnter={handleSearch}
-                allowClear
-                className="w-100 h-32"
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              autoComplete="off"
+              className="w-100 h-32"
+            />
           </div>
 
           <div className="filter-actions">

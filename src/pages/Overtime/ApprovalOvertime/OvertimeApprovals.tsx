@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     CheckOutlined,
@@ -36,15 +36,15 @@ import {
     Switch,
     Popconfirm,
     Checkbox,
-    AutoComplete,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
 import weekOfYear from "dayjs/plugin/weekOfYear";
 import advancedFormat from "dayjs/plugin/advancedFormat";
 import toastService from "../../../utils/toastService";
-import { overtimeService, superAdmin } from "../../../services/api.services";
+import { overtimeService, superAdmin, attendanceService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
+import { formatWireTime } from "../../../utils/timeFormat";
 import "./OvertimeApprovals.css";
 
 dayjs.extend(quarterOfYear);
@@ -59,8 +59,9 @@ const { useBreakpoint } = Grid;
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
 interface OvertimeApprovalRow {
-    key: number;
+    key: number | string;
     overtimeId: number;
+    decideId?: number;
     empNo: string;
     empName: string;
     overtimeDate: string;
@@ -147,7 +148,6 @@ const OvertimeApprovals: React.FC = () => {
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
     const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
     const [empSearchText, setEmpSearchText] = useState<string>("");
-    const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
     const [filteredApprovals, setFilteredApprovals] = useState<OvertimeApprovalRow[]>([]);
     const [activeTab, setActiveTab] = useState<string>("pending");
     const [historyApprovals, setHistoryApprovals] = useState<OvertimeApprovalRow[]>([]);
@@ -173,28 +173,6 @@ const OvertimeApprovals: React.FC = () => {
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [singleDeletingId, setSingleDeletingId] = useState<number | null>(null);
 
-    const handleEmpSearch = async (val: string) => {
-        setEmpSearchText(val);
-        if (!val || val.trim().length < 2) {
-            setEmpOptions([]);
-            return;
-        }
-        try {
-            const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-            const raw = res?.data || (Array.isArray(res) ? res : []);
-            if (Array.isArray(raw)) {
-                setEmpOptions(
-                    raw.map((e: any) => ({
-                        value: e.empNo || e.employeeNo || String(e.id),
-                        label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-                    }))
-                );
-            }
-        } catch {
-            setEmpOptions([]);
-        }
-    };
-
     useEffect(() => {
         setSelectedRowKeys([]);
     }, [activeTab]);
@@ -208,19 +186,22 @@ const OvertimeApprovals: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (approverEmpNo) {
-            fetchApprovals();
-            fetchHistory();
-            fetchBranches();
-            fetchDivisions();
-            fetchDepartments();
-            fetchDesignations();
-            fetchCategories();
-            fetchGenderAndAccom();
-        }
+        fetchApprovals();
+        fetchHistory();
+        fetchBranches();
+        fetchDivisions();
+        fetchDepartments();
+        fetchDesignations();
+        fetchCategories();
+        fetchGenderAndAccom();
     }, [approverEmpNo]);
 
     useEffect(() => {
+        fetchApprovals();
+        fetchHistory();
+    }, [displayMode, selectedDate, dateRange]);
+
+    const applyFilters = useCallback(() => {
         const source = activeTab === "pending" ? approvals : historyApprovals;
         let filtered = [...source];
 
@@ -271,7 +252,17 @@ const OvertimeApprovals: React.FC = () => {
         }
 
         setFilteredApprovals(filtered);
-    }, [approvals, historyApprovals, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange, activeTab]);
+    }, [approvals, historyApprovals, activeTab, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange]);
+
+    useEffect(() => {
+        applyFilters();
+    }, [approvals, historyApprovals, activeTab, displayMode, selectedDate, dateRange, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, empSearchText]);
+
+    const handleApply = () => {
+        applyFilters();
+        fetchApprovals();
+        fetchHistory();
+    };
 
     const mapRows = (data: any[]): OvertimeApprovalRow[] =>
         data.map((row: any, index: number) => ({
@@ -299,13 +290,92 @@ const OvertimeApprovals: React.FC = () => {
         }));
 
     const fetchApprovals = async () => {
-        if (!approverEmpNo) return;
         setLoading(true);
         try {
-            const resp = await overtimeService.getPendingApprovals(approverEmpNo);
-            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const mappedRows = mapRows(raw);
-            setApprovals(mappedRows);
+            const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
+            const fmt = "YYYY-MM-DD";
+            const params: any = {
+                startDate: startDate || dayjs().subtract(30, 'day').format(fmt),
+                endDate: endDate || dayjs().format(fmt),
+            };
+            if (selectedBranch) params.branchId = selectedBranch;
+            if (selectedDivision) params.divisionId = selectedDivision;
+            if (selectedDept) params.departmentId = selectedDept;
+            if (selectedCategory) params.categoryId = selectedCategory;
+            if (empSearchText.trim()) params.search = empSearchText.trim();
+
+            const [otRes, pendingDecideRes, historyDecideRes] = await Promise.allSettled([
+                approverEmpNo ? overtimeService.getPendingApprovals(approverEmpNo) : Promise.resolve([]),
+                attendanceService.getPendingDecideRecords(params),
+                attendanceService.getDecideHistory(params)
+            ]);
+
+            const otRaw = otRes.status === "fulfilled"
+                ? (otRes.value?.data && Array.isArray(otRes.value.data) ? otRes.value.data : Array.isArray(otRes.value) ? otRes.value : [])
+                : [];
+            const mappedOt = mapRows(otRaw);
+
+            const pendingDecideRaw = pendingDecideRes.status === "fulfilled"
+                ? (pendingDecideRes.value?.data && Array.isArray(pendingDecideRes.value.data) ? pendingDecideRes.value.data : Array.isArray(pendingDecideRes.value) ? pendingDecideRes.value : [])
+                : [];
+
+            const historyDecideRaw = historyDecideRes.status === "fulfilled"
+                ? (historyDecideRes.value?.data && Array.isArray(historyDecideRes.value.data) ? historyDecideRes.value.data : Array.isArray(historyDecideRes.value) ? historyDecideRes.value : [])
+                : [];
+
+            // Filter for records with OT Above Threshold or pending OT approval
+            const otPendingDecide = pendingDecideRaw.filter((r: any) =>
+                r.flagType === "OT_ABOVE_THRESHOLD" ||
+                r.flagType === "OT Above Threshold" ||
+                (r.flagType && r.flagType.toUpperCase().includes("OT")) ||
+                (r.originalOtMins >= 60 || r.decidedOtMins >= 60)
+            );
+
+            const otHistoryPending = historyDecideRaw.filter((r: any) =>
+                r.otApprovalStatus === "PENDING"
+            );
+
+            const allOtDecide = [...otPendingDecide, ...otHistoryPending];
+            const seenDecideIds = new Set<number>();
+            const mappedDecide: OvertimeApprovalRow[] = [];
+
+            for (const r of allOtDecide) {
+                if (seenDecideIds.has(r.decideId)) continue;
+                seenDecideIds.add(r.decideId);
+
+                const inTime = r.decidedInTime || r.originalInTime;
+                const outTime = r.decidedOutTime || r.originalOutTime;
+                const otMins = r.decidedOtMins !== null && r.decidedOtMins !== undefined
+                    ? r.decidedOtMins
+                    : (r.originalOtMins || 0);
+
+                mappedDecide.push({
+                    key: `decide_${r.decideId}`,
+                    overtimeId: r.decideId,
+                    decideId: r.decideId,
+                    empNo: r.empNo,
+                    empName: r.empName,
+                    overtimeDate: r.attendDate || r.attendanceDate || r.date,
+                    otStartTime: inTime ? formatWireTime(inTime) : "—",
+                    otEndTime: outTime ? formatWireTime(outTime) : "—",
+                    otMinutes: otMins,
+                    otRateMultiplier: 1.5,
+                    comments: r.adminRemarks || (r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "OT Above Threshold")),
+                    reason: "OT Above Threshold",
+                    status: "OT Above Threshold",
+                    source: "ATTENDANCE_CORRECTION",
+                    createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
+                    branchId: r.branchId,
+                    divisionId: r.divisionId,
+                    departmentId: r.departmentId,
+                    designationId: r.designationId,
+                    salaryCategoryId: r.categoryId || r.salaryCategoryId,
+                    gender: r.gender,
+                    accommodationId: r.accommodationId,
+                });
+            }
+
+            setApprovals([...mappedOt, ...mappedDecide]);
         } catch (e: any) {
             console.error("Error fetching pending approvals:", e);
             setApprovals([]);
@@ -315,13 +385,74 @@ const OvertimeApprovals: React.FC = () => {
     };
 
     const fetchHistory = async () => {
-        if (!approverEmpNo) return;
         setHistoryLoading(true);
         try {
-            const resp = await overtimeService.getAllApprovals(approverEmpNo);
-            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const mappedRows = mapRows(raw);
-            setHistoryApprovals(mappedRows);
+            const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
+            const fmt = "YYYY-MM-DD";
+            const params: any = {
+                startDate: startDate || dayjs().subtract(30, 'day').format(fmt),
+                endDate: endDate || dayjs().format(fmt),
+            };
+            if (selectedBranch) params.branchId = selectedBranch;
+            if (selectedDivision) params.divisionId = selectedDivision;
+            if (selectedDept) params.departmentId = selectedDept;
+            if (selectedCategory) params.categoryId = selectedCategory;
+            if (empSearchText.trim()) params.search = empSearchText.trim();
+
+            const [otHistRes, decideHistRes] = await Promise.allSettled([
+                approverEmpNo ? overtimeService.getAllApprovals(approverEmpNo) : Promise.resolve([]),
+                attendanceService.getDecideHistory(params)
+            ]);
+
+            const otHistRaw = otHistRes.status === "fulfilled"
+                ? (otHistRes.value?.data && Array.isArray(otHistRes.value.data) ? otHistRes.value.data : Array.isArray(otHistRes.value) ? otHistRes.value : [])
+                : [];
+            const mappedOt = mapRows(otHistRaw);
+
+            const decideHistRaw = decideHistRes.status === "fulfilled"
+                ? (decideHistRes.value?.data && Array.isArray(decideHistRes.value.data) ? decideHistRes.value.data : Array.isArray(decideHistRes.value) ? decideHistRes.value : [])
+                : [];
+
+            const otDecideHistory = decideHistRaw.filter((r: any) =>
+                (r.otApprovalStatus === "APPROVED" || r.otApprovalStatus === "REJECTED" || (r.decision === "APPROVED" && (r.flagType === "OT_ABOVE_THRESHOLD" || r.originalOtMins >= 60))) &&
+                r.otApprovalStatus !== "PENDING"
+            );
+
+            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideHistory.map((r: any, idx: number) => {
+                const inTime = r.decidedInTime || r.originalInTime;
+                const outTime = r.decidedOutTime || r.originalOutTime;
+                const otMins = r.otApprovedMins || (r.decidedOtMins !== null && r.decidedOtMins !== undefined ? r.decidedOtMins : (r.originalOtMins || 0));
+                const status = r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED"
+                    ? "REJECTED"
+                    : "APPROVED";
+
+                return {
+                    key: `decide_hist_${r.decideId || idx}`,
+                    overtimeId: r.decideId,
+                    decideId: r.decideId,
+                    empNo: r.empNo,
+                    empName: r.empName,
+                    overtimeDate: r.attendDate || r.attendanceDate || r.date,
+                    otStartTime: inTime ? formatWireTime(inTime) : "—",
+                    otEndTime: outTime ? formatWireTime(outTime) : "—",
+                    otMinutes: otMins,
+                    otRateMultiplier: 1.5,
+                    comments: r.adminRemarks || (status === "APPROVED" ? "Approved" : "Rejected"),
+                    reason: r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "Overtime"),
+                    status: status,
+                    source: "ATTENDANCE_CORRECTION",
+                    createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
+                    branchId: r.branchId,
+                    divisionId: r.divisionId,
+                    departmentId: r.departmentId,
+                    designationId: r.designationId,
+                    salaryCategoryId: r.categoryId || r.salaryCategoryId,
+                    gender: r.gender,
+                    accommodationId: r.accommodationId,
+                };
+            });
+
+            setHistoryApprovals([...mappedOt, ...mappedDecideHistory]);
         } catch (e: any) {
             console.error("Error fetching approval history:", e);
             setHistoryApprovals([]);
@@ -434,7 +565,6 @@ const OvertimeApprovals: React.FC = () => {
     const handleReset = () => {
         setEmpSearchText("");
         setSelectedEmployeeNo(undefined);
-        setEmpOptions([]);
         setSelectedBranch(null);
         setSelectedDivision(null);
         setSelectedDept(null);
@@ -460,6 +590,23 @@ const OvertimeApprovals: React.FC = () => {
     const handleSubmitAction = async () => {
         if (!selectedRecord) return;
         try {
+            if (selectedRecord.decideId || selectedRecord.source === "ATTENDANCE_CORRECTION") {
+                const decideId = selectedRecord.decideId || selectedRecord.overtimeId;
+                const adminRemarks = remarks.trim() || (actionType === "approve" ? "Approved via Overtime Approvals" : "Rejected via Overtime Approvals");
+                if (actionType === "approve") {
+                    await attendanceService.approveDecideRecord(decideId, adminRemarks);
+                } else {
+                    await attendanceService.rejectDecideRecord(decideId, adminRemarks);
+                }
+                toastService.success(`Overtime ${actionType === "approve" ? "approved" : "rejected"} successfully`);
+                setActionModalOpen(false);
+                setSelectedRecord(null);
+                setRemarks("");
+                await fetchApprovals();
+                await fetchHistory();
+                return;
+            }
+
             const payload = { approverEmpNo, comments: remarks };
             let resp;
             if (actionType === "approve") {
@@ -473,13 +620,13 @@ const OvertimeApprovals: React.FC = () => {
                 setActionModalOpen(false);
                 setSelectedRecord(null);
                 setRemarks("");
-                fetchApprovals();
-                fetchHistory();
+                await fetchApprovals();
+                await fetchHistory();
             } else {
                 toastService.error(resp?.message || `Failed to ${actionType} overtime`);
             }
         } catch (e: any) {
-            toastService.error(e.message || `Failed to ${actionType} overtime`);
+            toastService.error(typeof e === "string" ? e : e?.message || `Failed to ${actionType} overtime`);
         }
     };
 
@@ -487,16 +634,18 @@ const OvertimeApprovals: React.FC = () => {
         if (selectedRowKeys.length === 0) return;
         setDeleteLoading(true);
         try {
-            const idsToDelete = selectedRowKeys.map((k) => Number(k));
-            if (idsToDelete.length === 1) {
-                await overtimeService.deleteOvertime(idsToDelete[0]);
-            } else {
-                await overtimeService.deleteOvertimeBatch(idsToDelete);
+            const recordsToDelete = historyApprovals.filter(r => selectedRowKeys.includes(r.overtimeId) || selectedRowKeys.includes(r.key));
+            for (const r of recordsToDelete) {
+                if (r.decideId || r.source === "ATTENDANCE_CORRECTION") {
+                    await attendanceService.revertDecideRecord(r.decideId || r.overtimeId);
+                } else {
+                    await overtimeService.deleteOvertime(r.overtimeId);
+                }
             }
-            toastService.success(`Successfully deleted ${idsToDelete.length} overtime record(s)`);
+            toastService.success(`Successfully deleted / reverted ${recordsToDelete.length || selectedRowKeys.length} overtime record(s)`);
             setSelectedRowKeys([]);
-            fetchApprovals();
-            fetchHistory();
+            await fetchApprovals();
+            await fetchHistory();
         } catch (e: any) {
             console.error("Error deleting overtime records:", e);
             toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete selected overtime records");
@@ -505,14 +654,19 @@ const OvertimeApprovals: React.FC = () => {
         }
     };
 
-    const handleSingleDelete = async (overtimeId: number) => {
+    const handleSingleDelete = async (overtimeId: number, record?: OvertimeApprovalRow) => {
         setSingleDeletingId(overtimeId);
         try {
-            await overtimeService.deleteOvertime(overtimeId);
-            toastService.success("Overtime record deleted successfully");
-            setSelectedRowKeys((prev) => prev.filter((k) => Number(k) !== overtimeId));
-            fetchApprovals();
-            fetchHistory();
+            if (record?.decideId || record?.source === "ATTENDANCE_CORRECTION") {
+                await attendanceService.revertDecideRecord(record.decideId || overtimeId);
+                toastService.success("Overtime record reverted successfully");
+            } else {
+                await overtimeService.deleteOvertime(overtimeId);
+                toastService.success("Overtime record deleted successfully");
+            }
+            setSelectedRowKeys((prev) => prev.filter((k) => k !== overtimeId && k !== `decide_${overtimeId}` && k !== `decide_hist_${overtimeId}`));
+            await fetchApprovals();
+            await fetchHistory();
         } catch (e: any) {
             console.error("Error deleting overtime record:", e);
             toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete overtime record");
@@ -528,6 +682,7 @@ const OvertimeApprovals: React.FC = () => {
     };
 
     const getStatusColor = (status: string) => {
+        if (status === "OT Above Threshold" || status === "OT_ABOVE_THRESHOLD") return "purple";
         if (status === "APPROVED") return "green";
         if (status === "REJECTED") return "red";
         if (status === "PENDING") return "gold";
@@ -591,7 +746,7 @@ const OvertimeApprovals: React.FC = () => {
         {
             title: "Status",
             dataIndex: "status",
-            width: 110,
+            width: 160,
             render: (status: string) => <Tag color={getStatusColor(status)}>{status}</Tag>,
         },
         {
@@ -608,7 +763,8 @@ const OvertimeApprovals: React.FC = () => {
             align: "center" as const,
             render: (_: any, record: OvertimeApprovalRow) => {
                 if (activeTab === "pending") {
-                    if (record.status !== "PENDING") return null;
+                    const canAct = record.status === "PENDING" || record.status === "OT Above Threshold" || record.status === "OT_ABOVE_THRESHOLD";
+                    if (!canAct) return null;
                     return (
                         <Space size="small">
                             <Button
@@ -636,7 +792,7 @@ const OvertimeApprovals: React.FC = () => {
                     <Popconfirm
                         title="Delete Overtime Record"
                         description="Are you sure you want to delete this record? This action cannot be undone."
-                        onConfirm={() => handleSingleDelete(record.overtimeId)}
+                        onConfirm={() => handleSingleDelete(record.overtimeId, record)}
                         okText="Yes, Delete"
                         cancelText="Cancel"
                         okButtonProps={{ danger: true, loading: singleDeletingId === record.overtimeId }}
@@ -720,9 +876,9 @@ const OvertimeApprovals: React.FC = () => {
         return (
             <Row gutter={[16, 16]} style={{ marginTop: 8 }}>
                 {data.map((record) => {
-                    const isSelected = selectedRowKeys.includes(record.overtimeId);
+                    const isSelected = selectedRowKeys.includes(record.overtimeId) || selectedRowKeys.includes(record.key);
                     return (
-                        <Col xs={24} sm={12} md={8} lg={6} key={record.overtimeId || record.key}>
+                        <Col xs={24} sm={12} md={8} lg={6} key={record.key || record.overtimeId}>
                             <Card
                                 hoverable
                                 size="small"
@@ -732,10 +888,11 @@ const OvertimeApprovals: React.FC = () => {
                                             <Checkbox
                                                 checked={isSelected}
                                                 onChange={(e) => {
+                                                    const rowKey = record.key || record.overtimeId;
                                                     if (e.target.checked) {
-                                                        setSelectedRowKeys([...selectedRowKeys, record.overtimeId]);
+                                                        setSelectedRowKeys([...selectedRowKeys, rowKey]);
                                                     } else {
-                                                        setSelectedRowKeys(selectedRowKeys.filter((k) => k !== record.overtimeId));
+                                                        setSelectedRowKeys(selectedRowKeys.filter((k) => k !== rowKey));
                                                     }
                                                 }}
                                             />
@@ -752,7 +909,7 @@ const OvertimeApprovals: React.FC = () => {
                                 }}
                                 actions={
                                     activeTab === "pending"
-                                        ? record.status === "PENDING"
+                                        ? (record.status === "PENDING" || record.status === "OT Above Threshold" || record.status === "OT_ABOVE_THRESHOLD")
                                             ? [
                                                   <Button
                                                       key="approve"
@@ -779,7 +936,7 @@ const OvertimeApprovals: React.FC = () => {
                                                   key="delete"
                                                   title="Delete Overtime Record"
                                                   description="Are you sure you want to delete this record? This action cannot be undone."
-                                                  onConfirm={() => handleSingleDelete(record.overtimeId)}
+                                                  onConfirm={() => handleSingleDelete(record.overtimeId, record)}
                                                   okText="Yes, Delete"
                                                   cancelText="Cancel"
                                                   okButtonProps={{ danger: true, loading: singleDeletingId === record.overtimeId }}
@@ -881,7 +1038,14 @@ const OvertimeApprovals: React.FC = () => {
 
             {/* ── Filter Card ─────────────────────────── */}
             <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-                <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
+                <div
+                    style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     <div style={{ width: 100 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
                         <Select
@@ -1001,44 +1165,31 @@ const OvertimeApprovals: React.FC = () => {
                         />
                     </div>
 
-                    <div style={{ flex: 1, minWidth: 200 }}>
+                    <div style={{ width: 180 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-                        <AutoComplete
-                            options={empOptions}
-                            onSearch={handleEmpSearch}
-                            onSelect={(val: string) => {
-                                setEmpSearchText(val);
-                                setSelectedEmployeeNo(val);
-                            }}
+                        <Input
+                            placeholder="Search by Emp No or Name..."
+                            prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
                             value={empSearchText}
-                            onChange={(val: string) => {
-                                setEmpSearchText(val);
-                                if (!val) setSelectedEmployeeNo(undefined);
+                            onChange={(e) => {
+                                setEmpSearchText(e.target.value);
+                                setSelectedEmployeeNo(e.target.value ? e.target.value : undefined);
                             }}
-                            style={{ width: "100%" }}
-                            popupMatchSelectWidth={false}
-                        >
-                            <Input
-                                placeholder="Search by Emp No or Name..."
-                                prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
-                                onPressEnter={() => {
-                                    fetchApprovals();
-                                    fetchHistory();
-                                }}
-                                allowClear
-                                className="h-32"
-                            />
-                        </AutoComplete>
+                            onPressEnter={() => {
+                                fetchApprovals();
+                                fetchHistory();
+                            }}
+                            allowClear
+                            autoComplete="off"
+                            style={{ width: "100%", height: "32px" }}
+                        />
                     </div>
 
                     <Button
                         type="primary"
                         className="apply-btn"
                         icon={<SearchOutlined />}
-                        onClick={() => {
-                            fetchApprovals();
-                            fetchHistory();
-                        }}
+                        onClick={handleApply}
                         style={{ height: '32px', padding: isMobile ? 0 : undefined }}
                     >
                         {!isMobile && "Apply"}
@@ -1065,9 +1216,6 @@ const OvertimeApprovals: React.FC = () => {
                         label: (
                             <span>
                                 Approvals
-                                {approvals.length > 0 && (
-                                    <Tag color="gold" style={{ marginLeft: 8 }}>{approvals.length}</Tag>
-                                )}
                             </span>
                         ),
                     },
@@ -1140,7 +1288,7 @@ const OvertimeApprovals: React.FC = () => {
             ) : (
                 viewMode === "table" ? (
                     <Table
-                        rowKey="overtimeId"
+                        rowKey="key"
                         rowSelection={
                             activeTab === "history"
                                 ? {
@@ -1176,12 +1324,12 @@ const OvertimeApprovals: React.FC = () => {
                 {selectedRecord && (
                     <>
                         <Descriptions column={1} bordered size="small" style={{ marginBottom: 16 }}>
-                            <Descriptions.Item label="Employee">{selectedRecord.empName}</Descriptions.Item>
+                            <Descriptions.Item label="Employee">{selectedRecord.empName} ({selectedRecord.empNo})</Descriptions.Item>
                             <Descriptions.Item label="Date">{dayjs(selectedRecord.overtimeDate).format("DD MMM YYYY")}</Descriptions.Item>
                             <Descriptions.Item label="Time">{selectedRecord.otStartTime} - {selectedRecord.otEndTime}</Descriptions.Item>
                             <Descriptions.Item label="Duration">{formatDuration(selectedRecord.otMinutes)}</Descriptions.Item>
                             <Descriptions.Item label="Multiplier">x{selectedRecord.otRateMultiplier}</Descriptions.Item>
-                            <Descriptions.Item label="Employee Note">{selectedRecord.comments}</Descriptions.Item>
+                            <Descriptions.Item label="Reason / Notes">{selectedRecord.comments || selectedRecord.reason}</Descriptions.Item>
                         </Descriptions>
 
                         <div>

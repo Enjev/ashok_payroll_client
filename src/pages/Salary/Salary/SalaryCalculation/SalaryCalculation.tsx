@@ -26,7 +26,6 @@ import {
   Steps,
   Progress,
   Grid,
-  AutoComplete,
 } from "antd";
 import {
   HomeOutlined,
@@ -230,28 +229,6 @@ const SalaryCalculation: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedGender, setSelectedGender] = useState<string | null>(null);
   const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   React.useEffect(() => {
     fetchLookups();
@@ -1257,26 +1234,18 @@ const SalaryCalculation: React.FC = () => {
               ]}
             />
           </div>
-          <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ width: 180 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => setSearchText(val)}
+            <Input
+              placeholder="Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
               value={searchText}
-              onChange={(val: string) => setSearchText(val)}
-              style={{ width: '100%' }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Emp No or Name..."
-                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                onPressEnter={fetchEmployees}
-                allowClear
-                autoComplete="off"
-                className="h-32"
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={fetchEmployees}
+              allowClear
+              autoComplete="off"
+              style={{ width: "100%", height: "32px" }}
+            />
           </div>
           <div>
             <Button type="primary" icon={<SearchOutlined />} onClick={fetchEmployees} loading={loadingEmployees} style={{ height: '32px' }}>Apply</Button>

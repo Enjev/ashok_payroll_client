@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid, Input } from 'antd';
 import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
@@ -116,12 +116,35 @@ const WorkValidationReport: React.FC = () => {
     const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
     const [selectedStatus, setSelectedStatus] = useState<string | undefined>();
     const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<string | undefined>();
+    const [searchTerm, setSearchTerm] = useState<string>('');
+    const [appliedSearchTerm, setAppliedSearchTerm] = useState<string>('');
     
     const [exportingPdf, setExportingPdf] = useState(false);
     const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division_dept' | 'category' | 'shift'>('overall');
     
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
+
+    const filteredData = useMemo(() => {
+        if (!appliedSearchTerm.trim()) return data;
+        const q = appliedSearchTerm.trim().toLowerCase();
+        return data.filter((item) =>
+            (item.empNo && item.empNo.toLowerCase().includes(q)) ||
+            (item.empName && item.empName.toLowerCase().includes(q)) ||
+            (item.allocatedMachines && item.allocatedMachines.toLowerCase().includes(q)) ||
+            (item.department && item.department.toLowerCase().includes(q)) ||
+            (item.shiftName && item.shiftName.toLowerCase().includes(q)) ||
+            (item.categoryName && item.categoryName.toLowerCase().includes(q)) ||
+            (item.attendanceStatus && item.attendanceStatus.toLowerCase().includes(q)) ||
+            (item.assignmentStatus && item.assignmentStatus.toLowerCase().includes(q))
+        );
+    }, [data, appliedSearchTerm]);
+
+    const handleApply = () => {
+        setAppliedSearchTerm(searchTerm);
+        setCurrentPage(1);
+        fetchData();
+    };
 
     const fetchData = async () => {
         setLoading(true);
@@ -338,7 +361,7 @@ const WorkValidationReport: React.FC = () => {
             doc.text(`Date: ${dateStr}`, 14, 32);
 
             // Grouping Logic
-            let dataToProcess = [...data];
+            let dataToProcess = [...filteredData];
             if (reportType === 'category') {
                 dataToProcess.sort((a, b) => (a.categoryName || "").localeCompare(b.categoryName || ""));
             }
@@ -516,7 +539,7 @@ const WorkValidationReport: React.FC = () => {
                         icon={<FilePdfOutlined />}
                         onClick={() => handleDownloadPDF(selectedReportType)}
                         loading={exportingPdf}
-                        disabled={!canExport}
+                        disabled={!canExport || filteredData.length === 0}
                     >
                         Export PDF
                     </Button>
@@ -525,7 +548,14 @@ const WorkValidationReport: React.FC = () => {
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px", marginBottom: 24 }}>
                 {/* view mode |date | branch | divison | shift  | depatemnt | salary category | include absent tick box | apply  | reset */}
-                <div className="filter-bar">
+                <div
+                    className="filter-bar"
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     <div className="field">
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
                         <Select
@@ -656,11 +686,25 @@ const WorkValidationReport: React.FC = () => {
                         />
                     </div>
 
+                    <div className="field search-field" style={{ width: 180, flex: "0 0 180px" }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+                        <Input
+                            placeholder="Search employee, ID, machine..."
+                            allowClear
+                            autoComplete="off"
+                            prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onPressEnter={handleApply}
+                            style={{ width: "100%", height: 32 }}
+                        />
+                    </div>
+
                     <div className="actions" style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
                         <Button
                             type="primary"
                             icon={<SearchOutlined />}
-                            onClick={fetchData}
+                            onClick={handleApply}
                             style={{ height: 32 }}
                             loading={loading}
                         >
@@ -679,6 +723,9 @@ const WorkValidationReport: React.FC = () => {
                                 setSelectedCategory(undefined);
                                 setSelectedStatus(undefined);
                                 setSelectedAttendanceStatus(undefined);
+                                setSearchTerm('');
+                                setAppliedSearchTerm('');
+                                setCurrentPage(1);
                             }}
                             style={{ height: 32 }}
                         >
@@ -690,12 +737,12 @@ const WorkValidationReport: React.FC = () => {
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px" }}>
                 <div style={{ marginBottom: 16 }}>
-                    <Title level={4} style={{ margin: 0 }}>Validation Records ({data.length})</Title>
+                    <Title level={4} style={{ margin: 0 }}>Validation Records ({filteredData.length})</Title>
                 </div>
 
                 <Table
                     columns={columns}
-                    dataSource={data}
+                    dataSource={filteredData}
                     rowKey={(record) => `${record.empNo}_${record.attendDate}`}
                     loading={loading}
                     pagination={{

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
-  Card, Row, Col, Typography, Table, Select, Button, Space, Input, AutoComplete,
+  Card, Row, Col, Typography, Table, Select, Button, Space, Input,
   Tag, Empty, DatePicker, Breadcrumb, Grid, Flex
 } from "antd";
 import { useNavigate } from "react-router-dom";
@@ -72,21 +72,6 @@ const HrOverview: React.FC = () => {
   const [selectedShift, setSelectedShift] = useState<number | null>(null);
   const [searchText, setSearchText] = useState<string>("");
   const [downloadFormat, setDownloadFormat] = useState<string>("excel");
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (value: string) => {
-    setSearchText(value);
-    if (value.length >= 3) {
-      try {
-        const res = await superAdmin.searchEmployeesQuickDebounced(value);
-        if (res && res.data) {
-          setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
-        }
-      } catch {}
-    } else {
-      setEmpOptions([]);
-    }
-  };
 
   // ─── Dropdown Options (from API) ─────────────────────────────────────────────
   const [countries, setCountries] = useState<{ id: number; name: string }[]>([]);
@@ -652,20 +637,16 @@ const HrOverview: React.FC = () => {
           </div>
 
           <div style={{ width: "100%" }}>
-            <FL text="Search" />
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val) => { setSearchText(val); }}
+            <FL text="Search Employee" />
+            <Input
               value={searchText}
-              onChange={(val) => setSearchText(val)}
-              style={{ width: "100%" }}
-              placeholder="Search employee name"
+              onChange={(e) => setSearchText(e.target.value)}
+              style={{ width: "100%", height: "32px" }}
+              placeholder="Search employee name or ID..."
               allowClear
+              autoComplete="off"
               prefix={<SearchOutlined />}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleApply();
-              }}
+              onPressEnter={handleApply}
             />
           </div>
 

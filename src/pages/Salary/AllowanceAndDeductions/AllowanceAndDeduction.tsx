@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Col,
-  DatePicker,
   Empty,
   Flex,
   Grid,
@@ -468,135 +467,47 @@ const AllowanceAndDeduction: React.FC = () => {
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
-            <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Branch"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={branchOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Division"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={divisionOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Department"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={departmentOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Designation"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={designationOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Gender"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={genderOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Accommodation"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={accommodationOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Category"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={salaryCategoryOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-              <Input
-                placeholder="No or Name"
-                prefix={<SearchOutlined />}
-                onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
-                style={{ width: "100%", height: "32px" }}
-              />
-            </Form.Item>
-            <Form.Item name="variableType" label="Variable Type" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Variable Type"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={variableTypeOptions}
-                style={{ width: "100%" }}
-                onChange={() => filterForm.setFieldValue("variableName", undefined)}
-              />
-            </Form.Item>
-            <Form.Item name="variableName" label="Variable Name" style={{ marginBottom: 0 }}>
-              <Select
-                placeholder="Variable Name"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                options={variableNameOptions}
-                style={{ width: "100%" }}
-              />
-            </Form.Item>
-            <Form.Item name="payMonth" label="Pay Month" style={{ marginBottom: 0 }}>
-              <DatePicker
-                picker="month"
-                style={{ width: "100%" }}
-                format="YYYY-MM"
-                allowClear
-              />
-            </Form.Item>
-            <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
-              <Button
-                type="primary"
-                onClick={handleApplyFilters}
-                icon={<SearchOutlined />}
-                block
-                loading={loading}
-                title="Apply"
-              >
-                Apply
-              </Button>
-            </Form.Item>
-            <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
-              <Button
-                onClick={handleReset}
-                icon={<ReloadOutlined />}
-                block
-                title="Reset"
-              >
-                Reset
-              </Button>
-            </Form.Item>
+              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                <Input
+                  placeholder="No or Name"
+                  prefix={<SearchOutlined />}
+                  onPressEnter={handleApplyFilters}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                />
+              </Form.Item>
+              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+                <Select placeholder="Category" allowClear showSearch optionFilterProp="label" options={salaryCategoryOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+                <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>
+                  Apply
+                </Button>
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+                <Button onClick={handleReset} icon={<ReloadOutlined />} block>
+                  Reset
+                </Button>
+              </Form.Item>
           </div>
         </Form>
       </Card>
