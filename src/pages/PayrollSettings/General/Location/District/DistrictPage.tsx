@@ -32,7 +32,6 @@ import toastService from "../../../../../utils/toastService";
 import AddEditDistrict, { DistrictData } from "./Dialog/AddEditDistrict";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "../../Universities/University/Universities.css";
 
 const { Title } = Typography;
@@ -51,8 +50,8 @@ const DistrictPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Districts");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.DISTRICT, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.DISTRICT, OP.UPDATE));
+    const canCreate = hasPermission("DISTRICT:CREATE");
+    const canUpdate = hasPermission("DISTRICT:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

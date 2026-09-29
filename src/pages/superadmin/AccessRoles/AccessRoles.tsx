@@ -36,7 +36,6 @@ import "./AccessRoles.css";
 
 import AddEditAccessRoleModal from "./dialogs/AddEditAccessRoleModal";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -83,7 +82,7 @@ const AccessRoles: React.FC = () => {
     search: string = searchText
   ) => {
     setLoading(true);
-    if (!hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.VIEW_ALL))) {
+    if (!hasPermission("WEBSITE_SETTINGS:VIEW_ALL")) {
       toastService.error("You do not have permission to view access roles");
       setLoading(false);
       return;
@@ -130,7 +129,7 @@ const AccessRoles: React.FC = () => {
   };
 
   useEffect(() => {
-    if (hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.VIEW_ALL))) {
+    if (hasPermission("WEBSITE_SETTINGS:VIEW_ALL")) {
       fetchRoles(pagination.current, pagination.pageSize);
     }
   }, []);
@@ -237,7 +236,7 @@ const AccessRoles: React.FC = () => {
       width: 100,
       render: (_, record) => (
         <Space>
-          {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.UPDATE)) && (
+          {hasPermission("WEBSITE_SETTINGS:UPDATE") && (
             <Button
               type="text"
               icon={<EditOutlined />}
@@ -250,7 +249,7 @@ const AccessRoles: React.FC = () => {
             />
           )}
 
-          {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.DELETE)) && (
+          {hasPermission("WEBSITE_SETTINGS:DELETE") && (
             <Popconfirm
               title="Are you sure you want to delete this role?"
               okText="Yes"
@@ -289,7 +288,7 @@ const AccessRoles: React.FC = () => {
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.CREATE)) && (
+                {hasPermission("WEBSITE_SETTINGS:CREATE") && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -372,7 +371,7 @@ const AccessRoles: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.CREATE)) && (
+                {hasPermission("WEBSITE_SETTINGS:CREATE") && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -389,7 +388,7 @@ const AccessRoles: React.FC = () => {
       {/* Search bar section */}
       <div>
       <Flex gap="small" style={{ marginBottom: 16 }}>
-        {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.VIEW_ALL)) && (
+        {hasPermission("WEBSITE_SETTINGS:VIEW_ALL") && (
           <>
             <Input
               placeholder="Search by entity or operation"
@@ -447,14 +446,14 @@ const AccessRoles: React.FC = () => {
                     size={isMobile ? "default" : "small"}
                     extra={
                       <Space>
-                        {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.UPDATE)) && (
+                        {hasPermission("WEBSITE_SETTINGS:UPDATE") && (
                           <Button
                             type="text"
                             icon={<EditOutlined />}
                             onClick={() => handleEdit(role)}
                           />
                         )}
-                        {hasPermission(perm(ENTITY.WEBSITE_SETTINGS, OP.DELETE)) && (
+                        {hasPermission("WEBSITE_SETTINGS:DELETE") && (
                           <Popconfirm
                             title="Are you sure you want to delete this role?"
                             okText="Yes"

@@ -30,7 +30,6 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import AddEditBenefitsNormModal from "./Dialog/AddEditBenefitsNorm";
 
 const { Title } = Typography;
@@ -61,8 +60,8 @@ const BenefitsNormsPage: React.FC = () => {
   usePageTitle("Benefits Norms");
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.BENEFITS_NORM, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.BENEFITS_NORM, OP.UPDATE));
+  const canCreate = hasPermission("BENEFITS_NORM:CREATE");
+  const canUpdate = hasPermission("BENEFITS_NORM:UPDATE");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [settingsList, setSettingsList] = useState<BenefitsNorm[]>([]);

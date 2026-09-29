@@ -9,7 +9,6 @@ import { permissionService, superAdmin } from "../../../services/api.services";
 import { useGridFiller } from "../../../hooks/useGridFiller";
 import toastService from "../../../utils/toastService";
 import { useAuth } from "../../../route/AppContext";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import * as ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { jsPDF } from 'jspdf';
@@ -83,10 +82,10 @@ const PermissionReport: React.FC = () => {
   const [selectedRecord, setSelectedRecord] = useState<any>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
 
-  const canViewReport = hasPermission(perm(ENTITY.ON_DUTY, OP.VIEW_ALL));
+  const canViewReport = hasPermission("ON_DUTY:VIEW_ALL");
   const canExportReport =
-    hasPermission(perm(ENTITY.ON_DUTY, OP.EXPORT)) ||
-    hasPermission(perm(ENTITY.ON_DUTY, OP.VIEW_ALL));
+    hasPermission("ON_DUTY:EXPORT") ||
+    hasPermission("ON_DUTY:VIEW_ALL");
 
   const [loading, setLoading] = useState(false);
   const [permissionHistory, setPermissionHistory] = useState<any[]>([]);

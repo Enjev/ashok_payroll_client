@@ -49,7 +49,6 @@ import quarterOfYear from "dayjs/plugin/quarterOfYear";
 import weekOfYear from "dayjs/plugin/weekOfYear";
 import advancedFormat from "dayjs/plugin/advancedFormat";
 import { usePermissions } from "../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../constants/permissions";
 import { superAdmin, attendanceService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import ImportAttendanceModal from "./components/ImportAttendanceModal";
@@ -146,14 +145,14 @@ const AttendanceRegister: React.FC = () => {
     // Button-level gating: import needs ATTENDANCE:IMPORT (ADMIN kept as legacy fallback);
     // export/download needs the register or attendance EXPORT op.
     const canImportAttendance = hasAnyPermission([
-        perm(ENTITY.ATTENDANCE, OP.IMPORT),
-        perm(ENTITY.ATTENDANCE, OP.ADMIN),
+        "ATTENDANCE:IMPORT",
+        "ATTENDANCE:ADMIN",
     ]);
     const canExportAttendance = hasAnyPermission([
-        perm(ENTITY.ATTENDANCE_REGISTER, OP.EXPORT),
-        perm(ENTITY.ATTENDANCE, OP.EXPORT),
-        perm(ENTITY.ATTENDANCE, OP.ADMIN),
-        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+        "ATTENDANCE_REGISTER:EXPORT",
+        "ATTENDANCE:EXPORT",
+        "ATTENDANCE:ADMIN",
+        "ATTENDANCE:VIEW_ALL",
     ]);
 
     useEffect(() => {

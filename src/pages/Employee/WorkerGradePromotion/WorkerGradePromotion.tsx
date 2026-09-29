@@ -211,23 +211,27 @@ const WorkerGradePromotion: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [processingAction, setProcessingAction] = useState(false);
 
-  // Pure Permission Checks (WORKER_PROMOTION:REVIEW, WORKER_PROMOTION:APPROVE)
+  // Pure Permission Checks. Every stage of the four-tier chain owns its permission, so a
+  // reviewer only ever sees the sign-off button of the stage they may act at:
+  //   L1 Supervisor -> WORKER_PROMOTION:APPROVE
+  //   L2 HOD        -> WORKER_PROMOTION:APPROVE_HOD
+  //   L3 GM         -> WORKER_PROMOTION:APPROVE_GM
+  //   L4 MD         -> WORKER_PROMOTION:APPROVE_MD
+  // REVIEW / VIEW_ALL open the dossier for reading only — they no longer confer sign-off.
   const canReview = hasPermission('WORKER_PROMOTION:REVIEW');
-  const canApprove = hasPermission('WORKER_PROMOTION:APPROVE');
   const canViewAll = hasPermission('WORKER_PROMOTION:VIEW_ALL') || hasPermission('WEBSITE_SETTINGS:VIEW_ALL');
+  const canSignOffL1 = hasPermission('WORKER_PROMOTION:APPROVE');
+  const canSignOffL2 = hasPermission('WORKER_PROMOTION:APPROVE_HOD');
+  const canSignOffL3 = hasPermission('WORKER_PROMOTION:APPROVE_GM');
+  const canSignOffL4 = hasPermission('WORKER_PROMOTION:APPROVE_MD');
+  const canSignOffAny = canSignOffL1 || canSignOffL2 || canSignOffL3 || canSignOffL4;
 
-  // There used to be four per-level review columns (Supervisor / HOD / GM / MD), each gated by
-  // its own flag. They are now a single Action column: "Workflow Stage" already says where the
-  // request is standing, and who signed / when / with what notes is all on the dossier page, so
-  // four columns repeated one fact and buried the one button that mattered.
-  //
-  // Column visibility still follows the same permissions as before:
-  // - WORKER_PROMOTION:REVIEW  -> may sign off at the three review levels (L1-L3)
-  // - WORKER_PROMOTION:APPROVE -> may give the MD's final approval (L4)
-  // - canViewAll / superadmin  -> may do either
-  const showActionColumn = canReview || canApprove || canViewAll;
+  // The Action column stays for anyone who may read the dossier or sign at some stage; the
+  // per-stage button inside it follows canSignOffAtLevel below, and the server re-checks the
+  // same permission for the level the record actually stands at.
+  const showActionColumn = canReview || canViewAll || canSignOffAny;
   const canSignOffAtLevel = (level: number) =>
-    level === 4 ? canApprove || canViewAll : canReview || canViewAll;
+    level === 1 ? canSignOffL1 : level === 2 ? canSignOffL2 : level === 3 ? canSignOffL3 : canSignOffL4;
 
   // Sign-off Modal State
   const [isSignoffModalOpen, setIsSignoffModalOpen] = useState(false);
@@ -755,7 +759,7 @@ const WorkerGradePromotion: React.FC = () => {
       key: 'empNo',
       dataIndex: 'empNo',
       render: (text: string, record: PromotionRecord) => {
-        if (canApprove || canViewAll) {
+        if (canReview || canViewAll || canSignOffAny) {
           return (
             <Tooltip title="View 90-Day Dossier">
               <a
@@ -775,7 +779,7 @@ const WorkerGradePromotion: React.FC = () => {
       key: 'empName',
       dataIndex: 'empName',
       render: (text: string, record: PromotionRecord) => {
-        if (canApprove || canViewAll) {
+        if (canReview || canViewAll || canSignOffAny) {
           return (
             <Tooltip title="View 90-Day Dossier">
               <a

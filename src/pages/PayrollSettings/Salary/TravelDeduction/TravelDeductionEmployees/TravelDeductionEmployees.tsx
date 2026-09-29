@@ -31,7 +31,6 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import AssignEmployeesModal from "./Dialog/AssignEmployeesModal";
 import "./TravelDeductionEmployees.css";
 
@@ -71,8 +70,8 @@ const TravelDeductionEmployees: React.FC = () => {
   usePageTitle(`${effectiveTitle} - Assigned Employees`);
 
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.CREATE));
-  const canDelete = hasPermission(perm(ENTITY.TRAVEL_DEDUCTION, OP.DELETE));
+  const canCreate = hasPermission("TRAVEL_DEDUCTION:CREATE");
+  const canDelete = hasPermission("TRAVEL_DEDUCTION:DELETE");
 
   const [assignments, setAssignments] = useState<AssignedEmployeeRecord[]>([]);
   const [loading, setLoading] = useState(false);

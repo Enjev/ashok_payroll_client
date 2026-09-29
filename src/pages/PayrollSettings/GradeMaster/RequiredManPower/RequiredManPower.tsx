@@ -28,7 +28,6 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditRequiredManPower, { RequiredManPowerData } from "./Dialog/AddEditRequiredManPower";
@@ -44,8 +43,8 @@ const RequiredManPowerPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Required Man Power");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.REQUIRED_MANPOWER, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.REQUIRED_MANPOWER, OP.UPDATE));
+  const canCreate = hasPermission("REQUIRED_MANPOWER:CREATE");
+  const canUpdate = hasPermission("REQUIRED_MANPOWER:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

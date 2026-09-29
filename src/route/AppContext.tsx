@@ -118,6 +118,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setPermissions(latestPermissions);
             setPermissionsError(null);
         } catch (error: unknown) {
+            const status = (error as any)?.response?.status;
+            if (status === 401) {
+                // The session died (token expired / invalidated) while refreshing.
+                // Drop the stale auth state here as well: keeping `user` set left
+                // isAuthenticated true with empty permissions, so route guards
+                // raced the interceptor's /login redirect and sometimes landed on
+                // /unauthorized instead of the login page.
+                setUser(null);
+                setPermissionsState([]);
+                setPermissionsError(null);
+                setIsLoadingPermissions(false);
+                localStorage.removeItem("user");
+                localStorage.removeItem("permissions");
+                localStorage.removeItem("token");
+                return;
+            }
             const msg = error instanceof Error ? error.message : String(error);
             const errorMessage = (error as any)?.response?.data?.message || msg || "Failed to fetch permissions";
             setPermissionsError(errorMessage);

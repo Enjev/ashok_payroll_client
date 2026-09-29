@@ -32,7 +32,6 @@ import toastService from "../../../../../utils/toastService";
 import AddEditCountry, { CountryData } from "./Dialog/AddEditCountry";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "../../Universities/University/Universities.css"; // Reuse Universities CSS
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const CountryPage: React.FC = () => {
     const isMobile = !screens.md;
     usePageTitle("Countries");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.COUNTRY, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.COUNTRY, OP.UPDATE));
+    const canCreate = hasPermission("COUNTRY:CREATE");
+    const canUpdate = hasPermission("COUNTRY:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

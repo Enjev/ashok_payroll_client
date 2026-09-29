@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditRecommendation, { RecommendationData } from "./Dialog/AddEditRecommendation";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Recommendation.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const RecommendationPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Recommendations");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.RECOMMENDATION, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.RECOMMENDATION, OP.UPDATE));
+  const canCreate = hasPermission("RECOMMENDATION:CREATE");
+  const canUpdate = hasPermission("RECOMMENDATION:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

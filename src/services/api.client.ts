@@ -160,6 +160,7 @@ api.interceptors.response.use(
       // Handle 401 without React hooks (generic token expiry / missing token)
       localStorage.removeItem("token"); // Clear token
       localStorage.removeItem("user"); // Clear user data
+      localStorage.removeItem("permissions"); // Clear stale permissions so guards never evaluate a dead session
 
       toastService.warning("Token Expired Logging you out.");
       window.location.href = "/login"; // Redirect using plain JS

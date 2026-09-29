@@ -31,7 +31,6 @@ import toastService from "../../../../../utils/toastService";
 import AddEditInstitution, { InstitutionData } from "./Dialog/AddEditInstitution";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../../constants/permissions";
 import "./EducationalInstitution.css";
 
 const { Title } = Typography;
@@ -49,8 +48,8 @@ const EducationalInstitutionPage: React.FC = () => {
 
     usePageTitle(universityId ? `Institutions - ${universityName}` : "Educational Institutions");
     const { hasPermission } = usePermissions();
-    const canCreate = hasPermission(perm(ENTITY.EDUCATIONAL_INSTITUTION, OP.CREATE));
-    const canUpdate = hasPermission(perm(ENTITY.EDUCATIONAL_INSTITUTION, OP.UPDATE));
+    const canCreate = hasPermission("EDUCATIONAL_INSTITUTION:CREATE");
+    const canUpdate = hasPermission("EDUCATIONAL_INSTITUTION:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);

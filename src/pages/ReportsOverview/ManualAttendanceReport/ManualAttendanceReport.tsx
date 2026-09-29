@@ -44,7 +44,6 @@ import type { ManualAttendanceReportRow } from '../../../types';
 import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ENTITY, OP, perm } from '../../../constants/permissions';
 import './ManualAttendanceReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -101,9 +100,9 @@ const ManualAttendanceReport: React.FC = () => {
     const isMobile = !screens.md;
     const { hasAnyPermission } = usePermissions();
     const canExport = hasAnyPermission([
-        perm(ENTITY.REPORT_MANUAL_ATTENDANCE, OP.EXPORT),
-        perm(ENTITY.REPORT_MANUAL_ATTENDANCE, OP.VIEW_ALL),
-        perm(ENTITY.ATTENDANCE, OP.VIEW_ALL),
+        "REPORT_MANUAL_ATTENDANCE:EXPORT",
+        "REPORT_MANUAL_ATTENDANCE:VIEW_ALL",
+        "ATTENDANCE:VIEW_ALL",
     ]);
 
     // View mode & Period state

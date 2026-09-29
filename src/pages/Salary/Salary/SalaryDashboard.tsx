@@ -3,7 +3,6 @@ import { Breadcrumb, Card, Col, Row, Typography, Grid, Flex } from "antd";
 import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, ControlOutlined, CheckSquareOutlined, UnorderedListOutlined, BarChartOutlined, ArrowLeftOutlined, GiftOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../constants/permissions";
 import "./SalaryDashboard.css";
 
 const { Title, Text } = Typography;
@@ -23,7 +22,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <GiftOutlined />,
       color: "#fa541c",
       bgColor: "#fff2e8",
-      allow: hasAnyPermission([perm(ENTITY.BONUS, OP.VIEW_ALL), perm(ENTITY.BONUS, OP.CREATE)]),
+      allow: hasAnyPermission(["BONUS:VIEW_ALL", "BONUS:CREATE"]),
     },
     {
       key: "allowance-deduction",
@@ -33,7 +32,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <DollarOutlined />,
       color: "#722ed1",
       bgColor: "#f9f0ff",
-      allow: hasAnyPermission([perm(ENTITY.ALLOWANCE_DEDUCTION, OP.VIEW_ALL), perm(ENTITY.ALLOWANCE_DEDUCTION, OP.CREATE)]),
+      allow: hasAnyPermission(["ALLOWANCE_DEDUCTION:VIEW_ALL", "ALLOWANCE_DEDUCTION:CREATE"]),
     },
     {
       key: "assignment",
@@ -43,7 +42,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <CalculatorOutlined />,
       color: "#1890ff",
       bgColor: "#e6f7ff",
-      allow: hasAnyPermission([perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL), perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_OWN), perm(ENTITY.SALARY_ASSIGNMENT, OP.CREATE)]),
+      allow: hasAnyPermission(["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN", "SALARY_ASSIGNMENT:CREATE"]),
     },
     {
       key: "calculation",
@@ -53,7 +52,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <ControlOutlined />,
       color: "#eb2f96",
       bgColor: "#fff0f6",
-      allow: hasAnyPermission([perm(ENTITY.PAYROLL_RUN, OP.VIEW_ALL), perm(ENTITY.PAYROLL_RUN, OP.CREATE)]),
+      allow: hasAnyPermission(["PAYROLL_RUN:VIEW_ALL", "PAYROLL_RUN:CREATE"]),
     },
     {
       key: "payslips",
@@ -63,7 +62,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <FileTextOutlined />,
       color: "#52c41a",
       bgColor: "#f6ffed",
-      allow: hasAnyPermission([perm(ENTITY.PAYSLIP, OP.VIEW_ALL), perm(ENTITY.PAYSLIP, OP.VIEW_OWN)]),
+      allow: hasAnyPermission(["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]),
     },
     {
       key: "abstract",
@@ -73,7 +72,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <BarChartOutlined />,
       color: "#2f54eb",
       bgColor: "#f0f5ff",
-      allow: hasAnyPermission([perm(ENTITY.SALARY_ABSTRACT, OP.VIEW_ALL), perm(ENTITY.PAYSLIP, OP.VIEW_ALL), "PROCESS_PAYROLL", "APPROVE_PAYROLL"]),
+      allow: hasAnyPermission(["SALARY_ABSTRACT:VIEW_ALL", "PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]),
     },
     {
       key: "loans",
@@ -83,7 +82,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <BankOutlined />,
       color: "#fa8c16",
       bgColor: "#fff7e6",
-      allow: hasAnyPermission([perm(ENTITY.LOAN, OP.VIEW_ALL), perm(ENTITY.LOAN, OP.VIEW_OWN)]),
+      allow: hasAnyPermission(["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]),
     },
     {
       key: "it-approvals",
@@ -93,7 +92,7 @@ const SalaryDashboard: React.FC = () => {
       icon: <CheckSquareOutlined />,
       color: "#13c2c2",
       bgColor: "#e6fffb",
-      allow: hasAnyPermission([perm(ENTITY.IT_DECLARATION, OP.APPROVE), perm(ENTITY.IT_DECLARATION, OP.VIEW_ALL), perm(ENTITY.SALARY_ASSIGNMENT, OP.APPROVE), perm(ENTITY.SALARY_ASSIGNMENT, OP.VIEW_ALL)]),
+      allow: hasAnyPermission(["IT_DECLARATION:APPROVE", "IT_DECLARATION:VIEW_ALL", "SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]),
     },
   ].filter((item) => item.allow);
 

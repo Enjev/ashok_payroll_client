@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditBloodGroup, { BloodGroupData } from "./Dialog/AddEditBloodGroup";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./BloodGroup.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const BloodGroupPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Blood Groups");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.BLOOD_GROUP, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.BLOOD_GROUP, OP.UPDATE));
+  const canCreate = hasPermission("BLOOD_GROUP:CREATE");
+  const canUpdate = hasPermission("BLOOD_GROUP:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

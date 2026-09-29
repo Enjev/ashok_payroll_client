@@ -28,7 +28,6 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import CreateWorkCapacity, { WorkCapacityData } from "./Dialog/CreateWorkCapacity";
@@ -43,8 +42,8 @@ const WorkCapacity: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Work Capacity");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.WORK_CAPACITY, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.WORK_CAPACITY, OP.UPDATE));
+  const canCreate = hasPermission("WORK_CAPACITY:CREATE");
+  const canUpdate = hasPermission("WORK_CAPACITY:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);

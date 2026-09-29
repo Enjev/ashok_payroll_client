@@ -32,7 +32,6 @@ import toastService from "../../../../utils/toastService";
 import AddEditLanguage, { LanguageData } from './Dialog/AddEditLanguage';
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { ENTITY, OP, perm } from "../../../../constants/permissions";
 import "./Language.css";
 
 const { Title } = Typography;
@@ -44,8 +43,8 @@ const LanguagePage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Languages");
   const { hasPermission } = usePermissions();
-  const canCreate = hasPermission(perm(ENTITY.LANGUAGE, OP.CREATE));
-  const canUpdate = hasPermission(perm(ENTITY.LANGUAGE, OP.UPDATE));
+  const canCreate = hasPermission("LANGUAGE:CREATE");
+  const canUpdate = hasPermission("LANGUAGE:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
