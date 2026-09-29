@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Col,
-  DatePicker,
   Empty,
   Flex,
   Grid,
@@ -564,6 +563,8 @@ const SalaryAssignment: React.FC = () => {
                   placeholder="No or Name"
                   prefix={<SearchOutlined />}
                   onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
+                  allowClear
+                  autoComplete="off"
                   style={{ width: "100%", height: "32px" }}
                 />
               </Form.Item>
@@ -584,9 +585,6 @@ const SalaryAssignment: React.FC = () => {
               </Form.Item>
               <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
                 <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
-              </Form.Item>
-              <Form.Item name="effectiveFromDate" label="Effective From Date" style={{ marginBottom: 0 }}>
-                <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
               </Form.Item>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
                 <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>

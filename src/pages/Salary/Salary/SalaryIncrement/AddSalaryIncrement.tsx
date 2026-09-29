@@ -677,6 +677,8 @@ const AddSalaryIncrement: React.FC = () => {
                 placeholder="No or Name"
                 prefix={<SearchOutlined />}
                 onPressEnter={() => fetchEmployees(1, pagination.pageSize)}
+                allowClear
+                autoComplete="off"
                 style={{ width: "100%", height: "32px" }}
               />
             </Form.Item>

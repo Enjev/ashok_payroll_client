@@ -1765,6 +1765,16 @@ const superAdmin = {
     }
   },
 
+  updateEmployeeStatus: async (empNo: string, status: string) => {
+    try {
+      const response = await api.patch(`employees/${empNo}/status`, { status });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+
   updateEmployeeBasic: async (empNo: string, data: any) => {
     try {
       const response = await api.put(`employees/${empNo}/basic`, data);

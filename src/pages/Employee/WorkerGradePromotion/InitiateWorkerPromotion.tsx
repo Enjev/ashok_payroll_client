@@ -499,8 +499,8 @@ const InitiateWorkerPromotion: React.FC = () => {
               />
             </div>
 
-            <div className="filter-item-flex">
-              <div className="filter-label">Search Worker</div>
+            <div className="filter-item-200">
+              <div className="filter-label">Search Employee</div>
               <Input
                 placeholder="Search by Emp No or Name..."
                 prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
@@ -508,6 +508,7 @@ const InitiateWorkerPromotion: React.FC = () => {
                 onChange={(e) => setFilterSearchQuery(e.target.value)}
                 onPressEnter={() => fetchEmployees(1, employeePagination.pageSize)}
                 allowClear
+                autoComplete="off"
                 className="w-100 h-32"
               />
             </div>

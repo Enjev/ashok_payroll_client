@@ -421,6 +421,7 @@ const Loans: React.FC = () => {
             <Input
               placeholder="Search Employee No, Name, Loan Ref..."
               allowClear
+              autoComplete="off"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{ height: '38px' }}

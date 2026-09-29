@@ -24,7 +24,6 @@ import {
   Divider,
   Alert,
   Popconfirm,
-  AutoComplete
 } from 'antd';
 import {
   SearchOutlined,
@@ -172,29 +171,6 @@ const WorkerGradePromotion: React.FC = () => {
   const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
   const [workGrades, setWorkGrades] = useState<any[]>([]);
   const [workerEmployees, setWorkerEmployees] = useState<any[]>([]);
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (val: string) => {
-    setSearchText(val);
-    if (!val || val.trim().length < 2) {
-      setEmpOptions([]);
-      return;
-    }
-    try {
-      const res = await superAdmin.searchEmployeesQuickDebounced(val.trim());
-      const raw = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(raw)) {
-        setEmpOptions(
-          raw.map((e: any) => ({
-            value: e.empNo || e.employeeNo || String(e.id),
-            label: `${e.empNo || e.employeeNo || e.id} - ${e.empName || e.name || ""}`.trim(),
-          }))
-        );
-      }
-    } catch {
-      setEmpOptions([]);
-    }
-  };
 
   // Create Promotion Drawer
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -419,7 +395,6 @@ const WorkerGradePromotion: React.FC = () => {
 
   const handleReset = () => {
     setSearchText('');
-    setEmpOptions([]);
     setSelectedBranch(null);
     setSelectedGrade(null);
     setSelectedDept(null);
@@ -1111,27 +1086,18 @@ const WorkerGradePromotion: React.FC = () => {
             />
           </div>
 
-          <div className="filter-item-flex" style={{ minWidth: 200 }}>
+          <div className="filter-item-200">
             <div className="filter-label">Search Employee</div>
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val: string) => {
-                setSearchText(val);
-              }}
+            <Input
+              placeholder="Search by Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
               value={searchText}
-              onChange={(val: string) => setSearchText(val)}
-              style={{ width: '100%' }}
-              popupMatchSelectWidth={false}
-            >
-              <Input
-                placeholder="Search by Emp No or Name..."
-                prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                onPressEnter={handleSearch}
-                allowClear
-                className="w-100 h-32"
-              />
-            </AutoComplete>
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+              autoComplete="off"
+              className="w-100 h-32"
+            />
           </div>
 
           <div className="filter-actions">

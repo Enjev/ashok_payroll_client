@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Input, Breadcrumb, Flex, Space,
-    Modal, Alert, Progress, AutoComplete, Checkbox, Grid
+    Modal, Alert, Progress, Checkbox, Grid
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -392,12 +392,13 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 options={designations.map(d => ({ label: d.name, value: d.id }))}
                             />
                         </Form.Item>
-                        <Form.Item name="searchTerm" label={<span style={{ whiteSpace: "nowrap" }}>Search Employee</span>} style={{ marginBottom: 0, minWidth: 160, flex: "1 1 160px" }}>
+                        <Form.Item name="searchTerm" label={<span style={{ whiteSpace: "nowrap" }}>Search Employee</span>} style={{ marginBottom: 0, width: 180 }}>
                             <Input 
                                 placeholder="Emp No or Name" 
                                 prefix={<SearchOutlined />} 
                                 onPressEnter={fetchEmployees} 
                                 allowClear 
+                                autoComplete="off"
                                 style={{ height: '32px', width: "100%" }}
                             />
                         </Form.Item>

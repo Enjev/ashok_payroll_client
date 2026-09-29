@@ -1346,6 +1346,7 @@ const PerformanceDashboard: React.FC = () => {
               prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               placeholder="Search employee or machine..."
               allowClear
+              autoComplete="off"
               style={{ width: "100%", height: "32px" }}
             />
           </div>
