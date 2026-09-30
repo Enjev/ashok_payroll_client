@@ -129,11 +129,14 @@ export const AttendanceDecide: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [activeTab, setActiveTab] = useState<TabKey>("PENDING");
   const [pendingTotal, setPendingTotal] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   const handleTabChange = (key: string) => {
     setSelectedRowKeys([]);
     setFilteredFlags([]);
     setSelectedStatus(null);
+    setCurrentPage(1);
     setActiveTab(key as TabKey);
   };
 
@@ -1140,9 +1143,23 @@ export const AttendanceDecide: React.FC = () => {
           columns={columns}
           dataSource={displayedRecords}
           loading={loading}
-          pagination={{ pageSize: 20 }}
+          pagination={{
+            current: currentPage,
+            pageSize: pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total) => `Total ${total} records`,
+            onChange: (page) => {
+              setCurrentPage(page);
+            },
+            onShowSizeChange: (_, newSize) => {
+              setPageSize(newSize);
+              setCurrentPage(1);
+              fetchRecords();
+            },
+          }}
           scroll={{ x: 1000 }}
-          onChange={(pagination, filters) => {
+          onChange={(paginationInfo, filters) => {
             if (filters.flagType) {
               setFilteredFlags(filters.flagType as string[]);
             } else {
