@@ -373,6 +373,9 @@ export interface WorkValidationParams {
   categoryName?: string;
   status?: string;
   attendanceStatus?: string;
+  searchTerm?: string;
+  page?: number;
+  size?: number;
 }
 
 // =============================================================================

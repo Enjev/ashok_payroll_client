@@ -4,6 +4,7 @@ import { AuthProvider } from './route/AppContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { ApprovalBadgeProvider } from './contexts/ApprovalBadgeContext';
 
 const App: React.FC = () => {

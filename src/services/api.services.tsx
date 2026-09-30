@@ -425,9 +425,17 @@ const superAdmin = {
   getWorkValidationData: async (params: WorkValidationParams) => {
     try {
       const response = await api.get('dashboard/work-validation/data', { params });
-      return response.data;
+      return response.data.result || response.data.data || response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch work validation data";
+    }
+  },
+  getWorkValidationDataAll: async (params: WorkValidationParams) => {
+    try {
+      const response = await api.get('dashboard/work-validation/data/all', { params });
+      return response.data.result || response.data.data || response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch all work validation data for export";
     }
   },
   getAutomaticReportData: async (params: {
