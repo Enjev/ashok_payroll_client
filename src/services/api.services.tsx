@@ -357,9 +357,11 @@ const superAdmin = {
   },
 
   // Machine Assignment APIs
-  getUnassignedEmployeesForMachine: async (date: string) => {
+  getUnassignedEmployeesForMachine: async (date: string, params?: any) => {
     try {
-      const response = await api.get(`employee/machine-assignment/unassigned?date=${date}`);
+      const response = await api.get(`employee/machine-assignment/unassigned`, {
+        params: { date, ...params }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch unassigned employees";
@@ -383,18 +385,22 @@ const superAdmin = {
     }
   },
 
-  getPendingPerformanceForMachine: async (date: string) => {
+  getPendingPerformanceForMachine: async (date: string, params?: any) => {
     try {
-      const response = await api.get(`employee/machine-assignment/pending-performance?date=${date}`);
+      const response = await api.get(`employee/machine-assignment/pending-performance`, {
+        params: { date, ...params }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch pending performance assignments";
     }
   },
 
-  getCompletedAssignmentsForMachine: async (date: string) => {
+  getCompletedAssignmentsForMachine: async (date: string, params?: any) => {
     try {
-      const response = await api.get(`employee/machine-assignment/completed?date=${date}`);
+      const response = await api.get(`employee/machine-assignment/completed`, {
+        params: { date, ...params }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch completed assignments";
@@ -4312,7 +4318,7 @@ const leaveService = {
     }
   },
 
-  getLeaveReport: async (params: { branchId?: number; search?: string; status?: string; departmentId?: number } = {}) => {
+  getLeaveReport: async (params: { branchId?: number; search?: string; status?: string; departmentId?: number; page?: number; size?: number } = {}) => {
     try {
       const response = await api.get(`leave-requests`, {
         params: params,

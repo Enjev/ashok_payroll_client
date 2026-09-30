@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex } from 'antd';
+import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex, Pagination } from 'antd';
 import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined, DollarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ResignationApprovals.css';
@@ -50,6 +50,16 @@ const ResignationApprovals: React.FC = () => {
   const [historyResignations, setHistoryResignations] = useState<ResignationData[]>([]);
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [pendingPagination, setPendingPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [historyPagination, setHistoryPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
   const [approvalModalVisible, setApprovalModalVisible] = useState(false);
   const [rejectionModalVisible, setRejectionModalVisible] = useState(false);
   const [selectedResignation, setSelectedResignation] = useState<ResignationData | null>(null);
@@ -343,8 +353,10 @@ const ResignationApprovals: React.FC = () => {
     setSelectedDate(dayjs());
     setDateRange([null, null]);
     setSearchText('');
-    fetchPendingResignations();
-    fetchResignationHistory();
+    setPendingPagination(prev => ({ ...prev, current: 1 }));
+    setHistoryPagination(prev => ({ ...prev, current: 1 }));
+    fetchPendingResignations(1, pendingPagination.pageSize);
+    fetchResignationHistory(1, historyPagination.pageSize);
   };
 
   useEffect(() => {
@@ -360,24 +372,31 @@ const ResignationApprovals: React.FC = () => {
     fetchAccommodations();
   }, []);
 
-  const fetchPendingResignations = async () => {
+  const fetchPendingResignations = async (page?: number, pageSize?: number) => {
     try {
       setLoading(true);
       console.log('Fetching all pending resignations');
       const response = await superAdmin.getResignationsByStatus('PENDING_APPROVAL');
       const data = response?.data || response?.result || response || [];
-      setResignations(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setResignations(list);
+      setPendingPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: list.length,
+      }));
     } catch (error: any) {
       console.error('Error fetching resignations:', error);
       const errorMsg = error?.message || error?.error || 'Failed to fetch pending resignations';
       toastService.error(errorMsg);
       setResignations([]);
+      setPendingPagination(prev => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchResignationHistory = async () => {
+  const fetchResignationHistory = async (page?: number, pageSize?: number) => {
     try {
       setHistoryLoading(true);
       const [approvedRes, rejectedRes] = await Promise.allSettled([
@@ -392,9 +411,15 @@ const ResignationApprovals: React.FC = () => {
         : [];
       const combined = [...(Array.isArray(approved) ? approved : []), ...(Array.isArray(rejected) ? rejected : [])];
       setHistoryResignations(combined);
+      setHistoryPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: combined.length,
+      }));
     } catch (error: any) {
       console.error('Error fetching resignation history:', error);
       setHistoryResignations([]);
+      setHistoryPagination(prev => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setHistoryLoading(false);
     }
@@ -983,8 +1008,10 @@ const ResignationApprovals: React.FC = () => {
               type="primary"
               icon={<SearchOutlined />}
               onClick={() => {
-                fetchPendingResignations();
-                fetchResignationHistory();
+                setPendingPagination(prev => ({ ...prev, current: 1 }));
+                setHistoryPagination(prev => ({ ...prev, current: 1 }));
+                fetchPendingResignations(1, pendingPagination.pageSize);
+                fetchResignationHistory(1, historyPagination.pageSize);
               }}
               style={{ height: '32px', padding: isMobile ? 0 : undefined }}
             >
@@ -1020,11 +1047,46 @@ const ResignationApprovals: React.FC = () => {
                   <Table 
                     columns={columns} 
                     dataSource={getFilteredData(resignations).map(r => ({ ...r, key: r.id }))} 
-                    pagination={{ pageSize: 10 }}
+                    pagination={{
+                      current: pendingPagination.current,
+                      pageSize: pendingPagination.pageSize,
+                      total: getFilteredData(resignations).length,
+                      showSizeChanger: true,
+                      pageSizeOptions: ["10", "20", "50", "100"],
+                      showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} resignations`,
+                      onChange: (page, pageSize) => {
+                        setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                        fetchPendingResignations(page, pageSize);
+                      },
+                      onShowSizeChange: (_current, size) => {
+                        setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                        fetchPendingResignations(1, size);
+                      },
+                    }}
                     scroll={{ x: 1200 }}
                   />
                 ) : (
-                  renderCardView(getFilteredData(resignations))
+                  <>
+                    {renderCardView(getFilteredData(resignations))}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                      <Pagination
+                        current={pendingPagination.current}
+                        pageSize={pendingPagination.pageSize}
+                        total={getFilteredData(resignations).length}
+                        showSizeChanger
+                        pageSizeOptions={["10", "20", "50", "100"]}
+                        showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} resignations`}
+                        onChange={(page, pageSize) => {
+                          setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                          fetchPendingResignations(page, pageSize);
+                        }}
+                        onShowSizeChange={(_current, size) => {
+                          setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                          fetchPendingResignations(1, size);
+                        }}
+                      />
+                    </div>
+                  </>
                 )
               ),
             },
@@ -1040,11 +1102,46 @@ const ResignationApprovals: React.FC = () => {
                   <Table 
                     columns={columns} 
                     dataSource={getFilteredData(historyResignations).map(r => ({ ...r, key: r.id }))} 
-                    pagination={{ pageSize: 10 }}
+                    pagination={{
+                      current: historyPagination.current,
+                      pageSize: historyPagination.pageSize,
+                      total: getFilteredData(historyResignations).length,
+                      showSizeChanger: true,
+                      pageSizeOptions: ["10", "20", "50", "100"],
+                      showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} resignations`,
+                      onChange: (page, pageSize) => {
+                        setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                        fetchResignationHistory(page, pageSize);
+                      },
+                      onShowSizeChange: (_current, size) => {
+                        setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                        fetchResignationHistory(1, size);
+                      },
+                    }}
                     scroll={{ x: 1200 }}
                   />
                 ) : (
-                  renderCardView(getFilteredData(historyResignations))
+                  <>
+                    {renderCardView(getFilteredData(historyResignations))}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                      <Pagination
+                        current={historyPagination.current}
+                        pageSize={historyPagination.pageSize}
+                        total={getFilteredData(historyResignations).length}
+                        showSizeChanger
+                        pageSizeOptions={["10", "20", "50", "100"]}
+                        showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} resignations`}
+                        onChange={(page, pageSize) => {
+                          setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                          fetchResignationHistory(page, pageSize);
+                        }}
+                        onShowSizeChange={(_current, size) => {
+                          setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                          fetchResignationHistory(1, size);
+                        }}
+                      />
+                    </div>
+                  </>
                 )
               ),
             },
