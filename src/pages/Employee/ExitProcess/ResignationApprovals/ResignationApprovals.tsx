@@ -940,7 +940,7 @@ const ResignationApprovals: React.FC = () => {
               showSearch
               optionFilterProp="label"
               style={{ width: "100%" }}
-              options={genders.map(g => ({ label: g.name, value: g.id }))}
+              options={genders.map(g => ({ label: g.name, value: g.name }))}
             />
           </div>
 

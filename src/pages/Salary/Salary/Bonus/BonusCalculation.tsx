@@ -509,7 +509,7 @@ const BonusCalculation: React.FC = () => {
     label: c.categoryName || c.name,
     value: c.categoryId || c.id,
   }));
-  const genderOptions = mapOptions(genders);
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
   const accommodationOptions = mapOptions(accommodations);
 
   return (

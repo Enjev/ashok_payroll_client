@@ -1022,7 +1022,7 @@ const OvertimePayment: React.FC = () => {
               onChange={(val) => setSelectedGender(val ?? undefined)}
               options={genders.map((g) => ({
                 label: g.name,
-                value: g.id || g.name,
+                value: g.name,
               }))}
             />
           </div>

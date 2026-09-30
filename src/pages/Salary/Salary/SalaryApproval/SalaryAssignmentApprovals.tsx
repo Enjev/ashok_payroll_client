@@ -312,7 +312,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
     label: cat.categoryName || cat.lookupValue || cat.name,
     value: cat.categoryId || cat.lookupId || cat.id,
   }));
-  const genderOptions = mapOptions(genders);
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
   const accommodationOptions = mapOptions(accommodations);
 
   const columns = [
