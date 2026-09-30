@@ -1313,6 +1313,28 @@ const superAdmin = {
     try {
       const query = categoryCode ? `?categoryCode=${encodeURIComponent(categoryCode)}` : "";
       const response = await api.get(`master/common-lookup${query}`);
+
+      // Remove "Prefer not to say" from GENDER lookups project-wide
+      if (categoryCode?.toUpperCase() === "GENDER") {
+        const filterGender = (items: any[]): any[] =>
+          items.filter((item: any) => {
+            const val = (item.lookupValue || item.name || item.label || "").toLowerCase();
+            return val !== "prefer not to say";
+          });
+
+        const data = response.data;
+        if (data?.data && Array.isArray(data.data)) {
+          data.data = filterGender(data.data);
+        } else if (data?.result && Array.isArray(data.result)) {
+          data.result = filterGender(data.result);
+        } else if (data?.data?.content && Array.isArray(data.data.content)) {
+          data.data.content = filterGender(data.data.content);
+        } else if (Array.isArray(data)) {
+          return filterGender(data) as any;
+        }
+        return data;
+      }
+
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || `Failed to fetch ${categoryCode || "lookup"} data`;

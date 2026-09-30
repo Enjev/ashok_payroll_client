@@ -636,7 +636,7 @@ export const HelperList: React.FC = () => {
               optionFilterProp="label"
               value={selectedGender}
               onChange={(val) => setSelectedGender(val ?? null)}
-              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 

@@ -362,7 +362,7 @@ const BulkAssignShift: React.FC = () => {
                                     showSearch
                                     optionFilterProp="label"
                                     filterOption={(input, option) => (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())}
-                                    options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+                                    options={genders.map(g => ({ label: g.name, value: g.name }))}
                                 />
                             </Form.Item>
                         </Col>

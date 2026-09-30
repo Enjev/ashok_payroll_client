@@ -1174,7 +1174,7 @@ const OvertimeApprovals: React.FC = () => {
                             showSearch
                             optionFilterProp="label"
                             style={{ width: "100%" }}
-                            options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+                            options={genders.map(g => ({ label: g.name, value: g.name }))}
                         />
                     </div>
 
