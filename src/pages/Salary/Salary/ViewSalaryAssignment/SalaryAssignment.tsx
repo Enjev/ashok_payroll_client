@@ -51,7 +51,7 @@ interface SalaryAssignmentRecord {
   empName: string;
   department: string;
   designation: string;
-  basicSalary: number;
+  totalSalary: number;
   effectiveFromDate?: string;
   status: string | number;
   variables?: VariableItem[];
@@ -161,7 +161,7 @@ const SalaryAssignment: React.FC = () => {
         empName: emp.empName || emp.employeeName || emp.name || "N/A",
         department: emp.departmentName || emp.department || "N/A",
         designation: emp.designationName || emp.designation || "N/A",
-        basicSalary: emp.basicSalary || 0,
+        totalSalary: emp.totalSalary || emp.basicSalary || 0,
         effectiveFromDate: emp.effectiveDate || emp.effectiveFromDate || "-",
         status: emp.status || "ACTIVE",
         variables: emp.variables || [],
@@ -272,8 +272,8 @@ const SalaryAssignment: React.FC = () => {
     },
     {
       title: "GROSS SALARY",
-      dataIndex: "basicSalary",
-      key: "basicSalary",
+      dataIndex: "totalSalary",
+      key: "totalSalary",
       width: "12%",
       render: (amount: number) => `₹${amount?.toFixed(2) || "0.00"}`,
     },
@@ -401,7 +401,7 @@ const SalaryAssignment: React.FC = () => {
                 <div><span style={{ color: '#8c8c8c' }}>Desig:</span> {record.designation || "N/A"}</div>
                 <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
                   <span style={{ color: '#8c8c8c' }}>Gross Salary: </span>
-                  <span style={{ fontWeight: 600 }}>₹{record.basicSalary?.toFixed(2) || "0.00"}</span>
+                  <span style={{ fontWeight: 600 }}>₹{record.totalSalary?.toFixed(2) || "0.00"}</span>
                 </div>
               </div>
             </Card>
@@ -552,7 +552,7 @@ const SalaryAssignment: React.FC = () => {
       </Row>
 
       {/* Filters Section */}
-      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
+      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "24px" } }}>
         <Form form={filterForm} layout="vertical">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
@@ -660,7 +660,7 @@ const SalaryAssignment: React.FC = () => {
 
             <div className="drawer-section">
               <h4>Salary Breakdown</h4>
-              {/* basicSalary from API is the GROSS total (sum of all variables), not the Basic component */}
+              {/* totalSalary from API is the GROSS total (sum of all variables) */}
               {selectedRecord.variables && selectedRecord.variables.length > 0 && (
                 <div className="allowance-section">
                   {selectedRecord.variables.map((variable) => (

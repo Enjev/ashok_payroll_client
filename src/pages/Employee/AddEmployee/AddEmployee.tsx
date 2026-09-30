@@ -230,7 +230,7 @@ export const AddEmployeeModal: React.FC = () => {
   const handleConfirmCancel = () => {
     setIsCancelModalOpen(false);
     isSubmitting.current = true;
-    navigate(-1);
+    navigate('/Employee');
   };
   const { modal } = App.useApp();
   const screens = useBreakpoint();

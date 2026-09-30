@@ -4958,7 +4958,7 @@ const attendanceService = {
    * - firstInTime, lastOutTime, totalWorkHours
    * - status (PRESENT, ABSENT, etc)
    */
-  recordPunch: async (data: {
+  overwritePunches: async (data: { empNo: string; attendDate: string; inTime?: string; outTime?: string; remarks?: string; }) => { try { const response = await api.post("attendance/punch/overwrite", data); return response.data; } catch (error: any) { throw error.response?.data?.message || "Failed to overwrite punches"; } }, recordPunch: async (data: {
     empNo: string;
     branchId: number;
     punchDirection: "IN" | "OUT";
@@ -6108,7 +6108,7 @@ const employeeTabsService = {
       if (remarks) formData.append("remarks", remarks);
       formData.append("file", file);
 
-      const response = await api.post("salary/poi/upload", formData, {
+      const response = await api.post("salary/poi", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },

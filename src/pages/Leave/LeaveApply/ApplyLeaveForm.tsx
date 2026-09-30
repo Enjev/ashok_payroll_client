@@ -229,14 +229,14 @@ const ApplyLeaveForm: React.FC = () => {
       }
 
       // Calculate number of days
-      const fromPortion = values.fromDayPortion || "FIRST_HALF";
-      const toPortion = values.toDayPortion || "SECOND_HALF";
+      const fromPortion = values.fromDayPortion || "FULL";
+      const toPortion = values.toDayPortion || "FULL";
       let numberOfDays = toDate.diff(fromDate, "day") + 1;
 
-      if (fromPortion === "SECOND_HALF") {
+      if (fromPortion !== "FULL") {
         numberOfDays -= 0.5;
       }
-      if (toPortion === "FIRST_HALF" && numberOfDays > 0) {
+      if (toPortion !== "FULL" && numberOfDays > 0 && fromDate.format("YYYY-MM-DD") !== toDate.format("YYYY-MM-DD")) {
         numberOfDays -= 0.5;
       }
 
@@ -276,8 +276,8 @@ const ApplyLeaveForm: React.FC = () => {
           leaveTypeId: values.leaveTypeId,
           fromDate: fromDate.format("YYYY-MM-DD"),
           toDate: toDate.format("YYYY-MM-DD"),
-          fromDayPortion: values.fromDayPortion || "FIRST_HALF",
-          toDayPortion: values.toDayPortion || "SECOND_HALF",
+          fromDayPortion: values.fromDayPortion || "FULL",
+          toDayPortion: values.toDayPortion || "FULL",
           numberOfDays: finalDays,
           reason: values.reason,
           approverEmpNo: values.approverEmpNo,
@@ -291,8 +291,8 @@ const ApplyLeaveForm: React.FC = () => {
           leaveTypeId: values.leaveTypeId,
           fromDate: fromDate.format("YYYY-MM-DD"),
           toDate: toDate.format("YYYY-MM-DD"),
-          fromDayPortion: values.fromDayPortion || "FIRST_HALF",
-          toDayPortion: values.toDayPortion || "SECOND_HALF",
+          fromDayPortion: values.fromDayPortion || "FULL",
+          toDayPortion: values.toDayPortion || "FULL",
           numberOfDays: finalDays,
           reason: values.reason,
           approverEmpNo: values.approverEmpNo,
@@ -333,29 +333,22 @@ const ApplyLeaveForm: React.FC = () => {
     const values = form.getFieldsValue();
     const fromDate = values.fromDate;
     const toDate = values.toDate;
-    const fromPortion = values.fromDayPortion || "FIRST_HALF";
-    const toPortion = values.toDayPortion || "SECOND_HALF";
+    const fromPortion = values.fromDayPortion || "FULL";
+    const toPortion = values.toDayPortion || "FULL";
 
     if (!fromDate || !toDate) {
       form.setFieldsValue({ totalDays: 0 });
       return;
     }
 
-    // Step 1: Calculate total days in date range (inclusive)
     let days = toDate.diff(fromDate, "day") + 1;
 
-    // Step 2: Adjust for start day portion
-    // FIRST_HALF = leave starts from morning (full day counted)
-    // SECOND_HALF = leave starts from afternoon (morning is worked, so -0.5)
-    if (fromPortion === "SECOND_HALF") {
-      days -= 0.5; // Work morning, leave from afternoon
+    if (fromPortion !== "FULL") {
+      days -= 0.5;
     }
 
-    // Step 3: Adjust for end day portion  
-    // FIRST_HALF = leave ends at midday (afternoon is worked, so -0.5)
-    // SECOND_HALF = leave ends at day end (full day counted)
-    if (toPortion === "FIRST_HALF" && days > 0) {
-      days -= 0.5; // Leave till midday, work afternoon
+    if (toPortion !== "FULL" && days > 0 && fromDate.format("YYYY-MM-DD") !== toDate.format("YYYY-MM-DD")) {
+      days -= 0.5;
     }
 
     // Step 4: Set the calculated value (minimum 0.5 for half day)
@@ -454,16 +447,16 @@ const ApplyLeaveForm: React.FC = () => {
               </Form.Item>
             </Col>
 
-            {/* Row 3: Start Day Portion | End Day Portion */}
             <Col xs={24} md={12}>
               <Form.Item
                 name="fromDayPortion"
                 label="Start Day Portion"
-                initialValue="FIRST_HALF"
+                initialValue="FULL"
               >
                 <Select onChange={() => calculateDays()} showSearch optionFilterProp="children">
-                  <Select.Option value="FIRST_HALF">First Half (Full Day Counted)</Select.Option>
-                  <Select.Option value="SECOND_HALF">Second Half (Half Day Counted)</Select.Option>
+                  <Select.Option value="FULL">Full Day</Select.Option>
+                  <Select.Option value="FIRST_HALF">First Half (Leave Morning)</Select.Option>
+                  <Select.Option value="SECOND_HALF">Second Half (Leave Afternoon)</Select.Option>
                 </Select>
               </Form.Item>
             </Col>
@@ -472,11 +465,12 @@ const ApplyLeaveForm: React.FC = () => {
               <Form.Item
                 name="toDayPortion"
                 label="End Day Portion"
-                initialValue="SECOND_HALF"
+                initialValue="FULL"
               >
                 <Select onChange={() => calculateDays()} showSearch optionFilterProp="children">
-                  <Select.Option value="FIRST_HALF">First Half (Ends Midday)</Select.Option>
-                  <Select.Option value="SECOND_HALF">Second Half (Ends Afternoon)</Select.Option>
+                  <Select.Option value="FULL">Full Day</Select.Option>
+                  <Select.Option value="FIRST_HALF">First Half (Leave Morning)</Select.Option>
+                  <Select.Option value="SECOND_HALF">Second Half (Leave Afternoon)</Select.Option>
                 </Select>
               </Form.Item>
             </Col>
