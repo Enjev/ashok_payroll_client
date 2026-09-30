@@ -626,7 +626,46 @@ const superAdmin = {
     }
   },
 
+  /**
+   * Lightweight employee list for the Bulk Manual Attendance picker.
+   * Hits GET /api/v1/employees/bulk-select which runs a single JPQL projection —
+   * no MinIO presigned URL calls, no collection fetches. Much faster than getAllEmployees
+   * when only empNo/name/dept/desg/branchName/branchId are needed.
+   */
+  getEmployeesForBulkSelect: async (request: {
+    searchTerm?: string;
+    departmentId?: number;
+    designationId?: number;
+    branchId?: number;
+    divisionId?: number;
+    categoryId?: number;
+    shiftId?: number;
+    status?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    try {
+      const params = new URLSearchParams({
+        page: String(request.page ?? 0),
+        size: String(request.size ?? 1000),
+        ...(request.searchTerm   && { searchTerm:    request.searchTerm }),
+        ...(request.departmentId && { departmentId:  String(request.departmentId) }),
+        ...(request.designationId && { designationId: String(request.designationId) }),
+        ...(request.branchId     && { branchId:      String(request.branchId) }),
+        ...(request.divisionId   && { divisionId:    String(request.divisionId) }),
+        ...(request.categoryId   && { categoryId:    String(request.categoryId) }),
+        ...(request.shiftId      && { shiftId:       String(request.shiftId) }),
+        ...(request.status       && { status:        request.status }),
+      });
+      const response = await api.get(`employees/bulk-select?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch employees for bulk select";
+    }
+  },
+
   // Get only employee IDs for bulk selection
+
   getFilteredEmployeeIds: async (request: any) => {
     try {
       const {
