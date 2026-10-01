@@ -53,6 +53,11 @@ const Payslips: React.FC = () => {
 
   const [payslips, setPayslips] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
   const [filterForm] = Form.useForm();
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
@@ -148,7 +153,9 @@ const Payslips: React.FC = () => {
     }
   };
 
-  const fetchPayslips = async () => {
+  const fetchPayslips = async (page?: number, pageSize?: number) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
     setLoading(true);
     try {
       const values = filterForm.getFieldsValue();
@@ -162,13 +169,20 @@ const Payslips: React.FC = () => {
           salaryCategoryId: values.salaryCategoryId || undefined,
           gender: values.gender || undefined,
           accommodation: values.accommodation || undefined,
-          size: 100
+          page: pageNum - 1,
+          size: sizeNum,
         }
       });
       if (response.data && response.data.data && response.data.data.content) {
         setPayslips(response.data.data.content);
+        setPagination({
+          current: pageNum,
+          pageSize: sizeNum,
+          total: response.data.data.totalElements || response.data.data.content.length,
+        });
       } else {
         setPayslips([]);
+        setPagination(prev => ({ ...prev, current: 1, total: 0 }));
       }
     } catch (_err: any) {
       toastService.error("Failed to load payslips");
@@ -178,12 +192,14 @@ const Payslips: React.FC = () => {
   };
 
   const handleApplyFilters = () => {
-    fetchPayslips();
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchPayslips(1, pagination.pageSize);
   };
 
   const handleReset = () => {
     filterForm.resetFields();
-    fetchPayslips();
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchPayslips(1, pagination.pageSize);
   };
 
   const handleViewPayslip = async (record: any) => {
@@ -443,7 +459,20 @@ const Payslips: React.FC = () => {
           dataSource={payslips}
           rowKey="id"
           loading={loading}
-          pagination={{ pageSize: 10 }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} payslips`,
+            onChange: (page, pageSize) => {
+              fetchPayslips(page, pageSize);
+            },
+            onShowSizeChange: (_current, size) => {
+              fetchPayslips(1, size);
+            },
+          }}
         />
       </Card>
 

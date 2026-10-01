@@ -1,5 +1,5 @@
 import { toast, ToastOptions, Id } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+
 
 // Define the correct type for toast configuration
 const toastConfig: ToastOptions = {

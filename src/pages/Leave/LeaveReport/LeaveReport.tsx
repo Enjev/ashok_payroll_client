@@ -104,6 +104,11 @@ const LeaveReport: React.FC = () => {
     rejected: 0,
     onLeaveToday: 0
   });
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
 
 
 
@@ -158,22 +163,6 @@ const LeaveReport: React.FC = () => {
     }
   }, []);
 
-  const handleApplyFilters = useCallback(() => {
-    setAppliedFilters(selectedFilters);
-  }, [selectedFilters]);
-
-  // Handle direct/live search update with debounce
-  React.useEffect(() => {
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    
-    // Only debounce if the search term changed
-    if (selectedFilters.search !== appliedFilters.search) {
-        searchTimeoutRef.current = setTimeout(() => {
-            setAppliedFilters(prev => ({ ...prev, search: selectedFilters.search }));
-        }, 500);
-    }
-  }, [selectedFilters.search]);
-
   const calculateSummary = useCallback((data: any[]) => {
     const today = dayjs().startOf('day');
     const stats = {
@@ -191,26 +180,41 @@ const LeaveReport: React.FC = () => {
     setSummary(stats);
   }, []);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: LeaveFilters) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
+    const activeFilters = filtersToUse || appliedFilters;
     setLoading(true);
     try {
       const resp = await leaveService.getLeaveReport({ 
-        branchId: appliedFilters.branchId, 
-        search: appliedFilters.search,
-        status: appliedFilters.status,
-        departmentId: appliedFilters.departmentId
+        branchId: activeFilters.branchId, 
+        search: activeFilters.search,
+        status: activeFilters.status,
+        departmentId: activeFilters.departmentId,
+        page: pageNum - 1,
+        size: sizeNum,
       });
       
       let data: any[] = [];
+      let totalCount = 0;
+      let respPage = pageNum;
       // Backend returns a Spring Page<T>: { data: { content: [...], totalElements, ... } }
       if (resp?.data?.content && Array.isArray(resp.data.content)) {
         data = resp.data.content;
+        totalCount = resp.data.totalElements ?? data.length;
+        respPage = (resp.data.number ?? (pageNum - 1)) + 1;
+      } else if (resp?.content && Array.isArray(resp.content)) {
+        data = resp.content;
+        totalCount = resp.totalElements ?? data.length;
+        respPage = (resp.number ?? (pageNum - 1)) + 1;
       } else if (resp && Array.isArray(resp.data)) {
         // Fallback: flat array directly in data (legacy or non-paginated shape)
         data = resp.data;
+        totalCount = data.length;
       } else if (Array.isArray(resp)) {
         // Fallback: bare array response
         data = resp;
+        totalCount = data.length;
       }
 
       const mapped = data.map((row: any, idx: number) => ({
@@ -232,10 +236,15 @@ const LeaveReport: React.FC = () => {
       }));
 
       setLeaveHistory(mapped);
+      setPagination({
+        current: respPage,
+        pageSize: sizeNum,
+        total: totalCount,
+      });
       calculateSummary(mapped);
 
       // Auto-scroll to results if searching
-      if ((appliedFilters.search || appliedFilters.branchId || appliedFilters.departmentId) && reportTableRef.current) {
+      if ((activeFilters.search || activeFilters.branchId || activeFilters.departmentId) && reportTableRef.current) {
         reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     } catch (e: any) {
@@ -244,6 +253,12 @@ const LeaveReport: React.FC = () => {
       setLoading(false);
     }
   }, [appliedFilters, calculateSummary]);
+
+  const handleApplyFilters = useCallback(() => {
+    setAppliedFilters(selectedFilters);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, selectedFilters);
+  }, [selectedFilters, pagination.pageSize, fetchData]);
 
 
   React.useEffect(() => {
@@ -286,7 +301,8 @@ const LeaveReport: React.FC = () => {
     setViewMode('monthly');
     setSelectedDate(dayjs());
     setDateRange([dayjs().startOf('month'), dayjs()]);
-    // The fetchData will auto-trigger via useEffect dependencies
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, initialFilters);
   };
 
   React.useEffect(() => {
@@ -1014,11 +1030,22 @@ const LeaveReport: React.FC = () => {
                 dataSource={filteredReport}
                 loading={loading}
                 pagination={{
-                  pageSize: 10,
+                  current: pagination.current,
+                  pageSize: pagination.pageSize,
+                  total: pagination.total,
                   showSizeChanger: true,
+                  pageSizeOptions: ["10", "20", "50", "100"],
                   showQuickJumper: false,
                   showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
-                  position: ['bottomRight']
+                  position: ['bottomRight'],
+                  onChange: (page, pageSize) => {
+                    setPagination(prev => ({ ...prev, current: page, pageSize }));
+                    fetchData(page, pageSize);
+                  },
+                  onShowSizeChange: (_current, size) => {
+                    setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                    fetchData(1, size);
+                  },
                 }}
                 scroll={{ x: true }}
                 columns={[

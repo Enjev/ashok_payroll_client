@@ -73,6 +73,9 @@ const MachineAssignment: React.FC = () => {
   const [selectedShift, setSelectedShift] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [totalCompanyEmployees, setTotalCompanyEmployees] = useState<number>(0);
+  const [allotmentPagination, setAllotmentPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [performancePagination, setPerformancePagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [completedPagination, setCompletedPagination] = useState({ current: 1, pageSize: 10, total: 0 });
 
   // Dropdown data states
   const [branches, setBranches] = useState<any[]>([]);
@@ -172,29 +175,103 @@ const MachineAssignment: React.FC = () => {
   const pendingPerformance = getFilteredData(pendingAssignedEmployees);
   const completedPerformance = getFilteredData(completedAssignedEmployees);
 
+  const [allotmentLoading, setAllotmentLoading] = useState(false);
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [completedLoading, setCompletedLoading] = useState(false);
+
+  const getFilterParams = () => {
+    const params: any = {};
+    if (selectedBranch) params.branchId = selectedBranch;
+    if (selectedDept) params.departmentId = selectedDept;
+    if (selectedShift) params.shiftId = selectedShift;
+    return params;
+  };
+
+  const fetchUnassigned = async (page?: number, pageSize?: number) => {
+    try {
+      setAllotmentLoading(true);
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const params = getFilterParams();
+      const res = await superAdmin.getUnassignedEmployeesForMachine(dateStr, params);
+      const list = res || [];
+      setUnassignedEmployees(list);
+      setAllotmentPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: Array.isArray(list) ? list.length : 0,
+      }));
+    } catch (e) {
+      console.error("Error fetching unassigned employees", e);
+      toastService.error("Failed to load unassigned employees");
+      setUnassignedEmployees([]);
+      setAllotmentPagination(prev => ({ ...prev, current: 1, total: 0 }));
+    } finally {
+      setAllotmentLoading(false);
+    }
+  };
+
+  const fetchPendingPerformance = async (page?: number, pageSize?: number) => {
+    try {
+      setPerformanceLoading(true);
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const params = getFilterParams();
+      const res = await superAdmin.getPendingPerformanceForMachine(dateStr, params);
+      const list = res || [];
+      setPendingAssignedEmployees(list);
+      setPerformancePagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: Array.isArray(list) ? list.length : 0,
+      }));
+    } catch (e) {
+      console.error("Error fetching pending performance", e);
+      toastService.error("Failed to load pending performance assignments");
+      setPendingAssignedEmployees([]);
+      setPerformancePagination(prev => ({ ...prev, current: 1, total: 0 }));
+    } finally {
+      setPerformanceLoading(false);
+    }
+  };
+
+  const fetchCompletedAssignments = async (page?: number, pageSize?: number) => {
+    try {
+      setCompletedLoading(true);
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const params = getFilterParams();
+      const res = await superAdmin.getCompletedAssignmentsForMachine(dateStr, params);
+      const list = res || [];
+      setCompletedAssignedEmployees(list);
+      setCompletedPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: Array.isArray(list) ? list.length : 0,
+      }));
+    } catch (e) {
+      console.error("Error fetching completed assignments", e);
+      toastService.error("Failed to load completed assignments");
+      setCompletedAssignedEmployees([]);
+      setCompletedPagination(prev => ({ ...prev, current: 1, total: 0 }));
+    } finally {
+      setCompletedLoading(false);
+    }
+  };
+
   const fetchInitialData = async () => {
     try {
-      const dateStr = selectedDate.format('YYYY-MM-DD');
-
       const machRes = await superAdmin.getAllActiveMachines();
       setMachines(machRes.data || []);
 
-      const unassignedRes = await superAdmin.getUnassignedEmployeesForMachine(dateStr);
-      setUnassignedEmployees(unassignedRes || []);
-
-      const pendingRes = await superAdmin.getPendingPerformanceForMachine(dateStr);
-      setPendingAssignedEmployees(pendingRes || []);
-
-      const completedRes = await superAdmin.getCompletedAssignmentsForMachine(dateStr);
-      setCompletedAssignedEmployees(completedRes || []);
-
-      // Fetch total employees in the company
       const allEmpResp = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } });
       const total = typeof allEmpResp?.totalElements === 'number'
         ? allEmpResp.totalElements
         : (allEmpResp?.data?.totalElements || (Array.isArray(allEmpResp) ? allEmpResp.length : (Array.isArray(allEmpResp?.data) ? allEmpResp.data.length : 0)));
       setTotalCompanyEmployees(total);
 
+      await Promise.allSettled([
+        fetchUnassigned(1, allotmentPagination.pageSize),
+        fetchPendingPerformance(1, performancePagination.pageSize),
+        fetchCompletedAssignments(1, completedPagination.pageSize),
+      ]);
     } catch (error) {
       toastService.error("Failed to load initial data");
     }
@@ -668,7 +745,14 @@ const MachineAssignment: React.FC = () => {
               type="primary" 
               icon={<SearchOutlined />} 
               className="h-32"
-              onClick={fetchInitialData}
+              onClick={() => {
+                setAllotmentPagination(prev => ({ ...prev, current: 1 }));
+                setPerformancePagination(prev => ({ ...prev, current: 1 }));
+                setCompletedPagination(prev => ({ ...prev, current: 1 }));
+                fetchUnassigned(1, allotmentPagination.pageSize);
+                fetchPendingPerformance(1, performancePagination.pageSize);
+                fetchCompletedAssignments(1, completedPagination.pageSize);
+              }}
             >
               Apply
             </Button>
@@ -682,6 +766,12 @@ const MachineAssignment: React.FC = () => {
                 setSelectedDiv(null);
                 setSelectedShift(null);
                 setSelectedStatus(null);
+                setAllotmentPagination(prev => ({ ...prev, current: 1 }));
+                setPerformancePagination(prev => ({ ...prev, current: 1 }));
+                setCompletedPagination(prev => ({ ...prev, current: 1 }));
+                fetchUnassigned(1, allotmentPagination.pageSize);
+                fetchPendingPerformance(1, performancePagination.pageSize);
+                fetchCompletedAssignments(1, completedPagination.pageSize);
               }}
             >
               Reset
@@ -693,7 +783,16 @@ const MachineAssignment: React.FC = () => {
       <Card variant="borderless" className="tabs-card">
         <Tabs 
           activeKey={activeTab} 
-          onChange={setActiveTab}
+          onChange={(key) => {
+            setActiveTab(key);
+            if (key === 'allotment') {
+              fetchUnassigned(allotmentPagination.current, allotmentPagination.pageSize);
+            } else if (key === 'performance') {
+              fetchPendingPerformance(performancePagination.current, performancePagination.pageSize);
+            } else if (key === 'completed') {
+              fetchCompletedAssignments(completedPagination.current, completedPagination.pageSize);
+            }
+          }}
           items={[
             {
               key: 'allotment',
@@ -703,7 +802,23 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={allotmentColumns}
                   dataSource={filteredUnassigned}
-                  pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
+                  loading={allotmentLoading}
+                  pagination={{
+                    current: allotmentPagination.current,
+                    pageSize: allotmentPagination.pageSize,
+                    total: filteredUnassigned.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['10', '20', '50', '100'],
+                    showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+                    onChange: (page, pageSize) => {
+                      setAllotmentPagination(prev => ({ ...prev, current: page, pageSize }));
+                      fetchUnassigned(page, pageSize);
+                    },
+                    onShowSizeChange: (_current, size) => {
+                      setAllotmentPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                      fetchUnassigned(1, size);
+                    },
+                  }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -716,7 +831,23 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={performanceColumns}
                   dataSource={pendingPerformance}
-                  pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
+                  loading={performanceLoading}
+                  pagination={{
+                    current: performancePagination.current,
+                    pageSize: performancePagination.pageSize,
+                    total: pendingPerformance.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['10', '20', '50', '100'],
+                    showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} assignments`,
+                    onChange: (page, pageSize) => {
+                      setPerformancePagination(prev => ({ ...prev, current: page, pageSize }));
+                      fetchPendingPerformance(page, pageSize);
+                    },
+                    onShowSizeChange: (_current, size) => {
+                      setPerformancePagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                      fetchPendingPerformance(1, size);
+                    },
+                  }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -729,7 +860,23 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={completedColumns}
                   dataSource={completedPerformance}
-                  pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
+                  loading={completedLoading}
+                  pagination={{
+                    current: completedPagination.current,
+                    pageSize: completedPagination.pageSize,
+                    total: completedPerformance.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['10', '20', '50', '100'],
+                    showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+                    onChange: (page, pageSize) => {
+                      setCompletedPagination(prev => ({ ...prev, current: page, pageSize }));
+                      fetchCompletedAssignments(page, pageSize);
+                    },
+                    onShowSizeChange: (_current, size) => {
+                      setCompletedPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                      fetchCompletedAssignments(1, size);
+                    },
+                  }}
                   scroll={{ x: 'max-content' }}
                 />
               )

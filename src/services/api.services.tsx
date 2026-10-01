@@ -357,9 +357,11 @@ const superAdmin = {
   },
 
   // Machine Assignment APIs
-  getUnassignedEmployeesForMachine: async (date: string) => {
+  getUnassignedEmployeesForMachine: async (date: string, params?: any) => {
     try {
-      const response = await api.get(`employee/machine-assignment/unassigned?date=${date}`);
+      const response = await api.get(`employee/machine-assignment/unassigned`, {
+        params: { date, ...params }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch unassigned employees";
@@ -383,18 +385,22 @@ const superAdmin = {
     }
   },
 
-  getPendingPerformanceForMachine: async (date: string) => {
+  getPendingPerformanceForMachine: async (date: string, params?: any) => {
     try {
-      const response = await api.get(`employee/machine-assignment/pending-performance?date=${date}`);
+      const response = await api.get(`employee/machine-assignment/pending-performance`, {
+        params: { date, ...params }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch pending performance assignments";
     }
   },
 
-  getCompletedAssignmentsForMachine: async (date: string) => {
+  getCompletedAssignmentsForMachine: async (date: string, params?: any) => {
     try {
-      const response = await api.get(`employee/machine-assignment/completed?date=${date}`);
+      const response = await api.get(`employee/machine-assignment/completed`, {
+        params: { date, ...params }
+      });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch completed assignments";
@@ -425,9 +431,17 @@ const superAdmin = {
   getWorkValidationData: async (params: WorkValidationParams) => {
     try {
       const response = await api.get('dashboard/work-validation/data', { params });
-      return response.data;
+      return response.data.result || response.data.data || response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch work validation data";
+    }
+  },
+  getWorkValidationDataAll: async (params: WorkValidationParams) => {
+    try {
+      const response = await api.get('dashboard/work-validation/data/all', { params });
+      return response.data.result || response.data.data || response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch all work validation data for export";
     }
   },
   getAutomaticReportData: async (params: {
@@ -618,7 +632,46 @@ const superAdmin = {
     }
   },
 
+  /**
+   * Lightweight employee list for the Bulk Manual Attendance picker.
+   * Hits GET /api/v1/employees/bulk-select which runs a single JPQL projection —
+   * no MinIO presigned URL calls, no collection fetches. Much faster than getAllEmployees
+   * when only empNo/name/dept/desg/branchName/branchId are needed.
+   */
+  getEmployeesForBulkSelect: async (request: {
+    searchTerm?: string;
+    departmentId?: number;
+    designationId?: number;
+    branchId?: number;
+    divisionId?: number;
+    categoryId?: number;
+    shiftId?: number;
+    status?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    try {
+      const params = new URLSearchParams({
+        page: String(request.page ?? 0),
+        size: String(request.size ?? 1000),
+        ...(request.searchTerm   && { searchTerm:    request.searchTerm }),
+        ...(request.departmentId && { departmentId:  String(request.departmentId) }),
+        ...(request.designationId && { designationId: String(request.designationId) }),
+        ...(request.branchId     && { branchId:      String(request.branchId) }),
+        ...(request.divisionId   && { divisionId:    String(request.divisionId) }),
+        ...(request.categoryId   && { categoryId:    String(request.categoryId) }),
+        ...(request.shiftId      && { shiftId:       String(request.shiftId) }),
+        ...(request.status       && { status:        request.status }),
+      });
+      const response = await api.get(`employees/bulk-select?${params.toString()}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch employees for bulk select";
+    }
+  },
+
   // Get only employee IDs for bulk selection
+
   getFilteredEmployeeIds: async (request: any) => {
     try {
       const {
@@ -4287,7 +4340,7 @@ const leaveService = {
     }
   },
 
-  getLeaveReport: async (params: { branchId?: number; search?: string; status?: string; departmentId?: number } = {}) => {
+  getLeaveReport: async (params: { branchId?: number; search?: string; status?: string; departmentId?: number; page?: number; size?: number } = {}) => {
     try {
       const response = await api.get(`leave-requests`, {
         params: params,

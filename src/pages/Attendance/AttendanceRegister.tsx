@@ -114,6 +114,11 @@ const AttendanceRegister: React.FC = () => {
     ]);
     const [filteredStatus, setFilteredStatus] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
+    const [pagination, setPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
     const [empNo, setEmpNo] = useState<string>("");
     const [searchTerm, setSearchTerm] = useState("");
 
@@ -244,7 +249,7 @@ const AttendanceRegister: React.FC = () => {
         }
     };
 
-    const fetchData = useCallback(async () => {
+    const fetchData = useCallback(async (page?: number, pageSize?: number) => {
         if (!empNo) return;
         setLoading(true);
         try {
@@ -266,8 +271,14 @@ const AttendanceRegister: React.FC = () => {
                 records = Array.isArray(res?.data) ? res.data : [];
             }
             setRawData(records);
+            setPagination(prev => ({
+                current: page ?? prev.current,
+                pageSize: pageSize ?? prev.pageSize,
+                total: records.length,
+            }));
         } catch {
             setRawData([]);
+            setPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
             setLoading(false);
         }
@@ -309,6 +320,7 @@ const AttendanceRegister: React.FC = () => {
         setSelectedDesig(null);
         setSelectedCategory(null);
         setSelectedShift(null);
+        setPagination(prev => ({ ...prev, current: 1 }));
     };
 
 
@@ -1104,7 +1116,7 @@ const AttendanceRegister: React.FC = () => {
                         <Input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            onPressEnter={fetchData}
+                            onPressEnter={() => fetchData(1, pagination.pageSize)}
                             prefix={<SearchOutlined />}
                             placeholder="Search employee name or ID..."
                             allowClear
@@ -1115,7 +1127,7 @@ const AttendanceRegister: React.FC = () => {
 
                     <div>
                         <Space>
-                            <Button type="primary" icon={<SearchOutlined />} onClick={fetchData} loading={loading}>
+                            <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchData(1, pagination.pageSize)} loading={loading}>
                                 Apply
                             </Button>
                             <Button icon={<ReloadOutlined />} onClick={handleReset}>
@@ -1222,8 +1234,23 @@ const AttendanceRegister: React.FC = () => {
                     <Table
                         columns={dailyColumns as any}
                         dataSource={dailyDataSource}
-                        pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ["10", "20", "50", "100"] }}
-                        onChange={(pagination, filters) => {
+                        pagination={{
+                            current: pagination.current,
+                            pageSize: pagination.pageSize,
+                            total: dailyDataSource.length,
+                            showSizeChanger: true,
+                            pageSizeOptions: ["10", "20", "50", "100"],
+                            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+                            onChange: (page, pageSize) => {
+                                setPagination(prev => ({ ...prev, current: page, pageSize }));
+                                fetchData(page, pageSize);
+                            },
+                            onShowSizeChange: (_current, size) => {
+                                setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                fetchData(1, size);
+                            },
+                        }}
+                        onChange={(_pagination, filters) => {
                             if (filters.status) {
                                 const newStatus = filters.status.slice(0, 3);
                                 setFilteredStatus(newStatus as string[]);

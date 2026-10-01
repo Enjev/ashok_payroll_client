@@ -13,6 +13,19 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
+// Typed cast so TypeScript knows about the new getEmployeesForBulkSelect method
+const bulkSelectApi = superAdmin as typeof superAdmin & {
+    getEmployeesForBulkSelect: (request: {
+        searchTerm?: string;
+        departmentId?: number;
+        designationId?: number;
+        branchId?: number;
+        divisionId?: number;
+        categoryId?: number;
+        shiftId?: number;
+        size?: number;
+    }) => Promise<any>;
+};
 import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
 import "../Shift/Shift.css";
@@ -164,19 +177,30 @@ const BulkManualPunchAdmin: React.FC = () => {
         setLoading(true);
         try {
             const values = filterForm.getFieldsValue();
-            const request = {
-                gridProperties: { pageNumber: 1, pageSize: 1000 }, // fetch up to 1000 for bulk
-                search: { searchTerm: values.searchTerm || "" },
-                departmentId: values.departmentId,
-                designationId: values.designationId,
-                branchId: values.branchId,
-                categoryId: values.categoryId,
-                divisionId: values.divisionId,
-                shiftId: values.shiftId,
-            };
-            const res = await superAdmin.getAllEmployees(request);
+            // Use the lightweight bulk-select endpoint — single JPQL projection,
+            // no MinIO calls, no lazy-collection loads. Same filters as before.
+            const res = await bulkSelectApi.getEmployeesForBulkSelect({
+                searchTerm:    values.searchTerm   || undefined,
+                departmentId:  values.departmentId  || undefined,
+                designationId: values.designationId || undefined,
+                branchId:      values.branchId      || undefined,
+                categoryId:    values.categoryId    || undefined,
+                divisionId:    values.divisionId    || undefined,
+                shiftId:       values.shiftId       || undefined,
+                size: 1000,
+            });
             if (res?.data?.content) {
-                setEmployees(res.data.content);
+                // Map projection fields → EmployeeRecord shape expected by the table
+                setEmployees(
+                    res.data.content.map((e: any) => ({
+                        empNo:       e.empNo,
+                        empName:     e.empName,
+                        department:  e.departmentName  ?? "",
+                        designation: e.designationName ?? "",
+                        branchName:  e.branchName      ?? "",
+                        branchId:    e.branchId        ?? 1,
+                    }))
+                );
             } else {
                 setEmployees([]);
             }
