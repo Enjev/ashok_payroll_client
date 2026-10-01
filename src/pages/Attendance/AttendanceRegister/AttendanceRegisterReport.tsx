@@ -79,6 +79,11 @@ const AttendanceRegisterReport: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [searched, setSearched] = useState(false);
   const [detail, setDetail] = useState<any>(null);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 25,
+    total: 0,
+  });
 
   /**
    * Collapse the two export buttons to icon-only when the Employee No(s) field is on screen.
@@ -108,12 +113,20 @@ const AttendanceRegisterReport: React.FC = () => {
     return true;
   };
 
-  const load = async () => {
+  const load = async (page?: number, pageSize?: number) => {
     if (!validate()) return;
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
     setLoading(true);
     try {
       const res = await payrollCalculationService.getAttendanceRegister(from(), to(), empNos());
-      setData(res?.data ?? res);
+      const resData = res?.data ?? res;
+      setData(resData);
+      setPagination(prev => ({
+        current: pageNum,
+        pageSize: sizeNum,
+        total: resData?.employees?.length ?? 0,
+      }));
       setSearched(true);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : "Failed to load the attendance register");
@@ -370,7 +383,15 @@ const AttendanceRegisterReport: React.FC = () => {
                 On xs the columns each take the full width, so there is no squeeze and the labels
                 stay — hence keying off `mode` rather than the breakpoint. */}
             <Space wrap>
-              <Button type="primary" icon={<SearchOutlined />} loading={loading} onClick={load}>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                loading={loading}
+                onClick={() => {
+                  setPagination(prev => ({ ...prev, current: 1 }));
+                  load(1, pagination.pageSize);
+                }}
+              >
                 Generate
               </Button>
               <Tooltip title="Download as PDF — the paper muster grid, one row per employee">
@@ -447,7 +468,22 @@ const AttendanceRegisterReport: React.FC = () => {
           dataSource={data?.employees || []}
           scroll={{ x: scrollX }}
           size="small"
-          pagination={{ defaultPageSize: 25, showSizeChanger: true, pageSizeOptions: [10, 25, 50, 100], showTotal: (t, r) => `${r[0]}-${r[1]} of ${t}` }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: data?.employees?.length ?? pagination.total,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "25", "50", "100"],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: (page, pageSize) => {
+              setPagination(prev => ({ ...prev, current: page, pageSize }));
+              load(page, pageSize);
+            },
+            onShowSizeChange: (_current, size) => {
+              setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+              load(1, size);
+            },
+          }}
           locale={{
             emptyText: searched
               ? "No attendance records for this period."

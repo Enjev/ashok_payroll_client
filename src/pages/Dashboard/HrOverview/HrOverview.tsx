@@ -82,6 +82,7 @@ const HrOverview: React.FC = () => {
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [genders, setGenders] = useState<{ id: number | string; name: string }[]>([]);
   const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
   const [shifts, setShifts] = useState<{ id: number; name: string }[]>([]);
   const [lookupsLoading, setLookupsLoading] = useState(false);
@@ -149,7 +150,7 @@ const HrOverview: React.FC = () => {
   const fetchLookups = async () => {
     setLookupsLoading(true);
     try {
-      const [branchRes, deptRes, desigRes, divRes, catRes, accomRes, shiftRes, countryRes] = await Promise.allSettled([
+      const [branchRes, deptRes, desigRes, divRes, catRes, accomRes, shiftRes, countryRes, genderRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
@@ -158,6 +159,7 @@ const HrOverview: React.FC = () => {
         superAdmin.getCommonLookups("ACCOMMODATION"),   // correct code from AddEmployee
         superAdmin.getAllShifts(),
         superAdmin.getGeoTree("COUNTRY"),
+        superAdmin.getCommonLookups("GENDER"),
       ]);
 
       if (branchRes.status === "fulfilled") {
@@ -179,6 +181,14 @@ const HrOverview: React.FC = () => {
       if (countryRes.status === "fulfilled") {
         const data = extractArray(countryRes.value);
         setCountries(data.map((c: any) => ({ id: c.geoId ?? c.id, name: c.nodeName ?? c.name })));
+      }
+      if (genderRes.status === "fulfilled") {
+        const data = toLookup(genderRes.value);
+        setGenders(data.length > 0 ? data : [
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
       }
     } catch (err) {
       console.error("Failed to load lookups:", err);
@@ -677,8 +687,8 @@ const HrOverview: React.FC = () => {
             <FL text="Gender" />
             <Select
               value={selectedGender} onChange={setSelectedGender} style={{ width: "100%" }}
-              placeholder="Select Gender" allowClear showSearch optionFilterProp="label"
-              options={[{ label: "Male", value: "Male" }, { label: "Female", value: "Female" }, { label: "Other", value: "Other" }]}
+              placeholder="Select Gender" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 

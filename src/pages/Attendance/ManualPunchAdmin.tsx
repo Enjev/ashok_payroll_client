@@ -492,7 +492,8 @@ const ManualPunchAdmin: React.FC = () => {
                 workGradeId: values.workGradeId,
                 workCapacityIds: values.workCapacityIds,
                 jobDetailIds: values.jobDetailIds,
-                date: modalPunchDate || pendingValues?.punchDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD')
+                date: modalPunchDate || pendingValues?.punchDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD'),
+                shiftId: pendingValues?.shiftId || selectedEmployee?.shiftId
             });
             const assignmentId = res?.data?.id ?? res?.id ?? null;
             setSavedAssignmentId(assignmentId);
@@ -517,7 +518,8 @@ const ManualPunchAdmin: React.FC = () => {
                 workGradeId: values.workGradeId,
                 workCapacityIds: values.workCapacityIds,
                 jobDetailIds: values.jobDetailIds,
-                date: modalPunchDate || pendingValues?.punchDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD')
+                date: modalPunchDate || pendingValues?.punchDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD'),
+                shiftId: pendingValues?.shiftId || selectedEmployee?.shiftId
             });
             toastService.success("Machine assigned successfully.");
             setIsAssignModalOpen(false);

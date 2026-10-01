@@ -1092,7 +1092,7 @@ const PaymentDistribution: React.FC = () => {
               style={{ width: "100%" }}
               value={selectedGender}
               onChange={(v) => setSelectedGender(v ?? undefined)}
-              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 

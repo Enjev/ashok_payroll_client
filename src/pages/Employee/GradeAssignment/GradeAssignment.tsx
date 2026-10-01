@@ -646,24 +646,7 @@ const GradeAssignment: React.FC = () => {
         <Tag color={status === 'ACTIVE' ? 'success' : 'error'}>{status}</Tag>
       ),
     },
-    {
-      title: 'Action',
-      key: 'action',
-      render: (_: any, record: GradeAssignmentData) => (
-        <Flex gap="small">
-          <Button
-            type="text"
-            icon={<EditOutlined className="edit-icon" />}
-            onClick={() => handleEdit(record)}
-          />
-          <Button
-            type="text"
-            icon={<DeleteOutlined className="delete-icon" />}
-            onClick={() => handleDelete(record.id)}
-          />
-        </Flex>
-      ),
-    },
+
   ];
 
   const unassignedColumns = [
@@ -958,7 +941,7 @@ const GradeAssignment: React.FC = () => {
               optionFilterProp="label"
               value={selectedGender}
               onChange={(val) => setSelectedGender(val ?? null)}
-              options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+              options={genders.map(g => ({ label: g.name, value: g.name }))}
             />
           </div>
 
