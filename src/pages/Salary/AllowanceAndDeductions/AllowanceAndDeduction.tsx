@@ -261,8 +261,8 @@ const AllowanceAndDeduction: React.FC = () => {
   const designationOptions = mapOptions(designations);
   const divisionOptions = mapOptions(divisions);
   const salaryCategoryOptions = mapOptions(categories);
-  const genderOptions = mapOptions(genders);
-  const accommodationOptions = mapOptions(accommodations);
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
+  const accommodationOptions = accommodations.map(a => ({ label: a.lookupValue || a.name, value: a.lookupValue || a.name }));
 
   const handleDeleteEmployee = (assignmentId: number, empNo: string) => {
     Modal.confirm({

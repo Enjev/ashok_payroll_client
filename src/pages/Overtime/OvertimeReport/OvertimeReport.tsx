@@ -151,6 +151,11 @@ const OvertimeReport: React.FC = () => {
     rejected: 0,
     pendingHours: 0
   });
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
 
   const fetchMetaData = useCallback(async () => {
     try {
@@ -204,7 +209,10 @@ const OvertimeReport: React.FC = () => {
     setSummary(stats);
   }, []);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: typeof appliedFilters) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
+    const activeFilters = filtersToUse || appliedFilters;
     setLoading(true);
     try {
       let startDate: string | undefined;
@@ -227,24 +235,35 @@ const OvertimeReport: React.FC = () => {
       }
 
       const resp = await overtimeService.getOvertimeReport({
-        branchId: appliedFilters.branchId,
-        divisionId: appliedFilters.divisionId,
-        departmentId: appliedFilters.departmentId,
-        designationId: appliedFilters.designationId,
-        search: appliedFilters.search,
-        status: appliedFilters.status,
+        branchId: activeFilters.branchId,
+        divisionId: activeFilters.divisionId,
+        departmentId: activeFilters.departmentId,
+        designationId: activeFilters.designationId,
+        search: activeFilters.search,
+        status: activeFilters.status,
         startDate,
         endDate,
-        size: 5000
+        page: pageNum - 1,
+        size: sizeNum
       } as any);
 
       let data: any[] = [];
+      let totalCount = 0;
+      let respPage = pageNum;
       if (resp?.data?.content && Array.isArray(resp.data.content)) {
         data = resp.data.content;
+        totalCount = resp.data.totalElements ?? data.length;
+        respPage = (resp.data.number ?? (pageNum - 1)) + 1;
+      } else if (resp?.content && Array.isArray(resp.content)) {
+        data = resp.content;
+        totalCount = resp.totalElements ?? data.length;
+        respPage = (resp.number ?? (pageNum - 1)) + 1;
       } else if (resp && Array.isArray(resp.data)) {
         data = resp.data;
+        totalCount = data.length;
       } else if (Array.isArray(resp)) {
         data = resp;
+        totalCount = data.length;
       }
 
       const mapped: OvertimeReportRecord[] = data.map((row: any, idx: number) => {
@@ -271,7 +290,7 @@ const OvertimeReport: React.FC = () => {
 
         return {
           key: row.overtimeId || row.id || idx,
-          sno: idx + 1,
+          sno: (pageNum - 1) * sizeNum + idx + 1,
           empId: row.empNo || row.employeeId || "-",
           empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
           division: division,
@@ -296,9 +315,14 @@ const OvertimeReport: React.FC = () => {
       });
 
       setOvertimeHistory(mapped);
+      setPagination({
+        current: respPage,
+        pageSize: sizeNum,
+        total: totalCount,
+      });
       calculateSummary(mapped);
 
-      if ((appliedFilters.search || appliedFilters.branchId || appliedFilters.departmentId) && reportTableRef.current) {
+      if ((activeFilters.search || activeFilters.branchId || activeFilters.departmentId) && reportTableRef.current) {
         reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     } catch (e: any) {
@@ -338,6 +362,8 @@ const OvertimeReport: React.FC = () => {
 
   const handleApplyFilters = () => {
     setAppliedFilters(selectedFilters);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, selectedFilters);
   };
 
   const handleResetFilters = () => {
@@ -346,6 +372,8 @@ const OvertimeReport: React.FC = () => {
     setViewMode('monthly');
     setSelectedDate(dayjs());
     setDateRange([dayjs().startOf('month'), dayjs()]);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, initialFilters);
   };
 
   // Synchronize client-side filtering and strict ordering by Date, Division, and Department
@@ -1028,11 +1056,22 @@ const OvertimeReport: React.FC = () => {
                 dataSource={filteredReport}
                 loading={loading}
                 pagination={{
-                  pageSize: 10,
+                  current: pagination.current,
+                  pageSize: pagination.pageSize,
+                  total: pagination.total,
                   showSizeChanger: true,
+                  pageSizeOptions: ["10", "20", "50", "100"],
                   showQuickJumper: false,
                   showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records (Ordered by Date, Division, Department)`,
-                  position: ['bottomRight']
+                  position: ['bottomRight'],
+                  onChange: (page, pageSize) => {
+                    setPagination(prev => ({ ...prev, current: page, pageSize }));
+                    fetchData(page, pageSize);
+                  },
+                  onShowSizeChange: (_current, size) => {
+                    setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                    fetchData(1, size);
+                  },
                 }}
                 scroll={{ x: 'max-content' }}
                 size="middle"
@@ -1043,7 +1082,7 @@ const OvertimeReport: React.FC = () => {
                     key: "sno",
                     width: 70,
                     align: "center",
-                    render: (_: any, __: any, index: number) => index + 1
+                    render: (_: any, record: OvertimeReportRecord) => record.sno
                   },
                   {
                     title: "Employee ID",

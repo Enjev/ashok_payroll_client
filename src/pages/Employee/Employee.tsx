@@ -1087,7 +1087,7 @@ const Employee: React.FC = () => {
                 onChange={(val) => {
                   setSelectedGender(val ?? null);
                 }}
-                options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+                options={genders.map(g => ({ label: g.name, value: g.name }))}
               />
             </div>
 

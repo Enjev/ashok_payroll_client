@@ -124,48 +124,63 @@ const WorkValidationReport: React.FC = () => {
     
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
-
-    const filteredData = useMemo(() => {
-        if (!appliedSearchTerm.trim()) return data;
-        const q = appliedSearchTerm.trim().toLowerCase();
-        return data.filter((item) =>
-            (item.empNo && item.empNo.toLowerCase().includes(q)) ||
-            (item.empName && item.empName.toLowerCase().includes(q)) ||
-            (item.allocatedMachines && item.allocatedMachines.toLowerCase().includes(q)) ||
-            (item.department && item.department.toLowerCase().includes(q)) ||
-            (item.shiftName && item.shiftName.toLowerCase().includes(q)) ||
-            (item.categoryName && item.categoryName.toLowerCase().includes(q)) ||
-            (item.attendanceStatus && item.attendanceStatus.toLowerCase().includes(q)) ||
-            (item.assignmentStatus && item.assignmentStatus.toLowerCase().includes(q))
-        );
-    }, [data, appliedSearchTerm]);
+    const [totalRecords, setTotalRecords] = useState(0);
+    const [appliedFilters, setAppliedFilters] = useState<any>(null);
+    const [hasSearched, setHasSearched] = useState(false);
 
     const handleApply = () => {
         setAppliedSearchTerm(searchTerm);
+        const filters = {
+            viewMode, selectedDate, dateRange,
+            branchId: selectedBranch,
+            divisionId: selectedDivision,
+            departmentId: selectedDepartment,
+            shiftId: selectedShift,
+            categoryName: selectedCategory,
+            status: selectedStatus,
+            attendanceStatus: selectedAttendanceStatus,
+            searchTerm
+        };
+        setAppliedFilters(filters);
         setCurrentPage(1);
-        fetchData();
+        setHasSearched(true);
+        fetchReportData(1, pageSize, filters);
     };
 
-    const fetchData = async () => {
+    const fetchReportData = async (page: number, size: number, filters: any = appliedFilters) => {
+        if (!filters) return;
         setLoading(true);
         try {
-            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+            const { startDate, endDate } = getDateRange(filters.viewMode, filters.selectedDate, filters.dateRange);
             const response = await superAdmin.getWorkValidationData({
                 startDate,
                 endDate,
                 includeAbsent: false,
-                branchId: selectedBranch ?? undefined,
-                divisionId: selectedDivision ?? undefined,
-                departmentId: selectedDepartment ?? undefined,
-                shiftId: selectedShift ?? undefined,
-                categoryName: selectedCategory ?? undefined,
-                status: selectedStatus ?? undefined,
-                attendanceStatus: selectedAttendanceStatus ?? undefined,
+                branchId: filters.branchId ?? undefined,
+                divisionId: filters.divisionId ?? undefined,
+                departmentId: filters.departmentId ?? undefined,
+                shiftId: filters.shiftId ?? undefined,
+                categoryName: filters.categoryName ?? undefined,
+                status: filters.status ?? undefined,
+                attendanceStatus: filters.attendanceStatus ?? undefined,
+                searchTerm: filters.searchTerm || undefined,
+                page: page - 1,
+                size: size
             });
-            setData(response || []);
+            
+            if (response && response.content !== undefined) {
+                setData(response.content);
+                setTotalRecords(response.totalElements || response.content.length);
+            } else {
+                const arr = Array.isArray(response) ? response : [];
+                setData(arr);
+                setTotalRecords(arr.length);
+            }
         } catch (error) {
             console.error("Error fetching work validation data", error);
             toastService.error("Failed to fetch work validation report data.");
+            setData([]);
+            setTotalRecords(0);
         } finally {
             setLoading(false);
         }
@@ -208,7 +223,6 @@ const WorkValidationReport: React.FC = () => {
 
     useEffect(() => {
         fetchFilters();
-        fetchData();
     }, []);
 
     const getStatusColor = (status: string) => {
@@ -331,14 +345,35 @@ const WorkValidationReport: React.FC = () => {
         },
     ];
 
-    const handleDownloadPDF = (reportType: 'overall' | 'division_dept' | 'category' | 'shift' = 'overall') => {
-        if (data.length === 0) {
-            toastService.warning("No data available to export.");
+    const handleDownloadPDF = async (reportType: 'overall' | 'division_dept' | 'category' | 'shift' = 'overall') => {
+        if (!appliedFilters) {
+            toastService.warning("Please apply filters before exporting.");
             return;
         }
 
         try {
             setExportingPdf(true);
+            const { startDate, endDate } = getDateRange(appliedFilters.viewMode, appliedFilters.selectedDate, appliedFilters.dateRange);
+            const allData = await superAdmin.getWorkValidationDataAll({
+                startDate,
+                endDate,
+                includeAbsent: false,
+                branchId: appliedFilters.branchId ?? undefined,
+                divisionId: appliedFilters.divisionId ?? undefined,
+                departmentId: appliedFilters.departmentId ?? undefined,
+                shiftId: appliedFilters.shiftId ?? undefined,
+                categoryName: appliedFilters.categoryName ?? undefined,
+                status: appliedFilters.status ?? undefined,
+                attendanceStatus: appliedFilters.attendanceStatus ?? undefined,
+                searchTerm: appliedFilters.searchTerm || undefined,
+            });
+
+            if (!allData || allData.length === 0) {
+                toastService.warning("No data available to export.");
+                setExportingPdf(false);
+                return;
+            }
+
             const doc = new jsPDF({ orientation: "landscape" });
             const pageWidth = doc.internal.pageSize.getWidth();
             const pageHeight = doc.internal.pageSize.getHeight();
@@ -356,12 +391,11 @@ const WorkValidationReport: React.FC = () => {
 
             doc.setFontSize(9);
             doc.setTextColor(100, 116, 139);
-            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
             const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
             doc.text(`Date: ${dateStr}`, 14, 32);
 
             // Grouping Logic
-            let dataToProcess = [...filteredData];
+            let dataToProcess = [...allData];
             if (reportType === 'category') {
                 dataToProcess.sort((a, b) => (a.categoryName || "").localeCompare(b.categoryName || ""));
             }
@@ -434,7 +468,7 @@ const WorkValidationReport: React.FC = () => {
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
-                    body: groupRecords.map((r, i) => [
+                    body: (groupRecords as any[]).map((r: any, i: number) => [
                         i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
                         r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
@@ -539,7 +573,7 @@ const WorkValidationReport: React.FC = () => {
                         icon={<FilePdfOutlined />}
                         onClick={() => handleDownloadPDF(selectedReportType)}
                         loading={exportingPdf}
-                        disabled={!canExport || filteredData.length === 0}
+                        disabled={!canExport || !hasSearched}
                     >
                         Export PDF
                     </Button>
@@ -726,6 +760,10 @@ const WorkValidationReport: React.FC = () => {
                                 setSearchTerm('');
                                 setAppliedSearchTerm('');
                                 setCurrentPage(1);
+                                setAppliedFilters(null);
+                                setHasSearched(false);
+                                setData([]);
+                                setTotalRecords(0);
                             }}
                             style={{ height: 32 }}
                         >
@@ -737,22 +775,28 @@ const WorkValidationReport: React.FC = () => {
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px" }}>
                 <div style={{ marginBottom: 16 }}>
-                    <Title level={4} style={{ margin: 0 }}>Validation Records ({filteredData.length})</Title>
+                    <Title level={4} style={{ margin: 0 }}>Validation Records {totalRecords > 0 ? `(${totalRecords})` : ''}</Title>
                 </div>
 
                 <Table
                     columns={columns}
-                    dataSource={filteredData}
+                    dataSource={data}
                     rowKey={(record) => `${record.empNo}_${record.attendDate}`}
                     loading={loading}
                     pagination={{
                         current: currentPage,
                         pageSize: pageSize,
+                        total: totalRecords,
                         showSizeChanger: true,
                         pageSizeOptions: ['10', '20', '50', '100'],
                         onChange: (page, size) => {
                             setCurrentPage(page);
-                            if (size) setPageSize(size);
+                            if (size) {
+                                setPageSize(size);
+                                fetchReportData(page, size);
+                            } else {
+                                fetchReportData(page, pageSize);
+                            }
                         }
                     }}
                     scroll={{ x: 'max-content' }}

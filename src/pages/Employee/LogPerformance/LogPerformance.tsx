@@ -733,7 +733,7 @@ const LogPerformance: React.FC = () => {
               className="w-100 h-32"
               value={selectedGender}
               onChange={(v) => setSelectedGender(v ?? null)}
-              options={genders.map((g) => ({ label: g.name, value: g.id || g.name }))}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
           <div className="filter-item-160">

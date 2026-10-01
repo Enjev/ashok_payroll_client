@@ -36,6 +36,7 @@ import {
     Switch,
     Popconfirm,
     Checkbox,
+    Pagination,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -149,6 +150,16 @@ const OvertimeApprovals: React.FC = () => {
     const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
     const [empSearchText, setEmpSearchText] = useState<string>("");
     const [filteredApprovals, setFilteredApprovals] = useState<OvertimeApprovalRow[]>([]);
+    const [pendingPagination, setPendingPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
+    const [historyPagination, setHistoryPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
     const [activeTab, setActiveTab] = useState<string>("pending");
     const [historyApprovals, setHistoryApprovals] = useState<OvertimeApprovalRow[]>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
@@ -260,8 +271,10 @@ const OvertimeApprovals: React.FC = () => {
 
     const handleApply = () => {
         applyFilters();
-        fetchApprovals();
-        fetchHistory();
+        setPendingPagination(prev => ({ ...prev, current: 1 }));
+        setHistoryPagination(prev => ({ ...prev, current: 1 }));
+        fetchApprovals(1, pendingPagination.pageSize);
+        fetchHistory(1, historyPagination.pageSize);
     };
 
     const mapRows = (data: any[]): OvertimeApprovalRow[] =>
@@ -289,7 +302,7 @@ const OvertimeApprovals: React.FC = () => {
             accommodationId: row.accommodationId || row.accommodation?.id,
         }));
 
-    const fetchApprovals = async () => {
+    const fetchApprovals = async (page?: number, pageSize?: number) => {
         setLoading(true);
         try {
             const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
@@ -376,15 +389,21 @@ const OvertimeApprovals: React.FC = () => {
             }
 
             setApprovals([...mappedOt, ...mappedDecide]);
+            setPendingPagination(prev => ({
+                current: page ?? prev.current,
+                pageSize: pageSize ?? prev.pageSize,
+                total: mappedOt.length + mappedDecide.length,
+            }));
         } catch (e: any) {
             console.error("Error fetching pending approvals:", e);
             setApprovals([]);
+            setPendingPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
             setLoading(false);
         }
     };
 
-    const fetchHistory = async () => {
+    const fetchHistory = async (page?: number, pageSize?: number) => {
         setHistoryLoading(true);
         try {
             const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
@@ -453,9 +472,15 @@ const OvertimeApprovals: React.FC = () => {
             });
 
             setHistoryApprovals([...mappedOt, ...mappedDecideHistory]);
+            setHistoryPagination(prev => ({
+                current: page ?? prev.current,
+                pageSize: pageSize ?? prev.pageSize,
+                total: mappedOt.length + mappedDecideHistory.length,
+            }));
         } catch (e: any) {
             console.error("Error fetching approval history:", e);
             setHistoryApprovals([]);
+            setHistoryPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
             setHistoryLoading(false);
         }
@@ -576,8 +601,10 @@ const OvertimeApprovals: React.FC = () => {
         setSelectedDate(dayjs());
         setDateRange([null, null]);
         setSelectedRowKeys([]);
-        fetchApprovals();
-        fetchHistory();
+        setPendingPagination(prev => ({ ...prev, current: 1 }));
+        setHistoryPagination(prev => ({ ...prev, current: 1 }));
+        fetchApprovals(1, pendingPagination.pageSize);
+        fetchHistory(1, historyPagination.pageSize);
     };
 
     const handleOpenActionModal = (record: OvertimeApprovalRow, type: "approve" | "reject") => {
@@ -1147,7 +1174,7 @@ const OvertimeApprovals: React.FC = () => {
                             showSearch
                             optionFilterProp="label"
                             style={{ width: "100%" }}
-                            options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+                            options={genders.map(g => ({ label: g.name, value: g.name }))}
                         />
                     </div>
 
@@ -1209,7 +1236,14 @@ const OvertimeApprovals: React.FC = () => {
             {/* ── Tabs ────────────────────────────────── */}
             <Tabs
                 activeKey={activeTab}
-                onChange={(key) => setActiveTab(key)}
+                onChange={(key) => {
+                    setActiveTab(key);
+                    if (key === "pending") {
+                        fetchApprovals(pendingPagination.current, pendingPagination.pageSize);
+                    } else {
+                        fetchHistory(historyPagination.current, historyPagination.pageSize);
+                    }
+                }}
                 items={[
                     {
                         key: "pending",
@@ -1299,12 +1333,74 @@ const OvertimeApprovals: React.FC = () => {
                         }
                         columns={columns}
                         dataSource={filteredApprovals}
-                        pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items` }}
+                        pagination={{
+                            current: (activeTab === "pending" ? pendingPagination : historyPagination).current,
+                            pageSize: (activeTab === "pending" ? pendingPagination : historyPagination).pageSize,
+                            total: filteredApprovals.length,
+                            showSizeChanger: true,
+                            pageSizeOptions: ["10", "20", "50", "100"],
+                            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items`,
+                            onChange: (page, pageSize) => {
+                                if (activeTab === "pending") {
+                                    setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                                    fetchApprovals(page, pageSize);
+                                } else {
+                                    setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                                    fetchHistory(page, pageSize);
+                                }
+                            },
+                            onShowSizeChange: (_current, size) => {
+                                if (activeTab === "pending") {
+                                    setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                    fetchApprovals(1, size);
+                                } else {
+                                    setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                    fetchHistory(1, size);
+                                }
+                            },
+                        }}
                         size="small"
                         scroll={{ x: "max-content" }}
                     />
                 ) : (
-                    renderCardView(filteredApprovals)
+                    (() => {
+                        const currentPagination = activeTab === "pending" ? pendingPagination : historyPagination;
+                        const startIndex = (currentPagination.current - 1) * currentPagination.pageSize;
+                        const pagedCards = filteredApprovals.slice(startIndex, startIndex + currentPagination.pageSize);
+                        return (
+                            <>
+                                {renderCardView(pagedCards)}
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                                    <Pagination
+                                        current={currentPagination.current}
+                                        pageSize={currentPagination.pageSize}
+                                        total={filteredApprovals.length}
+                                        showSizeChanger
+                                        pageSizeOptions={["10", "20", "50", "100"]}
+                                        showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} items`}
+                                        onChange={(page, pageSize) => {
+                                            if (activeTab === "pending") {
+                                                setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                                                fetchApprovals(page, pageSize);
+                                            } else {
+                                                setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                                                fetchHistory(page, pageSize);
+                                            }
+                                        }}
+                                        onShowSizeChange={(_current, size) => {
+                                            if (activeTab === "pending") {
+                                                setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                                fetchApprovals(1, size);
+                                            } else {
+                                                setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                                fetchHistory(1, size);
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </>
+                        );
+                    })()
                 )
             )}
 

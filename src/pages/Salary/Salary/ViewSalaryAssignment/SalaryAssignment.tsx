@@ -242,7 +242,7 @@ const SalaryAssignment: React.FC = () => {
   const designationOptions = mapOptions(designations);
   const divisionOptions = mapOptions(divisions);
   const salaryCategoryOptions = mapOptions(categories);
-  const genderOptions = mapOptions(genders);
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
   const accommodationOptions = mapOptions(accommodations);
 
   const columns = [
