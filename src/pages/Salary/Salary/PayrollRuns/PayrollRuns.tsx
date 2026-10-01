@@ -38,6 +38,8 @@ import {
   InfoCircleOutlined,
   DownloadOutlined,
   SearchOutlined,
+  DeleteOutlined,
+  StopOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -610,6 +612,34 @@ const PayrollRuns: React.FC = () => {
               </Tooltip>
             )}
 
+            {run.status === "APPROVED" && canApprove && (
+              <Tooltip title="Withdraw approval and return to COMPUTED status">
+                <Button
+                  size="small"
+                  danger
+                  icon={<StopOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "unapprove", run })}
+                >
+                  Unapprove
+                </Button>
+              </Tooltip>
+            )}
+
+            {(run.status === "COMPUTED" || run.status === "DRAFT") && canApprove && (
+              <Tooltip title="Discard this run to allow a new attempt for this month">
+                <Button
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "discard", run })}
+                >
+                  Discard
+                </Button>
+              </Tooltip>
+            )}
+
             {run.status === "PUBLISHED" && canProcess && (
               <Tooltip title="Revert — deletes payslips (only within 24 hours)">
                 <Button
@@ -1126,6 +1156,26 @@ const PayrollRuns: React.FC = () => {
                   onClick={() => setConfirmAction({ type: "publish", run: selectedRun })}
                 >
                   Publish
+                </Button>
+              )}
+              {selectedRun.status === "APPROVED" && canApprove && (
+                <Button
+                  danger
+                  icon={<StopOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "unapprove", run: selectedRun })}
+                >
+                  Unapprove
+                </Button>
+              )}
+              {(selectedRun.status === "COMPUTED" || selectedRun.status === "DRAFT") && canApprove && (
+                <Button
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "discard", run: selectedRun })}
+                >
+                  Discard
                 </Button>
               )}
               {selectedRun.status === "PUBLISHED" && canProcess && (

@@ -567,8 +567,7 @@ const ManualPunchAdmin: React.FC = () => {
                 overtimeMins: pendingValues.hasOvertime ? parseInt(pendingValues.overtimeMins, 10) : undefined,
                 permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
                 onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
-                remarks: pendingValues.remarks,
-                branchId: 1
+                remarks: pendingValues.remarks
             };
 
             const res = await attendanceService.createManualPunchRequest(payload);

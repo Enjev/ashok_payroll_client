@@ -249,8 +249,14 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
     let oTotal = 0;
 
     activeRecords.forEach((r) => {
+      // Skip employees who do not have a bank account set
+      if (!r.bankAcNo || r.bankAcNo.trim() === "") {
+        return;
+      }
+
       const empBankNormalized = (r.bankName || "").trim().toUpperCase();
-      const amount = Number(r.paidAmount || 0);
+      // Round the amount for each row so the total exactly matches the sum of the rows
+      const amount = Math.round(Number(r.paidAmount || 0));
 
       if (empBankNormalized && empBankNormalized === companyBankNameNormalized) {
         companyBankList.push(r);
