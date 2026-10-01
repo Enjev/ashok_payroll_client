@@ -47,6 +47,7 @@ import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
+import { useAuth } from "../../../../route/AppContext";
 import "./PayrollRuns.css";
 
 const { Title, Text } = Typography;
@@ -112,6 +113,8 @@ const STATUS_COLOR: Record<string, string> = {
   APPROVED: "blue",
   PUBLISHED: "success",
   REVERTED: "warning",
+  FAILED: "error",
+  DISCARDED: "error",
 };
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -126,6 +129,7 @@ const PayrollRuns: React.FC = () => {
 
   // The page opens with PAYROLL_RUN:VIEW_ALL; these gate the buttons and match the API, which
   // requires PAYROLL_RUN:CREATE for every run action.
+  const { user } = useAuth();
   const canApprove = hasPermission("PAYROLL_RUN:CREATE");
   const canProcess = hasPermission("PAYROLL_RUN:CREATE");
 
@@ -577,7 +581,7 @@ const PayrollRuns: React.FC = () => {
               />
             </Tooltip>
 
-            {run.status === "COMPUTED" && canApprove && (
+            {run.status === "COMPUTED" && canApprove && run.triggeredBy !== user?.empNo && (
               <Tooltip title="Approve this payroll run">
                 <Button
                   size="small"
@@ -977,6 +981,8 @@ const PayrollRuns: React.FC = () => {
                 { label: "APPROVED", value: "APPROVED" },
                 { label: "PUBLISHED", value: "PUBLISHED" },
                 { label: "REVERTED", value: "REVERTED" },
+                { label: "FAILED", value: "FAILED" },
+                { label: "DISCARDED", value: "DISCARDED" },
               ]}
             />
           </div>
@@ -1101,7 +1107,7 @@ const PayrollRuns: React.FC = () => {
         extra={
           selectedRun && (
             <Space>
-              {selectedRun.status === "COMPUTED" && canApprove && (
+              {selectedRun.status === "COMPUTED" && canApprove && selectedRun.triggeredBy !== user?.empNo && (
                 <Button
                   type="primary"
                   icon={<CheckCircleOutlined />}
@@ -1281,7 +1287,7 @@ const PayrollRuns: React.FC = () => {
             </Text>
             <Divider style={{ margin: "6px 0 10px" }} />
             {selectedEntry.lines
-              .filter((l) => l.lineType === "EARNING")
+              .filter((l) => l.lineType === "EARNING" || l.lineType === "ALLOWANCE")
               .map((l, i) => (
                 <Flex key={i} justify="space-between" style={{ marginBottom: 6 }}>
                   <Text type="secondary">{l.variableName}</Text>
@@ -1302,7 +1308,7 @@ const PayrollRuns: React.FC = () => {
             </Text>
             <Divider style={{ margin: "6px 0 10px" }} />
             {selectedEntry.lines
-              .filter((l) => l.lineType === "DEDUCTION" || l.lineType === "ALLOWANCE")
+              .filter((l) => l.lineType === "DEDUCTION")
               .map((l, i) => (
                 <Flex key={i} justify="space-between" style={{ marginBottom: 6 }}>
                   <Text type="secondary">{l.variableName}</Text>
