@@ -127,6 +127,14 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/reports/allowance-deduction-report',
+        },
+        {
+            title: 'Work Grade Report',
+            description: 'View and export the company\'s grade report.',
+            icon: <AuditOutlined />,
+            color: '#1890ff',
+            bgColor: '#e6f7ff',
+            path: '/reports/work-grade-report',
         }
     ];
 
