@@ -967,6 +967,7 @@ const EarnedLeave: React.FC = () => {
           className="el-table"
           rowKey="id"
           rowSelection={{
+            preserveSelectedRowKeys: true,
             selectedRowKeys,
             onChange: (keys: React.Key[]) => {
               setSelectedRowKeys(keys);

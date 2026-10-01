@@ -2393,7 +2393,7 @@ export const AddEmployeeModal: React.FC = () => {
                          file.type.includes('excel') || 
                          file.type.includes('spreadsheet') || 
                          file.name.toLowerCase().endsWith('.pdf') || 
-                         file.name.toLowerCase().endsWith('.xls') || 
+                          
                          file.name.toLowerCase().endsWith('.xlsx');
 
     if (!isAllowedType) {

@@ -6157,6 +6157,15 @@ const employeeTabsService = {
   },
 
   // ─── 4. Loans ─────────────────────────────────────────────────────────────────
+  getLoan: async (loanId: string | number) => {
+    try {
+      const response = await api.get(`salary/loans/`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch loan";
+    }
+  },
+
   getLoans: async (page: number = 0, size: number = 10, search?: string) => {
     try {
       const response = await api.get("salary/loans", { params: { page, size, search } });

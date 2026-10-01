@@ -157,7 +157,7 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
                     />
 
                     <Dragger
-                        accept=".txt,.csv,.xlsx,.xls"
+                        accept=".txt,.csv,.xlsx"
                         maxCount={1}
                         beforeUpload={(f) => { handleFileSelect(f); return false; }}
                         onRemove={() => setFile(null)}
@@ -169,7 +169,7 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
                         </p>
                         <p className="ant-upload-text">Click or drag a file to this area</p>
                         <p className="ant-upload-hint">
-                            Supports .txt, .csv, .xlsx, .xls files
+                            Supports .txt, .csv, .xlsx files
                         </p>
                     </Dragger>
 
