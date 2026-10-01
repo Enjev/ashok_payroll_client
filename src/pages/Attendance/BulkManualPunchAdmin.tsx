@@ -13,6 +13,10 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
+import toastService from "../../utils/toastService";
+import { formatWireTime } from "../../utils/timeFormat";
+import "../Shift/Shift.css";
+
 // Typed cast so TypeScript knows about the new getEmployeesForBulkSelect method
 const bulkSelectApi = superAdmin as typeof superAdmin & {
     getEmployeesForBulkSelect: (request: {
@@ -26,9 +30,6 @@ const bulkSelectApi = superAdmin as typeof superAdmin & {
         size?: number;
     }) => Promise<any>;
 };
-import toastService from "../../utils/toastService";
-import { formatWireTime } from "../../utils/timeFormat";
-import "../Shift/Shift.css";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
