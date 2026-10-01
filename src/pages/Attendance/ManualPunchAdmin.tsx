@@ -14,7 +14,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
-import { attendanceService, superAdmin } from "../../services/api.services";
+import { attendanceService, superAdmin, overtimeService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
 import type { ManualPunchRequest } from "../../types";
@@ -24,7 +24,7 @@ dayjs.extend(customParseFormat);
 
 /** Statuses that describe time actually spent at work, and so take an in/out pair. */
 const TIMED_STATUSES = ["PRESENT", "HALF_DAY", "HALF_DAY_LEAVE", "HALF_DAY_ON_DUTY",
-                        "ON_DUTY", "HOLIDAY_WORKED"];
+                        "ON_DUTY", "HOLIDAY_WORKED", "OVERTIME"];
 
 const { Title, Text } = Typography;
 
@@ -88,7 +88,6 @@ const ManualPunchAdmin: React.FC = () => {
     const navigate = useNavigate();
     const [form] = Form.useForm();
     const attendanceStatus = Form.useWatch("status", form);
-    const hasOvertime = Form.useWatch("hasOvertime", form);
     const hasPermission = Form.useWatch("hasPermission", form);
     const hasOnDuty = Form.useWatch("hasOnDuty", form);
 
@@ -197,8 +196,8 @@ const ManualPunchAdmin: React.FC = () => {
             punchDate: dayjs(),
             status: "PRESENT",
             shiftId: undefined,
-            inTime: dayjs().hour(9).minute(0),
-            outTime: dayjs().hour(18).minute(0),
+            inTime: undefined,
+            outTime: undefined,
             hasOvertime: false,
             hasPermission: false,
             hasOnDuty: false,
@@ -410,8 +409,8 @@ const ManualPunchAdmin: React.FC = () => {
             if (!selectedEmployee) return;
             setBlockedError(null);
 
-            if (values.hasOvertime && (!values.overtimeMins || values.overtimeMins < 60)) {
-                toastService.error("Overtime must be at least 60 minutes");
+            if (values.status === "OVERTIME" && (!values.otInTime || !values.otOutTime)) {
+                toastService.error("From Time and To Time are required for Overtime");
                 return;
             }
 
@@ -559,41 +558,55 @@ const ManualPunchAdmin: React.FC = () => {
         try {
             const punchDate = pendingValues.punchDate.format("YYYY-MM-DD");
 
-            const payload: any = {
-                empNo: selectedEmployee.empNo,
-                attendDate: punchDate,
-                status: pendingValues.status,
-                inTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
-                outTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
-                ...(pendingValues.shiftId ? { shiftId: pendingValues.shiftId } : {}),
-                overtimeMins: pendingValues.hasOvertime ? parseInt(pendingValues.overtimeMins, 10) : undefined,
-                permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
-                onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
-                remarks: pendingValues.remarks,
-                branchId: 1
-            };
+            if (pendingValues.status === "OVERTIME") {
+                const overtimeData = {
+                    empNo: selectedEmployee.empNo,
+                    overtimeDate: punchDate,
+                    otStartTime: pendingValues.otInTime?.format("HH:mm:ss"),
+                    otEndTime: pendingValues.otOutTime?.format("HH:mm:ss"),
+                    otRateMultiplier: 1.0,
+                    comments: pendingValues.remarks,
+                };
+                await overtimeService.createOvertimeRequest(overtimeData);
+                toastService.success(`Overtime request submitted for ${selectedEmployee.empName}`);
+                
+                setConfirmVisible(false);
+                await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
+            } else {
+                const payload: any = {
+                    empNo: selectedEmployee.empNo,
+                    attendDate: punchDate,
+                    status: pendingValues.status,
+                    inTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
+                    outTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
+                    ...(pendingValues.shiftId ? { shiftId: pendingValues.shiftId } : {}),
+                    permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
+                    onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
+                    remarks: pendingValues.remarks,
+                    branchId: 1
+                };
 
-            const res = await attendanceService.createManualPunchRequest(payload);
-            const created: ManualPunchRequest | undefined = res?.data;
-            if (created) setRecentRequests((prev) => [created, ...prev]);
-            toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
+                const res = await attendanceService.createManualPunchRequest(payload);
+                const created: ManualPunchRequest | undefined = res?.data;
+                if (created) setRecentRequests((prev) => [created, ...prev]);
+                toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
 
-            setConfirmVisible(false);
-            await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
+                setConfirmVisible(false);
+                await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
 
-            const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
-            const isWorker = cat === 'WORKER' || cat.includes('WORKER');
-            if (isWorker || !cat) {
-                await openAssignMachineModal(selectedEmployee.empNo, punchDate);
+                const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
+                const isWorker = cat === 'WORKER' || cat.includes('WORKER');
+                if (isWorker || !cat) {
+                    await openAssignMachineModal(selectedEmployee.empNo, punchDate);
+                }
             }
 
             form.setFieldsValue({
                 status: "PRESENT",
                 shiftId: undefined,
-                inTime: dayjs().hour(9).minute(0),
-                outTime: dayjs().hour(18).minute(0),
-                hasOvertime: false,
-                overtimeMins: undefined,
+                inTime: undefined,
+                outTime: undefined,
+                
                 hasPermission: false,
                 permissionMins: undefined,
                 hasOnDuty: false,
@@ -939,6 +952,7 @@ const ManualPunchAdmin: React.FC = () => {
                                                 { value: "LEAVE", label: "Leave" },
                                                 { value: "WEEK_OFF", label: "Week Off" },
                                                 { value: "ON_DUTY", label: "On Duty (Full Day)" },
+                                                { value: "OVERTIME", label: "Overtime" },
                                             ]}
                                         />
                                     </Form.Item>
@@ -969,7 +983,7 @@ const ManualPunchAdmin: React.FC = () => {
                                 </Col>
                             </Row>
 
-                            {TIMED_STATUSES.includes(attendanceStatus) && (
+                            {TIMED_STATUSES.includes(attendanceStatus) && attendanceStatus !== "OVERTIME" && (
                                 <Row gutter={16}>
                                     <Col span={12}>
                                         <Form.Item
@@ -1002,19 +1016,42 @@ const ManualPunchAdmin: React.FC = () => {
                                 </Row>
                             )}
 
-                            {TIMED_STATUSES.includes(attendanceStatus) && (
+                            {attendanceStatus === "OVERTIME" && (
                                 <Row gutter={16}>
-                                    <Col span={8}>
-                                        <Form.Item name="hasOvertime" valuePropName="checked">
-                                            <Checkbox>Add Overtime</Checkbox>
+                                    <Col span={12}>
+                                        <Form.Item
+                                            name="otInTime"
+                                            label="From Time"
+                                            rules={[{ required: true, message: "Select From time" }]}
+                                        >
+                                            <TimePicker
+                                                style={{ width: "100%" }}
+                                                format="hh:mm A"
+                                                use12Hours
+                                                allowClear={false}
+                                            />
                                         </Form.Item>
-                                        {hasOvertime && (
-                                            <Form.Item name="overtimeMins" rules={[{ required: true, message: "Required" }]}>
-                                                <Input type="number" min={60} addonAfter="mins" placeholder="e.g. 60" />
-                                            </Form.Item>
-                                        )}
                                     </Col>
-                                    <Col span={8}>
+                                    <Col span={12}>
+                                        <Form.Item
+                                            name="otOutTime"
+                                            label="To Time"
+                                            rules={[{ required: true, message: "Select To time" }]}
+                                        >
+                                            <TimePicker
+                                                style={{ width: "100%" }}
+                                                format="hh:mm A"
+                                                use12Hours
+                                                allowClear={false}
+                                            />
+                                        </Form.Item>
+                                    </Col>
+                                </Row>
+                            )}
+
+                            {TIMED_STATUSES.includes(attendanceStatus) && attendanceStatus !== "OVERTIME" && (
+                                <Row gutter={16}>
+                                    <Col span={12}>
                                         <Form.Item name="hasPermission" valuePropName="checked">
                                             <Checkbox>Add Permission</Checkbox>
                                         </Form.Item>
@@ -1024,7 +1061,7 @@ const ManualPunchAdmin: React.FC = () => {
                                             </Form.Item>
                                         )}
                                     </Col>
-                                    <Col span={8}>
+                                    <Col span={12}>
                                         <Form.Item name="hasOnDuty" valuePropName="checked">
                                             <Checkbox>Add Partial On Duty</Checkbox>
                                         </Form.Item>
@@ -1225,7 +1262,6 @@ const ManualPunchAdmin: React.FC = () => {
                             ...(TIMED_STATUSES.includes(pendingValues.status) && pendingValues.inTime && pendingValues.outTime ? [
                                 { label: "Time", value: `${pendingValues.inTime?.format("hh:mm A")} to ${pendingValues.outTime?.format("hh:mm A")}` }
                             ] : []),
-                            ...(pendingValues.hasOvertime ? [{ label: "Overtime", value: `${pendingValues.overtimeMins} mins` }] : []),
                             ...(pendingValues.hasPermission ? [{ label: "Permission", value: `${pendingValues.permissionMins} mins` }] : []),
                             ...(pendingValues.hasOnDuty ? [{ label: "On Duty", value: `${pendingValues.onDutyMins} mins` }] : []),
                             { label: "Requested By", value: adminName },
@@ -1247,19 +1283,28 @@ const ManualPunchAdmin: React.FC = () => {
                                     label: "Status",
                                     children: <span>{dayState?.status || "No record"} → <Text strong>{pendingValues.status}</Text></span>,
                                 },
-                                ...(TIMED_STATUSES.includes(pendingValues.status) ? [{
-                                    key: "time",
-                                    label: "In / Out",
-                                    children: (
-                                        <span>
-                                            {fmt12(dayState?.firstInTime) || "—"} – {fmt12(dayState?.lastOutTime) || "—"}
-                                            {" → "}
-                                            <Text strong>
-                                                {pendingValues.inTime?.format("hh:mm A") || "—"} – {pendingValues.outTime?.format("hh:mm A") || "—"}
-                                            </Text>
-                                        </span>
-                                    ),
-                                }] : []),
+                                ...(TIMED_STATUSES.includes(pendingValues.status) && pendingValues.status !== "OVERTIME" ? [{
+                                      key: "time",
+                                      label: "In / Out",
+                                      children: (
+                                          <span>
+                                              {fmt12(dayState?.firstInTime) || "---"} - {fmt12(dayState?.lastOutTime) || "---"}
+                                              {" ➔ "}
+                                              <Text strong>
+                                                  {pendingValues.inTime?.format("hh:mm A") || "---"} - {pendingValues.outTime?.format("hh:mm A") || "---"}
+                                              </Text>
+                                          </span>
+                                      ),
+                                  }] : []),
+                                  ...(pendingValues.status === "OVERTIME" ? [{
+                                      key: "overtime",
+                                      label: "Overtime",
+                                      children: (
+                                          <Text strong>
+                                              {pendingValues.otInTime?.format("hh:mm A") || "---"} - {pendingValues.otOutTime?.format("hh:mm A") || "---"}
+                                          </Text>
+                                      ),
+                                  }] : []),
                             ]}
                         />
                         <Alert
