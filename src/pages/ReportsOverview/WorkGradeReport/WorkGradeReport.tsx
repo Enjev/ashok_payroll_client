@@ -8,17 +8,16 @@ import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
-import { WorkGradeData } from '../../PayrollSettings/GradeMaster/WorkGrade/Dialog/CreateWorkGrade';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
+const { Option } = Select;
 
 const WorkGradeReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     const { hasAnyPermission } = usePermissions();
-    // Use an existing report view permission or a specific one if added to constants
     const canExport = hasAnyPermission([
         "REPORT_WORK_VALIDATION:EXPORT",
         "REPORT_WORK_VALIDATION:VIEW_ALL",
@@ -27,9 +26,9 @@ const WorkGradeReport: React.FC = () => {
     ]);
 
     const [loading, setLoading] = useState<boolean>(false);
-    const [data, setData] = useState<any[]>([]);
+    const [allData, setAllData] = useState<any[]>([]); // Store all fetched data
+    const [data, setData] = useState<any[]>([]);       // Store filtered data
     const [searchTerm, setSearchTerm] = useState<string>('');
-    const [appliedSearchTerm, setAppliedSearchTerm] = useState<string>('');
     
     const [exportingPdf, setExportingPdf] = useState(false);
     const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division_dept' | 'grade'>('overall');
@@ -38,38 +37,76 @@ const WorkGradeReport: React.FC = () => {
     const [pageSize, setPageSize] = useState(10);
     const [totalRecords, setTotalRecords] = useState(0);
 
-    const handleApply = () => {
-        setAppliedSearchTerm(searchTerm);
-        setCurrentPage(1);
-        fetchReportData(1, pageSize, searchTerm);
+    // Filters state
+    const [branches, setBranches] = useState<{ id: number, name: string }[]>([]);
+    const [divisions, setDivisions] = useState<{ id: number, name: string }[]>([]);
+    const [departments, setDepartments] = useState<{ id: number, name: string }[]>([]);
+    const [skills, setSkills] = useState<{ id: number, name: string }[]>([]);
+    const [grades, setGrades] = useState<string[]>([]);
+
+    const [selectedBranch, setSelectedBranch] = useState<number | undefined>();
+    const [selectedDivision, setSelectedDivision] = useState<number | undefined>();
+    const [selectedDepartment, setSelectedDepartment] = useState<number | undefined>();
+    const [selectedSkill, setSelectedSkill] = useState<number | undefined>();
+    const [selectedGrade, setSelectedGrade] = useState<string | undefined>();
+
+    const extractData = (res: any) => {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        if (res.data && Array.isArray(res.data)) return res.data;
+        if (res.content && Array.isArray(res.content)) return res.content;
+        if (res.data && res.data.content && Array.isArray(res.data.content)) return res.data.content;
+        return [];
     };
 
-    const handleReset = () => {
-        setSearchTerm('');
-        setAppliedSearchTerm('');
-        setCurrentPage(1);
-        fetchReportData(1, pageSize, '');
+    const fetchLookups = async () => {
+        try {
+            const branchRes = await superAdmin.getBranches();
+            setBranches(extractData(branchRes).map((b: any) => ({ id: b.branchId ?? b.id, name: b.branchName ?? b.name })));
+
+            const divRes = await superAdmin.getDivisions();
+            setDivisions(extractData(divRes).map((d: any) => ({ id: d.lookupId ?? d.id, name: d.lookupValue ?? d.name })));
+
+            const deptRes = await superAdmin.getDepartments();
+            setDepartments(extractData(deptRes).map((d: any) => ({ id: d.lookupId ?? d.id, name: d.lookupValue ?? d.name })));
+
+            try {
+                const skillRes = await superAdmin.searchSkills("", 0, 1000);
+                setSkills(extractData(skillRes).map((s: any) => ({ id: s.lookupId ?? s.id, name: s.lookupValue ?? s.name })));
+            } catch (e) {
+                // searchSkills might not be accessible or fails
+            }
+        } catch (error) {
+            console.error("Failed to load lookups", error);
+        }
     };
 
-    const fetchReportData = async (page: number, size: number, search: string = appliedSearchTerm) => {
+    const fetchReportData = async () => {
         setLoading(true);
         try {
-            const response = await superAdmin.searchWorkGrade(search, page - 1, size);
+            const response = await superAdmin.searchWorkGrade("", 0, 10000); // Fetch all for frontend filtering
             if (response && response.data && response.data.content) {
                 const mappedWorkGrades = response.data.content.map((item: any) => ({
                     ...item,
                     id: item.workGradeId,
                     status: item.isActive,
                 }));
-                setData(mappedWorkGrades);
-                setTotalRecords(response.data.totalElements || 0);
+                setAllData(mappedWorkGrades);
+                
+                // Extract unique grades for filter
+                const uniqueGrades = Array.from(new Set(mappedWorkGrades.map((item: any) => item.grade))).filter(Boolean) as string[];
+                setGrades(uniqueGrades);
+                
+                applyFilters(mappedWorkGrades);
             } else {
+                setAllData([]);
                 setData([]);
                 setTotalRecords(0);
             }
         } catch (error) {
             console.error("Error fetching work grade report data", error);
             toastService.error("Failed to fetch work grade report data.");
+            setAllData([]);
             setData([]);
             setTotalRecords(0);
         } finally {
@@ -77,9 +114,68 @@ const WorkGradeReport: React.FC = () => {
         }
     };
 
+    const applyFilters = (sourceData: any[] = allData) => {
+        let filtered = [...sourceData];
+
+        if (searchTerm) {
+            const lowerSearch = searchTerm.toLowerCase();
+            filtered = filtered.filter(item => 
+                (item.grade && item.grade.toLowerCase().includes(lowerSearch)) ||
+                (item.divisionName && item.divisionName.toLowerCase().includes(lowerSearch)) ||
+                (item.departmentName && item.departmentName.toLowerCase().includes(lowerSearch)) ||
+                (item.workCapacityName && item.workCapacityName.toLowerCase().includes(lowerSearch)) ||
+                (item.jobDetailName && item.jobDetailName.toLowerCase().includes(lowerSearch))
+            );
+        }
+
+        // Frontend filtering logic. Note: `branch` and `skill` properties are not typically present in WorkGradeData, 
+        // so we filter by them conditionally only if the data holds them.
+        if (selectedBranch) {
+            filtered = filtered.filter(item => item.branchId === selectedBranch);
+        }
+        if (selectedDivision) {
+            filtered = filtered.filter(item => item.divisionId === selectedDivision || item.divisionName === divisions.find(d => d.id === selectedDivision)?.name);
+        }
+        if (selectedDepartment) {
+            filtered = filtered.filter(item => item.departmentId === selectedDepartment || item.departmentName === departments.find(d => d.id === selectedDepartment)?.name);
+        }
+        if (selectedSkill) {
+            filtered = filtered.filter(item => item.skillId === selectedSkill || item.skillName === skills.find(s => s.id === selectedSkill)?.name);
+        }
+        if (selectedGrade) {
+            filtered = filtered.filter(item => item.grade === selectedGrade);
+        }
+
+        setData(filtered);
+        setTotalRecords(filtered.length);
+        setCurrentPage(1);
+    };
+
     useEffect(() => {
-        fetchReportData(currentPage, pageSize, appliedSearchTerm);
-    }, [currentPage, pageSize]);
+        fetchLookups();
+        fetchReportData();
+    }, []);
+
+    const handleApply = () => {
+        applyFilters();
+    };
+
+    const handleReset = () => {
+        setSearchTerm('');
+        setSelectedBranch(undefined);
+        setSelectedDivision(undefined);
+        setSelectedDepartment(undefined);
+        setSelectedSkill(undefined);
+        setSelectedGrade(undefined);
+        
+        // Reset directly with allData
+        setData(allData);
+        setTotalRecords(allData.length);
+        setCurrentPage(1);
+    };
+
+    // Calculate paginated data
+    const paginatedData = data.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     const columns = [
         {
@@ -93,7 +189,7 @@ const WorkGradeReport: React.FC = () => {
             dataIndex: "grade",
             key: "grade",
             width: 120,
-            sorter: (a: any, b: any) => a.grade.localeCompare(b.grade),
+            sorter: (a: any, b: any) => (a.grade || '').localeCompare(b.grade || ''),
         },
         {
             title: "DIVISION",
@@ -152,17 +248,13 @@ const WorkGradeReport: React.FC = () => {
     const handleDownloadPDF = async (reportType: 'overall' | 'division_dept' | 'grade' = 'overall') => {
         try {
             setExportingPdf(true);
-            const response = await superAdmin.searchWorkGrade(appliedSearchTerm, 0, 10000); // Fetch all
             
-            let allData = [];
-            if (response && response.data && response.data.content) {
-                allData = response.data.content.map((item: any) => ({
-                    ...item,
-                    statusText: item.isActive === 1 ? 'Active' : 'Inactive'
-                }));
-            }
+            let exportData = data.map((item: any) => ({
+                ...item,
+                statusText: item.isActive === 1 ? 'Active' : 'Inactive'
+            }));
 
-            if (!allData || allData.length === 0) {
+            if (!exportData || exportData.length === 0) {
                 toastService.warning("No data available to export.");
                 setExportingPdf(false);
                 return;
@@ -189,7 +281,7 @@ const WorkGradeReport: React.FC = () => {
             doc.text(`Exported On: ${dateStr}`, 14, 32);
 
             // Grouping Logic
-            let dataToProcess = [...allData];
+            let dataToProcess = [...exportData];
 
             const groupedData = dataToProcess.reduce((acc, curr) => {
                 let groupKey = "All Grades";
@@ -289,7 +381,7 @@ const WorkGradeReport: React.FC = () => {
     };
 
     return (
-        <div className="reports-overview-container" style={{ padding: isMobile ? '16px' : '24px' }}>
+        <div className="reports-overview-container">
             <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
                 <Flex align="center" gap="large">
                     <span
@@ -334,11 +426,66 @@ const WorkGradeReport: React.FC = () => {
             </div>
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px", marginBottom: 24 }}>
-                <Flex gap="small" wrap="wrap" align="flex-end">
-                    <div style={{ width: 250 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'flex-end' }}>
+                    <div style={{ minWidth: 150, flex: 1 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+                        <Select
+                            placeholder="All Branches"
+                            allowClear
+                            value={selectedBranch}
+                            onChange={setSelectedBranch}
+                            style={{ width: "100%", height: 32 }}
+                            options={branches.map(b => ({ value: b.id, label: b.name }))}
+                        />
+                    </div>
+                    <div style={{ minWidth: 150, flex: 1 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+                        <Select
+                            placeholder="All Divisions"
+                            allowClear
+                            value={selectedDivision}
+                            onChange={setSelectedDivision}
+                            style={{ width: "100%", height: 32 }}
+                            options={divisions.map(d => ({ value: d.id, label: d.name }))}
+                        />
+                    </div>
+                    <div style={{ minWidth: 150, flex: 1 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+                        <Select
+                            placeholder="All Departments"
+                            allowClear
+                            value={selectedDepartment}
+                            onChange={setSelectedDepartment}
+                            style={{ width: "100%", height: 32 }}
+                            options={departments.map(d => ({ value: d.id, label: d.name }))}
+                        />
+                    </div>
+                    <div style={{ minWidth: 150, flex: 1 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Skill</div>
+                        <Select
+                            placeholder="All Skills"
+                            allowClear
+                            value={selectedSkill}
+                            onChange={setSelectedSkill}
+                            style={{ width: "100%", height: 32 }}
+                            options={skills.map(s => ({ value: s.id, label: s.name }))}
+                        />
+                    </div>
+                    <div style={{ minWidth: 150, flex: 1 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Grade</div>
+                        <Select
+                            placeholder="All Grades"
+                            allowClear
+                            value={selectedGrade}
+                            onChange={setSelectedGrade}
+                            style={{ width: "100%", height: 32 }}
+                            options={grades.map(g => ({ value: g, label: g }))}
+                        />
+                    </div>
+                    <div style={{ minWidth: 150, flex: 1 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search</div>
                         <Input
-                            placeholder="Search by grade, division..."
+                            placeholder="Search by grade..."
                             allowClear
                             autoComplete="off"
                             prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
@@ -348,23 +495,24 @@ const WorkGradeReport: React.FC = () => {
                             style={{ width: "100%", height: 32 }}
                         />
                     </div>
-                    <Button
-                        type="primary"
-                        icon={<SearchOutlined />}
-                        onClick={handleApply}
-                        style={{ height: 32 }}
-                        loading={loading}
-                    >
-                        Apply
-                    </Button>
-                    <Button
-                        icon={<ReloadOutlined />}
-                        onClick={handleReset}
-                        style={{ height: 32 }}
-                    >
-                        Reset
-                    </Button>
-                </Flex>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                        <Button
+                            type="primary"
+                            icon={<SearchOutlined />}
+                            onClick={handleApply}
+                            style={{ height: 32 }}
+                        >
+                            Apply
+                        </Button>
+                        <Button
+                            icon={<ReloadOutlined />}
+                            onClick={handleReset}
+                            style={{ height: 32 }}
+                        >
+                            Reset
+                        </Button>
+                    </div>
+                </div>
             </div>
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px" }}>
@@ -374,7 +522,7 @@ const WorkGradeReport: React.FC = () => {
 
                 <Table
                     columns={columns}
-                    dataSource={data}
+                    dataSource={paginatedData}
                     rowKey={(record) => record.id?.toString() || record.grade}
                     loading={loading}
                     scroll={{ x: 1000 }}
