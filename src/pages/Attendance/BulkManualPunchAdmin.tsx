@@ -113,7 +113,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                 if (res && res.data) {
                     setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
                 }
-            } catch {}
+            } catch { }
         } else {
             setEmpOptions([]);
         }
@@ -159,7 +159,7 @@ const BulkManualPunchAdmin: React.FC = () => {
             setDesignations(processLookup(desigRes));
             setCategories(processLookup(catRes));
             setDivisions(processLookup(divRes));
-            
+
             // Map shifts manually with full details
             setShifts(extractApiData(shiftRes).map((s: any) => ({
                 id: s.shiftId ?? s.id,
@@ -248,7 +248,7 @@ const BulkManualPunchAdmin: React.FC = () => {
     const handleConfirm = async () => {
         const values = form.getFieldsValue();
         const punchDate = values.punchDate.format("YYYY-MM-DD");
-        
+
         setSubmitting(true);
         setTotalToProcess(selectedRowKeys.length);
         setProgress(0);
@@ -292,7 +292,7 @@ const BulkManualPunchAdmin: React.FC = () => {
         } else {
             toastService.warning(`Submitted ${successCount} entries for approval. ${failCount} failed — ${firstFailure}`);
         }
-        
+
         // Optional: reload employees or clear selection
         setSelectedRowKeys([]);
     };
@@ -314,10 +314,10 @@ const BulkManualPunchAdmin: React.FC = () => {
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
                                 <span
-                                  onClick={() => navigate(-1)}
-                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                  <ArrowLeftOutlined /> Back
+                                    <ArrowLeftOutlined /> Back
                                 </span>
                             </Flex>
                             <div>
@@ -339,10 +339,10 @@ const BulkManualPunchAdmin: React.FC = () => {
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span
-                                  onClick={() => navigate(-1)}
-                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                  <ArrowLeftOutlined /> Back
+                                    <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} className="shift-title">
@@ -418,11 +418,11 @@ const BulkManualPunchAdmin: React.FC = () => {
                             />
                         </Form.Item>
                         <Form.Item name="searchTerm" label={<span style={{ whiteSpace: "nowrap" }}>Search Employee</span>} style={{ marginBottom: 0, width: 180 }}>
-                            <Input 
-                                placeholder="Emp No or Name" 
-                                prefix={<SearchOutlined />} 
-                                onPressEnter={fetchEmployees} 
-                                allowClear 
+                            <Input
+                                placeholder="Emp No or Name"
+                                prefix={<SearchOutlined />}
+                                onPressEnter={fetchEmployees}
+                                allowClear
                                 autoComplete="off"
                                 style={{ height: '32px', width: "100%" }}
                             />
