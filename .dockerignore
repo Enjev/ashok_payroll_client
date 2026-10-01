@@ -41,7 +41,7 @@ dist/
 .github/
 
 # Development files
-.eslintrc*
+#.eslintrc*
 .prettierrc*
 
 # Test files
@@ -63,3 +63,5 @@ mock-api/
 Z-Dcouments/
 deployment/
 .copilot/
+
+.eslintcache
