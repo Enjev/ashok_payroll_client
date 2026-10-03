@@ -741,7 +741,7 @@ const OvertimeApprovals: React.FC = () => {
             title: "Multiplier",
             dataIndex: "otRateMultiplier",
             width: 100,
-            render: (multiplier: number) => <span>x{multiplier}</span>,
+            render: (multiplier: number) => <span>{multiplier}X</span>,
         },
         {
             title: "Status",
@@ -1328,7 +1328,7 @@ const OvertimeApprovals: React.FC = () => {
                             <Descriptions.Item label="Date">{dayjs(selectedRecord.overtimeDate).format("DD MMM YYYY")}</Descriptions.Item>
                             <Descriptions.Item label="Time">{selectedRecord.otStartTime} - {selectedRecord.otEndTime}</Descriptions.Item>
                             <Descriptions.Item label="Duration">{formatDuration(selectedRecord.otMinutes)}</Descriptions.Item>
-                            <Descriptions.Item label="Multiplier">x{selectedRecord.otRateMultiplier}</Descriptions.Item>
+                            <Descriptions.Item label="Multiplier">{selectedRecord.otRateMultiplier}X</Descriptions.Item>
                             <Descriptions.Item label="Reason / Notes">{selectedRecord.comments || selectedRecord.reason}</Descriptions.Item>
                         </Descriptions>
 

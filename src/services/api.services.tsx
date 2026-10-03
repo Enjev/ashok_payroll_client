@@ -1270,7 +1270,7 @@ const superAdmin = {
       const response = await api.get(`master/common-lookup${query}`);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || `Failed to fetch ${categoryCode || "lookup"} data`;
+      throw error.response?.data?.message || `Failed to fetch ${categoryCode || "21"} data`;
     }
   },
 
@@ -3860,6 +3860,15 @@ const Salary = {
       return response.data;
     } catch (error: any) {
       throw error?.response?.data?.message || error?.message || "Failed to fetch loans";
+    }
+  },
+
+  getLoan: async (loanId: number | string) => {
+    try {
+      const response = await api.get(`salary/loans/${loanId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch loan details";
     }
   },
 
