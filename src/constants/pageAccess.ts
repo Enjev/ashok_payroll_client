@@ -78,7 +78,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "reports/manual-attendance-report": [["REPORT_MANUAL_ATTENDANCE:VIEW_ALL"]],
   "reports/current-salary-detail-report": [["REPORT_CURRENT_SALARY:VIEW_ALL"]],
   "reports/allowance-deduction-report": [["REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL"]],
-  "reports/work-grade-report": [["REPORT_WORK_VALIDATION:VIEW_ALL", "PAYROLL_SETTINGS:VIEW_ALL", "SUPER_ADMIN"]],
+  "reports/work-grade-report": [["REPORT_WORK_VALIDATION:VIEW_ALL"]],
 
   // ── Employee ────────────────────────────────────────────────────────────
   employee: [EMPLOYEE_VIEWS],

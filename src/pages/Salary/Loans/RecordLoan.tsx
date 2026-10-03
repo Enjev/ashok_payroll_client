@@ -89,7 +89,7 @@ const RecordLoan: React.FC = () => {
       const payload = {
         empNo: values.employeeId,
         loanTypeLookupId: values.loanTypeId,
-        branchId: selectedEmp?.branchId || 1,
+        branchId: selectedEmp?.branchId,
         principal: values.loanAmount,
         sanctionedDate: values.disbursementDate.format("YYYY-MM-DD"),
         totalInstallments: totalInstallments,
@@ -299,3 +299,4 @@ const RecordLoan: React.FC = () => {
 };
 
 export default RecordLoan;
+

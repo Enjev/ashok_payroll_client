@@ -138,7 +138,8 @@ api.interceptors.response.use(
 
     if (error.response && error.response.status === 401) {
       // Skip global 401 handler for login requests to prevent page reload
-      if (error.config?.url?.includes("/auth/")) {
+      const url = error.config?.url || "";
+      if (url.match(/(^|\/)auth\//) && !url.includes("logout")) {
         return Promise.reject(error);
       }
 
@@ -171,3 +172,4 @@ api.interceptors.response.use(
 );
 
 export { api, API_BASE_URL, debounceEmployeeSearch };
+
