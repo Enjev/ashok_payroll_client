@@ -129,7 +129,6 @@ const LoginScreen: React.FC = () => {
 
         // Use userInfo from login response directly
         const userInfo = response?.data?.user;
-        console.log('User info from login:', userInfo);
 
         if (userInfo?.username || userInfo?.empNo) {
           const userDetails = {

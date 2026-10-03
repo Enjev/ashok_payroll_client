@@ -641,7 +641,7 @@ const PayrollRuns: React.FC = () => {
             )}
 
             {run.status === "PUBLISHED" && canProcess && (
-              <Tooltip title="Revert — deletes payslips (only within 24 hours)">
+              <Tooltip title="Revert — deactivates payslips and retains them for audit (only within 24 hours)">
                 <Button
                   size="small"
                   danger
@@ -1438,10 +1438,14 @@ const PayrollRuns: React.FC = () => {
             ? "Yes, Approve"
             : confirmAction?.type === "publish"
             ? "Yes, Publish"
+            : confirmAction?.type === "discard"
+            ? "Yes, Discard"
+            : confirmAction?.type === "unapprove"
+            ? "Yes, Unapprove"
             : "Yes, Revert"
         }
         okButtonProps={{
-          danger: confirmAction?.type === "revert",
+          danger: confirmAction?.type === "revert" || confirmAction?.type === "discard" || confirmAction?.type === "unapprove",
           style:
             confirmAction?.type === "publish"
               ? { background: "#52c41a", borderColor: "#52c41a" }
