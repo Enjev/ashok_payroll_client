@@ -56,6 +56,16 @@ const { Title, Text } = Typography;
 const { TextArea } = Input;
 const { useBreakpoint } = Grid;
 
+/** Weekly-off and holiday work may carry overtime whatever the salary category. */
+const CALENDAR_DAY_STATUSES = ["WEEK_OFF", "HOLIDAY", "HOLIDAY_WORKED"];
+
+/** Staff and Trainees earn no overtime on a working day; the API refuses it as well. */
+const overtimeNotApplicable = (record: any, status?: string) =>
+  record?.categoryEarnsOvertime === false && !CALENDAR_DAY_STATUSES.includes(status || "");
+
+const overtimeNotApplicableText = (record: any) =>
+  `Overtime is not applicable for the ${record?.salaryCategoryName || "employee's"} salary category.`;
+
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 type TabKey = "PENDING" | "HISTORY";
 
@@ -151,6 +161,13 @@ export const AttendanceDecide: React.FC = () => {
   const [settledWorkMins, setSettledWorkMins] = useState<number | null>(null);
   const [form] = Form.useForm();
   const [bulkForm] = Form.useForm();
+  const watchedStatus = Form.useWatch("decidedStatus", form);
+  const otBlocked = overtimeNotApplicable(editingRecord, watchedStatus);
+
+  // Moving a Staff day off a weekly-off status takes its overtime with it.
+  useEffect(() => {
+    if (isModalVisible && otBlocked) form.setFieldsValue({ decidedOtMins: 0 });
+  }, [isModalVisible, otBlocked, form]);
   
   // Quick Actions (Approve/Reject Modal)
   const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
@@ -411,10 +428,12 @@ export const AttendanceDecide: React.FC = () => {
     // otherwise fall back to the original values
     const inTime = record.decision === "PENDING" ? record.originalInTime : (record.decidedInTime || record.originalInTime);
     const outTime = record.decidedOutTime || record.originalOutTime;
-    const otMins = record.decidedOtMins !== null && record.decidedOtMins !== undefined
-      ? record.decidedOtMins
-      : (record.originalOtMins || 0);
     const status = record.decidedStatus || record.originalStatus || "PRESENT";
+    const otMins = overtimeNotApplicable(record, status)
+      ? 0
+      : record.decidedOtMins !== null && record.decidedOtMins !== undefined
+        ? record.decidedOtMins
+        : (record.originalOtMins || 0);
     form.setFieldsValue({
       decidedInTime: inTime ? dayjs(inTime, "HH:mm:ss") : null,
       decidedOutTime: outTime ? dayjs(outTime, "HH:mm:ss") : null,
@@ -1215,9 +1234,10 @@ export const AttendanceDecide: React.FC = () => {
                 breakMins={editingRecord.breakMins}
                 expectedWorkMins={editingRecord.expectedWorkMins}
                 onApply={(workedMins, overtimeMins) => {
+                  const ot = otBlocked ? 0 : overtimeMins;
                   setSettledWorkMins(workedMins);
-                  form.setFieldsValue({ decidedOtMins: overtimeMins });
-                  toastService.success(`Using ${formatMins(workedMins)} worked and ${overtimeMins} OT mins`);
+                  form.setFieldsValue({ decidedOtMins: ot });
+                  toastService.success(`Using ${formatMins(workedMins)} worked and ${ot} OT mins`);
                 }}
               />
             )}
@@ -1248,9 +1268,11 @@ export const AttendanceDecide: React.FC = () => {
                   <Form.Item
                     name="decidedOtMins"
                     label="OT Mins to claim (0 to remove)"
-                    extra="Sent to Overtime Approvals — not payable until approved there."
+                    extra={otBlocked
+                      ? overtimeNotApplicableText(editingRecord)
+                      : "Sent to Overtime Approvals — not payable until approved there."}
                   >
-                    <InputNumber min={0} style={{ width: "100%" }} />
+                    <InputNumber min={0} style={{ width: "100%" }} disabled={otBlocked} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
@@ -1301,6 +1323,13 @@ export const AttendanceDecide: React.FC = () => {
           const rec = records.find(r => r.decideId === quickActionRecordId);
           const ot = rec ? (rec.decidedOtMins ?? rec.originalOtMins ?? 0) : 0;
           if (!ot) return null;
+          if (overtimeNotApplicable(rec, rec.decidedStatus || rec.originalStatus)) {
+            return (
+              <p style={{ color: "#8c8c8c" }}>
+                No overtime will be raised. {overtimeNotApplicableText(rec)}
+              </p>
+            );
+          }
           return (
             <p style={{ color: "#8c8c8c" }}>
               The {ot} OT min(s) on this day will be raised in <Text strong>Overtime Approvals</Text> and

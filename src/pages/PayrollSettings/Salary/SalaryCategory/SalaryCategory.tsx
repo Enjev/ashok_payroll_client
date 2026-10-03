@@ -53,6 +53,8 @@ export interface SalaryCategory {
   salaryTypeId: number;
   salaryTypeLabel: string;
   workingHours: number;
+  /** Whether employees in this category earn overtime on working days. */
+  otEligible: boolean;
   salaryStructures: SalaryStructureResponse[];
   createdDateTime: string;
   createdBy: number;
@@ -132,6 +134,7 @@ const CategoryPage: React.FC = () => {
             salaryTypeId: item.salaryTypeId,
             salaryTypeLabel: item.salaryTypeLabel || typeLabel || '-',
             workingHours: item.workingHours || 0,
+            otEligible: item.otEligible !== false,
             salaryStructures: item.salaryStructures || [],
             createdDateTime: item.createdDateTime,
             createdBy: item.createdBy || 0,
@@ -216,6 +219,16 @@ const CategoryPage: React.FC = () => {
       key: "workingHours",
     },
 
+    {
+      title: "Overtime",
+      dataIndex: "otEligible",
+      key: "otEligible",
+      render: (otEligible: boolean) => (
+        <Tag color={otEligible ? "blue" : "default"}>
+          {otEligible ? "Applicable" : "Not applicable"}
+        </Tag>
+      ),
+    },
     {
       title: "Status",
       dataIndex: "status",

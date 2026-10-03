@@ -859,7 +859,7 @@ const EarnedLeave: React.FC = () => {
               className="w-100"
               value={selectedGender}
               onChange={(v) => setSelectedGender(v ?? null)}
-              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 

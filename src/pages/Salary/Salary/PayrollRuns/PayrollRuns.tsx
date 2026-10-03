@@ -138,6 +138,11 @@ const PayrollRuns: React.FC = () => {
   // ── state ──
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
   const [actionLoading, setActionLoading] = useState<number | null>(null);
 
   // ── filter states (matching Payslips.tsx) ──
@@ -265,6 +270,8 @@ const PayrollRuns: React.FC = () => {
     setSelectedMonth(null);
     setSelectedType(null);
     setSearchText("");
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchRuns(1, pagination.pageSize);
   };
 
   const filteredRuns = useMemo(() => {
@@ -394,7 +401,9 @@ const PayrollRuns: React.FC = () => {
     type === "revert" || type === "discard" || type === "unapprove";
 
   // ── fetch runs ──
-  const fetchRuns = useCallback(async () => {
+  const fetchRuns = useCallback(async (page?: number, pageSize?: number) => {
+    const pageNum = typeof page === "number" ? page : undefined;
+    const sizeNum = typeof pageSize === "number" ? pageSize : undefined;
     setLoading(true);
     try {
       const res = await payrollCalculationService.getRuns();
@@ -402,6 +411,11 @@ const PayrollRuns: React.FC = () => {
         // Sort descending by id (most recent first)
         const sorted = [...res.data].sort((a: PayrollRun, b: PayrollRun) => b.id - a.id);
         setRuns(sorted);
+        setPagination(prev => ({
+          current: pageNum ?? prev.current,
+          pageSize: sizeNum ?? prev.pageSize,
+          total: sorted.length,
+        }));
       }
     } catch (err: any) {
       toastService.error(err?.toString() || "Failed to load payroll runs");
@@ -812,7 +826,7 @@ const PayrollRuns: React.FC = () => {
                   </Button>
                   <Button
                     icon={<ReloadOutlined />}
-                    onClick={fetchRuns}
+                    onClick={() => fetchRuns()}
                     loading={loading}
                     size="small"
                   >
@@ -855,7 +869,7 @@ const PayrollRuns: React.FC = () => {
                 </Button>
                 <Button
                   icon={<ReloadOutlined />}
-                  onClick={fetchRuns}
+                  onClick={() => fetchRuns()}
                   loading={loading}
                   style={{ height: 32 }}
                 >
@@ -977,7 +991,7 @@ const PayrollRuns: React.FC = () => {
               style={{ width: "100%" }}
               value={selectedGender}
               onChange={(v) => setSelectedGender(v ?? null)}
-              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 
@@ -1045,7 +1059,10 @@ const PayrollRuns: React.FC = () => {
               allowClear
               autoComplete="off"
               style={{ width: "100%", height: "32px" }}
-              onPressEnter={fetchRuns}
+              onPressEnter={() => {
+                setPagination(prev => ({ ...prev, current: 1 }));
+                fetchRuns(1, pagination.pageSize);
+              }}
             />
           </div>
 
@@ -1055,7 +1072,10 @@ const PayrollRuns: React.FC = () => {
               <Button
                 type="primary"
                 icon={<SearchOutlined />}
-                onClick={fetchRuns}
+                onClick={() => {
+                  setPagination(prev => ({ ...prev, current: 1 }));
+                  fetchRuns(1, pagination.pageSize);
+                }}
                 loading={loading}
                 style={{ height: "32px" }}
                 title="Apply"
@@ -1101,7 +1121,23 @@ const PayrollRuns: React.FC = () => {
             rowKey="id"
             columns={runColumns}
             dataSource={filteredRuns}
-            pagination={{ pageSize: 10, showSizeChanger: true }}
+            pagination={{
+              current: pagination.current,
+              pageSize: pagination.pageSize,
+              total: filteredRuns.length,
+              showSizeChanger: true,
+              pageSizeOptions: ["10", "20", "50", "100"],
+              showTotal: (total, range) =>
+                `${range[0]}-${range[1]} of ${total} runs`,
+              onChange: (page, pageSize) => {
+                setPagination(prev => ({ ...prev, current: page, pageSize }));
+                fetchRuns(page, pageSize);
+              },
+              onShowSizeChange: (_current, size) => {
+                setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                fetchRuns(1, size);
+              },
+            }}
             scroll={{ x: 1250 }}
             locale={{ emptyText: "No payroll runs found matching the selected filters." }}
           />

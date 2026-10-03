@@ -440,7 +440,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "Validation Status", dataKey: "assignmentStatus" },
             ];
 
-            Object.entries(groupedData).forEach(([groupName, groupRecords], index) => {
+            (Object.entries(groupedData) as [string, any[]][]).forEach(([groupName, groupRecords], index) => {
                 if (index > 0) {
                     currentY += 15;
                     if (currentY > pageHeight - 30) {

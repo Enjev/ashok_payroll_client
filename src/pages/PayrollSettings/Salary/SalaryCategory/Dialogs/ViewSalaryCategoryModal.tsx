@@ -87,6 +87,14 @@ const ViewSalaryCategoryModal: React.FC<ViewCategoryModalProps> = ({
                                 {salaryCategoryData.status ? "Active" : "Inactive"}
                             </Tag>
                         </Descriptions.Item>
+                        <Descriptions.Item label="Overtime" span={2}>
+                            <Tag color={salaryCategoryData.otEligible !== false ? "blue" : "default"}>
+                                {salaryCategoryData.otEligible !== false ? "Applicable" : "Not applicable"}
+                            </Tag>
+                            {salaryCategoryData.otEligible === false && (
+                                <Text type="secondary"> No overtime on working days; weekly-off and holiday work are unaffected.</Text>
+                            )}
+                        </Descriptions.Item>
                     </Descriptions>
 
                     <Divider orientation="left">Salary Structure</Divider>

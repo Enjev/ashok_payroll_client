@@ -544,7 +544,7 @@ const AutomaticReport: React.FC = () => {
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableHeaders],
-                    body: groupRecords.map((r, i) => [
+                    body: (groupRecords as any[]).map((r: any, i: number) => [
                         i + 1,
                         r.empNo,
                         r.empName,
