@@ -599,6 +599,7 @@ const ManualPunchAdmin: React.FC = () => {
             if (isWorker || !cat) {
                 await openAssignMachineModal(selectedEmployee.empNo, punchDate);
             }
+            }
 
             form.setFieldsValue({
                 status: "PRESENT",
