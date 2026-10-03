@@ -87,9 +87,13 @@ const ApplyOvertime: React.FC = () => {
         if (startTime && endTime) {
             const start = dayjs(startTime);
             const end = dayjs(endTime);
-            const diffMinutes = end.diff(start, "minute");
+            let diffMinutes = end.diff(start, "minute");
+            
+            if (diffMinutes < 0) {
+                diffMinutes += 24 * 60; // Handle overnight overtime
+            }
 
-            if (diffMinutes > 0) {
+            if (diffMinutes > 0 && diffMinutes <= 24 * 60) {
                 const hours = Math.floor(diffMinutes / 60);
                 const mins = diffMinutes % 60;
                 setCalculatedDuration(`${hours}h ${mins}m (${diffMinutes} minutes)`);
@@ -186,17 +190,6 @@ const ApplyOvertime: React.FC = () => {
                                 dependencies={['otStartTime']}
                                 rules={[
                                     { required: true, message: "Required" },
-                                    ({ getFieldValue }) => ({
-                                        validator(_, value) {
-                                            if (!value || !getFieldValue('otStartTime')) {
-                                                return Promise.resolve();
-                                            }
-                                            if (value.isAfter(getFieldValue('otStartTime'))) {
-                                                return Promise.resolve();
-                                            }
-                                            return Promise.reject(new Error('Must be after start'));
-                                        },
-                                    }),
                                 ]}
                             >
                                 <TimePicker

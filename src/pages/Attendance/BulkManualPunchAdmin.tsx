@@ -270,8 +270,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                     overtimeMins: values.hasOvertime ? parseInt(values.overtimeMins, 10) : undefined,
                     permissionMins: values.hasPermission ? parseInt(values.permissionMins, 10) : undefined,
                     onDutyMins: values.hasOnDuty ? parseInt(values.onDutyMins, 10) : undefined,
-                    remarks: values.remarks,
-                    branchId: emp?.branchId || 1
+                    remarks: values.remarks
                 };
 
                 await attendanceService.createManualPunchRequest(payload);

@@ -84,13 +84,16 @@ const RecordLoan: React.FC = () => {
     try {
       const totalInstallments = Math.ceil(values.loanAmount / values.instalmentAmount);
       
+      const selectedEmp = employees.find(e => e.empNo === values.employeeId);
+
       const payload = {
         empNo: values.employeeId,
         loanTypeLookupId: values.loanTypeId,
-        branchId: 1, // Defaulting to 1 as it's typically HQ
+        branchId: selectedEmp?.branchId || 1,
         principal: values.loanAmount,
         sanctionedDate: values.disbursementDate.format("YYYY-MM-DD"),
         totalInstallments: totalInstallments,
+        interestRate: values.interestRate || 0,
         emiAmount: values.instalmentAmount,
         firstPayMonth: values.repaymentStartDate.format("YYYY-MM"),
         remarks: values.reason,
@@ -238,7 +241,16 @@ const RecordLoan: React.FC = () => {
           <Col xs={24} lg={12}>
             <Card title="Repayment & Perquisites" variant="borderless" style={{ height: "100%", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.05)" }}>
               <Form.Item
-                name="loanAmount"
+                name="interestRate"
+                  label="Interest Rate (%)"
+                  initialValue={0}
+                  rules={[{ required: true, message: "Please enter the interest rate" }]}
+                >
+                  <InputNumber min={0} max={100} precision={2} style={{ width: "100%" }} placeholder="e.g., 0.00" />
+                </Form.Item>
+
+                <Form.Item
+                  name="loanAmount"
                 label="Loan Amount (₹)"
                 rules={[{ required: true, message: "Please enter the loan amount" }]}
               >

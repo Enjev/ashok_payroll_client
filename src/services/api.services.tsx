@@ -1337,7 +1337,7 @@ const superAdmin = {
 
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || `Failed to fetch ${categoryCode || "lookup"} data`;
+      throw error.response?.data?.message || `Failed to fetch ${categoryCode || "21"} data`;
     }
   },
 
@@ -3930,6 +3930,15 @@ const Salary = {
     }
   },
 
+  getLoan: async (loanId: number | string) => {
+    try {
+      const response = await api.get(`salary/loans/${loanId}`);
+      return response.data;
+    } catch (error: any) {
+      throw error?.response?.data?.message || error?.message || "Failed to fetch loan details";
+    }
+  },
+
   createLoan: async (payload: {
     empNo: string;
     loanTypeLookupId: number;
@@ -5025,7 +5034,7 @@ const attendanceService = {
    * - firstInTime, lastOutTime, totalWorkHours
    * - status (PRESENT, ABSENT, etc)
    */
-  recordPunch: async (data: {
+  overwritePunches: async (data: { empNo: string; attendDate: string; inTime?: string; outTime?: string; remarks?: string; }) => { try { const response = await api.post("attendance/punch/overwrite", data); return response.data; } catch (error: any) { throw error.response?.data?.message || "Failed to overwrite punches"; } }, recordPunch: async (data: {
     empNo: string;
     branchId: number;
     punchDirection: "IN" | "OUT";
@@ -6175,7 +6184,7 @@ const employeeTabsService = {
       if (remarks) formData.append("remarks", remarks);
       formData.append("file", file);
 
-      const response = await api.post("salary/poi/upload", formData, {
+      const response = await api.post("salary/poi", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
@@ -6224,6 +6233,15 @@ const employeeTabsService = {
   },
 
   // ─── 4. Loans ─────────────────────────────────────────────────────────────────
+  getLoan: async (loanId: string | number) => {
+    try {
+      const response = await api.get(`salary/loans/`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch loan";
+    }
+  },
+
   getLoans: async (page: number = 0, size: number = 10, search?: string) => {
     try {
       const response = await api.get("salary/loans", { params: { page, size, search } });

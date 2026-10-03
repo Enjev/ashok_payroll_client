@@ -271,9 +271,9 @@ const EarnedLeave: React.FC = () => {
 
     setCalculating(true);
     try {
-      const selectedEmpNos = records
-        .filter((r) => selectedRowKeys.includes(r.id))
-        .map((r) => r.empNo);
+      const selectedEmpNos = selectedRowKeys as string[];
+
+
 
       const res = await leaveService.calculateEarnedLeavePayout({
         calculationYear: selectedYear,
@@ -300,7 +300,7 @@ const EarnedLeave: React.FC = () => {
     const empNosToReset =
       targetEmpNos && targetEmpNos.length > 0
         ? targetEmpNos
-        : records.filter((r) => selectedRowKeys.includes(r.id)).map((r) => r.empNo);
+        : (selectedRowKeys as string[]);
 
     if (empNosToReset.length === 0) {
       toastService.warning("Please select at least one employee to reset");
@@ -320,7 +320,7 @@ const EarnedLeave: React.FC = () => {
         );
         fetchEarnedLeaves(pagination.current, pagination.pageSize);
         setSelectedRowKeys((prev) =>
-          prev.filter((id) => !records.some((r) => r.id === id && empNosToReset.includes(r.empNo)))
+          prev.filter((empNo) => !empNosToReset.includes(String(empNo)))
         );
       } else {
         toastService.error(res?.message || "Reset failed");
@@ -965,8 +965,9 @@ const EarnedLeave: React.FC = () => {
 
         <Table
           className="el-table"
-          rowKey="id"
+          rowKey="empNo"
           rowSelection={{
+            preserveSelectedRowKeys: true,
             selectedRowKeys,
             onChange: (keys: React.Key[]) => {
               setSelectedRowKeys(keys);

@@ -138,7 +138,7 @@ api.interceptors.response.use(
 
     if (error.response && error.response.status === 401) {
       // Skip global 401 handler for login requests to prevent page reload
-      if (error.config?.url?.includes("/auth/login") || error.config?.url?.includes("/auth/verify-2fa")) {
+      if (error.config?.url?.includes("/auth/")) {
         return Promise.reject(error);
       }
 

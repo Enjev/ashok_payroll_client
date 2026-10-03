@@ -155,7 +155,7 @@ const WorkValidationReport: React.FC = () => {
             const response = await superAdmin.getWorkValidationData({
                 startDate,
                 endDate,
-                includeAbsent: false,
+                includeAbsent: true,
                 branchId: filters.branchId ?? undefined,
                 divisionId: filters.divisionId ?? undefined,
                 departmentId: filters.departmentId ?? undefined,
@@ -357,7 +357,7 @@ const WorkValidationReport: React.FC = () => {
             const allData = await superAdmin.getWorkValidationDataAll({
                 startDate,
                 endDate,
-                includeAbsent: false,
+                includeAbsent: true,
                 branchId: appliedFilters.branchId ?? undefined,
                 divisionId: appliedFilters.divisionId ?? undefined,
                 departmentId: appliedFilters.departmentId ?? undefined,
@@ -468,7 +468,7 @@ const WorkValidationReport: React.FC = () => {
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
-                    body: (groupRecords as any[]).map((r: any, i: number) => [
+                    body: (groupRecords as WorkValidationData[]).map((r, i) => [
                         i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
                         r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),

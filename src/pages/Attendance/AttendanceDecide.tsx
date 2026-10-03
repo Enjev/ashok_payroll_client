@@ -263,19 +263,17 @@ export const AttendanceDecide: React.FC = () => {
       let data = [];
       if (activeTab === "PENDING") {
         const res = await attendanceService.getPendingDecideRecords(params);
-        data = res.data || [];
+        data = res?.data?.content || res?.data || res || [];
       } else {
         const res = await attendanceService.getDecideHistory(params);
-        data = res.data || [];
+        data = res?.data?.content || res?.data || res || [];
       }
       
+      data = Array.isArray(data) ? data : [];
       let fetchedData = data.map((r: any) => ({ ...r, key: r.decideId }));
-      // History tab: only show APPROVED and REJECTED
-      if (activeTab === "HISTORY") {
-        fetchedData = fetchedData.filter((r: any) =>
-          r.status === "APPROVED" || r.status === "REJECTED"
-        );
-      }
+      
+      // We don't filter history records on the frontend since the history API
+      // endpoint already returns only the decided records.
       setRecords(fetchedData);
       setSelectedRowKeys([]);
     } catch (err: any) {

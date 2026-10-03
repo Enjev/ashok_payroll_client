@@ -559,17 +559,17 @@ const AddSalaryAssignment: React.FC = () => {
           categoryId: Number(salaryCategoryId),
           effectiveDate: effectiveDate.format("YYYY-MM-DD"),
           isPercentageMode: isWorkerCategory ? false : isPercentageMode,
-          // Include calculated amounts for each variable
-          ...(categoryVariables.length > 0 && {
-            variableAssignments: categoryVariables.map((variable: any) => {
+          // Always include variableAssignments array to satisfy backend @NotNull, and filter out zero values
+          variableAssignments: categoryVariables
+            .map((variable: any) => {
               const variableId = variable.variableId || variable.id;
               return {
                 variableId: variableId,
                 variableName: variable.variableName || variable.name,
                 calculatedAmount: employee[`calc_${variableId}`] || 0,
               };
-            }),
-          }),
+            })
+            .filter((v: any) => v.calculatedAmount > 0),
         };
         return Salary.createAssignment(payload);
       });

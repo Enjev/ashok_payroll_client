@@ -188,14 +188,22 @@ const LeaveBalance: React.FC = () => {
         return;
       }
 
-      // 2. Initialize each one
       const promises = activeTypes.map((type: any) =>
         leaveService.initializeLeaveBalance(empNo, type.leaveTypeId, financialYear)
       );
 
-      await Promise.allSettled(promises);
+      const results = await Promise.allSettled(promises);
+      const failed = results.filter(r => r.status === 'rejected');
+      const succeeded = results.filter(r => r.status === 'fulfilled');
 
-      toastService.success("Leave balances initialized successfully!");
+      if (failed.length > 0 && succeeded.length === 0) {
+        toastService.error("Failed to initialize any leave balances.");
+      } else if (failed.length > 0) {
+        toastService.warning(`Initialized ${succeeded.length} balances, but ${failed.length} failed.`);
+      } else {
+        toastService.success("Leave balances initialized successfully!");
+      }
+      
       fetchBalances();
     } catch (e: any) {
       console.error("Error initializing balances:", e);

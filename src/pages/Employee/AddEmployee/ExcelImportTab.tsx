@@ -312,7 +312,7 @@ const ExcelImportTab: React.FC = () => {
             style={{ marginBottom: 20 }}
           />
           <Dragger
-            accept=".xlsx,.xls"
+            accept=".xlsx"
             multiple={false}
             beforeUpload={(file) => {
               setUploadedFile(file);
@@ -332,7 +332,7 @@ const ExcelImportTab: React.FC = () => {
               Click or drag your Excel file here
             </p>
             <p className="ant-upload-hint" style={{ color: "#888" }}>
-              Supports .xlsx and .xls formats only · Use the template downloaded in Step 1
+              Supports .xlsx format only · Use the template downloaded in Step 1
             </p>
           </Dragger>
 

@@ -554,7 +554,7 @@ const Payslips: React.FC = () => {
                   <Table
                     showHeader={false}
                     pagination={false}
-                    dataSource={selectedPayslip.lines?.filter((l: any) => l.lineType === "EARNING")}
+                    dataSource={selectedPayslip.lines?.filter((l: any) => l.lineType === "EARNING" || l.lineType === "ALLOWANCE")}
                     rowKey="id"
                     columns={[
                       { dataIndex: "variableName", key: "variableName" },

@@ -141,39 +141,19 @@ const AttendanceCalendar: React.FC = () => {
 
     const handleOverwriteSubmit = async (values: any) => {
         if (!actionModalData) return;
-        const { dateStr, data } = actionModalData;
-        const { inTime, outTime } = values;
-
-        const branchId = data?.branchId || 1;
+        const { dateStr } = actionModalData;
+        const { inTime, outTime, remarks } = values;
 
         try {
             setLoading(true);
 
-            if (data?.punches && data.punches.length > 0) {
-                for (const punch of data.punches) {
-                    await attendanceService.deletePunch(punch.punchId);
-                }
-            }
-
-            if (inTime) {
-                await attendanceService.recordPunch({
-                    empNo: empNo,
-                    branchId,
-                    punchDirection: "IN",
-                    punchTime: `${dateStr}T${inTime.format('HH:mm:ss')}`,
-                    punchLocation: "HR Override"
-                });
-            }
-
-            if (outTime) {
-                await attendanceService.recordPunch({
-                    empNo: empNo,
-                    branchId,
-                    punchDirection: "OUT",
-                    punchTime: `${dateStr}T${outTime.format('HH:mm:ss')}`,
-                    punchLocation: "HR Override"
-                });
-            }
+            await attendanceService.overwritePunches({
+                empNo: empNo,
+                attendDate: dateStr,
+                inTime: inTime ? inTime.format('HH:mm:ss') : undefined,
+                outTime: outTime ? outTime.format('HH:mm:ss') : undefined,
+                remarks: remarks || "HR Override"
+            });
 
             toast.success("Punches overwritten successfully");
             setActionModalVisible(false);

@@ -287,7 +287,7 @@ export const MonthlySummary: React.FC = () => {
         setEmployeeMap(mapping);
       }
 
-      fetchSummaries(selectedMonth, 1, 10, mapping);
+      fetchSummaries(selectedMonth, mapping);
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -305,25 +305,20 @@ export const MonthlySummary: React.FC = () => {
 
   const fetchSummaries = async (
     month: dayjs.Dayjs,
-    page: number = pagination.current,
-    pageSize: number = pagination.pageSize,
     activeEmpMap?: Map<string, any>
   ) => {
     setLoading(true);
     try {
       const year = month.year();
       const monthNum = month.month() + 1;
-      const res = await attendanceService.getMonthlyAttendanceSummaries(year, monthNum, page - 1, pageSize);
+      const res = await attendanceService.getMonthlyAttendanceSummaries(year, monthNum, null, null);
       let rawList: MonthlySummaryData[] = [];
-      let totalElements = 0;
 
       if (res && res.data) {
         if (Array.isArray(res.data)) {
           rawList = res.data;
-          totalElements = res.data.length;
         } else if (res.data.content && Array.isArray(res.data.content)) {
           rawList = res.data.content;
-          totalElements = res.data.totalElements ?? 0;
         }
       }
 
@@ -344,11 +339,11 @@ export const MonthlySummary: React.FC = () => {
       });
 
       setData(enriched);
-      setPagination({
-        current: page,
-        pageSize: pageSize,
-        total: totalElements,
-      });
+      setPagination((prev) => ({
+        ...prev,
+        current: 1,
+        total: enriched.length,
+      }));
     } catch (err: any) {
       toastService.error(err || "Failed to fetch summaries");
       setData([]);
@@ -360,7 +355,7 @@ export const MonthlySummary: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchSummaries(selectedMonth, 1, pagination.pageSize);
+    fetchSummaries(selectedMonth);
   }, [selectedMonth]);
 
   const handleApplyFilters = () => {
@@ -448,7 +443,7 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.consolidateMonthlySummariesAll(year, monthNum);
       if (res && res.status) {
         toastService.success(res.message || "Consolidation successful");
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to consolidate attendance");
@@ -464,7 +459,7 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.consolidateMonthlySummaryOne(empNo, year, monthNum);
       if (res && res.status) {
         toastService.success(res.message || `Consolidated for ${empNo}`);
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to consolidate employee");
@@ -484,7 +479,7 @@ export const MonthlySummary: React.FC = () => {
         } else {
           toastService.success(res.message || "All DRAFT records finalized");
         }
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to finalize attendance");
@@ -498,7 +493,7 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.finalizeMonthlySummary(id);
       if (res && res.status) {
         toastService.success("Record finalized successfully");
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
       toastService.error(err || "Failed to finalize record");
@@ -1164,15 +1159,15 @@ export const MonthlySummary: React.FC = () => {
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,
-            total: pagination.total || displayedData.length,
+            total: displayedData.length,
             showSizeChanger: true,
             pageSizeOptions: ["10", "20", "50", "100"],
             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
             onChange: (page, pageSize) => {
-              fetchSummaries(selectedMonth, page, pageSize);
+              setPagination(prev => ({ ...prev, current: page, pageSize: pageSize }));
             },
             onShowSizeChange: (_current, size) => {
-              fetchSummaries(selectedMonth, 1, size);
+              setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
             },
           }}
           size="middle"

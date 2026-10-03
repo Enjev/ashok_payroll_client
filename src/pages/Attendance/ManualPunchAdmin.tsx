@@ -558,47 +558,31 @@ const ManualPunchAdmin: React.FC = () => {
         try {
             const punchDate = pendingValues.punchDate.format("YYYY-MM-DD");
 
-            if (pendingValues.status === "OVERTIME") {
-                const overtimeData = {
-                    empNo: selectedEmployee.empNo,
-                    overtimeDate: punchDate,
-                    otStartTime: pendingValues.otInTime?.format("HH:mm:ss"),
-                    otEndTime: pendingValues.otOutTime?.format("HH:mm:ss"),
-                    otRateMultiplier: 1.0,
-                    comments: pendingValues.remarks,
-                };
-                await overtimeService.createOvertimeRequest(overtimeData);
-                toastService.success(`Overtime request submitted for ${selectedEmployee.empName}`);
-                
-                setConfirmVisible(false);
-                await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
-            } else {
-                const payload: any = {
-                    empNo: selectedEmployee.empNo,
-                    attendDate: punchDate,
-                    status: pendingValues.status,
-                    inTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
-                    outTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
-                    ...(pendingValues.shiftId ? { shiftId: pendingValues.shiftId } : {}),
-                    permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
-                    onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
-                    remarks: pendingValues.remarks,
-                    branchId: 1
-                };
+            const payload: any = {
+                empNo: selectedEmployee.empNo,
+                attendDate: punchDate,
+                status: pendingValues.status,
+                inTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.inTime?.format("HH:mm:ss") : undefined,
+                outTime: TIMED_STATUSES.includes(pendingValues.status) ? pendingValues.outTime?.format("HH:mm:ss") : undefined,
+                ...(pendingValues.shiftId ? { shiftId: pendingValues.shiftId } : {}),
+                overtimeMins: pendingValues.hasOvertime ? parseInt(pendingValues.overtimeMins, 10) : undefined,
+                permissionMins: pendingValues.hasPermission ? parseInt(pendingValues.permissionMins, 10) : undefined,
+                onDutyMins: pendingValues.hasOnDuty ? parseInt(pendingValues.onDutyMins, 10) : undefined,
+                remarks: pendingValues.remarks
+            };
 
-                const res = await attendanceService.createManualPunchRequest(payload);
-                const created: ManualPunchRequest | undefined = res?.data;
-                if (created) setRecentRequests((prev) => [created, ...prev]);
-                toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
+            const res = await attendanceService.createManualPunchRequest(payload);
+            const created: ManualPunchRequest | undefined = res?.data;
+            if (created) setRecentRequests((prev) => [created, ...prev]);
+            toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
 
-                setConfirmVisible(false);
-                await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
+            setConfirmVisible(false);
+            await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
 
-                const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
-                const isWorker = cat === 'WORKER' || cat.includes('WORKER');
-                if (isWorker || !cat) {
-                    await openAssignMachineModal(selectedEmployee.empNo, punchDate);
-                }
+            const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
+            const isWorker = cat === 'WORKER' || cat.includes('WORKER');
+            if (isWorker || !cat) {
+                await openAssignMachineModal(selectedEmployee.empNo, punchDate);
             }
 
             form.setFieldsValue({
