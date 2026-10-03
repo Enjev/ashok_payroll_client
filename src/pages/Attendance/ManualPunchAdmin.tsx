@@ -586,19 +586,18 @@ const ManualPunchAdmin: React.FC = () => {
                     branchId: 1
                 };
 
-                const res = await attendanceService.createManualPunchRequest(payload);
-                const created: ManualPunchRequest | undefined = res?.data;
-                if (created) setRecentRequests((prev) => [created, ...prev]);
-                toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
+            const res = await attendanceService.createManualPunchRequest(payload);
+            const created: ManualPunchRequest | undefined = res?.data;
+            if (created) setRecentRequests((prev) => [created, ...prev]);
+            toastService.success(`Submitted for approval — ${selectedEmployee.empName}'s attendance will be recorded once approved`);
 
-                setConfirmVisible(false);
-                await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
+            setConfirmVisible(false);
+            await loadPunchLog(selectedEmployee.empNo, pendingValues.punchDate);
 
-                const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
-                const isWorker = cat === 'WORKER' || cat.includes('WORKER');
-                if (isWorker || !cat) {
-                    await openAssignMachineModal(selectedEmployee.empNo, punchDate);
-                }
+            const cat = (selectedEmployee.categoryName || '').trim().toUpperCase();
+            const isWorker = cat === 'WORKER' || cat.includes('WORKER');
+            if (isWorker || !cat) {
+                await openAssignMachineModal(selectedEmployee.empNo, punchDate);
             }
 
             form.setFieldsValue({
