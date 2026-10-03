@@ -469,7 +469,7 @@ export const HelperList: React.FC = () => {
             <Tooltip title="Edit Certificate">
               <Button
                 type="text"
-                icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
+                icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
                 onClick={() => handleOpenEdit(record)}
               />
             </Tooltip>
@@ -636,7 +636,7 @@ export const HelperList: React.FC = () => {
               optionFilterProp="label"
               value={selectedGender}
               onChange={(val) => setSelectedGender(val ?? null)}
-              options={genders.map((g) => ({ label: g.name, value: g.id }))}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 

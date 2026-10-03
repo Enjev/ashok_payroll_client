@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     Row,
@@ -823,7 +824,7 @@ const AllowanceDeductionReport: React.FC = () => {
                             style={{ width: 160 }}
                             value={selectedAccommodation}
                             onChange={(v) => setSelectedAccommodation(v ?? undefined)}
-                            options={accommodations.map((a) => ({ label: a.name, value: String(a.id) }))}
+                            options={accommodations.map((a) => ({ label: a.name, value: a.name }))}
                         />
                     </div>
 

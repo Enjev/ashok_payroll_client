@@ -440,7 +440,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "Validation Status", dataKey: "assignmentStatus" },
             ];
 
-            Object.entries(groupedData).forEach(([groupName, groupRecords], index) => {
+            (Object.entries(groupedData) as [string, any[]][]).forEach(([groupName, groupRecords], index) => {
                 if (index > 0) {
                     currentY += 15;
                     if (currentY > pageHeight - 30) {
@@ -468,7 +468,7 @@ const WorkValidationReport: React.FC = () => {
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
-                    body: (groupRecords as WorkValidationData[]).map((r, i) => [
+                    body: (groupRecords as any[]).map((r: any, i: number) => [
                         i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
                         r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),

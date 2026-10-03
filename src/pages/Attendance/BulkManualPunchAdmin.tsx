@@ -17,6 +17,20 @@ import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
 import "../Shift/Shift.css";
 
+// Typed cast so TypeScript knows about the new getEmployeesForBulkSelect method
+const bulkSelectApi = superAdmin as typeof superAdmin & {
+    getEmployeesForBulkSelect: (request: {
+        searchTerm?: string;
+        departmentId?: number;
+        designationId?: number;
+        branchId?: number;
+        divisionId?: number;
+        categoryId?: number;
+        shiftId?: number;
+        size?: number;
+    }) => Promise<any>;
+};
+
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
 
@@ -99,7 +113,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                 if (res && res.data) {
                     setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
                 }
-            } catch {}
+            } catch { }
         } else {
             setEmpOptions([]);
         }
@@ -145,7 +159,7 @@ const BulkManualPunchAdmin: React.FC = () => {
             setDesignations(processLookup(desigRes));
             setCategories(processLookup(catRes));
             setDivisions(processLookup(divRes));
-            
+
             // Map shifts manually with full details
             setShifts(extractApiData(shiftRes).map((s: any) => ({
                 id: s.shiftId ?? s.id,
@@ -164,19 +178,30 @@ const BulkManualPunchAdmin: React.FC = () => {
         setLoading(true);
         try {
             const values = filterForm.getFieldsValue();
-            const request = {
-                gridProperties: { pageNumber: 1, pageSize: 1000 }, // fetch up to 1000 for bulk
-                search: { searchTerm: values.searchTerm || "" },
-                departmentId: values.departmentId,
-                designationId: values.designationId,
-                branchId: values.branchId,
-                categoryId: values.categoryId,
-                divisionId: values.divisionId,
-                shiftId: values.shiftId,
-            };
-            const res = await superAdmin.getAllEmployees(request);
+            // Use the lightweight bulk-select endpoint — single JPQL projection,
+            // no MinIO calls, no lazy-collection loads. Same filters as before.
+            const res = await bulkSelectApi.getEmployeesForBulkSelect({
+                searchTerm:    values.searchTerm   || undefined,
+                departmentId:  values.departmentId  || undefined,
+                designationId: values.designationId || undefined,
+                branchId:      values.branchId      || undefined,
+                categoryId:    values.categoryId    || undefined,
+                divisionId:    values.divisionId    || undefined,
+                shiftId:       values.shiftId       || undefined,
+                size: 1000,
+            });
             if (res?.data?.content) {
-                setEmployees(res.data.content);
+                // Map projection fields → EmployeeRecord shape expected by the table
+                setEmployees(
+                    res.data.content.map((e: any) => ({
+                        empNo:       e.empNo,
+                        empName:     e.empName,
+                        department:  e.departmentName  ?? "",
+                        designation: e.designationName ?? "",
+                        branchName:  e.branchName      ?? "",
+                        branchId:    e.branchId        ?? 1,
+                    }))
+                );
             } else {
                 setEmployees([]);
             }
@@ -223,7 +248,7 @@ const BulkManualPunchAdmin: React.FC = () => {
     const handleConfirm = async () => {
         const values = form.getFieldsValue();
         const punchDate = values.punchDate.format("YYYY-MM-DD");
-        
+
         setSubmitting(true);
         setTotalToProcess(selectedRowKeys.length);
         setProgress(0);
@@ -266,7 +291,7 @@ const BulkManualPunchAdmin: React.FC = () => {
         } else {
             toastService.warning(`Submitted ${successCount} entries for approval. ${failCount} failed — ${firstFailure}`);
         }
-        
+
         // Optional: reload employees or clear selection
         setSelectedRowKeys([]);
     };
@@ -288,10 +313,10 @@ const BulkManualPunchAdmin: React.FC = () => {
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
                                 <span
-                                  onClick={() => navigate(-1)}
-                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                  <ArrowLeftOutlined /> Back
+                                    <ArrowLeftOutlined /> Back
                                 </span>
                             </Flex>
                             <div>
@@ -313,10 +338,10 @@ const BulkManualPunchAdmin: React.FC = () => {
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
                                 <span
-                                  onClick={() => navigate(-1)}
-                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                  <ArrowLeftOutlined /> Back
+                                    <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} className="shift-title">
@@ -392,11 +417,11 @@ const BulkManualPunchAdmin: React.FC = () => {
                             />
                         </Form.Item>
                         <Form.Item name="searchTerm" label={<span style={{ whiteSpace: "nowrap" }}>Search Employee</span>} style={{ marginBottom: 0, width: 180 }}>
-                            <Input 
-                                placeholder="Emp No or Name" 
-                                prefix={<SearchOutlined />} 
-                                onPressEnter={fetchEmployees} 
-                                allowClear 
+                            <Input
+                                placeholder="Emp No or Name"
+                                prefix={<SearchOutlined />}
+                                onPressEnter={fetchEmployees}
+                                allowClear
                                 autoComplete="off"
                                 style={{ height: '32px', width: "100%" }}
                             />

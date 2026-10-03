@@ -646,24 +646,7 @@ const GradeAssignment: React.FC = () => {
         <Tag color={status === 'ACTIVE' ? 'success' : 'error'}>{status}</Tag>
       ),
     },
-    {
-      title: 'Action',
-      key: 'action',
-      render: (_: any, record: GradeAssignmentData) => (
-        <Flex gap="small">
-          <Button
-            type="text"
-            icon={<EditOutlined className="edit-icon" />}
-            onClick={() => handleEdit(record)}
-          />
-          <Button
-            type="text"
-            icon={<DeleteOutlined className="delete-icon" />}
-            onClick={() => handleDelete(record.id)}
-          />
-        </Flex>
-      ),
-    },
+
   ];
 
   const unassignedColumns = [
@@ -752,33 +735,7 @@ const GradeAssignment: React.FC = () => {
     },
     { title: 'Total Salary', dataIndex: 'totalSalary', key: 'totalSalary', render: (text: number) => text != null ? `₹${text}` : '-' },
     { title: 'Effective Date', dataIndex: 'effectiveDate', key: 'effectiveDate', render: (date: string) => dayjs(date).format('DD-MMM-YYYY') },
-    {
-      title: 'Action',
-      key: 'action',
-      render: (_: any, record: GradeAssignmentData) => (
-        <Flex gap="small">
-          <Button 
-            type="text" 
-            icon={<EditOutlined style={{ color: '#1890ff' }} />} 
-            onClick={() => handleEdit(record)} 
-            title="Edit & Approve"
-          />
-          <Button 
-            type="text" 
-            icon={<CheckOutlined style={{ color: '#52c41a' }} />} 
-            onClick={() => handleEdit(record, 'approve')} 
-            title="Approve"
-          />
-          <Button 
-            type="text" 
-            danger 
-            icon={<CloseOutlined />} 
-            onClick={() => handleSingleStatusUpdate(record.id, 'REJECTED')} 
-            title="Reject"
-          />
-        </Flex>
-      ),
-    },
+
   ];
 
   return (
@@ -958,7 +915,7 @@ const GradeAssignment: React.FC = () => {
               optionFilterProp="label"
               value={selectedGender}
               onChange={(val) => setSelectedGender(val ?? null)}
-              options={genders.map(g => ({ label: g.name, value: g.id || g.name }))}
+              options={genders.map(g => ({ label: g.name, value: g.name }))}
             />
           </div>
 
