@@ -49,6 +49,14 @@ interface MachineAssignmentData {
 // State Data initialization
 const INITIAL_EMPLOYEES: MachineAssignmentData[] = [];
 
+const extractData = (res: any): any[] => {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res.data)) return res.data;
+  if (res.data?.content && Array.isArray(res.data.content)) return res.data.content;
+  return [];
+};
+
 
 const MachineAssignment: React.FC = () => {
   const navigate = useNavigate();
@@ -65,6 +73,7 @@ const MachineAssignment: React.FC = () => {
   const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
   const [completedAssignedEmployees, setCompletedAssignedEmployees] = useState<MachineAssignmentData[]>([]);
   
+  // UI filter states (what user is currently selecting — not applied yet)
   const [searchText, setSearchText] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
@@ -76,6 +85,15 @@ const MachineAssignment: React.FC = () => {
   const [allotmentPagination, setAllotmentPagination] = useState({ current: 1, pageSize: 10, total: 0 });
   const [performancePagination, setPerformancePagination] = useState({ current: 1, pageSize: 10, total: 0 });
   const [completedPagination, setCompletedPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+
+  // Applied filter states (only updated when user clicks Apply)
+  const [appliedDate, setAppliedDate] = useState<dayjs.Dayjs>(dayjs());
+  const [appliedBranch, setAppliedBranch] = useState<number | null>(null);
+  const [appliedSearchText, setAppliedSearchText] = useState("");
+  const [appliedDept, setAppliedDept] = useState<number | null>(null);
+  const [appliedDiv, setAppliedDiv] = useState<number | null>(null);
+  const [appliedShift, setAppliedShift] = useState<number | null>(null);
+  const [appliedStatus, setAppliedStatus] = useState<string | null>(null);
 
   // Dropdown data states
   const [branches, setBranches] = useState<any[]>([]);
@@ -92,9 +110,11 @@ const MachineAssignment: React.FC = () => {
     fetchFilterData();
   }, []);
 
+  // Data is only loaded on mount (initial load with today's date)
   useEffect(() => {
     fetchInitialData();
-  }, [selectedDate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchFilterData = async () => {
     try {
@@ -139,33 +159,39 @@ const MachineAssignment: React.FC = () => {
     }
   };
 
+  // Uses APPLIED filter values only — not the live UI values
   const getFilteredData = (data: MachineAssignmentData[]) => {
+    if (!Array.isArray(data)) return [];
     let filtered = [...data];
     
-    if (selectedDept) {
-      const deptName = deptList.find(d => d.id === selectedDept)?.name;
+    if (appliedDept) {
+      const deptName = deptList.find(d => d.id === appliedDept)?.name;
       if (deptName) {
         filtered = filtered.filter(item => item.department === deptName);
       }
     }
     
-    if (selectedDiv) {
-      const divName = divList.find(d => d.id === selectedDiv)?.name;
+    if (appliedDiv) {
+      const divName = divList.find(d => d.id === appliedDiv)?.name;
       if (divName) {
         filtered = filtered.filter(item => item.division === divName);
       }
     }
 
-    if (selectedShift) {
-      filtered = filtered.filter(item => item.shiftId === selectedShift || (item.shiftName && shifts.find(s => s.id === selectedShift)?.name === item.shiftName));
+    if (appliedShift) {
+      filtered = filtered.filter(item => item.shiftId === appliedShift || (item.shiftName && shifts.find(s => s.id === appliedShift)?.name === item.shiftName));
     }
 
-    if (searchText) {
-      const lower = searchText.toLowerCase();
+    if (appliedSearchText) {
+      const lower = appliedSearchText.toLowerCase();
       filtered = filtered.filter(item => 
         (item.empNo && item.empNo.toLowerCase().includes(lower)) || 
         (item.empName && item.empName.toLowerCase().includes(lower))
       );
+    }
+
+    if (appliedStatus) {
+      filtered = filtered.filter(item => (item as any).status === appliedStatus);
     }
     
     return filtered;
@@ -179,26 +205,33 @@ const MachineAssignment: React.FC = () => {
   const [performanceLoading, setPerformanceLoading] = useState(false);
   const [completedLoading, setCompletedLoading] = useState(false);
 
-  const getFilterParams = () => {
+  const getFilterParams = (branch = appliedBranch, dept = appliedDept, shift = appliedShift) => {
     const params: any = {};
-    if (selectedBranch) params.branchId = selectedBranch;
-    if (selectedDept) params.departmentId = selectedDept;
-    if (selectedShift) params.shiftId = selectedShift;
+    if (branch) params.branchId = branch;
+    if (dept) params.departmentId = dept;
+    if (shift) params.shiftId = shift;
     return params;
   };
 
-  const fetchUnassigned = async (page?: number, pageSize?: number) => {
+  const fetchUnassigned = async (
+    page?: number,
+    pageSize?: number,
+    date = appliedDate,
+    branch = appliedBranch,
+    dept = appliedDept,
+    shift = appliedShift
+  ) => {
     try {
       setAllotmentLoading(true);
-      const dateStr = selectedDate.format('YYYY-MM-DD');
-      const params = getFilterParams();
+      const dateStr = date.format('YYYY-MM-DD');
+      const params = getFilterParams(branch, dept, shift);
       const res = await superAdmin.getUnassignedEmployeesForMachine(dateStr, params);
-      const list = res || [];
+      const list = extractData(res);
       setUnassignedEmployees(list);
       setAllotmentPagination(prev => ({
         current: page ?? prev.current,
         pageSize: pageSize ?? prev.pageSize,
-        total: Array.isArray(list) ? list.length : 0,
+        total: list.length,
       }));
     } catch (e) {
       console.error("Error fetching unassigned employees", e);
@@ -210,18 +243,25 @@ const MachineAssignment: React.FC = () => {
     }
   };
 
-  const fetchPendingPerformance = async (page?: number, pageSize?: number) => {
+  const fetchPendingPerformance = async (
+    page?: number,
+    pageSize?: number,
+    date = appliedDate,
+    branch = appliedBranch,
+    dept = appliedDept,
+    shift = appliedShift
+  ) => {
     try {
       setPerformanceLoading(true);
-      const dateStr = selectedDate.format('YYYY-MM-DD');
-      const params = getFilterParams();
+      const dateStr = date.format('YYYY-MM-DD');
+      const params = getFilterParams(branch, dept, shift);
       const res = await superAdmin.getPendingPerformanceForMachine(dateStr, params);
-      const list = res || [];
+      const list = extractData(res);
       setPendingAssignedEmployees(list);
       setPerformancePagination(prev => ({
         current: page ?? prev.current,
         pageSize: pageSize ?? prev.pageSize,
-        total: Array.isArray(list) ? list.length : 0,
+        total: list.length,
       }));
     } catch (e) {
       console.error("Error fetching pending performance", e);
@@ -233,18 +273,25 @@ const MachineAssignment: React.FC = () => {
     }
   };
 
-  const fetchCompletedAssignments = async (page?: number, pageSize?: number) => {
+  const fetchCompletedAssignments = async (
+    page?: number,
+    pageSize?: number,
+    date = appliedDate,
+    branch = appliedBranch,
+    dept = appliedDept,
+    shift = appliedShift
+  ) => {
     try {
       setCompletedLoading(true);
-      const dateStr = selectedDate.format('YYYY-MM-DD');
-      const params = getFilterParams();
+      const dateStr = date.format('YYYY-MM-DD');
+      const params = getFilterParams(branch, dept, shift);
       const res = await superAdmin.getCompletedAssignmentsForMachine(dateStr, params);
-      const list = res || [];
+      const list = extractData(res);
       setCompletedAssignedEmployees(list);
       setCompletedPagination(prev => ({
         current: page ?? prev.current,
         pageSize: pageSize ?? prev.pageSize,
-        total: Array.isArray(list) ? list.length : 0,
+        total: list.length,
       }));
     } catch (e) {
       console.error("Error fetching completed assignments", e);
@@ -259,7 +306,7 @@ const MachineAssignment: React.FC = () => {
   const fetchInitialData = async () => {
     try {
       const machRes = await superAdmin.getAllActiveMachines();
-      setMachines(machRes.data || []);
+      setMachines(extractData(machRes));
 
       const allEmpResp = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } });
       const total = typeof allEmpResp?.totalElements === 'number'
@@ -268,15 +315,14 @@ const MachineAssignment: React.FC = () => {
       setTotalCompanyEmployees(total);
 
       await Promise.allSettled([
-        fetchUnassigned(1, allotmentPagination.pageSize),
-        fetchPendingPerformance(1, performancePagination.pageSize),
-        fetchCompletedAssignments(1, completedPagination.pageSize),
+        fetchUnassigned(1, allotmentPagination.pageSize, appliedDate, appliedBranch, appliedDept, appliedShift),
+        fetchPendingPerformance(1, performancePagination.pageSize, appliedDate, appliedBranch, appliedDept, appliedShift),
+        fetchCompletedAssignments(1, completedPagination.pageSize, appliedDate, appliedBranch, appliedDept, appliedShift),
       ]);
     } catch (error) {
       toastService.error("Failed to load initial data");
     }
   };
-
 
   // Modal States
   const [isPerformanceModalOpen, setIsPerformanceModalOpen] = useState(false);
@@ -287,9 +333,10 @@ const MachineAssignment: React.FC = () => {
   const [assignForm] = Form.useForm();
 
   const selectedAssignModalDivision = Form.useWatch('modalDivisionId', assignForm);
+  const safeMachines = Array.isArray(machines) ? machines : [];
   const filteredModalMachines = selectedAssignModalDivision
-    ? machines.filter(m => m.divisionId === selectedAssignModalDivision)
-    : machines;
+    ? safeMachines.filter(m => m.divisionId === selectedAssignModalDivision)
+    : safeMachines;
 
 
   const handlePerformanceClick = (record: MachineAssignmentData) => {
@@ -326,9 +373,9 @@ const MachineAssignment: React.FC = () => {
     setIsAssignModalOpen(true);
 
     try {
-      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const dateStr = appliedDate.format('YYYY-MM-DD');
       const availableMachines = await superAdmin.getAvailableMachinesForShift(dateStr, record.shiftId);
-      setMachines(availableMachines || []);
+      setMachines(extractData(availableMachines));
     } catch (e) {
       console.error("Failed to fetch available machines", e);
       toastService.error("Failed to load available machines for this shift.");
@@ -346,7 +393,7 @@ const MachineAssignment: React.FC = () => {
           workGradeId: values.workGradeId,
           workCapacityIds: values.workCapacityIds,
           jobDetailIds: values.jobDetailIds,
-          date: selectedDate.format('YYYY-MM-DD')
+          date: appliedDate.format('YYYY-MM-DD')
         });
         toastService.success("Machine assigned successfully");
         setIsAssignModalOpen(false);
@@ -746,12 +793,22 @@ const MachineAssignment: React.FC = () => {
               icon={<SearchOutlined />} 
               className="h-32"
               onClick={() => {
+                // Snapshot all UI filter values into applied state
+                setAppliedDate(selectedDate);
+                setAppliedBranch(selectedBranch);
+                setAppliedDept(selectedDept);
+                setAppliedDiv(selectedDiv);
+                setAppliedShift(selectedShift);
+                setAppliedSearchText(searchText);
+                setAppliedStatus(selectedStatus);
+
                 setAllotmentPagination(prev => ({ ...prev, current: 1 }));
                 setPerformancePagination(prev => ({ ...prev, current: 1 }));
                 setCompletedPagination(prev => ({ ...prev, current: 1 }));
-                fetchUnassigned(1, allotmentPagination.pageSize);
-                fetchPendingPerformance(1, performancePagination.pageSize);
-                fetchCompletedAssignments(1, completedPagination.pageSize);
+
+                fetchUnassigned(1, allotmentPagination.pageSize, selectedDate, selectedBranch, selectedDept, selectedShift);
+                fetchPendingPerformance(1, performancePagination.pageSize, selectedDate, selectedBranch, selectedDept, selectedShift);
+                fetchCompletedAssignments(1, completedPagination.pageSize, selectedDate, selectedBranch, selectedDept, selectedShift);
               }}
             >
               Apply
@@ -760,18 +817,31 @@ const MachineAssignment: React.FC = () => {
               icon={<ReloadOutlined />} 
               className="h-32"
               onClick={() => {
-                setSearchText("");
+                const today = dayjs();
+                // Clear both UI and applied filter states
+                setSelectedDate(today);
                 setSelectedBranch(null);
                 setSelectedDept(null);
                 setSelectedDiv(null);
                 setSelectedShift(null);
+                setSearchText("");
                 setSelectedStatus(null);
+
+                setAppliedDate(today);
+                setAppliedBranch(null);
+                setAppliedDept(null);
+                setAppliedDiv(null);
+                setAppliedShift(null);
+                setAppliedSearchText("");
+                setAppliedStatus(null);
+
                 setAllotmentPagination(prev => ({ ...prev, current: 1 }));
                 setPerformancePagination(prev => ({ ...prev, current: 1 }));
                 setCompletedPagination(prev => ({ ...prev, current: 1 }));
-                fetchUnassigned(1, allotmentPagination.pageSize);
-                fetchPendingPerformance(1, performancePagination.pageSize);
-                fetchCompletedAssignments(1, completedPagination.pageSize);
+
+                fetchUnassigned(1, allotmentPagination.pageSize, today, null, null, null);
+                fetchPendingPerformance(1, performancePagination.pageSize, today, null, null, null);
+                fetchCompletedAssignments(1, completedPagination.pageSize, today, null, null, null);
               }}
             >
               Reset
