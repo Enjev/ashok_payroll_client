@@ -174,7 +174,7 @@ const ItApprovals: React.FC = () => {
     { title: "Name", dataIndex: "empName", key: "empName" },
     {
       title: "Total Declared", key: "total", render: (_: any, record: any) => {
-        const total = (record.section80c || 0) + (record.section80d || 0) + (record.hraRentMonthly || 0) + (record.homeLoanInterest || 0) + (record.nps80ccd || 0) + (record.otherDeductions || 0);
+        const total = record.totalDeclared || 0;
         return `₹${total.toLocaleString()}`;
       }
     },
@@ -218,7 +218,7 @@ const ItApprovals: React.FC = () => {
             <Button
               type="text"
               icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-              onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}
+              onClick={() => window.open(record.fileUrl, '_blank')}
             />
           </Tooltip>
           <Button className="btn-approve" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
@@ -267,7 +267,7 @@ const ItApprovals: React.FC = () => {
               </div>
               {type === "dec" ? (
                 <>
-                  <div style={{ marginBottom: 4 }}>Total: ₹{((record.section80c || 0) + (record.section80d || 0) + (record.hraRentMonthly || 0) + (record.homeLoanInterest || 0) + (record.nps80ccd || 0) + (record.otherDeductions || 0)).toLocaleString()}</div>
+                  <div style={{ marginBottom: 4 }}>Total: ₹{(record.totalDeclared || 0).toLocaleString()}</div>
                   <div style={{ marginBottom: 12 }}>
                     Status: <Tag color={record.status === "APPROVED" ? "success" : record.status === "REJECTED" ? "error" : record.status === "SUBMITTED" ? "processing" : "default"}>{record.status}</Tag>
                   </div>
@@ -297,7 +297,7 @@ const ItApprovals: React.FC = () => {
                       size="small"
                       type="text"
                       icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-                      onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}
+                      onClick={() => window.open(record.fileUrl, '_blank')}
                     />
                   </Tooltip>
                   <Button size="small" type="primary" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
@@ -391,7 +391,7 @@ const ItApprovals: React.FC = () => {
         </Col>
       </Row>
 
-      <Card bordered={false} style={{ marginBottom: 24 }} bodyStyle={{ padding: "16px 24px" }}>
+      <Card variant="borderless" style={{ marginBottom: 24 }} bodyStyle={{ padding: "16px 24px" }}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
           <div style={{ width: 120 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Financial Year</div>
@@ -516,3 +516,4 @@ const ItApprovals: React.FC = () => {
 };
 
 export default ItApprovals;
+

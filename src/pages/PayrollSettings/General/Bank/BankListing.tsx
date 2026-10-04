@@ -275,7 +275,7 @@ const BankListingPage: React.FC = () => {
                 </div>
             ) : currentViewMode === "table" ? (
                 <Table
-                    rowKey="registryId"
+                    rowKey="bankId"
                     columns={columns}
                     dataSource={banks}
                     pagination={{

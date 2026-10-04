@@ -30,6 +30,9 @@ ENV REACT_APP_API_BASE_URL=${REACT_APP_API_BASE_URL}
 #   (and stops shipping .map files, i.e. readable source, to browsers).
 # - The heap cap makes an oversized build fail inside Node with a clear
 #   "heap out of memory" error instead of pushing the whole host into OOM.
+# CRA inlines a small runtime script into index.html by default, which the
+# Content-Security-Policy (script-src 'self') would block.
+ENV INLINE_RUNTIME_CHUNK=false
 ENV GENERATE_SOURCEMAP=false
 ENV NODE_OPTIONS=--max-old-space-size=3072
 
@@ -43,6 +46,7 @@ RUN apk add --no-cache curl
 
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Copy built files from build stage
 COPY --from=build /app/build /usr/share/nginx/html

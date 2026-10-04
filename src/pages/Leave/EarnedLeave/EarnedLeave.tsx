@@ -47,6 +47,7 @@ import { usePageTitle } from "../../../hooks/usePageTitle";
 import ViewEarnedLeaveHistoryModal from "./Dialog/ViewEarnedLeaveHistoryModal";
 import EditEarnedLeaveModal from "./Dialog/EditEarnedLeaveModal";
 import "./EarnedLeave.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -217,7 +218,7 @@ const EarnedLeave: React.FC = () => {
         departmentId: selectedDept || undefined,
         designationId: selectedDesignation || undefined,
         categoryId: selectedCategory || undefined,
-        genderId: selectedGender || undefined,
+        gender: selectedGender || undefined,
         accommodationId: selectedAccommodation || undefined,
         eligibilityStatus: selectedEligibility,
         page: page - 1,
@@ -238,7 +239,7 @@ const EarnedLeave: React.FC = () => {
         setPagination({ current: 1, pageSize: size, total: 0 });
       }
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to load Earned Leave records");
+      toastService.error(getErrorMessage(error, "Failed to load Earned Leave records"));
       setRecords([]);
     } finally {
       setLoading(false);
@@ -257,7 +258,7 @@ const EarnedLeave: React.FC = () => {
         toastService.error(res?.message || "Sync failed");
       }
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to sync Earned Leave records");
+      toastService.error(getErrorMessage(error, "Failed to sync Earned Leave records"));
     } finally {
       setSyncing(false);
     }
@@ -271,9 +272,9 @@ const EarnedLeave: React.FC = () => {
 
     setCalculating(true);
     try {
-      const selectedEmpNos = records
-        .filter((r) => selectedRowKeys.includes(r.id))
-        .map((r) => r.empNo);
+      const selectedEmpNos = selectedRowKeys as string[];
+
+
 
       const res = await leaveService.calculateEarnedLeavePayout({
         calculationYear: selectedYear,
@@ -290,7 +291,7 @@ const EarnedLeave: React.FC = () => {
         toastService.error(res?.message || "Calculation failed");
       }
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to calculate Earned Leave");
+      toastService.error(getErrorMessage(error, "Failed to calculate Earned Leave"));
     } finally {
       setCalculating(false);
     }
@@ -300,7 +301,7 @@ const EarnedLeave: React.FC = () => {
     const empNosToReset =
       targetEmpNos && targetEmpNos.length > 0
         ? targetEmpNos
-        : records.filter((r) => selectedRowKeys.includes(r.id)).map((r) => r.empNo);
+        : (selectedRowKeys as string[]);
 
     if (empNosToReset.length === 0) {
       toastService.warning("Please select at least one employee to reset");
@@ -320,13 +321,13 @@ const EarnedLeave: React.FC = () => {
         );
         fetchEarnedLeaves(pagination.current, pagination.pageSize);
         setSelectedRowKeys((prev) =>
-          prev.filter((id) => !records.some((r) => r.id === id && empNosToReset.includes(r.empNo)))
+          prev.filter((empNo) => !empNosToReset.includes(String(empNo)))
         );
       } else {
         toastService.error(res?.message || "Reset failed");
       }
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to reset Earned Leave");
+      toastService.error(getErrorMessage(error, "Failed to reset Earned Leave"));
     } finally {
       setResetting(false);
     }
@@ -965,8 +966,9 @@ const EarnedLeave: React.FC = () => {
 
         <Table
           className="el-table"
-          rowKey="id"
+          rowKey="empNo"
           rowSelection={{
+            preserveSelectedRowKeys: true,
             selectedRowKeys,
             onChange: (keys: React.Key[]) => {
               setSelectedRowKeys(keys);

@@ -107,7 +107,7 @@ const AddEditPermissionSetting: React.FC<AddEditPermissionSettingProps> = ({
       open={open}
       onCancel={onCancel}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" onFinish={onFinish} onValuesChange={(changedValues) => {
         if (changedValues.isPermissionAllowed !== undefined) {

@@ -35,11 +35,13 @@ import {
   Tooltip,
   Space,
   Switch,
+  Pagination,
 } from "antd";
 import dayjs from "dayjs";
 import toastService from "../../../../utils/toastService";
 import { leaveService } from "../../../../services/api.services";
 import "./LeaveHistoryTable.css";
+import { getErrorMessage } from '../../../../utils/errorMessage';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -80,6 +82,7 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
   });
 
   const [history, setHistory] = useState<LeaveHistoryRow[]>([]);
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
   const [loading, setLoading] = useState(false);
   const [empNo, setEmpNo] = useState<string>("");
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -115,7 +118,7 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
   };
 
   const handleApplyFilters = () => {
-    fetchHistory(empNo, filters);
+    fetchHistory(empNo, filters, 1);
   };
 
   const handleResetFilters = () => {
@@ -126,15 +129,16 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
       search: ""
     };
     setFilters(reset);
-    fetchHistory(empNo, reset);
+    fetchHistory(empNo, reset, 1);
   };
 
-  const fetchHistory = async (targetEmpNo: string, filterObj: any) => {
+  const fetchHistory = async (targetEmpNo: string, filterObj: any, page: number = 1, size: number = pagination.pageSize) => {
     if (!targetEmpNo) return;
 
     setLoading(true);
     try {
-      const params: any = {};
+      // server-side paging (the API default is 20 rows when no size is sent)
+      const params: any = { page: page - 1, size };
       if (filterObj.status) params.status = filterObj.status;
       if (filterObj.leaveType) params.leaveTypeId = filterObj.leaveType;
       if (filterObj.dateRange && filterObj.dateRange[0] && filterObj.dateRange[1]) {
@@ -145,11 +149,14 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
       const resp = await leaveService.getLeaveHistory(targetEmpNo, params);
 
       let resultData: any[] = [];
+      let totalCount = 0;
       if (resp && resp.data) {
         if (Array.isArray(resp.data)) {
           resultData = resp.data;
+          totalCount = resultData.length;
         } else if (resp.data.content && Array.isArray(resp.data.content)) {
           resultData = resp.data.content;
+          totalCount = resp.data.totalElements ?? resultData.length;
         }
       } else if (Array.isArray(resp)) {
         resultData = resp;
@@ -172,9 +179,10 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
       }));
 
       setHistory(mappedRows);
+      setPagination({ current: page, pageSize: size, total: totalCount });
     } catch (e: any) {
       console.error("Error fetching leave history:", e);
-      toastService.error(e.message || "Failed to fetch leave history");
+      toastService.error(getErrorMessage(e, "Failed to fetch leave history"));
       setHistory([]);
     } finally {
       setLoading(false);
@@ -232,13 +240,13 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
 
           if (resp?.success || resp?.status === "success") {
             toastService.success(resp?.message || "Leave request withdrawn successfully");
-            await fetchHistory(empNo, filters);
+            await fetchHistory(empNo, filters, pagination.current);
           } else {
             toastService.error(resp?.message || "Failed to withdraw request");
           }
         } catch (error: any) {
           console.error("Error withdrawing leave:", error);
-          toastService.error(error.message || error || "Failed to withdraw request");
+          toastService.error(getErrorMessage(error, "Failed to withdraw request"));
         } finally {
           setLoading(false);
         }
@@ -401,13 +409,17 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
           dataSource={history}
           bordered
           pagination={{
-            pageSize: 10,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
             showSizeChanger: true,
             showTotal: (total) => `Total ${total} records`,
+            onChange: (page, size) => fetchHistory(empNo, filters, page, size),
           }}
           scroll={{ x: true }}
         />
       ) : (
+        <>
         <Row gutter={[16, 16]}>
           {history.length === 0 ? (
             <Col span={24}>
@@ -461,6 +473,17 @@ const LeaveHistoryTable: React.FC<LeaveHistoryTableProps> = ({ viewType, setView
             ))
           )}
         </Row>
+        <Flex justify="end" style={{ marginTop: 16 }}>
+          <Pagination
+            current={pagination.current}
+            pageSize={pagination.pageSize}
+            total={pagination.total}
+            showSizeChanger
+            showTotal={(total) => `Total ${total} records`}
+            onChange={(page, size) => fetchHistory(empNo, filters, page, size)}
+          />
+        </Flex>
+        </>
       )}
 
       {/* Detail Modal */}

@@ -9,6 +9,7 @@ import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
 import './Shift.css';
+import { getErrorMessage } from '../../utils/errorMessage';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -142,7 +143,11 @@ const ShiftRoster: React.FC = () => {
     }, [departments, selectedDivision]);
 
 
+    // Only the most recent request may update state; a slow earlier response must not overwrite it.
+    const latestRequest = React.useRef(0);
+
     const fetchData = async (page = pagination.current, size = pagination.pageSize) => {
+        const requestId = ++latestRequest.current;
         setLoading(true);
         try {
             const response = await shiftRosterService.searchRosters({
@@ -161,6 +166,7 @@ const ShiftRoster: React.FC = () => {
                 sortDir: 'desc'
             });
 
+            if (requestId !== latestRequest.current) return;
             const result = response.data || response;
 
             if (result) {
@@ -177,10 +183,11 @@ const ShiftRoster: React.FC = () => {
             }
 
         } catch (error: any) {
-            toastService.error(error.message || "Failed to fetch shift roster");
+            if (requestId !== latestRequest.current) return;
+            toastService.error(getErrorMessage(error, "Failed to fetch shift roster"));
             setData([]);
         } finally {
-            setLoading(false);
+            if (requestId === latestRequest.current) setLoading(false);
         }
     };
 
@@ -235,7 +242,7 @@ const ShiftRoster: React.FC = () => {
             toastService.success("Shift assignment deleted");
             fetchData();
         } catch (error: any) {
-            toastService.error(error.message || "Failed to delete assignment");
+            toastService.error(getErrorMessage(error, "Failed to delete assignment"));
         }
     };
 
@@ -250,7 +257,7 @@ const ShiftRoster: React.FC = () => {
             toastService.success(resp?.message || (next ? "Employee pinned to this shift" : "Employee released"));
             fetchData(pagination.current, pagination.pageSize);
         } catch (e: any) {
-            toastService.error(typeof e === "string" ? e : e?.message || "Could not update the lock");
+            toastService.error(getErrorMessage(e, "Could not update the lock"));
         }
     };
 

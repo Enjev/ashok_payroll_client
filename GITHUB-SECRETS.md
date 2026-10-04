@@ -15,8 +15,8 @@ Configure these secrets in **GitHub Repository → Settings → Secrets and vari
 
 | Secret Name | Description | Example Value |
 |-------------|-------------|---------------|
-| `STAGING_URL` | Staging application URL | `https://stagingpayroll.techverseindia.com` |
-| `STAGING_API_URL` | Staging API base URL | `https://stagingpayrollapi.techverseindia.com` |
+| `STAGING_URL` | Staging application URL | `https://stagingaskpr.enjev.com` |
+| `STAGING_API_URL` | Staging API base URL | `https://stagingaskprapi.enjev.com` |
 
 ---
 
@@ -26,7 +26,7 @@ Configure these secrets in **GitHub Repository → Settings → Secrets and vari
 2. Click **Settings** → **Secrets and variables** → **Actions**
 3. Click **New repository secret**
 4. Enter the secret name (e.g., `STAGING_URL`)
-5. Enter the secret value (e.g., `https://stagingpayroll.techverseindia.com`)
+5. Enter the secret value (e.g., `https://stagingaskpr.enjev.com`)
 6. Click **Add secret**
 7. Repeat for all required secrets
 
@@ -40,7 +40,7 @@ The staging environment uses **port 6110** for the React application.
 ```nginx
 server {
     listen 80;
-    server_name stagingpayroll.techverseindia.com;
+    server_name stagingaskpr.enjev.com;
     
     location / {
         proxy_pass http://localhost:6110;

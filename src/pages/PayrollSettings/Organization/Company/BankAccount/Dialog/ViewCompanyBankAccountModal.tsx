@@ -45,7 +45,7 @@ const ViewCompanyBankAccountModal: React.FC<ViewCompanyBankAccountModalProps> = 
                 ),
             ]}
             width={720}
-            destroyOnClose
+            destroyOnHidden
         >
             <Descriptions
                 bordered

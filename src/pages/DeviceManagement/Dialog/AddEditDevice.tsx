@@ -168,7 +168,7 @@ const AddEditDevice: React.FC<AddEditDeviceProps> = ({
         </Space>
       }
       width={520}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}

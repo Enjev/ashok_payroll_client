@@ -302,7 +302,12 @@ const OvertimeApprovals: React.FC = () => {
             accommodationId: row.accommodationId || row.accommodation?.id,
         }));
 
+    // Only the most recent fetch may update state, so a slow earlier response can't overwrite a newer one.
+    const latestApprovalsRequest = React.useRef(0);
+    const latestHistoryRequest = React.useRef(0);
+
     const fetchApprovals = async (page?: number, pageSize?: number) => {
+        const requestId = ++latestApprovalsRequest.current;
         setLoading(true);
         try {
             const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
@@ -388,6 +393,7 @@ const OvertimeApprovals: React.FC = () => {
                 });
             }
 
+            if (requestId !== latestApprovalsRequest.current) return;
             setApprovals([...mappedOt, ...mappedDecide]);
             setPendingPagination(prev => ({
                 current: page ?? prev.current,
@@ -395,15 +401,17 @@ const OvertimeApprovals: React.FC = () => {
                 total: mappedOt.length + mappedDecide.length,
             }));
         } catch (e: any) {
+            if (requestId !== latestApprovalsRequest.current) return;
             console.error("Error fetching pending approvals:", e);
             setApprovals([]);
             setPendingPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
-            setLoading(false);
+            if (requestId === latestApprovalsRequest.current) setLoading(false);
         }
     };
 
     const fetchHistory = async (page?: number, pageSize?: number) => {
+        const requestId = ++latestHistoryRequest.current;
         setHistoryLoading(true);
         try {
             const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
@@ -471,6 +479,7 @@ const OvertimeApprovals: React.FC = () => {
                 };
             });
 
+            if (requestId !== latestHistoryRequest.current) return;
             setHistoryApprovals([...mappedOt, ...mappedDecideHistory]);
             setHistoryPagination(prev => ({
                 current: page ?? prev.current,
@@ -478,11 +487,12 @@ const OvertimeApprovals: React.FC = () => {
                 total: mappedOt.length + mappedDecideHistory.length,
             }));
         } catch (e: any) {
+            if (requestId !== latestHistoryRequest.current) return;
             console.error("Error fetching approval history:", e);
             setHistoryApprovals([]);
             setHistoryPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
-            setHistoryLoading(false);
+            if (requestId === latestHistoryRequest.current) setHistoryLoading(false);
         }
     };
 
@@ -768,7 +778,7 @@ const OvertimeApprovals: React.FC = () => {
             title: "Multiplier",
             dataIndex: "otRateMultiplier",
             width: 100,
-            render: (multiplier: number) => <span>x{multiplier}</span>,
+            render: (multiplier: number) => <span>{multiplier}X</span>,
         },
         {
             title: "Status",
@@ -1340,22 +1350,19 @@ const OvertimeApprovals: React.FC = () => {
                             showSizeChanger: true,
                             pageSizeOptions: ["10", "20", "50", "100"],
                             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items`,
+                            // Rows are already in memory and paginated client-side, so no re-fetch here.
                             onChange: (page, pageSize) => {
                                 if (activeTab === "pending") {
                                     setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
-                                    fetchApprovals(page, pageSize);
                                 } else {
                                     setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
-                                    fetchHistory(page, pageSize);
                                 }
                             },
                             onShowSizeChange: (_current, size) => {
                                 if (activeTab === "pending") {
                                     setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                                    fetchApprovals(1, size);
                                 } else {
                                     setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                                    fetchHistory(1, size);
                                 }
                             },
                         }}
@@ -1381,19 +1388,15 @@ const OvertimeApprovals: React.FC = () => {
                                         onChange={(page, pageSize) => {
                                             if (activeTab === "pending") {
                                                 setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
-                                                fetchApprovals(page, pageSize);
                                             } else {
                                                 setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
-                                                fetchHistory(page, pageSize);
                                             }
                                         }}
                                         onShowSizeChange={(_current, size) => {
                                             if (activeTab === "pending") {
                                                 setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                                                fetchApprovals(1, size);
                                             } else {
                                                 setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                                                fetchHistory(1, size);
                                             }
                                         }}
                                     />
@@ -1424,7 +1427,7 @@ const OvertimeApprovals: React.FC = () => {
                             <Descriptions.Item label="Date">{dayjs(selectedRecord.overtimeDate).format("DD MMM YYYY")}</Descriptions.Item>
                             <Descriptions.Item label="Time">{selectedRecord.otStartTime} - {selectedRecord.otEndTime}</Descriptions.Item>
                             <Descriptions.Item label="Duration">{formatDuration(selectedRecord.otMinutes)}</Descriptions.Item>
-                            <Descriptions.Item label="Multiplier">x{selectedRecord.otRateMultiplier}</Descriptions.Item>
+                            <Descriptions.Item label="Multiplier">{selectedRecord.otRateMultiplier}X</Descriptions.Item>
                             <Descriptions.Item label="Reason / Notes">{selectedRecord.comments || selectedRecord.reason}</Descriptions.Item>
                         </Descriptions>
 

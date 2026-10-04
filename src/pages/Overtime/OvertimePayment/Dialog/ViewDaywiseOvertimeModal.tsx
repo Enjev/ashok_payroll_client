@@ -182,7 +182,7 @@ const ViewDaywiseOvertimeModal: React.FC<ViewDaywiseOvertimeModalProps> = ({
         </Button>,
       ]}
       width={920}
-      destroyOnClose
+      destroyOnHidden
     >
       {loading ? (
         <div style={{ textAlign: "center", padding: "48px" }}>

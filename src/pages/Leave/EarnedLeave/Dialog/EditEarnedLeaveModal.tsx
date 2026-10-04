@@ -112,7 +112,7 @@ const EditEarnedLeaveModal: React.FC<EditEarnedLeaveModalProps> = ({
       confirmLoading={submitting}
       width={680}
       centered
-      destroyOnClose
+      destroyOnHidden
     >
       {/* Employee Basic Details Banner (Distinct Visual Card) */}
       {record && (

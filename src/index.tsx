@@ -1,6 +1,7 @@
 import '@ant-design/v5-patch-for-react-19';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { App as AntApp } from 'antd';
 import './index.css';
 import './styles/modal-viewport.css';
 import App from './App';
@@ -11,7 +12,10 @@ const root = ReactDOM.createRoot(
 );
 root.render(
   <React.StrictMode>
-    <App />
+    {/* Provides the modal/message context that `App.useApp()` needs (Withdraw, delete confirms). */}
+    <AntApp component={false}>
+      <App />
+    </AntApp>
   </React.StrictMode>
 );
 

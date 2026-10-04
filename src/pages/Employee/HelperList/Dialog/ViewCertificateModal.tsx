@@ -105,7 +105,7 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
       onCancel={onCancel}
       width={680}
       centered
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button key="close" onClick={onCancel}>
           Close

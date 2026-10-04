@@ -171,7 +171,7 @@ const ViewEarnedLeaveHistoryModal: React.FC<ViewEarnedLeaveHistoryModalProps> = 
       footer={null}
       width={1050}
       centered
-      destroyOnClose
+      destroyOnHidden
     >
       <Spin spinning={loading}>
         {summary && (

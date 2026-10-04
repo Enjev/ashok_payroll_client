@@ -100,11 +100,10 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
     setLoading(true);
     try {
       const payload = {
-        salaryCategory: { id: values.salaryCategoryId },
+        salaryCategoryId: values.salaryCategoryId,
         salaryType: String(values.salaryType),
         calculationType: values.calculationType || null,
         isActive: values.isActive,
-        active: values.isActive, // Add this in case Jackson expects 'active' instead of 'isActive'
       };
 
       if (mode === "add") {
@@ -195,7 +194,7 @@ const AddEditSalaryCalculation: React.FC<AddEditSalaryCalculationProps> = ({
       open={open}
       onCancel={onCancel}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
       width={600}
     >
       <Spin spinning={loading}>

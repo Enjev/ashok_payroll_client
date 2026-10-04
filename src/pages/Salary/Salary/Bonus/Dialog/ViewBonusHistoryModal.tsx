@@ -146,7 +146,7 @@ const ViewBonusHistoryModal: React.FC<ViewBonusHistoryModalProps> = ({
           Close
         </Button>,
       ]}
-      destroyOnClose
+      destroyOnHidden
     >
       <Spin spinning={loading}>
         {data && (

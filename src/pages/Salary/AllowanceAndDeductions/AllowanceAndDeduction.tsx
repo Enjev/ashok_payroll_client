@@ -28,6 +28,7 @@ import { superAdmin, Salary } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import "../Salary/ViewSalaryAssignment/SalaryAssignment.css";
 import "./AllowanceAndDeduction.css";
+import { fetchAllPages } from '../../../utils/fetchAllPages';
 
 const { Title, Paragraph } = Typography;
 const { useBreakpoint } = Grid;
@@ -120,7 +121,7 @@ const AllowanceAndDeduction: React.FC = () => {
     setLoading(true);
     try {
       // First, fetch all variables to create a mapping
-      const variablesResp = await superAdmin.searchVariables("", 0, 1000);
+      const variablesResp = await fetchAllPages((p, s) => superAdmin.searchVariables("", p, s));
       let fetchedVariables: any[] = [];
       if (variablesResp?.status && variablesResp.data) {
         fetchedVariables = variablesResp.data.content || [];

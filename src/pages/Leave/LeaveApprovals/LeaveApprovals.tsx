@@ -48,6 +48,7 @@ import { leaveService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./LeaveApprovals.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 dayjs.extend(weekOfYear);
 dayjs.extend(quarterOfYear);
@@ -467,7 +468,7 @@ const LeaveApprovals: React.FC = () => {
         toastService.error(resp?.message || `Failed to ${actionType} leave`);
       }
     } catch (e: any) {
-      toastService.error(e.message || `Failed to ${actionType} leave`);
+      toastService.error(getErrorMessage(e, `Failed to ${actionType} leave`));
     }
   };
 

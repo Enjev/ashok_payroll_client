@@ -33,8 +33,10 @@ import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEd
 import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
+import PendingPromotions from "./PendingPromotions";
 import dayjs from "dayjs";
 import "../../Shift/Shift.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -254,7 +256,7 @@ const Promotion: React.FC = () => {
       // Call backend API when available
       const response = await superAdmin.createPromotion(promotionData);
 
-      toastService.success("Promotion saved successfully");
+      toastService.success("Promotion submitted for HOD approval");
 
       if (values.promotionType === "WITH_SALARY") {
         navigate("/salary/assignment/increment", {
@@ -271,8 +273,8 @@ const Promotion: React.FC = () => {
         // Go back to Employee list
         navigate("/employee");
       }
-    } catch (error) {
-      toastService.error("Failed to save promotion");
+    } catch (error: any) {
+      toastService.error(getErrorMessage(error, "Failed to save promotion"));
     } finally {
       setLoading(false);
     }
@@ -705,6 +707,8 @@ const Promotion: React.FC = () => {
           </Card>
         </Col>
       </Row>
+
+      <PendingPromotions />
 
       {/* Reusable Reporting Manager Picker Modal */}
       <AddEditReportingTo

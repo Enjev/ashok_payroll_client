@@ -798,7 +798,7 @@ const OvertimePayment: React.FC = () => {
                                     style={{ marginTop: 4 }}
                                     items={[
                                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                      { title: "Overtime", onClick: () => navigate("/overtime") },
+                                      { title: "Overtime" },
                                       { title: "Overtime Payment" },
                                     ]}
                                   />
@@ -833,7 +833,7 @@ const OvertimePayment: React.FC = () => {
                     style={{ marginTop: 4, cursor: "pointer" }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Overtime", onClick: () => navigate("/overtime") },
+                      { title: "Overtime" },
                       { title: "Overtime Payment" },
                     ]}
                   />

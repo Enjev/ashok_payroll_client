@@ -1,3 +1,4 @@
+import { IMAGE_PDF_ACCEPT } from "../../../../../utils/uploadPolicy";
 import React, { useState, useEffect } from "react";
 import {
   Modal,
@@ -20,6 +21,7 @@ import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
 import RefreshableImg from "../../../../../components/RefreshableImg";
 import { superAdmin } from "../../../../../services/api.services";
+import { getErrorMessage } from '../../../../../utils/errorMessage';
 
 interface BankModalProps {
   open: boolean;
@@ -170,15 +172,7 @@ export function BankModal({
       }
     } catch (error: any) {
       console.error("Error adding bank:", error);
-      let errorMessage = "Failed to add bank";
-      if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.response?.data?.errors) {
-        errorMessage = Object.values(error.response.data.errors).join(", ");
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      toastService.error(errorMessage);
+      toastService.error(getErrorMessage(error, "Failed to add bank"));
     } finally {
       setAddBankLoading(false);
     }
@@ -432,7 +426,7 @@ export function BankModal({
                               name="passbookPhoto"
                               showUploadList={false}
                               beforeUpload={(file) => handlePassbookPhotoUpload(file, name)}
-                              accept="image/*,application/pdf"
+                              accept={IMAGE_PDF_ACCEPT}
                               disabled={saveLoading}
                             >
                               <div

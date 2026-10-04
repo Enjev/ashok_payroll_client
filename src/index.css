@@ -1058,3 +1058,10 @@ span:has(> .anticon-arrow-left),
 }
 
 
+
+/* Work mode icons (machine / task): sized to the text, colour follows the button */
+.work-mode-icon svg {
+  width: 1em;
+  height: 1em;
+  color: inherit;
+}

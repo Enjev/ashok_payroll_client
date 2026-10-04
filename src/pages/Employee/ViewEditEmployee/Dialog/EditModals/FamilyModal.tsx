@@ -1,3 +1,4 @@
+import { IMAGE_ACCEPT } from "../../../../../utils/uploadPolicy";
 import React, { useState, useMemo } from "react";
 import {
   Modal,
@@ -174,7 +175,7 @@ export function FamilyModal({
                   name="familyPhoto"
                   showUploadList={false}
                   beforeUpload={handleFamilyPhotoUpload}
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   disabled={photoUploading}
                 >
                   <div 

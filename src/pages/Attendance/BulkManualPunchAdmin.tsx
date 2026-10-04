@@ -180,7 +180,7 @@ const BulkManualPunchAdmin: React.FC = () => {
             const values = filterForm.getFieldsValue();
             // Use the lightweight bulk-select endpoint — single JPQL projection,
             // no MinIO calls, no lazy-collection loads. Same filters as before.
-            const res = await bulkSelectApi.getEmployeesForBulkSelect({
+            const res = await bulkSelectApi.getAllEmployeesForBulkSelect({
                 searchTerm:    values.searchTerm   || undefined,
                 departmentId:  values.departmentId  || undefined,
                 designationId: values.designationId || undefined,
@@ -188,7 +188,6 @@ const BulkManualPunchAdmin: React.FC = () => {
                 categoryId:    values.categoryId    || undefined,
                 divisionId:    values.divisionId    || undefined,
                 shiftId:       values.shiftId       || undefined,
-                size: 1000,
             });
             if (res?.data?.content) {
                 // Map projection fields → EmployeeRecord shape expected by the table
@@ -270,8 +269,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                     overtimeMins: values.hasOvertime ? parseInt(values.overtimeMins, 10) : undefined,
                     permissionMins: values.hasPermission ? parseInt(values.permissionMins, 10) : undefined,
                     onDutyMins: values.hasOnDuty ? parseInt(values.onDutyMins, 10) : undefined,
-                    remarks: values.remarks,
-                    branchId: emp?.branchId || 1
+                    remarks: values.remarks
                 };
 
                 await attendanceService.createManualPunchRequest(payload);

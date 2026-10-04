@@ -8,6 +8,7 @@ import { usePermissions } from '../../../hooks/usePermission';
 import toastService from '../../../utils/toastService';
 import './WorkerGradePromotion.css';
 import '../../Shift/Shift.css';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
 
 const { Text, Title, Paragraph } = Typography;
 const { Step } = Steps;
@@ -97,7 +98,7 @@ const WorkerPromotionDossier: React.FC = () => {
     try {
       const [res, gradeRes] = await Promise.allSettled([
         superAdmin.getWorkerPromotionById(Number(id)),
-        superAdmin.searchWorkGrade('', 0, 1000)
+        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s))
       ]);
 
       if (gradeRes.status === 'fulfilled' && gradeRes.value) {
@@ -572,9 +573,48 @@ const WorkerPromotionDossier: React.FC = () => {
         {/* 90-Day Machine & Merits Tabs (Detailed Analytics) */}
         {analytics && (
           <Tabs
+            defaultActiveKey="machines"
             size="small"
             style={{ marginBottom: 24 }}
             items={[
+              {
+                key: 'tasks',
+                label: `Daily Task Logs (${analytics.taskWorkHistory?.length || 0})`,
+                children: (
+                  <Table
+                    size="small"
+                    rowKey={(r: any) => `${r.date}-${r.taskNames}`}
+                    dataSource={analytics.taskWorkHistory || []}
+                    pagination={{ pageSize: 5 }}
+                    locale={{ emptyText: 'No completed task work in the last 90 days' }}
+                    columns={[
+                      { title: 'Date', dataIndex: 'date', key: 'date' },
+                      { title: 'Task(s)', dataIndex: 'taskNames', key: 'taskNames' },
+                      { title: 'Hours (worked / est.)', key: 'hours', render: (_: any, r: any) => <span>{r.workedHours ?? '-'} / {r.estimatedHours ?? '-'}{r.overrunHours ? <Tag color="orange" style={{ marginLeft: 6 }}>+{r.overrunHours}h over</Tag> : null}</span> },
+                      { title: 'Team Rating', dataIndex: 'teamRating', key: 'teamRating', render: (v: any) => (v != null ? `${v} / 10` : '-') },
+                      { title: 'Own Rating', dataIndex: 'rating', key: 'rating', render: (v: any) => (v != null ? <strong>{v} / 10</strong> : '-') },
+                      { title: 'Efficiency', dataIndex: 'efficiencyPercent', key: 'efficiencyPercent', render: (v: any) => (v != null ? `${v}%` : '-') },
+                      {
+                        title: 'Performance',
+                        dataIndex: 'performance',
+                        key: 'performance',
+                        render: (v: string) => {
+                          if (!v || v === '-') return '-';
+                          return <Tag color={v === 'Better' ? 'success' : v === 'Bad' ? 'error' : 'processing'}>{v}</Tag>;
+                        },
+                      },
+                      {
+                        title: 'Team (size)',
+                        key: 'team',
+                        render: (_: any, r: any) => {
+                          const color = r.headcountStatus === 'High' ? 'success' : r.headcountStatus === 'Low' ? 'error' : 'default';
+                          return <span>{r.teamSize} <Tag color={color}>{r.headcountStatus}</Tag></span>;
+                        },
+                      },
+                    ]}
+                  />
+                ),
+              },
               {
                 key: 'machines',
                 label: `Daily Machine Logs (${analytics.machineWorkHistory?.length || 0})`,
