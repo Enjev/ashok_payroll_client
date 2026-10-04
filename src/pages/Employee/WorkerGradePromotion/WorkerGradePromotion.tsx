@@ -52,6 +52,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
 import './WorkerGradePromotion.css';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
+import PagedSelect from '../../../components/PagedSelect';
 
 const { Title, Text, Paragraph } = Typography;
 const { useBreakpoint } = Grid;
@@ -262,7 +264,7 @@ const WorkerGradePromotion: React.FC = () => {
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getDivisions(),
-        superAdmin.searchWorkGrade('', 0, 1000),
+        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s)),
         superAdmin.getCommonLookups('DESG'),
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups('GENDER'),
@@ -531,7 +533,8 @@ const WorkerGradePromotion: React.FC = () => {
     // INSTANT optimistic override applied BEFORE the API await.
     // The UI updates immediately when user clicks - zero delay.
     // If the API fails, we revert the override below.
-    const now = new Date().toISOString();
+    // Local time without a zone suffix, the same shape the server returns, so it is not shown 5.5 h off
+    const now = dayjs().format('YYYY-MM-DDTHH:mm:ss');
     let patch: Partial<PromotionRecord> = {};
     if (action === 'APPROVE') {
       if (capturedLevel === 1) {
@@ -934,7 +937,7 @@ const WorkerGradePromotion: React.FC = () => {
       {/* Metrics Section */}
       <Row gutter={[16, 16]} className="metrics-section">
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="metric-card-total">
+          <Card variant="borderless" className="metric-card-total">
             <Statistic
               title={<span className="metric-title-total">Total Promotion Requests</span>}
               value={summary.totalRequests}
@@ -944,7 +947,7 @@ const WorkerGradePromotion: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="metric-card-pending">
+          <Card variant="borderless" className="metric-card-pending">
             <Statistic
               title={<span className="metric-title-pending">Pending Approvals</span>}
               value={summary.pendingApprovals}
@@ -954,7 +957,7 @@ const WorkerGradePromotion: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="metric-card-approved">
+          <Card variant="borderless" className="metric-card-approved">
             <Statistic
               title={<span className="metric-title-approved">Approved Promotions</span>}
               value={summary.approved}
@@ -1029,18 +1032,18 @@ const WorkerGradePromotion: React.FC = () => {
 
           <div className="filter-item-200">
             <div className="filter-label">Grade</div>
-            <Select
+            <PagedSelect
               placeholder="Select Grade"
               className="w-100"
               allowClear
-              showSearch
-              optionFilterProp="label"
               value={selectedGrade}
-              onChange={(val) => setSelectedGrade(val ?? null)}
-              options={workGrades.map((g: any) => ({
-                label: g.grade || g.gradeName,
-                value: g.workGradeId || g.id,
-              }))}
+              onChange={(val: any) => setSelectedGrade(val ?? null)}
+              fetchPage={async (search, page, size) => {
+                const r = await superAdmin.searchWorkGrade(search, page, size);
+                return { items: r?.data?.content ?? [], total: r?.data?.totalElements ?? 0 };
+              }}
+              mapOption={(g: any) => ({ label: g.grade || g.gradeName, value: g.workGradeId || g.id })}
+              fetchById={async (id: number) => (await superAdmin.getWorkGradeById(id))?.data}
             />
           </div>
 
@@ -1432,7 +1435,7 @@ const WorkerGradePromotion: React.FC = () => {
         }}
         footer={null}
         width={580}
-        destroyOnClose
+        destroyOnHidden
       >
         {signoffRecord && (
           <div style={{ marginTop: 14 }}>

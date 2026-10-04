@@ -47,6 +47,7 @@ import toastService from "../../utils/toastService";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { formatWireTime } from "../../utils/timeFormat";
 import WorkSessionsPanel from "./components/WorkSessionsPanel";
+import IrregularityRanking from "./components/IrregularityRanking";
 import { formatMins } from "../../utils/workSessions";
 
 dayjs.extend(customParseFormat);
@@ -67,7 +68,7 @@ const overtimeNotApplicableText = (record: any) =>
   `Overtime is not applicable for the ${record?.salaryCategoryName || "employee's"} salary category.`;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
-type TabKey = "PENDING" | "HISTORY";
+type TabKey = "PENDING" | "HISTORY" | "RANKING";
 
 const getDateRange = (
   mode: ViewMode,
@@ -139,6 +140,9 @@ export const AttendanceDecide: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [activeTab, setActiveTab] = useState<TabKey>("PENDING");
   const [pendingTotal, setPendingTotal] = useState<number>(0);
+  const [rankingReloadKey, setRankingReloadKey] = useState<number>(0);
+  // The history is paged by the server (in employee-days); this is the total it reported.
+  const [historyTotal, setHistoryTotal] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
 
@@ -147,6 +151,11 @@ export const AttendanceDecide: React.FC = () => {
     setFilteredFlags([]);
     setSelectedStatus(null);
     setCurrentPage(1);
+    // A ranking over a single day says nothing; open it on the last 90 days.
+    if (key === "RANKING" && viewMode === "daily") {
+      setDateRange([dayjs().subtract(90, "day"), dayjs().subtract(1, "day")]);
+      setViewMode("custom");
+    }
     setActiveTab(key as TabKey);
   };
 
@@ -173,7 +182,8 @@ export const AttendanceDecide: React.FC = () => {
   const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
   const [quickActionLoading, setQuickActionLoading] = useState(false);
   const [quickActionType, setQuickActionType] = useState<"APPROVE" | "REJECT">("APPROVE");
-  const [quickActionRecordId, setQuickActionRecordId] = useState<number | null>(null);
+  const [quickActionIds, setQuickActionIds] = useState<number[]>([]);
+  const [quickActionRecord, setQuickActionRecord] = useState<any>(null);
   const [quickActionRemarks, setQuickActionRemarks] = useState("");
 
   useEffect(() => {
@@ -250,6 +260,11 @@ export const AttendanceDecide: React.FC = () => {
   }, [shifts, records]);
 
   const fetchRecords = useCallback(async () => {
+    // The ranking tab loads itself; a refresh or Apply just asks it to reload with the current filters.
+    if (activeTab === "RANKING") {
+      setRankingReloadKey((k) => k + 1);
+      return;
+    }
     setLoading(true);
     try {
       const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
@@ -265,8 +280,9 @@ export const AttendanceDecide: React.FC = () => {
         const res = await attendanceService.getPendingDecideRecords(params);
         data = res?.data?.content || res?.data || res || [];
       } else {
-        const res = await attendanceService.getDecideHistory(params);
+        const res = await attendanceService.getDecideHistory({ ...params, page: currentPage, size: pageSize });
         data = res?.data?.content || res?.data || res || [];
+        setHistoryTotal(res?.data?.totalElements ?? 0);
       }
       
       data = Array.isArray(data) ? data : [];
@@ -281,11 +297,22 @@ export const AttendanceDecide: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDivision, selectedDepartment, selectedCategory, searchTerm]);
+  }, [viewMode, selectedDate, dateRange, activeTab, selectedBranch, selectedDivision, selectedDepartment, selectedCategory, searchTerm, currentPage, pageSize]);
 
   useEffect(() => {
-    fetchRecords();
+    // The ranking tab loads itself when it mounts; the history reloads with its page (below).
+    if (activeTab === "PENDING") fetchRecords();
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === "HISTORY") fetchRecords();
+  }, [activeTab, currentPage, pageSize]);
+
+  // Apply / Enter: filters changed, so the history starts again from its first page.
+  const applyFilters = () => {
+    if (activeTab === "HISTORY" && currentPage !== 1) setCurrentPage(1);
+    else fetchRecords();
+  };
 
   const handleReset = () => {
     setViewMode("daily");
@@ -379,19 +406,24 @@ export const AttendanceDecide: React.FC = () => {
     }
   };
 
+  // The table shows one row per employee-day; the rows underneath it are one per flag. Actions on a
+  // day act on all of that day's flags.
+  const selectedGroups = () => displayedRecords.filter(g => selectedRowKeys.includes(g.key));
+  const selectedDecideIds = () => selectedGroups().flatMap(g => g.actionIds as number[]);
+
   const handleBulkApprove = async () => {
     if (!selectedRowKeys.length) return;
 
     // Prevent bulk approving missing punch records
-    const brokenSelected = records.filter(r => selectedRowKeys.includes(r.decideId) && r.flagType && r.flagType.includes("MISSED"));
+    const brokenSelected = selectedGroups().filter(g => g.hasMissedPunch);
     if (brokenSelected.length > 0) {
-      toastService.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
+      toastService.error(`Cannot bulk approve ${brokenSelected.length} day(s) with missing punches. Please edit them individually.`);
       return;
     }
 
     try {
-      await attendanceService.bulkApproveDecide({ decideIds: selectedRowKeys as number[] });
-      toastService.success(`Bulk approved ${selectedRowKeys.length} records`);
+      await attendanceService.bulkApproveDecide({ decideIds: selectedDecideIds() });
+      toastService.success(`Bulk approved ${selectedRowKeys.length} day(s)`);
       fetchRecords();
     } catch (err: any) {
       toastService.error(err || "Failed to bulk approve");
@@ -401,17 +433,19 @@ export const AttendanceDecide: React.FC = () => {
   const handleBulkReject = async () => {
     if (!selectedRowKeys.length) return;
     try {
-      await attendanceService.bulkRejectDecide({ decideIds: selectedRowKeys as number[] });
-      toastService.success(`Bulk rejected ${selectedRowKeys.length} records`);
+      await attendanceService.bulkRejectDecide({ decideIds: selectedDecideIds() });
+      toastService.success(`Bulk rejected ${selectedRowKeys.length} day(s)`);
       fetchRecords();
     } catch (err: any) {
       toastService.error(err || "Failed to bulk reject");
     }
   };
 
-  const handleRevert = async (id: number) => {
+  const handleRevert = async (ids: number[]) => {
     try {
-      await attendanceService.revertDecideRecord(id);
+      for (const id of ids) {
+        await attendanceService.revertDecideRecord(id);
+      }
       toastService.success("Record reverted to pending successfully");
       fetchRecords();
     } catch (err: any) {
@@ -457,10 +491,16 @@ export const AttendanceDecide: React.FC = () => {
         ...(settledWorkMins !== null ? { decidedWorkMins: settledWorkMins } : {}),
       };
       
-      await attendanceService.editDecideRecord(editingRecord.decideId, payload);
-      
+      // One edit for the whole day: every open flag on it gets the same decided values.
+      const ids: number[] = editingRecord.actionIds || [editingRecord.decideId];
+      for (const id of ids) {
+        await attendanceService.editDecideRecord(id, payload);
+      }
+
       if (modalMode === "APPROVE") {
-        await attendanceService.approveDecideRecord(editingRecord.decideId, values.adminRemarks);
+        for (const id of ids) {
+          await attendanceService.approveDecideRecord(id, values.adminRemarks);
+        }
         toastService.success("Record approved. Any OT is now awaiting sign-off in Overtime Approvals.");
       } else {
         toastService.success("Edit saved. An admin can now review and approve the record.");
@@ -486,14 +526,14 @@ export const AttendanceDecide: React.FC = () => {
     try {
       const values = await bulkForm.validateFields();
       const payload = {
-        decideIds: selectedRowKeys,
+        decideIds: selectedDecideIds(),
         decidedOtMins: values.decidedOtMins,
         decidedStatus: values.decidedStatus,
         adminRemarks: values.adminRemarks,
       };
       
       await attendanceService.bulkEditDecide(payload);
-      toastService.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
+      toastService.success(`Bulk edited ${selectedRowKeys.length} day(s) successfully`);
       setIsBulkEditModalVisible(false);
       fetchRecords();
     } catch (err: any) {
@@ -502,22 +542,27 @@ export const AttendanceDecide: React.FC = () => {
     }
   };
 
-  const openQuickAction = (type: "APPROVE" | "REJECT", id: number) => {
+  const openQuickAction = (type: "APPROVE" | "REJECT", group: any) => {
     setQuickActionType(type);
-    setQuickActionRecordId(id);
+    setQuickActionIds(group.actionIds);
+    setQuickActionRecord(group);
     setQuickActionRemarks("");
     setIsQuickActionModalVisible(true);
   };
 
   const submitQuickAction = async () => {
-    if (!quickActionRecordId) return;
+    if (!quickActionIds.length) return;
     setQuickActionLoading(true);
     try {
       if (quickActionType === "APPROVE") {
-        await attendanceService.approveDecideRecord(quickActionRecordId, quickActionRemarks);
+        for (const id of quickActionIds) {
+          await attendanceService.approveDecideRecord(id, quickActionRemarks);
+        }
         toastService.success("Record approved successfully");
       } else {
-        await attendanceService.rejectDecideRecord(quickActionRecordId, quickActionRemarks);
+        for (const id of quickActionIds) {
+          await attendanceService.rejectDecideRecord(id, quickActionRemarks);
+        }
         toastService.success("Record rejected successfully");
       }
       setIsQuickActionModalVisible(false);
@@ -690,12 +735,16 @@ export const AttendanceDecide: React.FC = () => {
         </div>
       ),
       onFilter: (value: any, record: any) => {
-        return (record.flagType || "") === value;
+        return (record.flagTypes as string[]).includes(value);
       },
-      render: (text: string) => (
-        <Tag color={getFlagColor(text)} className="flag-tag">
-          {getFlagLabel(text)}
-        </Tag>
+      render: (_: string, r: any) => (
+        <Space size={[4, 4]} wrap>
+          {(r.flagTypes as string[]).map((f) => (
+            <Tag key={f} color={getFlagColor(f)} className="flag-tag" style={{ margin: 0 }}>
+              {getFlagLabel(f)}
+            </Tag>
+          ))}
+        </Space>
       ),
     },
     {
@@ -813,7 +862,7 @@ export const AttendanceDecide: React.FC = () => {
                         content: "This will move the record back to PENDING. If the record was approved with edited values, the original punch times will be restored on the register.",
                         okText: "Revert",
                         okType: "danger",
-                        onOk: () => handleRevert(r.decideId),
+                        onOk: () => handleRevert(r.allIds),
                       });
                     }}
                   >
@@ -825,8 +874,7 @@ export const AttendanceDecide: React.FC = () => {
           );
         }
         // PENDING or EDITED — show Edit / Approve / Reject
-        const isBroken = r.flagType && r.flagType.includes("MISSED");
-        const isEdited = r.decision === "EDITED";
+                const isEdited = r.decision === "EDITED";
         return (
           <Space size="small" align="center" className="action-buttons">
             {canEdit && (
@@ -853,7 +901,7 @@ export const AttendanceDecide: React.FC = () => {
                   className="btn-reject"
                   size="small"
                   icon={<CloseOutlined />}
-                  onClick={() => openQuickAction("REJECT", r.decideId)}
+                  onClick={() => openQuickAction("REJECT", r)}
                 >
                   Reject
                 </Button>
@@ -867,8 +915,33 @@ export const AttendanceDecide: React.FC = () => {
 
   // Apply the shift filter once and share it between the table and the stats cards
   // so they are always in sync (#10 shift filter consistency, #15 stats sync)
+  const groupedRecords = useMemo(() => {
+    const priority = ["OT_ABOVE_THRESHOLD", "SPLIT_SESSIONS"];
+    const rank = (f: string) => { const i = priority.indexOf(f); return i === -1 ? priority.length : i; };
+    const byDay = new Map<string, any[]>();
+    records.forEach((r) => {
+      const k = `${r.empNo}|${r.attendDate}`;
+      const list = byDay.get(k);
+      if (list) list.push(r); else byDay.set(k, [r]);
+    });
+    return Array.from(byDay.entries()).map(([k, rows]) => {
+      const sorted = [...rows].sort((a, b) => rank(a.flagType) - rank(b.flagType));
+      const lead = sorted[0];
+      const open = sorted.filter((x) => x.decision === "PENDING" || x.decision === "EDITED");
+      return {
+        ...lead,
+        key: k,
+        decision: open.some((x) => x.decision === "EDITED") ? "EDITED" : lead.decision,
+        flagTypes: sorted.map((x) => x.flagType as string),
+        hasMissedPunch: sorted.some((x) => x.flagType && x.flagType.includes("MISSED")),
+        allIds: sorted.map((x) => x.decideId as number),
+        actionIds: open.map((x) => x.decideId as number),
+      };
+    });
+  }, [records]);
+
   const displayedRecords = useMemo(() => {
-    let result = records;
+    let result = groupedRecords;
     if (selectedShift) {
       const targetShift = selectedShift.trim().toLowerCase();
       result = result.filter(r => 
@@ -876,10 +949,10 @@ export const AttendanceDecide: React.FC = () => {
       );
     }
     if (selectedStatus) {
-      result = result.filter(r => r.flagType === selectedStatus);
+      result = result.filter(r => (r.flagTypes as string[]).includes(selectedStatus));
     }
     return result;
-  }, [records, selectedShift, selectedStatus]);
+  }, [groupedRecords, selectedShift, selectedStatus]);
 
   // Stats derived from displayed (filtered) records, not raw records
   useEffect(() => {
@@ -890,7 +963,7 @@ export const AttendanceDecide: React.FC = () => {
 
   const pendingCount = activeTab === "PENDING" ? displayedRecords.length : pendingTotal;
   const otCount = displayedRecords.filter(r => (r.originalOtMins || 0) >= 60).length;
-  const anomalyCount = displayedRecords.filter(r => r.flagType && r.flagType.includes("MISSED")).length;
+  const anomalyCount = displayedRecords.filter(r => r.hasMissedPunch).length;
 
   return (
     <div className="decide-container">
@@ -1076,7 +1149,7 @@ export const AttendanceDecide: React.FC = () => {
               className="w-100 h-32"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={fetchRecords}
+              onPressEnter={applyFilters}
             />
           </div>
           <div className="filter-item-200">
@@ -1100,7 +1173,7 @@ export const AttendanceDecide: React.FC = () => {
               type="primary" 
               icon={<SearchOutlined />} 
               className="h-32"
-              onClick={fetchRecords}
+              onClick={applyFilters}
               loading={loading}
             >
               Apply
@@ -1146,21 +1219,61 @@ export const AttendanceDecide: React.FC = () => {
               key: "HISTORY",
               label: "Approval History",
             },
+            {
+              key: "RANKING",
+              label: "Irregularity Ranking",
+            },
           ]}
         />
+        {activeTab === "RANKING" ? (
+          <IrregularityRanking
+            reloadKey={rankingReloadKey}
+            fetchRanking={async () => {
+              const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+              const params: any = { startDate, endDate };
+              if (selectedBranch) params.branchId = selectedBranch;
+              if (selectedDivision) params.divisionId = selectedDivision;
+              if (selectedDepartment) params.departmentId = selectedDepartment;
+              if (selectedCategory) params.categoryId = selectedCategory;
+              if (searchTerm) params.search = searchTerm;
+              const res = await attendanceService.getIrregularityRanking(params);
+              return res?.data || [];
+            }}
+            onViewCorrections={(empNo) => {
+              setSearchTerm(empNo);
+              handleTabChange("PENDING");
+            }}
+          />
+        ) : (
         <Table
           rowSelection={activeTab === "PENDING" ? {
             selectedRowKeys,
             onChange: setSelectedRowKeys,
             getCheckboxProps: (record: any) => ({
-              disabled: record.flagType && record.flagType.includes("MISSED"),
+              disabled: record.hasMissedPunch,
               name: record.empName,
             }),
           } : undefined}
           columns={columns}
           dataSource={displayedRecords}
           loading={loading}
-          pagination={{
+          pagination={activeTab === "HISTORY" ? {
+            // The server pages the history by employee-day; the table shows one page at a time.
+            current: currentPage,
+            pageSize: pageSize,
+            total: historyTotal,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total) => `Total ${total} days`,
+            onChange: (page, size) => {
+              if (size !== pageSize) {
+                setPageSize(size);
+                setCurrentPage(1);
+              } else {
+                setCurrentPage(page);
+              }
+            },
+          } : {
             current: currentPage,
             pageSize: pageSize,
             showSizeChanger: true,
@@ -1184,6 +1297,7 @@ export const AttendanceDecide: React.FC = () => {
             }
           }}
         />
+        )}
       </Card>
 
       {/* Edit / Approve Modal */}
@@ -1210,9 +1324,11 @@ export const AttendanceDecide: React.FC = () => {
               </Row>
               <div style={{ marginTop: 8 }}>
                 <Text strong>Original OT:</Text> {editingRecord.originalOtMins || 0} mins
-                <Tag color={getFlagColor(editingRecord.flagType)} style={{ marginLeft: 16 }}>
-                  {editingRecord.flagType.replace(/_/g, " ")}
-                </Tag>
+                {(editingRecord.flagTypes || [editingRecord.flagType]).map((f: string) => (
+                  <Tag key={f} color={getFlagColor(f)} style={{ marginLeft: 8 }}>
+                    {getFlagLabel(f)}
+                  </Tag>
+                ))}
               </div>
               {editingRecord.otApprovalStatus && (
                 <div style={{ marginTop: 8 }}>
@@ -1312,15 +1428,15 @@ export const AttendanceDecide: React.FC = () => {
         cancelButtonProps={{ disabled: quickActionLoading }}
       >
         <p>
-          Are you sure you want to {quickActionType.toLowerCase()} this record?
+          Are you sure you want to {quickActionType.toLowerCase()} this record{quickActionIds.length > 1 ? ` (all ${quickActionIds.length} flags on this day)` : ""}?
           {quickActionType === "APPROVE"
-            ? (quickActionRecordId && records.find(r => r.decideId === quickActionRecordId)?.decision === "EDITED"
+            ? (quickActionRecord?.decision === "EDITED"
               ? " The edited punch times and status will be applied to the register."
               : " Original punch times and status will be kept.")
             : " It will be hidden from the register, and any OT on the day will not be paid."}
         </p>
         {quickActionType === "APPROVE" && (() => {
-          const rec = records.find(r => r.decideId === quickActionRecordId);
+          const rec = quickActionRecord;
           const ot = rec ? (rec.decidedOtMins ?? rec.originalOtMins ?? 0) : 0;
           if (!ot) return null;
           if (overtimeNotApplicable(rec, rec.decidedStatus || rec.originalStatus)) {
@@ -1347,7 +1463,7 @@ export const AttendanceDecide: React.FC = () => {
 
       {/* Bulk Edit Modal */}
       <Modal
-        title={`Bulk Edit ${selectedRowKeys.length} Records`}
+        title={`Bulk Edit ${selectedRowKeys.length} Day(s)`}
         open={isBulkEditModalVisible}
         onOk={submitBulkEdit}
         onCancel={() => setIsBulkEditModalVisible(false)}

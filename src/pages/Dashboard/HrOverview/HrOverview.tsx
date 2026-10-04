@@ -743,7 +743,7 @@ const HrOverview: React.FC = () => {
 
       {/* Employee Table */}
       <Card
-        bordered={false}
+        variant="borderless"
         title={
           <span style={{ fontSize: "16px", fontWeight: 600, color: "#0f172a" }}>
             Employee Directory

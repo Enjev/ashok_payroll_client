@@ -1,6 +1,7 @@
 import React, { createContext, ReactNode, useContext, useState, useCallback, useEffect } from "react";
 import { permissionService } from "../services/permission.services";
 import { userService, authService } from "../services/api.services";
+import toastService from "../utils/toastService";
 import config from "../config.json";
 
 // Define types for authentication state
@@ -137,7 +138,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             const msg = error instanceof Error ? error.message : String(error);
             const errorMessage = (error as any)?.response?.data?.message || msg || "Failed to fetch permissions";
             setPermissionsError(errorMessage);
-            // Keep existing permissions on error (don't clear them)
+            // Keep existing permissions on error (don't clear them) and tell the
+            // user, without blocking, that the list may be out of date.
+            toastService.warning("Could not refresh your permissions. Showing the last known access.");
         } finally {
             setIsLoadingPermissions(false);
         }

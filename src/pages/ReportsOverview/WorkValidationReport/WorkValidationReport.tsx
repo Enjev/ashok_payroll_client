@@ -72,6 +72,11 @@ export interface WorkValidationData {
     workGrade?: string;
     performance: string;
     efficiencyText: string;
+    workType?: 'MACHINE' | 'TASK' | null;
+    taskNames?: string;
+    taskTeamRating?: string;
+    taskRating?: string;
+    taskEfficiency?: string;
     assignmentStatus: string;
     division: string;
     department: string;
@@ -299,10 +304,23 @@ const WorkValidationReport: React.FC = () => {
             width: 100,
         },
         {
-            title: 'Assigned Machine',
+            title: 'Machine / Task',
             dataIndex: 'allocatedMachines',
             key: 'allocatedMachines',
-            width: 180,
+            width: 220,
+            render: (text: string, record: WorkValidationData) =>
+                record.workType === 'TASK' ? (
+                    <span><Tag color="purple" style={{ marginRight: 6 }}>Task</Tag>{record.taskNames || text}</span>
+                ) : text,
+        },
+        {
+            title: 'Task Rating (own / team)',
+            key: 'taskRating',
+            width: 150,
+            render: (_: unknown, record: WorkValidationData) =>
+                record.workType === 'TASK' && record.taskRating && record.taskRating !== '-'
+                    ? <span><strong>{record.taskRating}</strong> / {record.taskTeamRating} <span style={{ color: '#8c8c8c' }}>(of 10)</span></span>
+                    : '-',
         },
         {
             title: 'Working Grade',
@@ -431,7 +449,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "Shift", dataKey: "shiftName" },
                 { header: "In", dataKey: "firstInTime" },
                 { header: "Out", dataKey: "lastOutTime" },
-                { header: "Assigned Machine", dataKey: "allocatedMachines" },
+                { header: "Machine / Task", dataKey: "allocatedMachines" },
                 { header: "Grade", dataKey: "workGrade" },
                 { header: "Work Hrs", dataKey: "workHours" },
                 { header: "Logged Hrs", dataKey: "loggedHours" },
@@ -470,7 +488,7 @@ const WorkValidationReport: React.FC = () => {
                     head: [tableColumns.map(c => c.header)],
                     body: (groupRecords as WorkValidationData[]).map((r, i) => [
                         i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
-                        r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
+                        (r.workType === 'TASK' && r.taskRating && r.taskRating !== '-' ? `${r.allocatedMachines} (${r.taskRating}/10)` : r.allocatedMachines), r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
                     styles: { fontSize: 8, cellPadding: 3 },
                     headStyles: { fillColor: [41, 128, 185], textColor: 255 },

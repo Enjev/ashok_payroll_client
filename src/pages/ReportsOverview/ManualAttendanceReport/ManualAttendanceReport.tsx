@@ -45,12 +45,14 @@ import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './ManualAttendanceReport.css';
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
 dayjs.extend(advancedFormat);
 
 const { Title, Text } = Typography;
+const NOT_RECORDED_LABEL = 'Not recorded';
 const { RangePicker } = DatePicker;
 const { useBreakpoint } = Grid;
 
@@ -121,6 +123,9 @@ const ManualAttendanceReport: React.FC = () => {
     const [selectedDesignation, setSelectedDesignation] = useState<number | undefined>();
     const [selectedCategory, setSelectedCategory] = useState<number | undefined>();
     const [searchTerm, setSearchTerm] = useState<string>('');
+    // Filters as they were when the user last pressed Apply: the table and the PDF export both read this,
+    // never the live dropdown state.
+    const [appliedFilters, setAppliedFilters] = useState<{ startDate: string; endDate: string } | null>(null);
 
     // Lookups
     const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
@@ -231,11 +236,12 @@ const ManualAttendanceReport: React.FC = () => {
                 searchTerm: searchTerm || undefined,
             });
             const records: ManualAttendanceReportRow[] = extractApiData(response);
+            setAppliedFilters({ startDate, endDate });
             setData(records);
             setCurrentPage(1);
         } catch (error: any) {
             console.error('Error fetching manual attendance report data:', error);
-            toastService.error(typeof error === 'string' ? error : 'Failed to fetch manual attendance report data.');
+            toastService.error(getErrorMessage(error, 'Failed to fetch manual attendance report data.'));
         } finally {
             setLoading(false);
         }
@@ -351,8 +357,11 @@ const ManualAttendanceReport: React.FC = () => {
         if (!status) return 'X';
         const s = status.trim().toUpperCase();
         if (s === 'PRESENT') return 'X';
+        // The report returns UNKNOWN when the punch has no attendance record for that day
+        if (s === 'UNKNOWN') return NOT_RECORDED_LABEL;
         return s;
     };
+    const STATUS_LEGEND = `X = Present. ${NOT_RECORDED_LABEL} = no attendance record exists for that day yet (the punch was entered manually but the day has not been processed).`;
 
     // Format date in D-M-YYYY style like Image 4 (e.g. 1-9-2026)
     const formatDateDisplay = (dateVal?: string) => {
@@ -370,7 +379,7 @@ const ManualAttendanceReport: React.FC = () => {
 
         try {
             setExportingPdf(true);
-            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+            const { startDate, endDate } = appliedFilters ?? getDateRange(viewMode, selectedDate, dateRange);
 
             const doc = new jsPDF({
                 orientation: 'portrait',
@@ -476,6 +485,12 @@ const ManualAttendanceReport: React.FC = () => {
                     }
                 });
             });
+
+            // Legend for the Status column
+            const legendY = (((doc as any).lastAutoTable?.finalY as number | undefined) ?? currentY) + 8;
+            doc.setFontSize(8);
+            doc.setTextColor(90, 90, 90);
+            doc.text(doc.splitTextToSize(`Status legend: ${STATUS_LEGEND}`, doc.internal.pageSize.getWidth() - 28), 14, legendY);
 
             doc.save(`Manual_Attendance_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
             toastService.success('Manual attendance report PDF downloaded successfully');
@@ -607,7 +622,7 @@ const ManualAttendanceReport: React.FC = () => {
             render: (val: string) => {
                 const display = formatStatusDisplay(val);
                 return (
-                    <Tag color="success" style={{ fontWeight: 700, fontSize: 13, minWidth: 28, textAlign: 'center' }}>
+                    <Tag color={display === NOT_RECORDED_LABEL ? 'warning' : 'success'} style={{ fontWeight: 700, fontSize: 13, minWidth: 28, textAlign: 'center' }}>
                         {display}
                     </Tag>
                 );
@@ -985,6 +1000,9 @@ const ManualAttendanceReport: React.FC = () => {
 
             {/* Table */}
             <Card variant="borderless" style={{ borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+                    Status legend: {STATUS_LEGEND}
+                </Text>
                 <Table
                     columns={columns}
                     dataSource={data}

@@ -13,11 +13,38 @@ import {
   Checkbox,
   Divider,
   Form,
+  Tag,
 } from "antd";
+import dayjs from "dayjs";
 import { EditOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../services/api.services";
 
 const { Title, Text } = Typography;
+
+// ─── PF / ESI window and read-only flags ──────────────────────────────────
+
+const formatBenefitDate = (iso?: string | null) => {
+  if (!iso) return "";
+  const d = dayjs(iso);
+  return d.isValid() ? d.format("DD MMM YYYY") : "";
+};
+
+/** "from 18 Sep 2026", "until 30 Sep 2026", "from X until Y" or "whole period" when neither date is set. */
+export const formatBenefitWindow = (from?: string | null, to?: string | null): string => {
+  const f = formatBenefitDate(from);
+  const t = formatBenefitDate(to);
+  if (f && t) return `from ${f} until ${t}`;
+  if (f) return `from ${f}`;
+  if (t) return `until ${t}`;
+  return "whole period";
+};
+
+/** Read-only "Active / Not active" tag for the flags that are derived from the real assignments. */
+export const ActiveTag = ({ active }: { active: boolean }) => (
+  <Tag color={active ? "green" : "default"} style={{ marginInlineEnd: 0 }}>
+    {active ? "Active" : "Not active"}
+  </Tag>
+);
 
 // ─── InfoRow ────────────────────────────────────────────────────────────────
 

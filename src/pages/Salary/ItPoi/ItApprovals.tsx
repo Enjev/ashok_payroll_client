@@ -391,7 +391,7 @@ const ItApprovals: React.FC = () => {
         </Col>
       </Row>
 
-      <Card bordered={false} style={{ marginBottom: 24 }} bodyStyle={{ padding: "16px 24px" }}>
+      <Card variant="borderless" style={{ marginBottom: 24 }} bodyStyle={{ padding: "16px 24px" }}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
           <div style={{ width: 120 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Financial Year</div>

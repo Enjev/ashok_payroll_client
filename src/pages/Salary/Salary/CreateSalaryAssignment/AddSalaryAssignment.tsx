@@ -25,6 +25,7 @@ import { usePermissions } from "../../../../hooks/usePermission";
 import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import "../ViewSalaryAssignment/SalaryAssignment.css";
+import { fetchAllPages } from '../../../../utils/fetchAllPages';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -283,7 +284,7 @@ const AddSalaryAssignment: React.FC = () => {
 
   const fetchVariables = async () => {
     try {
-      const response = await superAdmin.searchVariables("", 0, 1000);
+      const response = await fetchAllPages((p, s) => superAdmin.searchVariables("", p, s));
       if (response.status && response.data) {
         const variables = response.data.content || [];
         setAllVariables(variables);

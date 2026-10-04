@@ -41,6 +41,8 @@ const TaskCompleteModal: React.FC<Props> = ({ open, record, onClose, onSaved }) 
   const start = record ? dayjs(record.startTime, "HH:mm") : null;
   const workedHours = hoursBetween(start, endTime);
   const completed = record?.status === "COMPLETED";
+  const estimated = Number(record?.estimatedHours ?? 0);
+  const overrun = workedHours != null && estimated > 0 && workedHours > estimated ? workedHours - estimated : 0;
 
   useEffect(() => {
     if (!open || !record) return;
@@ -195,6 +197,11 @@ const TaskCompleteModal: React.FC<Props> = ({ open, record, onClose, onSaved }) 
         type="info"
         showIcon
         message="Entering the team rating fills every employee's rating. You can then change any individual rating."
+        description={
+          overrun > 0
+            ? `The team took ${overrun.toFixed(2)} h more than the ${estimated} h estimated, so each person's efficiency is reduced to ${Math.round((estimated / (workedHours as number)) * 100)}% of what their rating gives. The rating you enter is saved as typed.`
+            : "Efficiency is the rating x 10. If the team takes longer than the estimated hours it is reduced in proportion; finishing early does not raise it."
+        }
       />
       <Text strong style={{ display: "block", marginBottom: 8 }}>
         Employee Ratings ({members.length})

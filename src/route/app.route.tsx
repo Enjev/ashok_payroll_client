@@ -23,6 +23,7 @@ import ApplyResignation from "../pages/Employee/ExitProcess/ApplyResignation/App
 import ResignationApprovals from "../pages/Employee/ExitProcess/ResignationApprovals/ResignationApprovals";
 import { Settlement } from "../pages/Employee/ExitProcess/Settlement/Settlement";
 import Promotion from "../pages/Employee/Promotion/Promotion";
+import PendingPromotions from "../pages/Employee/Promotion/PendingPromotions";
 import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
 import WorkerGradePromotion from "../pages/Employee/WorkerGradePromotion/WorkerGradePromotion";
 import InitiateWorkerPromotion from "../pages/Employee/WorkerGradePromotion/InitiateWorkerPromotion";
@@ -49,7 +50,6 @@ import SalaryCalculation from "../pages/Salary/Salary/SalaryCalculation/SalaryCa
 import PayrollRuns from "../pages/Salary/Salary/PayrollRuns/PayrollRuns";
 import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
 
-import Overtime from "../pages/Overtime/Overtime";
 import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprovals";
 import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
 import OvertimePayment from "../pages/Overtime/OvertimePayment/OvertimePayment";
@@ -123,6 +123,7 @@ import BonusCalculation from "../pages/Salary/Salary/Bonus/BonusCalculation";
 import PaymentDistribution from "../pages/Salary/PaymentDistribution/PaymentDistribution";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
+import TaskWorkReport from "../pages/ReportsOverview/TaskWorkReport/TaskWorkReport";
 import AutomaticReport from "../pages/ReportsOverview/AutomaticReport/AutomaticReport";
 import AbsenteeismReport from "../pages/ReportsOverview/AbsenteeismReport/AbsenteeismReport";
 import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceReport/ManualAttendanceReport";
@@ -201,6 +202,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="reports">
                   <ReportsOverview />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/task-work",
+              element: (
+                <PermissionRoute page="reports/task-work">
+                  <TaskWorkReport />
                 </PermissionRoute>
               ),
             },
@@ -337,6 +346,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="employee/promotion">
                   <Promotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/promotion-approvals",
+              element: (
+                <PermissionRoute page="employee/promotion-approvals">
+                  <PendingPromotions />
                 </PermissionRoute>
               ),
             },
@@ -889,12 +906,10 @@ export function AppRoutes() {
 
 
             {
+              // "My Overtime" was removed: overtime now comes from attendance correction / manual
+              // attendance. Keep the old URL working for bookmarks.
               path: "overtime",
-              element: (
-                <PermissionRoute page="overtime">
-                  <Overtime />
-                </PermissionRoute>
-              ),
+              element: <Navigate to="/overtime/approvals" replace />,
             },
             {
               path: "overtime/approvals",

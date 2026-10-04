@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Segmented, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Radio, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
+import { MachineIcon, LabourerIcon } from './workModeIcons';
 import { TeamOutlined, SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
@@ -8,6 +9,7 @@ import { superAdmin } from '../../../services/api.services';
 import { usePermissions } from '../../../hooks/usePermission';
 import TaskWorkPanel from './TaskWork/TaskWorkPanel';
 import './MachineAssignment.css';
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title } = Typography;
 const { Option } = Select;
@@ -423,8 +425,11 @@ const MachineAssignment: React.FC = () => {
         setIsPerformanceModalOpen(false);
         fetchInitialData();
       }
-    } catch (e) {
-      // validation error
+    } catch (e: any) {
+      // antd validateFields rejects with errorFields; show nothing for those (the form marks the fields)
+      if (!e?.errorFields) {
+        toastService.error(getErrorMessage(e, "Failed to record performance"));
+      }
     }
   };
 
@@ -641,15 +646,12 @@ const MachineAssignment: React.FC = () => {
       </Row>
 
       {canViewTask && (
-        <Segmented
+        <Radio.Group
           style={{ marginBottom: 16 }}
+          buttonStyle="solid"
           value={workMode}
-          options={[
-            { label: 'Machine Work', value: 'machine' },
-            { label: 'Task Work', value: 'task' },
-          ]}
-          onChange={(value) => {
-            const mode = value as 'machine' | 'task';
+          onChange={(e) => {
+            const mode = e.target.value as 'machine' | 'task';
             setWorkMode(mode);
             setApplyTick(t => t + 1);
             if (mode === 'machine') {
@@ -659,14 +661,21 @@ const MachineAssignment: React.FC = () => {
               fetchCompletedAssignments(completedPagination.current, completedPagination.pageSize);
             }
           }}
-        />
+        >
+          <Radio.Button value="machine">
+            <MachineIcon /> Machine Work
+          </Radio.Button>
+          <Radio.Button value="task">
+            <LabourerIcon /> Task Work
+          </Radio.Button>
+        </Radio.Group>
       )}
 
       {/* Metrics Section */}
       {workMode === 'machine' && (
       <Row gutter={[16, 16]} className="metrics-section">
         <Col xs={24} sm={12} md={4}>
-          <Card bordered={false} className="metric-card-total">
+          <Card variant="borderless" className="metric-card-total">
             <Statistic 
               title={<span className="metric-title-total">Total Employees</span>} 
               value={totalCompanyEmployees} 
@@ -676,7 +685,7 @@ const MachineAssignment: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={12} md={5}>
-          <Card bordered={false} className="metric-card-total" style={{ background: 'linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%)' }}>
+          <Card variant="borderless" className="metric-card-total" style={{ background: 'linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%)' }}>
             <Statistic 
               title={<span className="metric-title-total">Punched In</span>} 
               value={filteredUnassigned.length + pendingPerformance.length + completedPerformance.length + taskStats.persons} 
@@ -686,7 +695,7 @@ const MachineAssignment: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={12} md={5}>
-          <Card bordered={false} className="metric-card-unassigned">
+          <Card variant="borderless" className="metric-card-unassigned">
             <Statistic 
               title={<span className="metric-title-unassigned">Unassigned</span>} 
               value={filteredUnassigned.length} 
@@ -696,7 +705,7 @@ const MachineAssignment: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={12} md={5}>
-          <Card bordered={false} className="metric-card-assigned">
+          <Card variant="borderless" className="metric-card-assigned">
             <Statistic 
               title={<span className="metric-title-assigned">Pending Performance</span>} 
               value={pendingPerformance.length} 
@@ -706,7 +715,7 @@ const MachineAssignment: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={12} md={5}>
-          <Card bordered={false} className="metric-card-assigned" style={{ background: 'linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%)' }}>
+          <Card variant="borderless" className="metric-card-assigned" style={{ background: 'linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%)' }}>
             <Statistic 
               title={<span className="metric-title-assigned">Shift Completed</span>} 
               value={completedPerformance.length} 
@@ -1065,7 +1074,7 @@ const MachineAssignment: React.FC = () => {
         open={isPerformanceModalOpen}
         onCancel={() => setIsPerformanceModalOpen(false)}
         onOk={handleSavePerformance}
-        destroyOnClose
+        destroyOnHidden
       >
         <div style={{ marginBottom: 16 }}>
           <p><strong>Machine:</strong> {selectedEmp?.machineNo || '-'}</p>
@@ -1097,7 +1106,7 @@ const MachineAssignment: React.FC = () => {
         open={isAssignModalOpen}
         onCancel={() => setIsAssignModalOpen(false)}
         onOk={handleSaveAssign}
-        destroyOnClose
+        destroyOnHidden
       >
         <div style={{ marginBottom: 16 }}>
           <p><strong>Primary Grade:</strong> {selectedEmp?.grade || '-'}</p>

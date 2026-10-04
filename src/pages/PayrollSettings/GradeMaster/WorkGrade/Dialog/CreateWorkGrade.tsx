@@ -145,7 +145,7 @@ const CreateWorkGrade: React.FC<CreateWorkGradeProps> = ({
       open={open}
       onCancel={onCancel}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}

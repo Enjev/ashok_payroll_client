@@ -7,6 +7,7 @@ import {
   Input,
   InputNumber,
   Checkbox,
+  DatePicker,
   Space,
   Spin,
   Upload,
@@ -23,6 +24,7 @@ import {
 } from "@ant-design/icons";
 import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
+import { ActiveTag } from "../../ViewEmployeeHelpers";
 
 const { Text } = Typography;
 
@@ -70,6 +72,10 @@ export function BenefitsModal({
   // matching benefit is enabled, so the upload appears only then.
   const isPf = Form.useWatch("isPf", form);
   const isEsi = Form.useWatch("isEsi", form);
+  // Seeded by the page from the view response; never edited here and not sent on save.
+  const derivedTravel = Form.useWatch("isTravel", form);
+  const derivedFood = Form.useWatch("isFood", form);
+  const derivedResidence = Form.useWatch("isResidence", form);
 
   // Held in a ref so the seeding effect never depends on the callback's identity —
   // an inline arrow from a caller would otherwise re-run the effect every render.
@@ -208,6 +214,22 @@ export function BenefitsModal({
                   <Checkbox>PF Eligible</Checkbox>
                 </Form.Item>
               </div>
+              {isPf && (
+                <Row gutter={12}>
+                  <Col span={12}>
+                    <Form.Item name="pfEffectiveFrom" label="PF applies from"
+                      extra="Leave empty if PF applies from the start">
+                      <DatePicker style={{ width: "100%" }} format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name="pfEffectiveTo" label="PF applies until"
+                      extra="Leave empty if there is no end">
+                      <DatePicker style={{ width: "100%" }} format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              )}
               <Form.Item name="pfNo" label="PF Number">
                 <Input placeholder="Enter PF number" />
               </Form.Item>
@@ -219,6 +241,22 @@ export function BenefitsModal({
                   <Checkbox>ESI Eligible</Checkbox>
                 </Form.Item>
               </div>
+              {isEsi && (
+                <Row gutter={12}>
+                  <Col span={12}>
+                    <Form.Item name="esiEffectiveFrom" label="ESI applies from"
+                      extra="Leave empty if ESI applies from the start">
+                      <DatePicker style={{ width: "100%" }} format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name="esiEffectiveTo" label="ESI applies until"
+                      extra="Leave empty if there is no end">
+                      <DatePicker style={{ width: "100%" }} format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              )}
               <Form.Item name="esiNo" label="ESI Number">
                 <Input placeholder="Enter ESI number" />
               </Form.Item>
@@ -230,17 +268,18 @@ export function BenefitsModal({
               <Form.Item name="volPfPct" label="Voluntary PF %">
                 <InputNumber style={{ width: "100%" }} min={0} max={100} placeholder="0-100" />
               </Form.Item>
-              <Space direction="vertical" style={{ width: "100%", marginTop: 8 }}>
-                <Form.Item name="isTravel" valuePropName="checked" noStyle>
-                  <Checkbox>Travel Allowance</Checkbox>
-                </Form.Item>
-                <Form.Item name="isFood" valuePropName="checked" noStyle>
-                  <Checkbox>Food Allowance</Checkbox>
-                </Form.Item>
-                <Form.Item name="isResidence" valuePropName="checked" noStyle>
-                  <Checkbox>Residence Provided</Checkbox>
-                </Form.Item>
-              </Space>
+              {/* Read only: payroll uses the travel deduction assignments, the food rule for the
+                  category and the employee's accommodation, so these are shown, not edited. */}
+              <div style={{ marginTop: 8 }}>
+                <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
+                  Derived from assignments (read only)
+                </Text>
+                <Space direction="vertical" size={4} style={{ width: "100%" }}>
+                  <div>Travel: <ActiveTag active={!!derivedTravel} /></div>
+                  <div>Food: <ActiveTag active={!!derivedFood} /></div>
+                  <div>Residence: <ActiveTag active={!!derivedResidence} /></div>
+                </Space>
+              </div>
             </Col>
           </Row>
 

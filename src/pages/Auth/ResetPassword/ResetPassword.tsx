@@ -1,3 +1,4 @@
+import { passwordRules } from "../../../utils/passwordPolicy";
 import React, { useState, useEffect } from "react";
 import "../Login/Login.css"; // Reuse login styles
 import logo from "../../../assets/logo/jeevan-tech-logo.svg";
@@ -274,7 +275,7 @@ const ResetPassword: React.FC = () => {
                 label="New Password"
                 rules={[
                   { required: true, message: "Please enter your new password" },
-                  { min: 8, message: "Password must be at least 8 characters" }, { pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).*$/, message: "Password must contain uppercase, lowercase, number, and special char" }
+                  ...passwordRules
                 ]}
               >
                 <Input.Password

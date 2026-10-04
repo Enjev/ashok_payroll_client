@@ -73,6 +73,8 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "performance-dashboard": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
   reports: [REPORT_VIEWS],
   "reports/work-validation": [["REPORT_WORK_VALIDATION:VIEW_ALL"]],
+  // Task work reads through the Work Performance permission: it is the same people and the same ratings.
+  "reports/task-work": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
   "reports/automatic-report": [["REPORT_AUTOMATIC:VIEW_ALL"]],
   "reports/absenteeism-report": [["REPORT_ABSENTEEISM:VIEW_ALL"]],
   "reports/manual-attendance-report": [["REPORT_MANUAL_ATTENDANCE:VIEW_ALL"]],
@@ -91,6 +93,8 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "employee/exitprocess/apply-resignation": [["EXIT_PROCESS:VIEW_OWN"], ["EXIT_PROCESS:APPLY", "EMPLOYEE:UPDATE_OWN"]],
   "employee/exitprocess/resignation-approvals": [EMPLOYEE_VIEWS, ["EXIT_PROCESS:APPROVE", "EMPLOYEE:APPROVE"]],
   "employee/promotion": [EMPLOYEE_VIEWS, ["EMPLOYEE:UPDATE"]],
+  // Approval chain HOD -> GM -> MD; HR with the all-employee view sees the whole chain.
+  "employee/promotion-approvals": [["PROMOTION_APPROVAL:VIEW_ALL"], ["EMPLOYEE:VIEW_ALL"]],
   "employee/grade-assignment": [["GRADE_ASSIGNMENT:VIEW_ALL"]],
   "employee/worker-promotion": [WORKER_PROMOTION_VIEW],
   "worker-promotion": [WORKER_PROMOTION_VIEW],
@@ -167,7 +171,6 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "salary/allowance-deduction/add-assign": [["ALLOWANCE_DEDUCTION:VIEW_ALL"], ["ALLOWANCE_DEDUCTION:CREATE"]],
 
   // ── Overtime ────────────────────────────────────────────────────────────
-  overtime: [["OVERTIME:VIEW_OWN", "OVERTIME:VIEW_ALL"]],
   "overtime/approvals": [EMPLOYEE_VIEWS, ["OVERTIME:APPROVE"]],
   "overtime/report": [["OVERTIME_REPORT:VIEW_ALL"]],
   "overtime/payment": [["OVERTIME_PAYMENT:VIEW_ALL"]],

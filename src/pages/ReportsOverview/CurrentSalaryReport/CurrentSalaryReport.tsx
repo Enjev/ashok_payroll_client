@@ -40,6 +40,7 @@ import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './CurrentSalaryReport.css';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -113,7 +114,7 @@ const CurrentSalaryReport: React.FC = () => {
                 superAdmin.getAllCategories(),
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups('DIV'),
-                superAdmin.searchWorkGrade('', 0, 1000),
+                fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s)),
             ]);
 
             if (deptRes.status === 'fulfilled') {

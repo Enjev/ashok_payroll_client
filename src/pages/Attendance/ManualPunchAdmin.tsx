@@ -804,7 +804,7 @@ const ManualPunchAdmin: React.FC = () => {
                 {/* ── LEFT: Entry Form ───────────────────────────────────────── */}
                 <Col xs={24} lg={14}>
                     <Card
-                        bordered={false}
+                        variant="borderless"
                         title={
                             <Flex align="center" gap={8}>
                                 <PlusOutlined style={{ color: "#1890ff" }} />
@@ -1120,7 +1120,7 @@ const ManualPunchAdmin: React.FC = () => {
                 {/* ── RIGHT: Today's Punch Log ──────────────────────────────── */}
                 <Col xs={24} lg={10}>
                     <Card
-                        bordered={false}
+                        variant="borderless"
                         title={
                             <Flex align="center" justify="space-between">
                                 <Flex align="center" gap={8}>
@@ -1207,7 +1207,7 @@ const ManualPunchAdmin: React.FC = () => {
             {/* ── Recent Manual Entries Table ────────────────────────────────── */}
             {recentRequests.length > 0 && (
                 <Card
-                    bordered={false}
+                    variant="borderless"
                     title={
                         <Flex align="center" gap={8}>
                             <CheckCircleOutlined style={{ color: "#52c41a" }} />
@@ -1334,7 +1334,7 @@ const ManualPunchAdmin: React.FC = () => {
                 open={isAssignModalOpen}
                 onCancel={() => setIsAssignModalOpen(false)}
                 footer={null}
-                destroyOnClose
+                destroyOnHidden
                 width={600}
             >
                 {assignModalStep === 0 && (

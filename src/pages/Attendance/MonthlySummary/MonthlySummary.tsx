@@ -17,6 +17,7 @@ import {
   Tooltip,
   Statistic,
   Grid,
+  Alert,
 } from "antd";
 import {
   SyncOutlined,
@@ -43,6 +44,7 @@ import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./MonthlySummary.css";
 import "../../Shift/Shift.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -134,6 +136,7 @@ export const MonthlySummary: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<MonthlySummaryData[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'month'));
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   // PDF is the only export this screen offers. The register's CSV endpoint still exists and is
@@ -246,7 +249,7 @@ export const MonthlySummary: React.FC = () => {
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 5000 } }),
+        superAdmin.getAllEmployeesAllPages({}),
       ]);
 
       if (branchRes.status === "fulfilled" && branchRes.value) {
@@ -308,6 +311,7 @@ export const MonthlySummary: React.FC = () => {
     activeEmpMap?: Map<string, any>
   ) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const year = month.year();
       const monthNum = month.month() + 1;
@@ -345,7 +349,9 @@ export const MonthlySummary: React.FC = () => {
         total: enriched.length,
       }));
     } catch (err: any) {
-      toastService.error(err || "Failed to fetch summaries");
+      const msg = getErrorMessage(err, "Failed to fetch summaries");
+      setLoadError(msg);
+      toastService.error(msg);
       setData([]);
       setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
     } finally {
@@ -446,7 +452,7 @@ export const MonthlySummary: React.FC = () => {
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to consolidate attendance");
+      toastService.error(getErrorMessage(err, "Failed to consolidate attendance"));
       setLoading(false);
     }
   };
@@ -462,7 +468,7 @@ export const MonthlySummary: React.FC = () => {
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to consolidate employee");
+      toastService.error(getErrorMessage(err, "Failed to consolidate employee"));
       setLoading(false);
     }
   };
@@ -482,7 +488,7 @@ export const MonthlySummary: React.FC = () => {
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to finalize attendance");
+      toastService.error(getErrorMessage(err, "Failed to finalize attendance"));
       setLoading(false);
     }
   };
@@ -496,7 +502,7 @@ export const MonthlySummary: React.FC = () => {
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to finalize record");
+      toastService.error(getErrorMessage(err, "Failed to finalize record"));
       setLoading(false);
     }
   };
@@ -563,9 +569,7 @@ export const MonthlySummary: React.FC = () => {
           : "Muster grid downloaded",
       );
     } catch (err: any) {
-      toastService.error(
-        typeof err === "string" ? err : "Failed to download the register PDF",
-      );
+      toastService.error(getErrorMessage(err, "Failed to download the register PDF"));
     } finally {
       setExporting(null);
       setIsDownloadModalOpen(false);
@@ -612,7 +616,7 @@ export const MonthlySummary: React.FC = () => {
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to revert the record to draft");
+      toastService.error(getErrorMessage(err, "Failed to revert the record to draft"));
       setLoading(false);
     }
   };
@@ -1151,6 +1155,20 @@ export const MonthlySummary: React.FC = () => {
             </Tooltip>
           </Space>
         </Flex>
+        {loadError && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="Could not load the monthly summary"
+            description={loadError}
+            action={
+              <Button size="small" danger onClick={() => fetchSummaries(selectedMonth)}>
+                Retry
+              </Button>
+            }
+          />
+        )}
         <Table
           columns={columns}
           dataSource={displayedData}

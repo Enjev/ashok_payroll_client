@@ -37,6 +37,7 @@ import AddEditShiftModal, { ShiftRow } from "./Dialogs/AddEditShiftModal";
 import './Shift.css';
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
+import { getErrorMessage } from '../../utils/errorMessage';
 dayjs.extend(customParseFormat);
 
 const { Title } = Typography;
@@ -96,7 +97,7 @@ const Shift: React.FC = () => {
         setPagination({ ...pagination, total: 0 });
       }
     } catch (e: any) {
-      toastService.error(e.message || "Failed to fetch shifts");
+      toastService.error(getErrorMessage(e, "Failed to fetch shifts"));
       setRows([]);
     } finally {
       setLoading(false);

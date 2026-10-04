@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { formatMoney } from "../../../utils/formatMoney";
 import {
   Card,
   Table,
@@ -121,15 +122,8 @@ const Payslips: React.FC = () => {
       setCategories(transformedCategories);
 
       const rawGender = extractData(genderRes);
-      if (Array.isArray(rawGender) && rawGender.length > 0) {
-        setGenders(rawGender);
-      } else {
-        setGenders([
-          { lookupId: "MALE", lookupValue: "Male" },
-          { lookupId: "FEMALE", lookupValue: "Female" },
-          { lookupId: "OTHER", lookupValue: "Other" },
-        ]);
-      }
+      // Real lookup data only: no invented fallback list.
+      setGenders(Array.isArray(rawGender) ? rawGender : []);
 
       setAccommodations(extractData(accomRes));
     } catch (err) {
@@ -299,7 +293,7 @@ const Payslips: React.FC = () => {
       title: "Net Pay",
       render: (record: any) => (
         <Text strong style={{ color: "#52c41a" }}>
-          ₹{record.netPay?.toLocaleString() || 0}
+          ₹{formatMoney(record.netPay, "0.00")}
         </Text>
       )
     },
@@ -558,12 +552,12 @@ const Payslips: React.FC = () => {
                     rowKey="id"
                     columns={[
                       { dataIndex: "variableName", key: "variableName" },
-                      { dataIndex: "amount", key: "amount", align: "right", render: (val) => `₹${val.toLocaleString()}` }
+                      { dataIndex: "amount", key: "amount", align: "right", render: (val) => `₹${formatMoney(val, "0.00")}` }
                     ]}
                   />
                   <div style={{ padding: "12px 16px", backgroundColor: "#f0f2f5", display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
                     <span>Total Earnings</span>
-                    <span>₹{selectedPayslip.grossEarnings?.toLocaleString() || 0}</span>
+                    <span>₹{formatMoney(selectedPayslip.grossEarnings, "0.00")}</span>
                   </div>
                 </Card>
               </Col>
@@ -576,12 +570,12 @@ const Payslips: React.FC = () => {
                     rowKey="id"
                     columns={[
                       { dataIndex: "variableName", key: "variableName" },
-                      { dataIndex: "amount", key: "amount", align: "right", render: (val) => `₹${val.toLocaleString()}` }
+                      { dataIndex: "amount", key: "amount", align: "right", render: (val) => `₹${formatMoney(val, "0.00")}` }
                     ]}
                   />
                   <div style={{ padding: "12px 16px", backgroundColor: "#f0f2f5", display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
                     <span>Total Deductions</span>
-                    <span>₹{selectedPayslip.totalDeductions?.toLocaleString() || 0}</span>
+                    <span>₹{formatMoney(selectedPayslip.totalDeductions, "0.00")}</span>
                   </div>
                 </Card>
               </Col>
@@ -590,7 +584,7 @@ const Payslips: React.FC = () => {
             <div style={{ marginTop: 24, padding: "16px 24px", backgroundColor: "#f6ffed", border: "1px solid #b7eb8f", borderRadius: 8 }}>
               <Flex justify="space-between" align="center">
                 <Title level={4} style={{ margin: 0, color: "#389e0d" }}>Net Pay</Title>
-                <Title level={3} style={{ margin: 0, color: "#389e0d" }}>₹{selectedPayslip.netPay?.toLocaleString() || 0}</Title>
+                <Title level={3} style={{ margin: 0, color: "#389e0d" }}>₹{formatMoney(selectedPayslip.netPay, "0.00")}</Title>
               </Flex>
             </div>
             

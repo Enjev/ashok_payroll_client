@@ -248,6 +248,7 @@ const AbsenteeismReport: React.FC = () => {
                 designationId: selectedDesignation ?? undefined,
                 categoryId:    selectedCategory    ?? undefined,
                 shiftId:       selectedShift       ?? undefined,
+                searchTerm:    searchTerm || undefined,
                 groupType:     selectedReportType
             });
 

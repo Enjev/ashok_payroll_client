@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeftOutlined,
@@ -6,6 +6,7 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import {
+  Alert,
   Breadcrumb,
   Button,
   Card,
@@ -48,10 +49,15 @@ const ApplyLeaveForm: React.FC = () => {
   const [selectedLeaveType, setSelectedLeaveType] = useState<any>(null);
   const [leaveBalances, setLeaveBalances] = useState<any[]>([]);
   const [selectedLeaveBalance, setSelectedLeaveBalance] = useState<any>(null);
+  // Day count comes from the server (week-offs and public holidays are not charged).
+  const [daysNote, setDaysNote] = useState<string | null>(null);
+  const [daysError, setDaysError] = useState(false);
+  const calcTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const calcSeq = useRef(0);
 
   useEffect(() => {
     fetchLeaveTypes();
-    const currentEmpNo = user?.empNo || user?.email;
+    const currentEmpNo = user?.empNo;
     if (currentEmpNo) {
       fetchUserProfileDetails(currentEmpNo);
       fetchApproverInfo(currentEmpNo);
@@ -218,32 +224,31 @@ const ApplyLeaveForm: React.FC = () => {
       const fromDate = values.fromDate;
       const toDate = values.toDate;
 
-      const currentEmpNo = (values.empNo || user?.empNo || user?.email || "").trim();
+      const currentEmpNo = (values.empNo || user?.empNo || "").trim();
 
       console.log("Submitting leave for employee:", currentEmpNo);
 
       if (!currentEmpNo) {
-        toastService.error("Employee number is missing. Please provide it or log in again.");
+        toastService.error("Your account is not linked to an employee record, so leave cannot be applied. Please contact HR.");
         setLoading(false);
         return;
       }
 
-      // Calculate number of days
+      // The server is the source of truth for the day count (working days only)
       const fromPortion = values.fromDayPortion || "FULL";
       const toPortion = values.toDayPortion || "FULL";
-      let numberOfDays = toDate.diff(fromDate, "day") + 1;
-
-      if (fromPortion !== "FULL") {
-        numberOfDays -= 0.5;
-      }
-      if (toPortion !== "FULL" && numberOfDays > 0 && fromDate.format("YYYY-MM-DD") !== toDate.format("YYYY-MM-DD")) {
-        numberOfDays -= 0.5;
-      }
-
-      const finalDays = Math.max(0, numberOfDays);
-
-      if (finalDays === 0) {
-        toastService.error("Leave duration must be greater than 0 days");
+      let finalDays = 0;
+      try {
+        const calc = await leaveService.calculateLeaveDays(
+          currentEmpNo, fromDate.format("YYYY-MM-DD"), toDate.format("YYYY-MM-DD"), fromPortion, toPortion);
+        finalDays = Number(calc?.numberOfDays || 0);
+        if (finalDays <= 0) {
+          toastService.error(calc?.message || "Leave duration must be greater than 0 days");
+          setLoading(false);
+          return;
+        }
+      } catch (e: any) {
+        toastService.error(typeof e === "string" ? e : "Could not calculate the leave days. Please try again.");
         setLoading(false);
         return;
       }
@@ -306,6 +311,7 @@ const ApplyLeaveForm: React.FC = () => {
         toastService.success("Leave application submitted successfully");
         form.resetFields();
         setSelectedLeaveType(null);
+        setDaysNote(null);
         navigate("/leave/apply?view=history");
       } else {
         // Priority: show the actual message from backend API
@@ -329,34 +335,73 @@ const ApplyLeaveForm: React.FC = () => {
     }
   };
 
+  // Debounced: asks the server how many working days the range costs and shows that number.
   const calculateDays = () => {
+    if (calcTimer.current) clearTimeout(calcTimer.current);
     const values = form.getFieldsValue();
     const fromDate = values.fromDate;
     const toDate = values.toDate;
-    const fromPortion = values.fromDayPortion || "FULL";
-    const toPortion = values.toDayPortion || "FULL";
+    const empNo = (values.empNo || user?.empNo || "").trim();
 
-    if (!fromDate || !toDate) {
+    if (!fromDate || !toDate || !empNo) {
+      calcSeq.current++;
       form.setFieldsValue({ totalDays: 0 });
+      setDaysNote(null);
+      setDaysError(false);
+      return;
+    }
+    if (toDate.isBefore(fromDate, "day")) {
+      calcSeq.current++;
+      form.setFieldsValue({ totalDays: 0 });
+      setDaysNote("End date cannot be before the start date");
+      setDaysError(true);
       return;
     }
 
-    let days = toDate.diff(fromDate, "day") + 1;
-
-    if (fromPortion !== "FULL") {
-      days -= 0.5;
-    }
-
-    if (toPortion !== "FULL" && days > 0 && fromDate.format("YYYY-MM-DD") !== toDate.format("YYYY-MM-DD")) {
-      days -= 0.5;
-    }
-
-    // Step 4: Set the calculated value (minimum 0.5 for half day)
-    form.setFieldsValue({ totalDays: Math.max(0, days) });
+    const seq = ++calcSeq.current;
+    calcTimer.current = setTimeout(async () => {
+      try {
+        const calc = await leaveService.calculateLeaveDays(
+          empNo,
+          fromDate.format("YYYY-MM-DD"),
+          toDate.format("YYYY-MM-DD"),
+          values.fromDayPortion || "FULL",
+          values.toDayPortion || "FULL"
+        );
+        if (seq !== calcSeq.current) return; // a newer request superseded this one
+        const days = Number(calc?.numberOfDays || 0);
+        form.setFieldsValue({ totalDays: days });
+        if (days === 0) {
+          setDaysNote(calc?.message || "No working days in the selected range");
+          setDaysError(true);
+        } else if (calc?.calendarDays && days < calc.calendarDays) {
+          setDaysNote(`Week-offs and public holidays are not counted (${calc.calendarDays} calendar days selected)`);
+          setDaysError(false);
+        } else {
+          setDaysNote(null);
+          setDaysError(false);
+        }
+      } catch (e: any) {
+        if (seq !== calcSeq.current) return;
+        form.setFieldsValue({ totalDays: undefined });
+        setDaysNote(typeof e === "string" ? e : "Could not calculate the leave days");
+        setDaysError(true);
+      }
+    }, 300);
   };
+
+  useEffect(() => () => { if (calcTimer.current) clearTimeout(calcTimer.current); }, []);
 
   return (
     <div className="apply-leave-tab-content" style={{ padding: "8px 0", background: "#ffffff" }}>
+      {!user?.empNo && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Your account is not linked to an employee record, so leave cannot be applied. Please contact HR."
+        />
+      )}
       {/* Form */}
       <Card>
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
@@ -366,7 +411,7 @@ const ApplyLeaveForm: React.FC = () => {
               <Form.Item
                 name="empNo"
                 label="Employee ID"
-                initialValue={user?.empNo || user?.email}
+                initialValue={user?.empNo}
               >
                 <Input disabled style={{ backgroundColor: '#f5f5f5', color: '#8c8c8c' }} />
               </Form.Item>
@@ -437,6 +482,7 @@ const ApplyLeaveForm: React.FC = () => {
               <Form.Item
                 name="totalDays"
                 label="Duration"
+                extra={daysNote ? <span style={{ color: daysError ? "#cf1322" : "#8c8c8c" }}>{daysNote}</span> : undefined}
               >
                 <Input
                   style={{ width: "100%", backgroundColor: '#f5f5f5', color: '#8c8c8c' }}

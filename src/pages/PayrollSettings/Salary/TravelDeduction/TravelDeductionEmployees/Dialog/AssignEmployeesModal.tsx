@@ -375,7 +375,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       onCancel={onCancel}
       width={950}
       centered
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button key="cancel" onClick={onCancel}>
           Cancel

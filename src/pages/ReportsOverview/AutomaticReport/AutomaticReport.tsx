@@ -45,6 +45,7 @@ import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './AutomaticReport.css';
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -142,6 +143,9 @@ const AutomaticReport: React.FC = () => {
     const [selectedDesignation, setSelectedDesignation] = useState<number | undefined>();
     const [selectedCategory, setSelectedCategory] = useState<number | undefined>();
     const [searchTerm, setSearchTerm] = useState<string>('');
+    // Filters as they were when the user last pressed Apply: the table and the PDF export both read this,
+    // never the live dropdown state.
+    const [appliedFilters, setAppliedFilters] = useState<{ startDate: string; endDate: string } | null>(null);
 
     // Lookups
     const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
@@ -252,11 +256,12 @@ const AutomaticReport: React.FC = () => {
                 searchTerm: searchTerm || undefined,
             });
             const records: AutomaticReportRow[] = extractApiData(response);
+            setAppliedFilters({ startDate, endDate });
             setData(records);
             setCurrentPage(1);
         } catch (error: any) {
             console.error('Error fetching automatic report data:', error);
-            toastService.error(typeof error === 'string' ? error : 'Failed to fetch automatic report data.');
+            toastService.error(getErrorMessage(error, 'Failed to fetch automatic report data.'));
         } finally {
             setLoading(false);
         }
@@ -481,7 +486,7 @@ const AutomaticReport: React.FC = () => {
 
             doc.setFontSize(9);
             doc.setTextColor(100, 116, 139);
-            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+            const { startDate, endDate } = appliedFilters ?? getDateRange(viewMode, selectedDate, dateRange);
             const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
             doc.text(`Period: ${dateStr} | Generated: ${dayjs().format('YYYY-MM-DD hh:mm A')}`, 14, 32);
 

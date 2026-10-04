@@ -3,6 +3,7 @@ import { Form, Input, Button, Typography, Space, Row, Col } from "antd";
 import { LockOutlined, ArrowLeftOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { authService } from "../../../services/api.services";
+import { passwordRules } from "../../../utils/passwordPolicy";
 import toastService from "../../../utils/toastService";
 import "./ChangePassword.css";
 
@@ -20,9 +21,16 @@ const ChangePassword: React.FC = () => {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
-      toastService.success("Password changed successfully");
+      // The server invalidates this user's token on a password change, so the
+      // session is already dead: sign out cleanly instead of letting the next
+      // click fail with "session expired".
       form.resetFields();
-      navigate("/profile");
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      localStorage.removeItem("permissions");
+      // Full navigation resets the in-memory auth state (AppContext) as well; the
+      // login page shows "Password changed. Please sign in again." for this reason.
+      window.location.href = "/login?reason=password_changed";
     } catch (error: any) {
       toastService.error(error.message || error || "Failed to change password");
     } finally {
@@ -70,7 +78,7 @@ const ChangePassword: React.FC = () => {
                 label="New Password"
                 rules={[
                   { required: true, message: "Please enter new password" },
-                  { min: 8, message: "Password must be at least 8 characters" }, { pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).*$/, message: "Password must contain uppercase, lowercase, number, and special char" }
+                  ...passwordRules
                 ]}
               >
                 <Input.Password prefix={<LockOutlined className="input-icon" />} placeholder="Enter new password" />

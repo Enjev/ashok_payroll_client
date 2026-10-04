@@ -9,6 +9,7 @@ import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
 import './Shift.css';
+import { getErrorMessage } from '../../utils/errorMessage';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -183,7 +184,7 @@ const ShiftRoster: React.FC = () => {
 
         } catch (error: any) {
             if (requestId !== latestRequest.current) return;
-            toastService.error(error.message || "Failed to fetch shift roster");
+            toastService.error(getErrorMessage(error, "Failed to fetch shift roster"));
             setData([]);
         } finally {
             if (requestId === latestRequest.current) setLoading(false);
@@ -241,7 +242,7 @@ const ShiftRoster: React.FC = () => {
             toastService.success("Shift assignment deleted");
             fetchData();
         } catch (error: any) {
-            toastService.error(error.message || "Failed to delete assignment");
+            toastService.error(getErrorMessage(error, "Failed to delete assignment"));
         }
     };
 
@@ -256,7 +257,7 @@ const ShiftRoster: React.FC = () => {
             toastService.success(resp?.message || (next ? "Employee pinned to this shift" : "Employee released"));
             fetchData(pagination.current, pagination.pageSize);
         } catch (e: any) {
-            toastService.error(typeof e === "string" ? e : e?.message || "Could not update the lock");
+            toastService.error(getErrorMessage(e, "Could not update the lock"));
         }
     };
 

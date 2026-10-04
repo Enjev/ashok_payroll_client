@@ -156,7 +156,7 @@ const AddEditRequiredManPower: React.FC<AddEditRequiredManPowerProps> = ({
           {editData ? "Update" : "Save"}
         </Button>,
       ]}
-      destroyOnClose
+      destroyOnHidden
       width={700}
     >
       <Form

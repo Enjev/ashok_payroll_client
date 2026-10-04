@@ -1,3 +1,4 @@
+import { IMAGE_ACCEPT } from "../../utils/uploadPolicy";
 import React, { useState } from 'react';
 import { Modal, Button, Space, Row, Col, Empty, Card } from 'antd';
 import { CameraOutlined, UploadOutlined } from '@ant-design/icons';
@@ -80,7 +81,7 @@ export const PhotoCaptureModal: React.FC<PhotoCaptureModalProps> = ({
           <input
             type="file"
             id="photo-input"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             style={{ display: 'none' }}
             onChange={(e) => {
               const file = e.target.files?.[0];

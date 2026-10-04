@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio } from 'antd';
+import TaskPerformanceView from './TaskPerformanceView';
+import { MachineIcon, LabourerIcon } from '../../Employee/MachineAssignment/workModeIcons';
 import { Pie, Column, Line } from '@ant-design/plots';
 import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -90,6 +92,8 @@ const PerformanceDashboard: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<PerformanceData[]>([]);
   
+  const [workMode, setWorkMode] = useState<'machine' | 'task'>('machine');
+  const [taskReloadKey, setTaskReloadKey] = useState(0);
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().subtract(7, "d"), dayjs()]);
@@ -210,6 +214,7 @@ const PerformanceDashboard: React.FC = () => {
       grade: selectedGrade,
       searchTerm: searchTerm
     });
+    setTaskReloadKey((k) => k + 1);
     fetchReportData();
   };
 
@@ -1202,6 +1207,10 @@ const PerformanceDashboard: React.FC = () => {
               </div>
             </Flex>
             <Flex align="center" gap="small">
+              <Radio.Group value={workMode} onChange={(e) => setWorkMode(e.target.value)} optionType="button" buttonStyle="solid">
+                <Radio.Button value="machine"><MachineIcon /> Machine Work</Radio.Button>
+                <Radio.Button value="task"><LabourerIcon /> Task Work</Radio.Button>
+              </Radio.Group>
               <Select
                 value={selectedReportType}
                 onChange={(val) => setSelectedReportType(val)}
@@ -1407,6 +1416,16 @@ const PerformanceDashboard: React.FC = () => {
 
       <Divider style={{ margin: "24px 0" }} />
 
+      {workMode === 'task' ? (
+        <TaskPerformanceView
+          startDate={getDateRange(viewMode, selectedDate, dateRange).startDate}
+          endDate={getDateRange(viewMode, selectedDate, dateRange).endDate}
+          reloadKey={taskReloadKey}
+          divisions={appliedFilters.division}
+          departments={appliedFilters.dept}
+          searchTerm={appliedFilters.searchTerm}
+        />
+      ) : (<>
       <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
         <Col xs={12} sm={8} md={3} lg={3}>
           <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
@@ -1510,6 +1529,7 @@ const PerformanceDashboard: React.FC = () => {
           bordered
         />
       </Card>
+      </>)}
     </div>
   );
 };

@@ -91,6 +91,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
     }
 
+    if (can("employee/promotion-approvals")) {
+      employeeChildren.push({ key: "/employee/promotion-approvals", label: "Promotion Approvals", path: "/employee/promotion-approvals" });
+    }
+
     if (can("employee/grade-assignment")) {
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
     }
@@ -170,9 +174,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     // Overtime Module
     const overtimeChildren = [];
-    if (can("overtime")) {
-      overtimeChildren.push({ key: "/overtime", label: "My Overtime", path: "/overtime" });
-    }
     if (can("overtime/approvals")) {
       // No pending-count badge here. The count came from a context that fetched once on mount and
       // was never refreshed after an approve/reject, so it sat on the last number it happened to

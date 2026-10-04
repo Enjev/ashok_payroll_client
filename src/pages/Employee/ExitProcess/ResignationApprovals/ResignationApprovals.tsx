@@ -8,6 +8,7 @@ import toastService from '../../../../utils/toastService';
 import dayjs, { Dayjs } from 'dayjs';
 import quarterOfYear from 'dayjs/plugin/quarterOfYear';
 import weekOfYear from 'dayjs/plugin/weekOfYear';
+import { getErrorMessage } from '../../../../utils/errorMessage';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -387,8 +388,7 @@ const ResignationApprovals: React.FC = () => {
       }));
     } catch (error: any) {
       console.error('Error fetching resignations:', error);
-      const errorMsg = error?.message || error?.error || 'Failed to fetch pending resignations';
-      toastService.error(errorMsg);
+      toastService.error(getErrorMessage(error, 'Failed to fetch pending resignations'));
       setResignations([]);
       setPendingPagination(prev => ({ ...prev, current: 1, total: 0 }));
     } finally {
@@ -620,7 +620,7 @@ const ResignationApprovals: React.FC = () => {
       fetchResignationHistory();
     } catch (error: any) {
       console.error('Error approving resignation:', error);
-      toastService.error(error?.message || error?.error || 'Failed to approve resignation');
+      toastService.error(getErrorMessage(error, 'Failed to approve resignation'));
     } finally {
       setApprovalLoading(false);
     }
@@ -644,7 +644,7 @@ const ResignationApprovals: React.FC = () => {
       fetchResignationHistory();
     } catch (error: any) {
       console.error('Error rejecting resignation:', error);
-      toastService.error(error?.message || error?.error || 'Failed to reject resignation');
+      toastService.error(getErrorMessage(error, 'Failed to reject resignation'));
     } finally {
       setApprovalLoading(false);
     }

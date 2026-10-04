@@ -32,6 +32,7 @@ import { PlusCircleOutlined } from "@ant-design/icons";
 import toastService from "../../../utils/toastService";
 import { leaveService } from "../../../services/api.services";
 import "./LeaveBalance.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -134,7 +135,7 @@ const LeaveBalance: React.FC = () => {
       }
     } catch (e: any) {
       console.error("Error fetching leave balance:", e);
-      toastService.error(e.message || "Failed to fetch leave balance");
+      toastService.error(getErrorMessage(e, "Failed to fetch leave balance"));
       setBalances([]);
     } finally {
       setLoading(false);
@@ -149,8 +150,9 @@ const LeaveBalance: React.FC = () => {
     if (!empNo) return;
     setHistoryLoading(true);
     try {
-      const resp = await leaveService.getLeaveHistory(empNo);
-      let data = Array.isArray(resp.data) ? resp.data : (Array.isArray(resp) ? resp : []);
+      // ApiResponse<Page>: rows are in data.content; the helper pages through all of them
+      const resp = await leaveService.getEmployeeLeaveHistoryAll(empNo);
+      const data: any[] = resp.data;
 
       // Derive standard Date for start & end of FY
       const startYear = parseInt(financialYear.substring(0, 4), 10);
@@ -169,7 +171,7 @@ const LeaveBalance: React.FC = () => {
       setLeaveHistory(filtered);
     } catch (e: any) {
       console.error("Error fetching history:", e);
-      toastService.error(e.message || "Failed to fetch transaction history");
+      toastService.error(getErrorMessage(e, "Failed to fetch transaction history"));
     } finally {
       setHistoryLoading(false);
     }
@@ -207,7 +209,7 @@ const LeaveBalance: React.FC = () => {
       fetchBalances();
     } catch (e: any) {
       console.error("Error initializing balances:", e);
-      toastService.error(e.message || "Failed to initialize balances");
+      toastService.error(getErrorMessage(e, "Failed to initialize balances"));
     } finally {
       setInitLoading(false);
     }

@@ -1,3 +1,4 @@
+import { IMAGE_ACCEPT, IMAGE_PDF_ACCEPT, isAllowedImage, isAllowedImageOrPdf, isWithinMb, MAX_IMAGE_DOC_MB } from "../../../utils/uploadPolicy";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   Modal,
@@ -65,6 +66,7 @@ import {
 } from "./employeeFormUtils";
 import type { BankOption } from "./employeeFormUtils";
 import { toProperCase } from "../../../utils/stringUtils";
+import { getErrorMessage } from '../../../utils/errorMessage';
 const { TextArea } = Input;
 const { Option } = Select;
 const { useBreakpoint } = Grid;
@@ -138,9 +140,6 @@ export interface EmployeeFormData {
     isPf: boolean;
     isEsi: boolean;
     volPfPct?: number;
-    isTravel: boolean;
-    isFood: boolean;
-    isResidence: boolean;
     pfNo?: string;
     uanNo?: string;
     esiNo?: string;
@@ -2068,17 +2067,7 @@ export const AddEmployeeModal: React.FC = () => {
 
 
       // Extract error message from various response formats
-      let errorMessage = "Failed to add branch";
-      if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.response?.data?.errors) {
-        // Handle validation errors
-        errorMessage = Object.values(error.response.data.errors).join(", ");
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-
-      toastService.error(errorMessage);
+      toastService.error(getErrorMessage(error, "Failed to add branch"));
     } finally {
       setAddBranchLoading(false);
     }
@@ -2335,11 +2324,11 @@ export const AddEmployeeModal: React.FC = () => {
   // Photo upload handlers
   const handleEmployeePhotoUpload = (file: File) => {
     // Validation
-    const isImage = file.type.startsWith('image/');
-    const isLt5M = file.size / 1024 / 1024 < 5;
+    const isImage = isAllowedImage(file);
+    const isLt5M = isWithinMb(file, MAX_IMAGE_DOC_MB);
 
     if (!isImage) {
-      toastService.error('You can only upload image files!');
+      toastService.error('You can only upload JPG, JPEG, PNG or WEBP images!');
       return;
     }
 
@@ -2385,29 +2374,14 @@ export const AddEmployeeModal: React.FC = () => {
   };
 
   const handleIdProofPhotoUpload = (file: File, fieldIndex: number, side: 'front' | 'back') => {
-    // Validation
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/webp'];
-    const isAllowedType = allowedTypes.includes(file.type);
-    
-    const isPdfOrExcel = file.type === 'application/pdf' || 
-                         file.type.includes('excel') || 
-                         file.type.includes('spreadsheet') || 
-                         file.name.toLowerCase().endsWith('.pdf') || 
-                          
-                         file.name.toLowerCase().endsWith('.xlsx');
-
-    if (!isAllowedType) {
-      if (isPdfOrExcel) {
-        toastService.error('Type PDF/Excel not supported for KYC upload, it is JPEG/WEBP only');
-      } else {
-        toastService.error('You can only upload JPEG, JPG, or WEBP image files!');
-      }
+    // Validation: same types and size the server allows (jpg, jpeg, png, webp, pdf; 5 MB)
+    if (!isAllowedImageOrPdf(file)) {
+      toastService.error('You can only upload JPG, JPEG, PNG, WEBP or PDF files!');
       return false;
     }
 
-    const isLt5M = file.size / 1024 / 1024 < 5;
-    if (!isLt5M) {
-      toastService.error('Image must be smaller than 5MB!');
+    if (!isWithinMb(file, MAX_IMAGE_DOC_MB)) {
+      toastService.error(`File must be smaller than ${MAX_IMAGE_DOC_MB}MB!`);
       return false;
     }
 
@@ -2462,8 +2436,8 @@ export const AddEmployeeModal: React.FC = () => {
   };
 
   const handlePassbookPhotoUpload = (file: File, fieldIndex: number) => {
-    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
-      toastService.error('You can only upload image or PDF files!');
+    if (!isAllowedImageOrPdf(file)) {
+      toastService.error('You can only upload JPG, JPEG, PNG, WEBP or PDF files!');
       return false;
     }
     const isLt5M = file.size / 1024 / 1024 < 5;
@@ -2551,7 +2525,7 @@ export const AddEmployeeModal: React.FC = () => {
             formValues.salaryCategoryId);
         case 2: // Benefits (Optional, but check if touched/filled)
           const bd = formValues.benefitDetail;
-          return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct !== undefined && bd.volPfPct !== null)));
+          return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || (bd.volPfPct !== undefined && bd.volPfPct !== null)));
         case 3: // Contact
           const samePermanent = formValues.permanentSameAsCurrent !== false;
           if ((form.getFieldError('mobileNo') || []).length > 0) return false;
@@ -3341,10 +3315,15 @@ export const AddEmployeeModal: React.FC = () => {
         benefitDetail: {
           isPf: !!allFormValues.benefitDetail?.isPf,
           isEsi: !!allFormValues.benefitDetail?.isEsi,
+          pfEffectiveFrom: allFormValues.benefitDetail?.isPf && allFormValues.benefitDetail?.pfEffectiveFrom
+            ? allFormValues.benefitDetail.pfEffectiveFrom.format("YYYY-MM-DD") : null,
+          pfEffectiveTo: allFormValues.benefitDetail?.isPf && allFormValues.benefitDetail?.pfEffectiveTo
+            ? allFormValues.benefitDetail.pfEffectiveTo.format("YYYY-MM-DD") : null,
+          esiEffectiveFrom: allFormValues.benefitDetail?.isEsi && allFormValues.benefitDetail?.esiEffectiveFrom
+            ? allFormValues.benefitDetail.esiEffectiveFrom.format("YYYY-MM-DD") : null,
+          esiEffectiveTo: allFormValues.benefitDetail?.isEsi && allFormValues.benefitDetail?.esiEffectiveTo
+            ? allFormValues.benefitDetail.esiEffectiveTo.format("YYYY-MM-DD") : null,
           volPfPct: allFormValues.benefitDetail?.volPfPct !== undefined && allFormValues.benefitDetail?.volPfPct !== null ? allFormValues.benefitDetail.volPfPct : null,
-          isTravel: !!allFormValues.benefitDetail?.isTravel,
-          isFood: !!allFormValues.benefitDetail?.isFood,
-          isResidence: !!allFormValues.benefitDetail?.isResidence,
           pfNo: allFormValues.benefitDetail?.pfNo || null,
           uanNo: allFormValues.benefitDetail?.uanNo || null,
           esiNo: allFormValues.benefitDetail?.esiNo || null,
@@ -4193,6 +4172,24 @@ export const AddEmployeeModal: React.FC = () => {
                 <Switch />
               </Form.Item>
             </Col>
+            <Form.Item noStyle shouldUpdate={(a, b) => a.benefitDetail?.isPf !== b.benefitDetail?.isPf}>
+              {({ getFieldValue }) => getFieldValue(['benefitDetail', 'isPf']) ? (
+                <>
+                  <Col span={12}>
+                    <Form.Item name={['benefitDetail', 'pfEffectiveFrom']} label="PF applies from"
+                      extra="Leave empty if PF applies from the start">
+                      <DatePicker className="input-number-full" format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name={['benefitDetail', 'pfEffectiveTo']} label="PF applies until"
+                      extra="Leave empty if there is no end">
+                      <DatePicker className="input-number-full" format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                </>
+              ) : null}
+            </Form.Item>
             <Col span={12}>
               <Form.Item
                 name={['benefitDetail', 'pfNo']}
@@ -4221,6 +4218,24 @@ export const AddEmployeeModal: React.FC = () => {
                 <Switch />
               </Form.Item>
             </Col>
+            <Form.Item noStyle shouldUpdate={(a, b) => a.benefitDetail?.isEsi !== b.benefitDetail?.isEsi}>
+              {({ getFieldValue }) => getFieldValue(['benefitDetail', 'isEsi']) ? (
+                <>
+                  <Col span={12}>
+                    <Form.Item name={['benefitDetail', 'esiEffectiveFrom']} label="ESI applies from"
+                      extra="Leave empty if ESI applies from the start">
+                      <DatePicker className="input-number-full" format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name={['benefitDetail', 'esiEffectiveTo']} label="ESI applies until"
+                      extra="Leave empty if there is no end">
+                      <DatePicker className="input-number-full" format="DD MMM YYYY" />
+                    </Form.Item>
+                  </Col>
+                </>
+              ) : null}
+            </Form.Item>
             <Col span={12}>
               <Form.Item
                 name={['benefitDetail', 'esiNo']}
@@ -4228,21 +4243,6 @@ export const AddEmployeeModal: React.FC = () => {
                 normalize={(value) => value ? value.replace(/[^0-9]/g, '') : value}
               >
                 <Input placeholder="ESI Number" />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name={['benefitDetail', 'isTravel']} label="Travel Allowance" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name={['benefitDetail', 'isFood']} label="Food Allowance" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name={['benefitDetail', 'isResidence']} label="Residence Allowance" valuePropName="checked">
-                <Switch />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -5191,7 +5191,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="documentPhoto"
                             listType="picture-card"
                             maxCount={1}
-                            accept="image/jpeg,image/jpg,image/webp"
+                            accept={IMAGE_PDF_ACCEPT}
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'front')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'front')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'front')}
@@ -5201,7 +5201,7 @@ export const AddEmployeeModal: React.FC = () => {
                               <div>
                                 <PlusOutlined />
                                 <div className="upload-label-text">Front</div>
-                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPEG, WEBP Only</div>
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPG, PNG, WEBP, PDF</div>
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
@@ -5238,7 +5238,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="documentPhotoBack"
                             listType="picture-card"
                             maxCount={1}
-                            accept="image/jpeg,image/jpg,image/webp"
+                            accept={IMAGE_PDF_ACCEPT}
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'back')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'back')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'back')}
@@ -5248,7 +5248,7 @@ export const AddEmployeeModal: React.FC = () => {
                               <div>
                                 <PlusOutlined />
                                 <div className="upload-label-text">Back</div>
-                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPEG, WEBP Only</div>
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: 4 }}>JPG, PNG, WEBP, PDF</div>
                               </div>
                             ) : (
                               <div className="id-proof-photo-container">
@@ -5407,7 +5407,7 @@ export const AddEmployeeModal: React.FC = () => {
                             name="passbookPhoto"
                             showUploadList={false}
                             beforeUpload={(file) => handlePassbookPhotoUpload(file, name)}
-                            accept="image/*,application/pdf"
+                            accept={IMAGE_PDF_ACCEPT}
                             disabled={photoUploading}
                           >
                             <div
@@ -5670,7 +5670,7 @@ export const AddEmployeeModal: React.FC = () => {
                   name="familyPhoto"
                   showUploadList={false}
                   beforeUpload={handleFamilyPhotoUpload}
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   disabled={photoUploading}
                 >
                   <div
@@ -5955,9 +5955,6 @@ export const AddEmployeeModal: React.FC = () => {
               benefitDetail: {
                 isPf: false,
                 isEsi: false,
-                isTravel: false,
-                isFood: false,
-                isResidence: false,
               },
               permanentSameAsCurrent: false,
               isUser: false,

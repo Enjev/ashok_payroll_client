@@ -3,6 +3,7 @@ import { Modal, Steps, Form, Select, Input, Button, Space, Skeleton, Alert, Row,
 import { SaveOutlined, PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { validateSalaryStructures } from "../../../../../utils/salaryStructureValidation";
 import { toProperCase } from "../../../../../utils/stringUtils";
 import { SalaryCategory } from "../SalaryCategory";
 
@@ -119,13 +120,10 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                 formStructure.validateFields(),
             ]);
 
-            // Validate total percentage (fixed amounts do not count)
-            const totalPercentage = salaryValues.salaryStructures
-                ?.filter((item: any) => item.valueType === 'PERCENTAGE')
-                .reduce((sum: number, item: any) => sum + (parseFloat(item.value) || 0), 0) || 0;
-
-            if (totalPercentage > 100) {
-                toastService.error(`Total percentage (${totalPercentage.toFixed(2)}%) exceeds 100%. Please adjust the values.`);
+            // Same rules as the Add modal (and the server): non-empty, no duplicates, value ranges, 100% cap
+            const structureErrors = validateSalaryStructures(salaryValues.salaryStructures);
+            if (structureErrors.length > 0) {
+                toastService.error(structureErrors[0]);
                 setLoading(false);
                 return;
             }

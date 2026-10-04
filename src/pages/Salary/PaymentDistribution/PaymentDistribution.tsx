@@ -106,9 +106,16 @@ const PaymentDistribution: React.FC = () => {
   const [hasAppliedFilters, setHasAppliedFilters] = useState<boolean>(false);
   const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
   const [pdfModalOpen, setPdfModalOpen] = useState<boolean>(false);
+  // The NEFT / online-transfer PDF must list every matching row, not just the page on screen.
+  // The API caps a page at 200 rows, so the full sets are read page by page when the modal opens.
+  const [allPendingForPdf, setAllPendingForPdf] = useState<PaymentDistributionRow[] | null>(null);
+  const [allHistoryForPdf, setAllHistoryForPdf] = useState<any[] | null>(null);
 
   // Lookups & Available Periods (matching Payslips.tsx)
   const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  // Company filter applies to the History tab only (the history API accepts companyId).
+  const [companies, setCompanies] = useState<{ id: number; name: string }[]>([]);
+  const [selectedCompany, setSelectedCompany] = useState<number | undefined>(undefined);
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
   const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
@@ -168,9 +175,10 @@ const PaymentDistribution: React.FC = () => {
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
+        superAdmin.getActiveCompanies(),
       ]);
 
-      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accRes] = results;
+      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accRes, companyRes] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -231,6 +239,14 @@ const PaymentDistribution: React.FC = () => {
       }
       if (accRes.status === "fulfilled") {
         setAccommodations(processLookup(accRes.value));
+      }
+      if (companyRes.status === "fulfilled") {
+        const rawCompanies = extractApiData(companyRes.value);
+        setCompanies(
+          rawCompanies
+            .map((c: any) => ({ id: c.companyId ?? c.id, name: c.companyName ?? c.name }))
+            .filter((c: any) => c.id != null && c.name != null)
+        );
       }
     } catch (err) {
       console.error("Failed to load lookups", err);
@@ -330,12 +346,79 @@ const PaymentDistribution: React.FC = () => {
     }
   };
 
+  const readAllPages = async (fetchPage: (page: number, size: number) => Promise<any>): Promise<any[]> => {
+    const pageSize = 200;
+    const maxPages = 100;
+    let all: any[] = [];
+    for (let page = 0; page < maxPages; page++) {
+      const res = await fetchPage(page, pageSize);
+      const rows: any[] = Array.isArray(res?.data) ? res.data : res?.data?.content || [];
+      all = all.concat(rows);
+      const total = Array.isArray(res?.data) ? rows.length : res?.data?.totalElements ?? all.length;
+      if (Array.isArray(res?.data) || rows.length < pageSize || all.length >= total) break;
+    }
+    return all;
+  };
+
+  useEffect(() => {
+    if (!pdfModalOpen) {
+      setAllPendingForPdf(null);
+      setAllHistoryForPdf(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        if (earningsType && hasAppliedFilters) {
+          const pending = await readAllPages((page, size) =>
+            paymentDistributionService.getPendingCandidates({
+              earningsType,
+              earningPeriod: earningPeriod || undefined,
+              branchId: selectedBranch,
+              divisionId: selectedDivision,
+              departmentId: selectedDepartment,
+              designationId: selectedDesig,
+              salaryCategoryId: selectedCategory,
+              gender: selectedGender,
+              accommodationId: selectedAccommodation,
+              searchTerm: searchTerm.trim() || undefined,
+              paidDate: paidDate ? paidDate.format("YYYY-MM-DD") : undefined,
+              page,
+              size,
+            } as any)
+          );
+          if (!cancelled) setAllPendingForPdf(pending);
+        }
+        const history = await readAllPages((page, size) =>
+          paymentDistributionService.getHistory({
+            earningsType: earningsType || undefined,
+            earningPeriod: earningPeriod || undefined,
+            companyId: selectedCompany,
+            searchTerm: searchTerm.trim() || undefined,
+            page,
+            size,
+            sortBy: "paidDate",
+            sortDir: "desc",
+          } as any)
+        );
+        if (!cancelled) setAllHistoryForPdf(history);
+      } catch (err) {
+        console.error("Failed to load full record set for the PDF", err);
+        toastService.warning("Could not load every record for the PDF; only the rows on screen will be included.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pdfModalOpen]);
+
   const fetchHistory = async (page: number = 1, size: number = 10) => {
     setLoadingHistory(true);
     try {
       const params: any = {
         earningsType: earningsType || undefined,
         earningPeriod: earningPeriod || undefined,
+        companyId: selectedCompany,
         searchTerm: searchTerm.trim() || undefined,
         page: page - 1,
         size,
@@ -379,6 +462,7 @@ const PaymentDistribution: React.FC = () => {
   // Handle Filter Reset - Clears all filters and grid back to initial state
   const handleResetFilters = () => {
     setSelectedBranch(undefined);
+    setSelectedCompany(undefined);
     setSelectedDivision(undefined);
     setSelectedDepartment(undefined);
     setSelectedDesig(undefined);
@@ -1018,6 +1102,23 @@ const PaymentDistribution: React.FC = () => {
             />
           </div>
 
+          {/* Company (History tab only) */}
+          {activeTab === "history" && (
+            <div style={{ width: isMobile ? "100%" : 160 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Company</div>
+              <Select
+                placeholder="All Companies"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ width: "100%" }}
+                value={selectedCompany}
+                onChange={(v) => setSelectedCompany(v ?? undefined)}
+                options={companies.map((c) => ({ label: c.name, value: c.id }))}
+              />
+            </div>
+          )}
+
           {/* Division */}
           <div style={{ width: isMobile ? "100%" : 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
@@ -1465,8 +1566,8 @@ const PaymentDistribution: React.FC = () => {
         open={pdfModalOpen}
         onClose={() => setPdfModalOpen(false)}
         selectedRows={selectedRows}
-        pendingRecords={pendingRecords}
-        historyRecords={historyRecords}
+        pendingRecords={allPendingForPdf ?? pendingRecords}
+        historyRecords={allHistoryForPdf ?? historyRecords}
         activeTab={activeTab}
         earningsType={earningsType}
         earningPeriod={earningPeriod}

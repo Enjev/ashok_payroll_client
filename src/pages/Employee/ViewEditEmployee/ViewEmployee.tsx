@@ -1,3 +1,4 @@
+import { IMAGE_ACCEPT, MAX_IMAGE_DOC_MB, isWithinMb } from "../../../utils/uploadPolicy";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Modal,
@@ -62,7 +63,7 @@ import PayslipsTab from "./Dialog/Tabs/PayslipsTab";
 import LoansTab from "./Dialog/Tabs/LoansTab";
 import LogPerformanceTab from "./Dialog/Tabs/LogPerformanceTab";
 import AttendanceTab from "./Dialog/Tabs/AttendanceTab";
-import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow } from "./ViewEmployeeHelpers";
+import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow, ActiveTag, formatBenefitWindow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
@@ -654,6 +655,10 @@ export default function ViewEmployee() {
           pfNo: benefits.pfNo,
           uanNo: benefits.uanNo,
           isEsi: benefits.esi === "Yes" || benefits.esi === true,
+          pfEffectiveFrom: benefits.pfEffectiveFrom ? dayjs(benefits.pfEffectiveFrom) : null,
+          pfEffectiveTo: benefits.pfEffectiveTo ? dayjs(benefits.pfEffectiveTo) : null,
+          esiEffectiveFrom: benefits.esiEffectiveFrom ? dayjs(benefits.esiEffectiveFrom) : null,
+          esiEffectiveTo: benefits.esiEffectiveTo ? dayjs(benefits.esiEffectiveTo) : null,
           esiNo: benefits.esiNo,
           uhIdNo: benefits.uhIdNo,
           volPfPct: benefits.voluntaryPfPercent,
@@ -809,9 +814,9 @@ export default function ViewEmployee() {
       toastService.error('You can only upload image files!');
       return Upload.LIST_IGNORE;
     }
-    const isLt2M = file.size / 1024 / 1024 < 2;
+    const isLt2M = isWithinMb(file, MAX_IMAGE_DOC_MB);
     if (!isLt2M) {
-      toastService.error('Image must be smaller than 2MB!');
+      toastService.error('Image must be smaller than 5MB!');
       return Upload.LIST_IGNORE;
     }
 
@@ -996,12 +1001,14 @@ export default function ViewEmployee() {
           pfNo: fv.pfNo,
           uanNo: fv.uanNo,
           isEsi: !!fv.isEsi,
+          // Dates only matter while the matching benefit is on; an empty date means "no limit".
+          pfEffectiveFrom: fv.isPf && fv.pfEffectiveFrom ? fv.pfEffectiveFrom.format("YYYY-MM-DD") : null,
+          pfEffectiveTo: fv.isPf && fv.pfEffectiveTo ? fv.pfEffectiveTo.format("YYYY-MM-DD") : null,
+          esiEffectiveFrom: fv.isEsi && fv.esiEffectiveFrom ? fv.esiEffectiveFrom.format("YYYY-MM-DD") : null,
+          esiEffectiveTo: fv.isEsi && fv.esiEffectiveTo ? fv.esiEffectiveTo.format("YYYY-MM-DD") : null,
           esiNo: fv.esiNo,
           uhIdNo: fv.uhIdNo,
           volPfPct: fv.volPfPct,
-          isTravel: !!fv.isTravel,
-          isFood: !!fv.isFood,
-          isResidence: !!fv.isResidence,
           ...(epfForm2Doc !== undefined && { epfForm2Doc }),
           ...(esicPehchanDoc !== undefined && { esicPehchanDoc }),
         });
@@ -1833,7 +1840,7 @@ export default function ViewEmployee() {
                   showUploadList={false}
                   beforeUpload={handleProfilePictureUpload}
                   disabled={photoUploading}
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   className="profile-avatar-upload"
                 >
                   <div className="profile-avatar-edit-icon" title="Update Profile Picture">
@@ -1938,17 +1945,23 @@ export default function ViewEmployee() {
                     <Row gutter={[16, 0]}>
                       <Col span={12}>
                         <InfoRow label="PF Eligible" value={benefits.pf === "Yes" || benefits.pf === true ? "Yes" : "No"} />
+                        {(benefits.pf === "Yes" || benefits.pf === true) && (
+                          <InfoRow label="PF applies" value={formatBenefitWindow(benefits.pfEffectiveFrom, benefits.pfEffectiveTo)} />
+                        )}
                         <InfoRow label="PF No" value={benefits.pfNo} />
                         <InfoRow label="UAN No" value={benefits.uanNo} />
                         <InfoRow label="ESI Eligible" value={benefits.esi === "Yes" || benefits.esi === true ? "Yes" : "No"} />
-                        <InfoRow label="Residence" value={benefits.residence === "Yes" || benefits.residence === true ? "Yes" : "No"} />
+                        {(benefits.esi === "Yes" || benefits.esi === true) && (
+                          <InfoRow label="ESI applies" value={formatBenefitWindow(benefits.esiEffectiveFrom, benefits.esiEffectiveTo)} />
+                        )}
+                        <InfoRow label="Residence" value={<ActiveTag active={benefits.residence === "Yes" || benefits.residence === true} />} />
                       </Col>
                       <Col span={12}>
                         <InfoRow label="ESI No" value={benefits.esiNo} />
                         <InfoRow label="UH ID No" value={benefits.uhIdNo} />
                         <InfoRow label="Voluntary PF %" value={benefits.voluntaryPfPercent} />
-                        <InfoRow label="Travel" value={benefits.travel === "Yes" || benefits.travel === true ? "Yes" : "No"} />
-                        <InfoRow label="Food" value={benefits.food === "Yes" || benefits.food === true ? "Yes" : "No"} />
+                        <InfoRow label="Travel" value={<ActiveTag active={benefits.travel === "Yes" || benefits.travel === true} />} />
+                        <InfoRow label="Food" value={<ActiveTag active={benefits.food === "Yes" || benefits.food === true} />} />
                       </Col>
                     </Row>
 

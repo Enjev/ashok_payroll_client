@@ -3,6 +3,7 @@ import { Modal, Steps, Form, Select, Input, Button, Space, Divider, Row, Col, Al
 import { SaveOutlined, PlusOutlined, DeleteOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { validateSalaryStructures } from "../../../../../utils/salaryStructureValidation";
 import { toProperCase } from "../../../../../utils/stringUtils";
 import { SalaryCategory } from "../SalaryCategory";
 import { useAuth } from "../../../../../route/AppContext";
@@ -106,46 +107,6 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
             return false;
         }
         return true;
-    };
-
-    const validateSalaryStructures = (structures: any[]): string[] => {
-        const errors: string[] = [];
-
-        // Check if at least one structure exists
-        if (!structures || structures.length === 0) {
-            errors.push("At least one salary structure is required");
-            return errors;
-        }
-
-        // Check for duplicate variables
-        const variableIds = structures.map(s => s.variableId).filter(id => id !== undefined);
-        const uniqueVariableIds = new Set(variableIds);
-        if (variableIds.length !== uniqueVariableIds.size) {
-            errors.push("Duplicate variables are not allowed in salary structures");
-        }
-
-        // Validate each structure has variable, type and value
-        const incompleteStructures = structures.filter(s => !s.variableId || !s.value || !s.valueType);
-        if (incompleteStructures.length > 0) {
-            errors.push("All salary structures must have a variable, a value type and a value");
-        }
-
-        // Percentages must be 0-100, fixed amounts must be positive
-        const invalidValues = structures.filter(s => s.value && (
-            parseFloat(s.value) <= 0 || (s.valueType === 'PERCENTAGE' && parseFloat(s.value) > 100)));
-        if (invalidValues.length > 0) {
-            errors.push("Percentages must be between 0 and 100 and fixed amounts must be greater than 0");
-        }
-
-        // Only percentage rows count towards the 100% limit
-        const totalPercentage = structures
-            .filter(s => s.valueType === 'PERCENTAGE')
-            .reduce((sum, s) => sum + (parseFloat(s.value) || 0), 0);
-        if (totalPercentage > 100) {
-            errors.push(`Total percentage (${totalPercentage.toFixed(2)}%) exceeds 100%. Please adjust the values.`);
-        }
-
-        return errors;
     };
 
     const next = async () => {

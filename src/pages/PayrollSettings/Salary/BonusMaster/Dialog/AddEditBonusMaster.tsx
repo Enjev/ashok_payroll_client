@@ -149,7 +149,7 @@ const AddEditBonusMaster: React.FC<AddEditBonusMasterProps> = ({
       open={open}
       onCancel={onClose}
       width={680}
-      destroyOnClose
+      destroyOnHidden
       maskClosable={false}
       footer={
         isView ? (

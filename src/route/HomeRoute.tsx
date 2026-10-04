@@ -31,7 +31,6 @@ export const pickHomeRoute = (permissions: string[] | null | undefined): string 
     ["employee", "/employee"],
     ["leave/apply", "/leave/apply"],
     ["leave/calendar", "/leave/calendar"],
-    ["overtime", "/overtime"],
     ["permission", "/permission"],
     ["salary/payslips", "/salary/payslips"],
     ["shift/roster", "/shift/roster"],
