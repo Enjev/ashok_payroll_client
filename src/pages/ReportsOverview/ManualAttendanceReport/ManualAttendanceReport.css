@@ -1,0 +1,29 @@
+.manual-attendance-report-container {
+    padding: 24px;
+}
+
+.manual-attendance-report-header {
+    margin-bottom: 24px;
+}
+
+.manual-filter-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+}
+
+.manual-report-stat-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.manual-report-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 768px) {
+    .manual-attendance-report-container {
+        padding: 12px;
+    }
+}

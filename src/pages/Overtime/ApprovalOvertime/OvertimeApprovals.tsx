@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     CheckOutlined,
@@ -10,6 +10,7 @@ import {
     TableOutlined,
     AppstoreOutlined,
     SearchOutlined,
+    DeleteOutlined,
 } from "@ant-design/icons";
 import {
     Button,
@@ -28,18 +29,23 @@ import {
     Select,
     DatePicker,
     Tabs,
+    Tooltip,
     Card,
     Avatar,
     Space,
     Switch,
+    Popconfirm,
+    Checkbox,
+    Pagination,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
 import weekOfYear from "dayjs/plugin/weekOfYear";
 import advancedFormat from "dayjs/plugin/advancedFormat";
 import toastService from "../../../utils/toastService";
-import { overtimeService, superAdmin } from "../../../services/api.services";
+import { overtimeService, superAdmin, attendanceService } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
+import { formatWireTime } from "../../../utils/timeFormat";
 import "./OvertimeApprovals.css";
 
 dayjs.extend(quarterOfYear);
@@ -54,8 +60,9 @@ const { useBreakpoint } = Grid;
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
 interface OvertimeApprovalRow {
-    key: number;
+    key: number | string;
     overtimeId: number;
+    decideId?: number;
     empNo: string;
     empName: string;
     overtimeDate: string;
@@ -64,8 +71,17 @@ interface OvertimeApprovalRow {
     otMinutes: number;
     otRateMultiplier: number;
     comments: string;
+    reason: string;
     status: string;
+    source: string;
     createdDateTime: string;
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    designationId?: number;
+    salaryCategoryId?: number;
+    gender?: string;
+    accommodationId?: number;
 }
 
 // Helper: derive start/end dates from view mode selection
@@ -132,18 +148,45 @@ const OvertimeApprovals: React.FC = () => {
     const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
     const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
+    const [empSearchText, setEmpSearchText] = useState<string>("");
     const [filteredApprovals, setFilteredApprovals] = useState<OvertimeApprovalRow[]>([]);
+    const [pendingPagination, setPendingPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
+    const [historyPagination, setHistoryPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
     const [activeTab, setActiveTab] = useState<string>("pending");
     const [historyApprovals, setHistoryApprovals] = useState<OvertimeApprovalRow[]>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
-    const [employees, setEmployees] = useState<{ label: string, value: string }[]>([]);
     const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+    const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+    const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
     const [departments, setDepartments] = useState<any[]>([]);
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [designations, setDesignations] = useState<any[]>([]);
     const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+    const [categories, setCategories] = useState<any[]>([]);
+    const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+    const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+    const [selectedGender, setSelectedGender] = useState<string | null>(null);
+    const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+    const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+
+    // Row selection and delete state
+    const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+    const [deleteLoading, setDeleteLoading] = useState(false);
+    const [singleDeletingId, setSingleDeletingId] = useState<number | null>(null);
+
+    useEffect(() => {
+        setSelectedRowKeys([]);
+    }, [activeTab]);
 
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -154,23 +197,56 @@ const OvertimeApprovals: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (approverEmpNo) {
-            fetchApprovals();
-            fetchHistory();
-            fetchBranches();
-            fetchDepartments();
-            fetchDesignations();
-            fetchSubordinates();
-        }
+        fetchApprovals();
+        fetchHistory();
+        fetchBranches();
+        fetchDivisions();
+        fetchDepartments();
+        fetchDesignations();
+        fetchCategories();
+        fetchGenderAndAccom();
     }, [approverEmpNo]);
 
     useEffect(() => {
+        fetchApprovals();
+        fetchHistory();
+    }, [displayMode, selectedDate, dateRange]);
+
+    const applyFilters = useCallback(() => {
         const source = activeTab === "pending" ? approvals : historyApprovals;
         let filtered = [...source];
 
-        // Filter by selected employee
-        if (selectedEmployeeNo) {
+        // Filter by employee search / selection
+        if (empSearchText.trim()) {
+            const q = empSearchText.trim().toLowerCase();
+            filtered = filtered.filter((item) =>
+                (item.empNo && item.empNo.toLowerCase().includes(q)) ||
+                (item.empName && item.empName.toLowerCase().includes(q))
+            );
+        } else if (selectedEmployeeNo) {
             filtered = filtered.filter((item) => item.empNo === selectedEmployeeNo);
+        }
+
+        if (selectedBranch) {
+            filtered = filtered.filter((item) => item.branchId === selectedBranch);
+        }
+        if (selectedDivision) {
+            filtered = filtered.filter((item) => item.divisionId === selectedDivision);
+        }
+        if (selectedDept) {
+            filtered = filtered.filter((item) => item.departmentId === selectedDept);
+        }
+        if (selectedDesig) {
+            filtered = filtered.filter((item) => item.designationId === selectedDesig);
+        }
+        if (selectedCategory) {
+            filtered = filtered.filter((item) => item.salaryCategoryId === selectedCategory);
+        }
+        if (selectedGender) {
+            filtered = filtered.filter((item) => item.gender && item.gender.toLowerCase() === selectedGender.toLowerCase());
+        }
+        if (selectedAccommodation) {
+            filtered = filtered.filter((item) => item.accommodationId === selectedAccommodation);
         }
 
         // Apply date range filter based on view mode
@@ -187,7 +263,19 @@ const OvertimeApprovals: React.FC = () => {
         }
 
         setFilteredApprovals(filtered);
-    }, [approvals, historyApprovals, selectedEmployeeNo, selectedBranch, selectedDept, selectedDesig, displayMode, selectedDate, dateRange, activeTab]);
+    }, [approvals, historyApprovals, activeTab, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange]);
+
+    useEffect(() => {
+        applyFilters();
+    }, [approvals, historyApprovals, activeTab, displayMode, selectedDate, dateRange, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, empSearchText]);
+
+    const handleApply = () => {
+        applyFilters();
+        setPendingPagination(prev => ({ ...prev, current: 1 }));
+        setHistoryPagination(prev => ({ ...prev, current: 1 }));
+        fetchApprovals(1, pendingPagination.pageSize);
+        fetchHistory(1, historyPagination.pageSize);
+    };
 
     const mapRows = (data: any[]): OvertimeApprovalRow[] =>
         data.map((row: any, index: number) => ({
@@ -201,54 +289,200 @@ const OvertimeApprovals: React.FC = () => {
             otMinutes: row.otMinutes,
             otRateMultiplier: row.otRateMultiplier,
             comments: row.comments,
+            reason: row.reason,
             status: row.status,
+            source: row.source || "EMPLOYEE_REQUEST",
             createdDateTime: row.createdDateTime,
+            branchId: row.branchId || row.branch?.id,
+            divisionId: row.divisionId || row.division?.id,
+            departmentId: row.departmentId || row.department?.id,
+            designationId: row.designationId || row.designation?.id,
+            salaryCategoryId: row.salaryCategoryId || row.salaryCategory?.id,
+            gender: row.gender,
+            accommodationId: row.accommodationId || row.accommodation?.id,
         }));
 
-    const fetchApprovals = async () => {
-        if (!approverEmpNo) return;
+    const fetchApprovals = async (page?: number, pageSize?: number) => {
         setLoading(true);
         try {
-            const resp = await overtimeService.getPendingApprovals(approverEmpNo);
-            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const mappedRows = mapRows(raw);
-            setApprovals(mappedRows);
+            const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
+            const fmt = "YYYY-MM-DD";
+            const params: any = {
+                startDate: startDate || dayjs().subtract(30, 'day').format(fmt),
+                endDate: endDate || dayjs().format(fmt),
+            };
+            if (selectedBranch) params.branchId = selectedBranch;
+            if (selectedDivision) params.divisionId = selectedDivision;
+            if (selectedDept) params.departmentId = selectedDept;
+            if (selectedCategory) params.categoryId = selectedCategory;
+            if (empSearchText.trim()) params.search = empSearchText.trim();
+
+            const [otRes, pendingDecideRes, historyDecideRes] = await Promise.allSettled([
+                approverEmpNo ? overtimeService.getPendingApprovals(approverEmpNo) : Promise.resolve([]),
+                attendanceService.getPendingDecideRecords(params),
+                attendanceService.getDecideHistory(params)
+            ]);
+
+            const otRaw = otRes.status === "fulfilled"
+                ? (otRes.value?.data && Array.isArray(otRes.value.data) ? otRes.value.data : Array.isArray(otRes.value) ? otRes.value : [])
+                : [];
+            const mappedOt = mapRows(otRaw);
+
+            const pendingDecideRaw = pendingDecideRes.status === "fulfilled"
+                ? (pendingDecideRes.value?.data && Array.isArray(pendingDecideRes.value.data) ? pendingDecideRes.value.data : Array.isArray(pendingDecideRes.value) ? pendingDecideRes.value : [])
+                : [];
+
+            const historyDecideRaw = historyDecideRes.status === "fulfilled"
+                ? (historyDecideRes.value?.data && Array.isArray(historyDecideRes.value.data) ? historyDecideRes.value.data : Array.isArray(historyDecideRes.value) ? historyDecideRes.value : [])
+                : [];
+
+            // Filter for records with OT Above Threshold or pending OT approval
+            const otPendingDecide = pendingDecideRaw.filter((r: any) =>
+                r.flagType === "OT_ABOVE_THRESHOLD" ||
+                r.flagType === "OT Above Threshold" ||
+                (r.flagType && r.flagType.toUpperCase().includes("OT")) ||
+                (r.originalOtMins >= 60 || r.decidedOtMins >= 60)
+            );
+
+            const otHistoryPending = historyDecideRaw.filter((r: any) =>
+                r.otApprovalStatus === "PENDING"
+            );
+
+            const allOtDecide = [...otPendingDecide, ...otHistoryPending];
+            const seenDecideIds = new Set<number>();
+            const mappedDecide: OvertimeApprovalRow[] = [];
+
+            for (const r of allOtDecide) {
+                if (seenDecideIds.has(r.decideId)) continue;
+                seenDecideIds.add(r.decideId);
+
+                const inTime = r.decidedInTime || r.originalInTime;
+                const outTime = r.decidedOutTime || r.originalOutTime;
+                const otMins = r.decidedOtMins !== null && r.decidedOtMins !== undefined
+                    ? r.decidedOtMins
+                    : (r.originalOtMins || 0);
+
+                mappedDecide.push({
+                    key: `decide_${r.decideId}`,
+                    overtimeId: r.decideId,
+                    decideId: r.decideId,
+                    empNo: r.empNo,
+                    empName: r.empName,
+                    overtimeDate: r.attendDate || r.attendanceDate || r.date,
+                    otStartTime: inTime ? formatWireTime(inTime) : "—",
+                    otEndTime: outTime ? formatWireTime(outTime) : "—",
+                    otMinutes: otMins,
+                    otRateMultiplier: 1.5,
+                    comments: r.adminRemarks || (r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "OT Above Threshold")),
+                    reason: "OT Above Threshold",
+                    status: "OT Above Threshold",
+                    source: "ATTENDANCE_CORRECTION",
+                    createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
+                    branchId: r.branchId,
+                    divisionId: r.divisionId,
+                    departmentId: r.departmentId,
+                    designationId: r.designationId,
+                    salaryCategoryId: r.categoryId || r.salaryCategoryId,
+                    gender: r.gender,
+                    accommodationId: r.accommodationId,
+                });
+            }
+
+            setApprovals([...mappedOt, ...mappedDecide]);
+            setPendingPagination(prev => ({
+                current: page ?? prev.current,
+                pageSize: pageSize ?? prev.pageSize,
+                total: mappedOt.length + mappedDecide.length,
+            }));
         } catch (e: any) {
             console.error("Error fetching pending approvals:", e);
             setApprovals([]);
+            setPendingPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
             setLoading(false);
         }
     };
 
-    const fetchHistory = async () => {
-        if (!approverEmpNo) return;
+    const fetchHistory = async (page?: number, pageSize?: number) => {
         setHistoryLoading(true);
         try {
-            const resp = await overtimeService.getAllApprovals(approverEmpNo);
-            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const mappedRows = mapRows(raw);
-            setHistoryApprovals(mappedRows);
+            const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
+            const fmt = "YYYY-MM-DD";
+            const params: any = {
+                startDate: startDate || dayjs().subtract(30, 'day').format(fmt),
+                endDate: endDate || dayjs().format(fmt),
+            };
+            if (selectedBranch) params.branchId = selectedBranch;
+            if (selectedDivision) params.divisionId = selectedDivision;
+            if (selectedDept) params.departmentId = selectedDept;
+            if (selectedCategory) params.categoryId = selectedCategory;
+            if (empSearchText.trim()) params.search = empSearchText.trim();
+
+            const [otHistRes, decideHistRes] = await Promise.allSettled([
+                approverEmpNo ? overtimeService.getAllApprovals(approverEmpNo) : Promise.resolve([]),
+                attendanceService.getDecideHistory(params)
+            ]);
+
+            const otHistRaw = otHistRes.status === "fulfilled"
+                ? (otHistRes.value?.data && Array.isArray(otHistRes.value.data) ? otHistRes.value.data : Array.isArray(otHistRes.value) ? otHistRes.value : [])
+                : [];
+            const mappedOt = mapRows(otHistRaw);
+
+            const decideHistRaw = decideHistRes.status === "fulfilled"
+                ? (decideHistRes.value?.data && Array.isArray(decideHistRes.value.data) ? decideHistRes.value.data : Array.isArray(decideHistRes.value) ? decideHistRes.value : [])
+                : [];
+
+            const otDecideHistory = decideHistRaw.filter((r: any) =>
+                (r.otApprovalStatus === "APPROVED" || r.otApprovalStatus === "REJECTED" || (r.decision === "APPROVED" && (r.flagType === "OT_ABOVE_THRESHOLD" || r.originalOtMins >= 60))) &&
+                r.otApprovalStatus !== "PENDING"
+            );
+
+            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideHistory.map((r: any, idx: number) => {
+                const inTime = r.decidedInTime || r.originalInTime;
+                const outTime = r.decidedOutTime || r.originalOutTime;
+                const otMins = r.otApprovedMins || (r.decidedOtMins !== null && r.decidedOtMins !== undefined ? r.decidedOtMins : (r.originalOtMins || 0));
+                const status = r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED"
+                    ? "REJECTED"
+                    : "APPROVED";
+
+                return {
+                    key: `decide_hist_${r.decideId || idx}`,
+                    overtimeId: r.decideId,
+                    decideId: r.decideId,
+                    empNo: r.empNo,
+                    empName: r.empName,
+                    overtimeDate: r.attendDate || r.attendanceDate || r.date,
+                    otStartTime: inTime ? formatWireTime(inTime) : "—",
+                    otEndTime: outTime ? formatWireTime(outTime) : "—",
+                    otMinutes: otMins,
+                    otRateMultiplier: 1.5,
+                    comments: r.adminRemarks || (status === "APPROVED" ? "Approved" : "Rejected"),
+                    reason: r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "Overtime"),
+                    status: status,
+                    source: "ATTENDANCE_CORRECTION",
+                    createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
+                    branchId: r.branchId,
+                    divisionId: r.divisionId,
+                    departmentId: r.departmentId,
+                    designationId: r.designationId,
+                    salaryCategoryId: r.categoryId || r.salaryCategoryId,
+                    gender: r.gender,
+                    accommodationId: r.accommodationId,
+                };
+            });
+
+            setHistoryApprovals([...mappedOt, ...mappedDecideHistory]);
+            setHistoryPagination(prev => ({
+                current: page ?? prev.current,
+                pageSize: pageSize ?? prev.pageSize,
+                total: mappedOt.length + mappedDecideHistory.length,
+            }));
         } catch (e: any) {
             console.error("Error fetching approval history:", e);
             setHistoryApprovals([]);
+            setHistoryPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
             setHistoryLoading(false);
-        }
-    };
-
-    const fetchSubordinates = async () => {
-        try {
-            const resp = await superAdmin.getSubordinates();
-            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-            const subordinatesList = raw.map((emp: any) => ({
-                label: `${emp.empName} (${emp.empNo})`,
-                value: emp.empNo,
-            }));
-            setEmployees(subordinatesList);
-        } catch (e: any) {
-            console.error("Error fetching subordinates:", e);
-            setEmployees([]);
         }
     };
 
@@ -264,6 +498,20 @@ const OvertimeApprovals: React.FC = () => {
         } catch (e: any) {
             console.error("Error fetching branches:", e);
             setBranches([]);
+        }
+    };
+
+    const fetchDivisions = async () => {
+        try {
+            const resp = await superAdmin.getCommonLookups("DIV");
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+            const list = raw.map((item: any) => ({
+                id: item.lookupId ?? item.id,
+                name: item.lookupValue ?? item.name
+            })).filter((item: any) => item.id != null && item.name != null);
+            setDivisions(list);
+        } catch (e: any) {
+            setDivisions([]);
         }
     };
 
@@ -297,16 +545,66 @@ const OvertimeApprovals: React.FC = () => {
         }
     };
 
+    const fetchCategories = async () => {
+        try {
+            const resp = await superAdmin.getAllCategories();
+            const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+            setCategories(raw.map((c: any) => ({
+                id: c.id,
+                name: c.categoryName || c.name,
+            })));
+        } catch (e: any) {
+            setCategories([]);
+        }
+    };
+
+    const fetchGenderAndAccom = async () => {
+        try {
+            const [gRes, aRes] = await Promise.allSettled([
+                superAdmin.getCommonLookups("GENDER"),
+                superAdmin.getCommonLookups("ACCOMMODATION"),
+            ]);
+            if (gRes.status === "fulfilled") {
+                const raw = gRes.value?.data && Array.isArray(gRes.value.data) ? gRes.value.data : [];
+                const list = raw.map((item: any) => ({
+                    id: item.lookupValue ?? item.lookupId ?? item.name ?? item.id,
+                    name: item.lookupValue ?? item.name
+                })).filter((item: any) => item.name != null);
+                setGenders(list.length > 0 ? list : [
+                    { id: "Male", name: "Male" },
+                    { id: "Female", name: "Female" },
+                    { id: "Other", name: "Other" }
+                ]);
+            }
+            if (aRes.status === "fulfilled") {
+                const raw = aRes.value?.data && Array.isArray(aRes.value.data) ? aRes.value.data : [];
+                const list = raw.map((item: any) => ({
+                    id: item.lookupId ?? item.id,
+                    name: item.lookupValue ?? item.name
+                })).filter((item: any) => item.id != null && item.name != null);
+                setAccommodations(list);
+            }
+        } catch {}
+    };
+
     const handleReset = () => {
+        setEmpSearchText("");
         setSelectedEmployeeNo(undefined);
         setSelectedBranch(null);
+        setSelectedDivision(null);
         setSelectedDept(null);
         setSelectedDesig(null);
+        setSelectedCategory(null);
+        setSelectedGender(null);
+        setSelectedAccommodation(null);
         setDisplayMode("custom");
         setSelectedDate(dayjs());
         setDateRange([null, null]);
-        fetchApprovals();
-        fetchHistory();
+        setSelectedRowKeys([]);
+        setPendingPagination(prev => ({ ...prev, current: 1 }));
+        setHistoryPagination(prev => ({ ...prev, current: 1 }));
+        fetchApprovals(1, pendingPagination.pageSize);
+        fetchHistory(1, historyPagination.pageSize);
     };
 
     const handleOpenActionModal = (record: OvertimeApprovalRow, type: "approve" | "reject") => {
@@ -319,6 +617,23 @@ const OvertimeApprovals: React.FC = () => {
     const handleSubmitAction = async () => {
         if (!selectedRecord) return;
         try {
+            if (selectedRecord.decideId || selectedRecord.source === "ATTENDANCE_CORRECTION") {
+                const decideId = selectedRecord.decideId || selectedRecord.overtimeId;
+                const adminRemarks = remarks.trim() || (actionType === "approve" ? "Approved via Overtime Approvals" : "Rejected via Overtime Approvals");
+                if (actionType === "approve") {
+                    await attendanceService.approveDecideRecord(decideId, adminRemarks);
+                } else {
+                    await attendanceService.rejectDecideRecord(decideId, adminRemarks);
+                }
+                toastService.success(`Overtime ${actionType === "approve" ? "approved" : "rejected"} successfully`);
+                setActionModalOpen(false);
+                setSelectedRecord(null);
+                setRemarks("");
+                await fetchApprovals();
+                await fetchHistory();
+                return;
+            }
+
             const payload = { approverEmpNo, comments: remarks };
             let resp;
             if (actionType === "approve") {
@@ -332,13 +647,58 @@ const OvertimeApprovals: React.FC = () => {
                 setActionModalOpen(false);
                 setSelectedRecord(null);
                 setRemarks("");
-                fetchApprovals();
-                fetchHistory();
+                await fetchApprovals();
+                await fetchHistory();
             } else {
                 toastService.error(resp?.message || `Failed to ${actionType} overtime`);
             }
         } catch (e: any) {
-            toastService.error(e.message || `Failed to ${actionType} overtime`);
+            toastService.error(typeof e === "string" ? e : e?.message || `Failed to ${actionType} overtime`);
+        }
+    };
+
+    const handleDeleteSelected = async () => {
+        if (selectedRowKeys.length === 0) return;
+        setDeleteLoading(true);
+        try {
+            const recordsToDelete = historyApprovals.filter(r => selectedRowKeys.includes(r.overtimeId) || selectedRowKeys.includes(r.key));
+            for (const r of recordsToDelete) {
+                if (r.decideId || r.source === "ATTENDANCE_CORRECTION") {
+                    await attendanceService.revertDecideRecord(r.decideId || r.overtimeId);
+                } else {
+                    await overtimeService.deleteOvertime(r.overtimeId);
+                }
+            }
+            toastService.success(`Successfully deleted / reverted ${recordsToDelete.length || selectedRowKeys.length} overtime record(s)`);
+            setSelectedRowKeys([]);
+            await fetchApprovals();
+            await fetchHistory();
+        } catch (e: any) {
+            console.error("Error deleting overtime records:", e);
+            toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete selected overtime records");
+        } finally {
+            setDeleteLoading(false);
+        }
+    };
+
+    const handleSingleDelete = async (overtimeId: number, record?: OvertimeApprovalRow) => {
+        setSingleDeletingId(overtimeId);
+        try {
+            if (record?.decideId || record?.source === "ATTENDANCE_CORRECTION") {
+                await attendanceService.revertDecideRecord(record.decideId || overtimeId);
+                toastService.success("Overtime record reverted successfully");
+            } else {
+                await overtimeService.deleteOvertime(overtimeId);
+                toastService.success("Overtime record deleted successfully");
+            }
+            setSelectedRowKeys((prev) => prev.filter((k) => k !== overtimeId && k !== `decide_${overtimeId}` && k !== `decide_hist_${overtimeId}`));
+            await fetchApprovals();
+            await fetchHistory();
+        } catch (e: any) {
+            console.error("Error deleting overtime record:", e);
+            toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete overtime record");
+        } finally {
+            setSingleDeletingId(null);
         }
     };
 
@@ -349,6 +709,7 @@ const OvertimeApprovals: React.FC = () => {
     };
 
     const getStatusColor = (status: string) => {
+        if (status === "OT Above Threshold" || status === "OT_ABOVE_THRESHOLD") return "purple";
         if (status === "APPROVED") return "green";
         if (status === "REJECTED") return "red";
         if (status === "PENDING") return "gold";
@@ -388,6 +749,22 @@ const OvertimeApprovals: React.FC = () => {
             render: (mins: number) => <Tag color="blue">{formatDuration(mins)}</Tag>,
         },
         {
+            // An approver needs to know whether the employee asked for this or whether HR raised it
+            // off a corrected punch record — approving the latter is what puts the minutes on the
+            // attendance register and into the OT payout.
+            title: "Raised by",
+            dataIndex: "source",
+            width: 150,
+            render: (source: string) =>
+                source === "ATTENDANCE_CORRECTION" ? (
+                    <Tooltip title="Raised by the Attendance Correction page. Approving it writes these minutes onto the attendance register, which is what the OT payout bills.">
+                        <Tag color="purple">Attendance correction</Tag>
+                    </Tooltip>
+                ) : (
+                    <Tag>Employee request</Tag>
+                ),
+        },
+        {
             title: "Multiplier",
             dataIndex: "otRateMultiplier",
             width: 100,
@@ -396,7 +773,7 @@ const OvertimeApprovals: React.FC = () => {
         {
             title: "Status",
             dataIndex: "status",
-            width: 110,
+            width: 160,
             render: (status: string) => <Tag color={getStatusColor(status)}>{status}</Tag>,
         },
         {
@@ -406,35 +783,59 @@ const OvertimeApprovals: React.FC = () => {
             ellipsis: true,
         },
         {
-            title: "Action",
+            title: "Actions",
             key: "action",
-            width: 180,
+            width: activeTab === "pending" ? 180 : 80,
             fixed: "right" as const,
+            align: "center" as const,
             render: (_: any, record: OvertimeApprovalRow) => {
-                if (record.status !== "PENDING") return null;
+                if (activeTab === "pending") {
+                    const canAct = record.status === "PENDING" || record.status === "OT Above Threshold" || record.status === "OT_ABOVE_THRESHOLD";
+                    if (!canAct) return null;
+                    return (
+                        <Space size="small">
+                            <Button
+                                className="btn-approve"
+                                size="small"
+                                icon={<CheckOutlined />}
+                                onClick={() => handleOpenActionModal(record, "approve")}
+                            >
+                                Approve
+                            </Button>
+                            <Button
+                                className="btn-reject"
+                                size="small"
+                                icon={<CloseOutlined />}
+                                onClick={() => handleOpenActionModal(record, "reject")}
+                            >
+                                Reject
+                            </Button>
+                        </Space>
+                    );
+                }
+
+                // History section: only show delete icon
                 return (
-                    <Space size="small">
-                        <Button
-                            className="btn-approve"
-                            size="small"
-                            icon={<CheckOutlined />}
-                            onClick={() => handleOpenActionModal(record, "approve")}
-                        >
-                            Approve
-                        </Button>
-                        <Button
-                            className="btn-reject"
-                            size="small"
-                            icon={<CloseOutlined />}
-                            onClick={() => handleOpenActionModal(record, "reject")}
-                        >
-                            Reject
-                        </Button>
-                    </Space>
+                    <Popconfirm
+                        title="Delete Overtime Record"
+                        description="Are you sure you want to delete this record? This action cannot be undone."
+                        onConfirm={() => handleSingleDelete(record.overtimeId, record)}
+                        okText="Yes, Delete"
+                        cancelText="Cancel"
+                        okButtonProps={{ danger: true, loading: singleDeletingId === record.overtimeId }}
+                    >
+                        <Tooltip title="Delete">
+                            <Button
+                                type="text"
+                                icon={<DeleteOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                                loading={singleDeletingId === record.overtimeId}
+                            />
+                        </Tooltip>
+                    </Popconfirm>
                 );
             },
         },
-    ];
+    ].filter((col: any) => !col.hidden);
 
     const getDatePicker = () => {
         switch (displayMode) {
@@ -501,38 +902,82 @@ const OvertimeApprovals: React.FC = () => {
 
         return (
             <Row gutter={[16, 16]} style={{ marginTop: 8 }}>
-                {data.map((record) => (
-                    <Col xs={24} sm={12} md={8} lg={6} key={record.key}>
-                        <Card
-                            hoverable
-                            size="small"
-                            title={
-                                <span style={{ fontWeight: 600 }}>{record.empName}</span>
-                            }
-                            extra={<Tag color={getStatusColor(record.status)}>{record.status}</Tag>}
-                            style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
-                            actions={
-                                record.status === "PENDING" ? [
-                                    <Button
-                                        key="approve"
-                                        className="btn-approve"
-                                        size="small"
-                                        icon={<CheckOutlined />}
-                                        onClick={() => handleOpenActionModal(record, "approve")}
-                                    >
-                                        Approve
-                                    </Button>,
-                                    <Button
-                                        key="reject"
-                                        className="btn-reject"
-                                        size="small"
-                                        icon={<CloseOutlined />}
-                                        onClick={() => handleOpenActionModal(record, "reject")}
-                                    >
-                                        Reject
-                                    </Button>
-                                ] : []
-                            }
+                {data.map((record) => {
+                    const isSelected = selectedRowKeys.includes(record.overtimeId) || selectedRowKeys.includes(record.key);
+                    return (
+                        <Col xs={24} sm={12} md={8} lg={6} key={record.key || record.overtimeId}>
+                            <Card
+                                hoverable
+                                size="small"
+                                title={
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                        {activeTab === "history" && (
+                                            <Checkbox
+                                                checked={isSelected}
+                                                onChange={(e) => {
+                                                    const rowKey = record.key || record.overtimeId;
+                                                    if (e.target.checked) {
+                                                        setSelectedRowKeys([...selectedRowKeys, rowKey]);
+                                                    } else {
+                                                        setSelectedRowKeys(selectedRowKeys.filter((k) => k !== rowKey));
+                                                    }
+                                                }}
+                                            />
+                                        )}
+                                        <span style={{ fontWeight: 600 }}>{record.empName}</span>
+                                    </div>
+                                }
+                                extra={<Tag color={getStatusColor(record.status)}>{record.status}</Tag>}
+                                style={{
+                                    borderRadius: 8,
+                                    border: isSelected ? "1px solid #ff7875" : "1px solid #f0f0f0",
+                                    backgroundColor: isSelected ? "#fff2f0" : "#ffffff",
+                                    transition: "all 0.2s ease",
+                                }}
+                                actions={
+                                    activeTab === "pending"
+                                        ? (record.status === "PENDING" || record.status === "OT Above Threshold" || record.status === "OT_ABOVE_THRESHOLD")
+                                            ? [
+                                                  <Button
+                                                      key="approve"
+                                                      className="btn-approve"
+                                                      size="small"
+                                                      icon={<CheckOutlined />}
+                                                      onClick={() => handleOpenActionModal(record, "approve")}
+                                                  >
+                                                      Approve
+                                                  </Button>,
+                                                  <Button
+                                                      key="reject"
+                                                      className="btn-reject"
+                                                      size="small"
+                                                      icon={<CloseOutlined />}
+                                                      onClick={() => handleOpenActionModal(record, "reject")}
+                                                  >
+                                                      Reject
+                                                  </Button>,
+                                              ]
+                                            : []
+                                        : [
+                                              <Popconfirm
+                                                  key="delete"
+                                                  title="Delete Overtime Record"
+                                                  description="Are you sure you want to delete this record? This action cannot be undone."
+                                                  onConfirm={() => handleSingleDelete(record.overtimeId, record)}
+                                                  okText="Yes, Delete"
+                                                  cancelText="Cancel"
+                                                  okButtonProps={{ danger: true, loading: singleDeletingId === record.overtimeId }}
+                                              >
+                                                  <Tooltip title="Delete">
+                                                      <Button
+                                                          type="text"
+                                                          icon={<DeleteOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                                                          loading={singleDeletingId === record.overtimeId}
+                                                      />
+                                                  </Tooltip>
+                                              </Popconfirm>,
+                                          ]
+                                }
                         >
                             <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
                                 <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
@@ -551,7 +996,8 @@ const OvertimeApprovals: React.FC = () => {
                             </div>
                         </Card>
                     </Col>
-                ))}
+                    );
+                })}
             </Row>
         );
     };
@@ -565,31 +1011,33 @@ const OvertimeApprovals: React.FC = () => {
                 <Col xs={24}>
                     {isMobile ? (
                         <Flex vertical gap="middle">
-                            <Flex justify="space-between" align="center">
-                                <span 
-                                    onClick={() => navigate(-1 as any)} 
-                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                                >
-                                    <ArrowLeftOutlined /> Back
-                                </span>
+                          <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                            <Flex align="center" gap="large">
+                              <span
+                                onClick={() => navigate(-1)}
+                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                              >
+                                <ArrowLeftOutlined /> Back
+                              </span>
+                              <div>
+                                                              <Title level={3} style={{ margin: 0 }}>Overtime Approvals</Title>
+                                                              <Breadcrumb style={{ marginTop: 4 }} items={[
+                                                                  { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                                                  { title: "Overtime" },
+                                                                  { title: "Approvals" },
+                                                              ]} />
+                                                          </div>
                             </Flex>
-                            <div style={{ textAlign: "center" }}>
-                                <Title level={3} style={{ margin: 0 }}>Overtime Approvals</Title>
-                                <Breadcrumb style={{ marginTop: 4, justifyContent: "center" }} items={[
-                                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                    { title: "Overtime" },
-                                    { title: "Approvals" },
-                                ]} />
-                            </div>
+                          </Flex>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span 
-                                    onClick={() => navigate(-1 as any)} 
-                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} style={{ margin: 0 }}>Overtime Approvals</Title>
@@ -617,7 +1065,14 @@ const OvertimeApprovals: React.FC = () => {
 
             {/* ── Filter Card ─────────────────────────── */}
             <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-                <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
+                <div
+                    style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     <div style={{ width: 100 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
                         <Select
@@ -639,7 +1094,7 @@ const OvertimeApprovals: React.FC = () => {
                         {getDatePicker()}
                     </div>
 
-                    <div style={{ width: 180 }}>
+                    <div style={{ width: 170 }}>
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
                         <Select
                             placeholder="Select Branch"
@@ -653,19 +1108,17 @@ const OvertimeApprovals: React.FC = () => {
                         />
                     </div>
 
-                    <div style={{ flex: 1, minWidth: '120px' }}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee</div>
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
                         <Select
-                            placeholder="Select employee..."
-                            value={selectedEmployeeNo}
-                            onChange={(value) => setSelectedEmployeeNo(value)}
+                            placeholder="Select Division"
+                            value={selectedDivision}
+                            onChange={(value) => setSelectedDivision(value)}
                             allowClear
                             showSearch
+                            optionFilterProp="label"
                             style={{ width: "100%" }}
-                            filterOption={(input, option) =>
-                                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-                            }
-                            options={employees}
+                            options={divisions.map(d => ({ label: d.name, value: d.id }))}
                         />
                     </div>
 
@@ -697,14 +1150,73 @@ const OvertimeApprovals: React.FC = () => {
                         />
                     </div>
 
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+                        <Select
+                            placeholder="Select Category"
+                            value={selectedCategory}
+                            onChange={(value) => setSelectedCategory(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={categories.map(c => ({ label: c.name, value: c.id }))}
+                        />
+                    </div>
+
+                    <div style={{ width: 130 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+                        <Select
+                            placeholder="Select Gender"
+                            value={selectedGender}
+                            onChange={(value) => setSelectedGender(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={genders.map(g => ({ label: g.name, value: g.name }))}
+                        />
+                    </div>
+
+                    <div style={{ width: 160 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+                        <Select
+                            placeholder="Select Accommodation"
+                            value={selectedAccommodation}
+                            onChange={(value) => setSelectedAccommodation(value)}
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: "100%" }}
+                            options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+                        />
+                    </div>
+
+                    <div style={{ width: 180 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+                        <Input
+                            placeholder="Search by Emp No or Name..."
+                            prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+                            value={empSearchText}
+                            onChange={(e) => {
+                                setEmpSearchText(e.target.value);
+                                setSelectedEmployeeNo(e.target.value ? e.target.value : undefined);
+                            }}
+                            onPressEnter={() => {
+                                fetchApprovals();
+                                fetchHistory();
+                            }}
+                            allowClear
+                            autoComplete="off"
+                            style={{ width: "100%", height: "32px" }}
+                        />
+                    </div>
+
                     <Button
                         type="primary"
                         className="apply-btn"
                         icon={<SearchOutlined />}
-                        onClick={() => {
-                            fetchApprovals();
-                            fetchHistory();
-                        }}
+                        onClick={handleApply}
                         style={{ height: '32px', padding: isMobile ? 0 : undefined }}
                     >
                         {!isMobile && "Apply"}
@@ -724,16 +1236,20 @@ const OvertimeApprovals: React.FC = () => {
             {/* ── Tabs ────────────────────────────────── */}
             <Tabs
                 activeKey={activeTab}
-                onChange={(key) => setActiveTab(key)}
+                onChange={(key) => {
+                    setActiveTab(key);
+                    if (key === "pending") {
+                        fetchApprovals(pendingPagination.current, pendingPagination.pageSize);
+                    } else {
+                        fetchHistory(historyPagination.current, historyPagination.pageSize);
+                    }
+                }}
                 items={[
                     {
                         key: "pending",
                         label: (
                             <span>
                                 Approvals
-                                {approvals.length > 0 && (
-                                    <Tag color="gold" style={{ marginLeft: 8 }}>{approvals.length}</Tag>
-                                )}
                             </span>
                         ),
                     },
@@ -749,6 +1265,55 @@ const OvertimeApprovals: React.FC = () => {
                 tabBarStyle={{ background: "white", paddingLeft: 0 }}
             />
 
+            {/* ── Selection Action Bar (Delete Option in History) ── */}
+            {activeTab === "history" && selectedRowKeys.length > 0 && (
+                <div
+                    style={{
+                        marginBottom: 16,
+                        padding: "10px 16px",
+                        backgroundColor: "#fff1f0",
+                        border: "1px solid #ffccc7",
+                        borderRadius: 8,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        boxShadow: "0 1px 3px rgba(255, 77, 79, 0.08)",
+                    }}
+                >
+                    <Space size="middle">
+                        <span style={{ fontSize: 13, fontWeight: 600, color: "#cf1322" }}>
+                            {selectedRowKeys.length} {selectedRowKeys.length === 1 ? "record" : "records"} selected
+                        </span>
+                        <Button
+                            type="link"
+                            size="small"
+                            onClick={() => setSelectedRowKeys([])}
+                            style={{ padding: 0 }}
+                        >
+                            Clear selection
+                        </Button>
+                    </Space>
+                    <Popconfirm
+                        title="Delete Selected Overtime Records"
+                        description={`Are you sure you want to delete ${selectedRowKeys.length} selected overtime record(s)? This action cannot be undone.`}
+                        onConfirm={handleDeleteSelected}
+                        okText="Yes, Delete"
+                        cancelText="Cancel"
+                        okButtonProps={{ danger: true, loading: deleteLoading }}
+                    >
+                        <Button
+                            type="primary"
+                            danger
+                            icon={<DeleteOutlined />}
+                            loading={deleteLoading}
+                            style={{ fontWeight: 500 }}
+                        >
+                            Delete Selected ({selectedRowKeys.length})
+                        </Button>
+                    </Popconfirm>
+                </div>
+            )}
+
             {/* ── Content ─────────────────────────────── */}
             {isLoading ? (
                 <div style={{ textAlign: "center", padding: 50 }}>
@@ -756,18 +1321,86 @@ const OvertimeApprovals: React.FC = () => {
                 </div>
             ) : (
                 viewMode === "table" ? (
-                    <div style={{ overflowX: "auto" }}>
-                        <Table
-                            rowKey="key"
-                            columns={columns}
-                            dataSource={filteredApprovals}
-                            pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items` }}
-                            size="small"
-                            scroll={{ x: "max-content" }}
-                        />
-                    </div>
+                    <Table
+                        rowKey="key"
+                        rowSelection={
+                            activeTab === "history"
+                                ? {
+                                      selectedRowKeys,
+                                      onChange: (keys) => setSelectedRowKeys(keys),
+                                  }
+                                : undefined
+                        }
+                        columns={columns}
+                        dataSource={filteredApprovals}
+                        pagination={{
+                            current: (activeTab === "pending" ? pendingPagination : historyPagination).current,
+                            pageSize: (activeTab === "pending" ? pendingPagination : historyPagination).pageSize,
+                            total: filteredApprovals.length,
+                            showSizeChanger: true,
+                            pageSizeOptions: ["10", "20", "50", "100"],
+                            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items`,
+                            onChange: (page, pageSize) => {
+                                if (activeTab === "pending") {
+                                    setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                                    fetchApprovals(page, pageSize);
+                                } else {
+                                    setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                                    fetchHistory(page, pageSize);
+                                }
+                            },
+                            onShowSizeChange: (_current, size) => {
+                                if (activeTab === "pending") {
+                                    setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                    fetchApprovals(1, size);
+                                } else {
+                                    setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                    fetchHistory(1, size);
+                                }
+                            },
+                        }}
+                        size="small"
+                        scroll={{ x: "max-content" }}
+                    />
                 ) : (
-                    renderCardView(filteredApprovals)
+                    (() => {
+                        const currentPagination = activeTab === "pending" ? pendingPagination : historyPagination;
+                        const startIndex = (currentPagination.current - 1) * currentPagination.pageSize;
+                        const pagedCards = filteredApprovals.slice(startIndex, startIndex + currentPagination.pageSize);
+                        return (
+                            <>
+                                {renderCardView(pagedCards)}
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                                    <Pagination
+                                        current={currentPagination.current}
+                                        pageSize={currentPagination.pageSize}
+                                        total={filteredApprovals.length}
+                                        showSizeChanger
+                                        pageSizeOptions={["10", "20", "50", "100"]}
+                                        showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} items`}
+                                        onChange={(page, pageSize) => {
+                                            if (activeTab === "pending") {
+                                                setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                                                fetchApprovals(page, pageSize);
+                                            } else {
+                                                setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                                                fetchHistory(page, pageSize);
+                                            }
+                                        }}
+                                        onShowSizeChange={(_current, size) => {
+                                            if (activeTab === "pending") {
+                                                setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                                fetchApprovals(1, size);
+                                            } else {
+                                                setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                                fetchHistory(1, size);
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </>
+                        );
+                    })()
                 )
             )}
 
@@ -787,12 +1420,12 @@ const OvertimeApprovals: React.FC = () => {
                 {selectedRecord && (
                     <>
                         <Descriptions column={1} bordered size="small" style={{ marginBottom: 16 }}>
-                            <Descriptions.Item label="Employee">{selectedRecord.empName}</Descriptions.Item>
+                            <Descriptions.Item label="Employee">{selectedRecord.empName} ({selectedRecord.empNo})</Descriptions.Item>
                             <Descriptions.Item label="Date">{dayjs(selectedRecord.overtimeDate).format("DD MMM YYYY")}</Descriptions.Item>
                             <Descriptions.Item label="Time">{selectedRecord.otStartTime} - {selectedRecord.otEndTime}</Descriptions.Item>
                             <Descriptions.Item label="Duration">{formatDuration(selectedRecord.otMinutes)}</Descriptions.Item>
                             <Descriptions.Item label="Multiplier">x{selectedRecord.otRateMultiplier}</Descriptions.Item>
-                            <Descriptions.Item label="Employee Note">{selectedRecord.comments}</Descriptions.Item>
+                            <Descriptions.Item label="Reason / Notes">{selectedRecord.comments || selectedRecord.reason}</Descriptions.Item>
                         </Descriptions>
 
                         <div>

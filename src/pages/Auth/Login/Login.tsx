@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import "./Login.css";
 import logoFull from "../../../assets/logo/logo.png";
 import logo from "../../../assets/logo/jeevan-tech-logo.svg";
+import ashokLogo from "../../../assets/logo/ashok_logo.svg";
 import { Form, Input, Button, Typography } from "antd";
 import {
   UserOutlined,
@@ -16,7 +17,9 @@ import {
   ClockCircleOutlined
 } from "@ant-design/icons";
 import { authService, userService } from "../../../services/api.services";
+import { permissionService } from "../../../services/permission.services";
 import { useAuth } from "../../../route/AppContext";
+import { pickHomeRoute } from "../../../route/HomeRoute";
 import { useNavigate, useLocation } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
@@ -26,7 +29,7 @@ const RESEND_COOLDOWN_SECONDS = 180; // 3 minutes cooldown for Resend button
 const LoginScreen: React.FC = () => {
   const { login, setPermissions, isLoadingPermissions } = useAuth();
   const navigate = useNavigate();
-  const location  = useLocation();
+  const location = useLocation();
   // Holds the route to navigate to once permissions are confirmed loaded
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const [form] = Form.useForm();
@@ -140,22 +143,6 @@ const LoginScreen: React.FC = () => {
           };
           login(userDetails as any);
 
-          // Use roles/permissions from the login response if available
-          // (Backend mapToUserResponse puts roles in 'roles' array)
-          if (userInfo.roles && Array.isArray(userInfo.roles)) {
-            console.log('Setting roles/permissions from login response:', userInfo.roles);
-            // In current backend, roles are returned. 
-            // If we need permissions specifically, we might need to fetch them or assume roles map to permissions.
-            // For now, setting whatever string array came back (likely roles)
-            setPermissions(userInfo.roles);
-          } else {
-            // Fallback or fetch permissions via permissionService if needed
-            // But since we want to avoid extra calls if possible, we'll try to rely on what's here.
-            // If permissions are absolutely needed and not in login response, we might still need to fetch permissions.
-            // But let's stick to cleaning up the getUserProfile call first.
-            console.warn('No roles/permissions in login response');
-            setPermissions([]);
-          }
         } else {
           // Fallback
           const user = {
@@ -168,56 +155,60 @@ const LoginScreen: React.FC = () => {
             empNo: response?.data?.user?.empNo
           };
           login(user as any);
+        }
+
+        // Fetch user permissions dynamically from permissionService
+        const userId = userInfo?.userId || userInfo?.id;
+        let permissions: string[] = [];
+        if (userId) {
+          try {
+            permissions = await permissionService.getUserPermissions(String(userId));
+            setPermissions(permissions);
+          } catch (err) {
+            console.error("Failed to load permissions:", err);
+            setPermissions([]);
+          }
+        } else {
           setPermissions([]);
         }
 
         toastService.success("Login successful!");
-        const roles = userInfo?.roles || [];
-        const hasDashboardViewAll = roles.includes("DASHBOARD:VIEW_ALL");
-        const hasAttendanceViewAll = roles.includes("ATTENDANCE:VIEW_ALL");
-        const hasAttendanceViewOwn = roles.includes("ATTENDANCE:VIEW_OWN");
-
-        let redirectRoute = "/"; // Default fallback
-        if (hasDashboardViewAll) {
-          redirectRoute = "/";
-        } else if (hasAttendanceViewAll) {
-          redirectRoute = "/attendance/register";
-        } else if (hasAttendanceViewOwn) {
-          redirectRoute = "/attendance";
-        } else {
-          redirectRoute = "/unauthorized"; // Fallback if no relevant permissions
-        }
+        // Same first-accessible-page priority as the root route (HomeRoute), so a
+        // session without dashboard permission lands on a page it may open instead
+        // of being bounced to /unauthorized.
+        const redirectRoute = pickHomeRoute(permissions) ?? "/unauthorized";
 
         // Wait for permissions to finish loading before navigating
         // (avoids the unauthorized page flash caused by the race condition)
         setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {
         modalRef.current?.classList.remove("login-modal--animating");
-        toastService.error("Invalid Credentials Try again");
+        // API responded without an access token (e.g. 200 with status: "error")
+        toastService.error(response?.message || "Invalid Credentials. Try again.");
       }
     } catch (error: any) {
       modalRef.current?.classList.remove("login-modal--animating");
       console.error("Login error object:", error);
-      
+
       // If the error came from the backend API (Axios error), show the requested invalid credentials message
       if (error?.response) {
-          const status = error.response.status;
-          const serverMessage = error.response.data?.message;
-          
-          if (status === 401) {
-              // Always show Invalid Credentials for 401 to avoid confusing server messages
-              toastService.error("Invalid Credentials. Please try again.");
-          } else if (serverMessage) {
-              toastService.error(serverMessage);
-          } else {
-              toastService.error(
-                `Login failed (HTTP ${status}). Please report this issue.`
-              );
-          }
+        const status = error.response.status;
+        const serverMessage = error.response.data?.message;
+
+        if (status === 401) {
+          // Surface the backend's own message (e.g. "Invalid username or password")
+          toastService.error(serverMessage || "Invalid Credentials. Please try again.");
+        } else if (serverMessage) {
+          toastService.error(serverMessage);
+        } else {
+          toastService.error(
+            `Login failed (HTTP ${status}). Please report this issue.`
+          );
+        }
       } else if (error?.request) {
-          toastService.error("Unable to reach the server. Please check your connection or credentials and try again.");
+        toastService.error("Unable to reach the server. Please check your connection or credentials and try again.");
       } else {
-          toastService.error(error?.message || "An unexpected error occurred. Please try again.");
+        toastService.error(error?.message || "An unexpected error occurred. Please try again.");
       }
     } finally {
       setSubmitting(false);
@@ -229,7 +220,7 @@ const LoginScreen: React.FC = () => {
       toastService.warning("Please enter a valid 6-digit OTP.");
       return;
     }
-    
+
     try {
       const response = await authService.verifyOtp(tempToken, otpCode);
       const accessToken = response?.data?.accessToken;
@@ -255,41 +246,36 @@ const LoginScreen: React.FC = () => {
           };
           login(userDetails as any);
 
-          if (userInfo.roles && Array.isArray(userInfo.roles)) {
-            setPermissions(userInfo.roles);
-          } else {
+        }
+
+        // Fetch user permissions dynamically from permissionService
+        const userId = userInfo?.userId || userInfo?.id;
+        let permissions: string[] = [];
+        if (userId) {
+          try {
+            permissions = await permissionService.getUserPermissions(String(userId));
+            setPermissions(permissions);
+          } catch (err) {
+            console.error("Failed to load permissions:", err);
             setPermissions([]);
           }
+        } else {
+          setPermissions([]);
         }
 
         toastService.success("Login successful!");
-        const roles = userInfo?.roles || [];
-        const hasDashboardViewAll = roles.includes("DASHBOARD:VIEW_ALL");
-        const hasAttendanceViewAll = roles.includes("ATTENDANCE:VIEW_ALL");
-        const hasAttendanceViewOwn = roles.includes("ATTENDANCE:VIEW_OWN");
-
-        let redirectRoute = "/"; // Default fallback
-        if (hasDashboardViewAll) {
-          redirectRoute = "/";
-        } else if (hasAttendanceViewAll) {
-          redirectRoute = "/attendance/register";
-        } else if (hasAttendanceViewOwn) {
-          redirectRoute = "/attendance";
-        } else {
-          redirectRoute = "/unauthorized";
-        }
+        const redirectRoute = pickHomeRoute(permissions) ?? "/unauthorized";
 
         setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {
-        toastService.error("Invalid OTP. Try again.");
+        // API responded without an access token (e.g. 200 with status: "error")
+        toastService.error(response?.message || "Invalid OTP. Try again.");
       }
     } catch (error: any) {
       console.error("OTP Verification error:", error);
-      if (error?.response?.data?.message) {
-        toastService.error(error.response.data.message);
-      } else {
-        toastService.error("Invalid OTP. Try again.");
-      }
+      const serverMessage = error?.response?.data?.message;
+      // Surface the backend's own message (e.g. "Invalid or expired OTP")
+      toastService.error(serverMessage || "Invalid OTP. Try again.");
     }
   };
 
@@ -376,11 +362,16 @@ const LoginScreen: React.FC = () => {
             </div>
 
             <div className="form-header" style={{ textAlign: "center" }}>
+              <img
+                src={ashokLogo}
+                alt="Ashok Textile Mills Pvt Ltd"
+                className="form-logo"
+              />
               <Typography.Title level={2} style={{ marginBottom: 8, color: "var(--text-primary)", textAlign: "center" }}>
                 {isOtpStep ? "Two-Factor Authentication" : "Welcome Back"}
               </Typography.Title>
               <Typography.Text type="secondary" style={{ fontSize: 16, display: "block", textAlign: "center" }}>
-                {isOtpStep 
+                {isOtpStep
                   ? "An OTP has been sent to your registered email address."
                   : "Please log in to your account"}
               </Typography.Text>

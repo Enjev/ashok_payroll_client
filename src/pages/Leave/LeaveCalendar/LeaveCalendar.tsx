@@ -394,50 +394,97 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
             {/* Standardized Header */}
             <Row gutter={[16, 16]} align="middle">
                 <Col xs={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <span
-                                onClick={() => navigate("/leave/apply")}
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                          <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                            <Flex align="center" gap="large">
+                              <span
+                                onClick={() => navigate(-1)}
                                 style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
+                              >
                                 <ArrowLeftOutlined /> Back
-                            </span>
-                            <div>
-                                <Title level={4} style={{ margin: 0 }}>
-                                    Leave Calendar
-                                </Title>
-                                <Breadcrumb
-                                    style={{ marginTop: 4 }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                        { title: "Leave" },
-                                        { title: "Calendar" },
-                                    ]}
-                                />
-                            </div>
+                              </span>
+                              <div>
+                                                              <Title level={3} style={{ margin: 0 }}>
+                                                                  Leave Calendar
+                                                              </Title>
+                                                              <Breadcrumb
+                                                                  style={{ marginTop: 4 }}
+                                                                  items={[
+                                                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                                                      { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
+                                                                      { title: "Calendar" },
+                                                                  ]}
+                                                              />
+                                                          </div>
+                            </Flex>
+                            <Flex gap="small" align="center" wrap="wrap">
+                                                                <Space>
+                                                                    <TableOutlined />
+                                                                    <Switch
+                                                                        checked={viewMode === "table"}
+                                                                        onChange={(checked) => setViewMode(checked ? "table" : "calendar")}
+                                                                        checkedChildren="Table"
+                                                                        unCheckedChildren="Calendar"
+                                                                    />
+                                                                    <CalendarOutlined />
+                                                                </Space>
+                                                                <Button
+                                                                    type="primary"
+                                                                    icon={<PlusOutlined />}
+                                                                    onClick={() => navigate("/leave/apply")}
+                                                                >
+                                                                    Apply Leave
+                                                                </Button>
+                                                            </Flex>
+                          </Flex>
                         </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                  <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Leave Calendar
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/leave/apply")}>Leave</span> },
+                                            { title: "Calendar" },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
 
-                        <Flex gap="middle" align="center">
-                            <Space>
-                                <TableOutlined />
-                                <Switch
-                                    checked={viewMode === "table"}
-                                    onChange={(checked) => setViewMode(checked ? "table" : "calendar")}
-                                    checkedChildren="Table"
-                                    unCheckedChildren="Calendar"
-                                />
-                                <CalendarOutlined />
-                            </Space>
-                            <Button
-                                type="primary"
-                                icon={<PlusOutlined />}
-                                onClick={() => navigate("/leave/apply")}
-                                style={{ height: '36px' }}
-                            >
-                                Apply Leave
-                            </Button>
+                            <Flex gap="middle" align="center">
+                                <Space>
+                                    <TableOutlined />
+                                    <Switch
+                                        checked={viewMode === "table"}
+                                        onChange={(checked) => setViewMode(checked ? "table" : "calendar")}
+                                        checkedChildren="Table"
+                                        unCheckedChildren="Calendar"
+                                    />
+                                    <CalendarOutlined />
+                                </Space>
+                                <Button
+                                    type="primary"
+                                    icon={<PlusOutlined />}
+                                    onClick={() => navigate("/leave/apply")}
+                                    style={{ height: '36px' }}
+                                >
+                                    Apply Leave
+                                </Button>
+                            </Flex>
                         </Flex>
-                    </Flex>
+                    )}
                 </Col>
             </Row>
 

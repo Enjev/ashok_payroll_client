@@ -27,6 +27,7 @@ import {
     Form,
     TimePicker,
     Checkbox,
+    Grid,
 } from 'antd';
 import {
     CheckCircleOutlined,
@@ -44,38 +45,85 @@ import type { ColumnsType } from 'antd/es/table';
 import type { MenuProps } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import { attendanceService } from '../../services/api.services';
+import { attendanceService, superAdmin } from '../../services/api.services';
 import { usePermissions } from '../../hooks/usePermission';
+import { formatWireTime } from "../../utils/timeFormat";
+import '../Shift/Shift.css';
 
 const { Text, Title } = Typography;
+const { useBreakpoint } = Grid;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-const fmt12 = (t: string | null | undefined) =>
-    t ? dayjs(`2000-01-01T${t}`).format('hh:mm A') : '—';
+const fmt12 = (t: string | null | undefined) => formatWireTime(t);
 
-const statusBadge = (status: string, isLate: boolean): 'success' | 'error' | 'warning' | 'default' => {
-    if (isLate && status === 'PRESENT') return 'warning';
-    if (status === 'PRESENT') return 'success';
-    if (status === 'ABSENT') return 'error';
-    return 'default';
+const getStatusMeta = (status: string, isLate?: boolean) => {
+    if (isLate && status === 'PRESENT') {
+        return { label: 'Late', color: '#faad14' };
+    }
+    switch (status) {
+        case 'PRESENT':
+            return { label: 'Present', color: '#52c41a' };
+        case 'ABSENT':
+            return { label: 'Absent', color: '#f5222d' };
+        case 'ANOMALY':
+            return { label: 'Anomaly', color: '#f5222d' };
+        case 'HALF_DAY':
+            return { label: 'Half Day', color: '#fa8c16' };
+        case 'HALF_DAY_LEAVE':
+            return { label: 'Half Day Leave', color: '#d48806' };
+        case 'HALF_DAY_ON_DUTY':
+            return { label: 'Half Day OD', color: '#13c2c2' };
+        case 'HALF_DAY_PERMISSION':
+            return { label: 'Half Day Perm', color: '#faad14' };
+        case 'LEAVE':
+            return { label: 'Leave', color: '#1890ff' };
+        case 'ON_DUTY':
+            return { label: 'On Duty', color: '#2f54eb' };
+        case 'WEEK_OFF':
+            return { label: 'Week Off', color: '#8c8c8c' };
+        case 'HOLIDAY':
+            return { label: 'Holiday', color: '#722ed1' };
+        case 'HOLIDAY_WORKED':
+            return { label: 'Holiday Worked', color: '#eb2f96' };
+        default:
+            return { label: status ? status.replace(/_/g, ' ') : '—', color: '#8c8c8c' };
+    }
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
+interface EmployeeAttendanceDetailsProps {
+    empNo?: string;
+    empName?: string;
+    isTab?: boolean;
+}
 
-const EmployeeAttendanceDetails: React.FC = () => {
+const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
+    empNo: propEmpNo,
+    empName: propEmpName,
+    isTab = false,
+}) => {
     const { empId } = useParams<{ empId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
 
-    const [currentEmpNo, setCurrentEmpNo] = useState<string>(empId || '');
+    const [currentEmpNo, setCurrentEmpNo] = useState<string>(propEmpNo || empId || '');
     const [showCalendar, setShowCalendar] = useState(true);
     const [activeTab, setActiveTab] = useState('attendance');
-    const { hasAnyPermission } = usePermissions();
+    const { hasPermission } = usePermissions();
 
-    // Roster
+    // Roster & Profile
     const [rosterLoading, setRosterLoading] = useState(false);
     const [currentRoster, setCurrentRoster] = useState<any>(null);
     const [rosterHistory, setRosterHistory] = useState<any[]>([]);
+    const [empJobDetails, setEmpJobDetails] = useState<{
+        empName?: string;
+        department?: string;
+        division?: string;
+        designation?: string;
+        branchName?: string;
+        photo?: string;
+    } | null>(null);
 
     // Monthly attendance
     const [selectedMonth, setSelectedMonth] = useState<Dayjs>(
@@ -86,16 +134,33 @@ const EmployeeAttendanceDetails: React.FC = () => {
     const [attendLoading, setAttendLoading] = useState(false);
 
     // Stats
-    const [stats, setStats] = useState({ present: 0, absent: 0, late: 0, overtimeMins: 0, permissionMins: 0, onDutyMins: 0 });
+    const [stats, setStats] = useState({
+        present: 0,
+        absent: 0,
+        late: 0,
+        leave: 0,
+        halfDay: 0,
+        halfDayLeave: 0,
+        halfDayOnDuty: 0,
+        onDuty: 0,
+        weekOff: 0,
+        holiday: 0,
+        holidayWorked: 0,
+        overtimeMins: 0,
+        permissionMins: 0,
+        onDutyMins: 0,
+    });
 
     // Action modal
     const [actionModalVisible, setActionModalVisible] = useState(false);
     const [actionModalData, setActionModalData] = useState<any>(null);
     const [selectedPunchesToDelete, setSelectedPunchesToDelete] = useState<number[]>([]);
 
-    // ── Resolve empNo from localStorage if not passed via URL ─────────────────
+    // ── Resolve empNo from prop, URL, or localStorage ─────────────────
     useEffect(() => {
-        if (!empId) {
+        if (propEmpNo) {
+            setCurrentEmpNo(propEmpNo);
+        } else if (!empId) {
             const userData = localStorage.getItem('user');
             if (userData) {
                 const user = JSON.parse(userData);
@@ -104,16 +169,17 @@ const EmployeeAttendanceDetails: React.FC = () => {
         } else {
             setCurrentEmpNo(empId);
         }
-    }, [empId]);
+    }, [propEmpNo, empId]);
 
-    // ── Fetch current roster + history ───────────────────────────────────────
+    // ── Fetch current roster + history + profile ─────────────────────────────
     const fetchRoster = useCallback(async () => {
         if (!currentEmpNo) return;
         setRosterLoading(true);
         try {
-            const [currRes, histRes] = await Promise.allSettled([
+            const [currRes, histRes, empRes] = await Promise.allSettled([
                 attendanceService.getCurrentRoster(currentEmpNo),
                 attendanceService.getRosterHistory(currentEmpNo),
+                superAdmin.getEmployeeById(currentEmpNo),
             ]);
 
             if (currRes.status === 'fulfilled' && currRes.value?.data) {
@@ -122,6 +188,21 @@ const EmployeeAttendanceDetails: React.FC = () => {
             if (histRes.status === 'fulfilled') {
                 const raw = histRes.value?.data;
                 setRosterHistory(Array.isArray(raw) ? raw : []);
+            }
+            if (empRes.status === 'fulfilled') {
+                const payload = empRes.value?.data || empRes.value?.result || empRes.value;
+                const job = payload?.employeeJob || payload?.jobDetail;
+                const empBasic = payload?.employee;
+                if (job || empBasic) {
+                    setEmpJobDetails({
+                        empName: empBasic?.empName || `${empBasic?.firstName || ''} ${empBasic?.lastName || ''}`.trim(),
+                        department: job?.department,
+                        division: job?.division,
+                        designation: job?.designation,
+                        branchName: job?.branchName,
+                        photo: empBasic?.employeePhotoId || empBasic?.photo,
+                    });
+                }
             }
         } finally {
             setRosterLoading(false);
@@ -146,38 +227,84 @@ const EmployeeAttendanceDetails: React.FC = () => {
             rawList.forEach((item) => { map[item.attendDate] = item; });
             setMonthData(map);
 
-            // Compute stats using backend-aligned weighting
+            // Compute stats across all attendance statuses
             let present = 0;
             let absent = 0;
             let late = 0;
+            let leave = 0;
+            let halfDay = 0;
+            let halfDayLeave = 0;
+            let halfDayOnDuty = 0;
+            let onDuty = 0;
+            let weekOff = 0;
+            let holiday = 0;
+            let holidayWorked = 0;
             let overtimeMins = 0;
             let permissionMins = 0;
             let onDutyMins = 0;
 
             rawList.forEach((r) => {
-                const status = r.status || '';
-                
-                // Present Days. HOLIDAY_WORKED is a full present day, paid at twice the day rate.
-                // HALF_DAY_PERMISSION is no longer produced but survives on older rows, and
-                // consolidation counts it as a whole paid day — matched here so the screen and the
-                // payslip agree.
-                if (['PRESENT', 'ON_DUTY', 'HOLIDAY_WORKED', 'HALF_DAY_PERMISSION'].includes(status)) present += 1.0;
-                else if (['HALF_DAY', 'HALF_DAY_LEAVE', 'HALF_DAY_ON_DUTY'].includes(status)) present += 0.5;
+                const status = (r.status || '').toUpperCase();
 
-                // Absent Days
-                if (['ABSENT', 'ANOMALY'].includes(status)) absent += 1.0;
-                else if (status === 'HALF_DAY') absent += 0.5;
+                switch (status) {
+                    case 'PRESENT':
+                        present += 1;
+                        break;
+                    case 'ABSENT':
+                    case 'ANOMALY':
+                        absent += 1;
+                        break;
+                    case 'HALF_DAY':
+                        halfDay += 1;
+                        break;
+                    case 'HALF_DAY_LEAVE':
+                        halfDayLeave += 1;
+                        break;
+                    case 'HALF_DAY_ON_DUTY':
+                        halfDayOnDuty += 1;
+                        break;
+                    case 'LEAVE':
+                        leave += 1;
+                        break;
+                    case 'ON_DUTY':
+                        onDuty += 1;
+                        break;
+                    case 'WEEK_OFF':
+                        weekOff += 1;
+                        break;
+                    case 'HOLIDAY':
+                        holiday += 1;
+                        break;
+                    case 'HOLIDAY_WORKED':
+                        holidayWorked += 1;
+                        break;
+                    default:
+                        break;
+                }
 
-                // Late entries
                 if (r.isLateEntry) late += 1;
-                
-                // Minutes
+
                 overtimeMins += (r.overtimeMins || 0);
                 permissionMins += (r.permissionMins || 0);
                 onDutyMins += (r.onDutyMins || 0);
             });
-            
-            setStats({ present, absent, late, overtimeMins, permissionMins, onDutyMins });
+
+            setStats({
+                present,
+                absent,
+                late,
+                leave,
+                halfDay,
+                halfDayLeave,
+                halfDayOnDuty,
+                onDuty,
+                weekOff,
+                holiday,
+                holidayWorked,
+                overtimeMins,
+                permissionMins,
+                onDutyMins,
+            });
         } catch {
             setAttendanceList([]);
             setMonthData({});
@@ -305,17 +432,17 @@ const EmployeeAttendanceDetails: React.FC = () => {
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasAnyPermission(['ATTENDANCE:UPDATE', 'ATTENDANCE:ADMIN'])) {
+        if (hasPermission('ATTENDANCE:UPDATE')) {
             menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
         }
         
-        if (hasPunches && hasAnyPermission(['ATTENDANCE:DELETE', 'ATTENDANCE:ADMIN'])) {
+        if (hasPunches && hasPermission('ATTENDANCE:DELETE')) {
             if (menuItems.length > 0) menuItems.push({ type: 'divider' });
             menuItems.push({ key: 'delete', label: 'Delete', danger: true });
         }
 
-        if (!data || menuItems.length === 0) {
-            return (
+        if (!data) {
+            return menuItems.length > 0 ? (
                 <div style={{ position: 'absolute', inset: 0 }}>
                     <Dropdown
                         menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }}
@@ -326,13 +453,13 @@ const EmployeeAttendanceDetails: React.FC = () => {
                         </div>
                     </Dropdown>
                 </div>
-            );
+            ) : null;
         }
 
-        const status = statusBadge(data.status, data.isLateEntry);
+        const meta = getStatusMeta(data.status, data.isLateEntry);
         const tip = (
             <div>
-                <div><strong>{data.isLateEntry ? 'LATE' : data.status}</strong></div>
+                <div><strong>{meta.label.toUpperCase()}</strong></div>
                 {data.firstInTime && <div>In: {fmt12(data.firstInTime)}</div>}
                 {data.lastOutTime && <div>Out: {fmt12(data.lastOutTime)}</div>}
                 {data.totalWorkHours != null && <div>Hours: {data.totalWorkHours.toFixed(1)} h</div>}
@@ -341,32 +468,31 @@ const EmployeeAttendanceDetails: React.FC = () => {
             </div>
         );
 
-        const statusText = data.status.replace(/_/g, ' ');
         const timeText = data.firstInTime && data.lastOutTime
             ? `${fmt12(data.firstInTime)} – ${fmt12(data.lastOutTime)}`
             : data.firstInTime ? `${fmt12(data.firstInTime)} – ?`
                 : null;
 
-
-
         return (
             <div style={{ height: '100%', minHeight: '80px', width: '100%', display: 'flex', flexDirection: 'column', paddingTop: 4, position: 'relative' }}>
                 <Tooltip title={tip}>
                     <div style={{ width: '100%', height: '100%' }}>
-                        <Badge status={status} text={<span style={{ fontSize: '13px', fontWeight: 500 }}>{statusText}</span>} />
-                        {timeText && <div style={{ color: 'rgba(0, 0, 0, 0.65)', fontSize: '12px', marginTop: 2, marginLeft: 14 }}>{timeText}</div>}
-                        {data.overtimeMins > 0 && <div style={{ color: '#52c41a', fontSize: '12px', fontWeight: 500, marginLeft: 14 }}>OT: {(data.overtimeMins / 60).toFixed(1)}h</div>}
+                        <Badge color={meta.color} text={<span style={{ fontSize: '13px', fontWeight: 500 }}>{meta.label}</span>} />
+                        {timeText && <div style={{ color: 'rgba(0, 0, 0, 0.65)', fontSize: '12px', marginTop: 2, marginLeft: 12 }}>{timeText}</div>}
+                        {data.overtimeMins > 0 && <div style={{ color: '#722ed1', fontSize: '12px', fontWeight: 500, marginLeft: 12 }}>OT: {(data.overtimeMins / 60).toFixed(1)}h</div>}
                     </div>
                 </Tooltip>
 
-                <Dropdown
-                    menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }}
-                    trigger={['click']}
-                >
-                    <div style={{ position: 'absolute', bottom: 4, right: 4, cursor: 'pointer', padding: '2px 6px', zIndex: 2 }}>
-                        <MoreOutlined style={{ fontSize: '16px', color: '#888' }} />
-                    </div>
-                </Dropdown>
+                {menuItems.length > 0 && (
+                    <Dropdown
+                        menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }}
+                        trigger={['click']}
+                    >
+                        <div style={{ position: 'absolute', bottom: 4, right: 4, cursor: 'pointer', padding: '2px 6px', zIndex: 2 }}>
+                            <MoreOutlined style={{ fontSize: '16px', color: '#888' }} />
+                        </div>
+                    </Dropdown>
+                )}
             </div>
         );
     };
@@ -392,8 +518,65 @@ const EmployeeAttendanceDetails: React.FC = () => {
             title: 'Status',
             key: 'status',
             render: (_: any, r: any) => {
-                const label = r.isLateEntry && r.status === 'PRESENT' ? 'LATE' : r.status;
-                const color = label === 'LATE' ? 'warning' : label === 'ABSENT' ? 'error' : label === 'ON_DUTY' ? 'processing' : 'success';
+                const isLate = r.isLateEntry && r.status === 'PRESENT';
+                let color = 'default';
+                let label = r.status ? r.status.replace(/_/g, ' ') : '—';
+
+                if (isLate) {
+                    color = 'warning';
+                    label = 'LATE';
+                } else {
+                    switch (r.status) {
+                        case 'PRESENT':
+                            color = 'success';
+                            label = 'PRESENT';
+                            break;
+                        case 'ABSENT':
+                        case 'ANOMALY':
+                            color = 'error';
+                            label = r.status;
+                            break;
+                        case 'HALF_DAY':
+                            color = 'orange';
+                            label = 'HALF DAY';
+                            break;
+                        case 'HALF_DAY_LEAVE':
+                            color = 'gold';
+                            label = 'HALF DAY LEAVE';
+                            break;
+                        case 'HALF_DAY_ON_DUTY':
+                            color = 'cyan';
+                            label = 'HALF DAY OD';
+                            break;
+                        case 'HALF_DAY_PERMISSION':
+                            color = 'warning';
+                            label = 'HALF DAY PERM';
+                            break;
+                        case 'LEAVE':
+                            color = 'blue';
+                            label = 'LEAVE';
+                            break;
+                        case 'ON_DUTY':
+                            color = 'geekblue';
+                            label = 'ON DUTY';
+                            break;
+                        case 'WEEK_OFF':
+                            color = 'default';
+                            label = 'WEEK OFF';
+                            break;
+                        case 'HOLIDAY':
+                            color = 'purple';
+                            label = 'HOLIDAY';
+                            break;
+                        case 'HOLIDAY_WORKED':
+                            color = 'magenta';
+                            label = 'HOLIDAY WORKED';
+                            break;
+                        default:
+                            color = 'default';
+                    }
+                }
+
                 return (
                     <Space direction="vertical" size={0}>
                         <Tag color={color}>{label}</Tag>
@@ -439,104 +622,179 @@ const EmployeeAttendanceDetails: React.FC = () => {
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (
-        <div style={{ padding: '24px' }}>
-            {/* Page Header */}
-            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
-                <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/attendance/register')}>
-                                Back
-                            </Button>
-                            <div>
-                                <Title level={2} style={{ margin: 0 }}>Attendance Details</Title>
-                                <Breadcrumb
-                                    style={{ marginTop: '4px' }}
-                                    items={[
-                                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                                        { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
-                                        { title: 'Employee Details' },
-                                    ]}
-                                />
-                            </div>
-                        </Flex>
-                    </Flex>
-                </Col>
-            </Row>
+        <div className={isTab ? undefined : (isMobile ? "shift-page-container-mobile" : "shift-page-container")} style={isTab ? { padding: '12px 0' } : undefined}>
+            {/* Page Header - only when not embedded in tab */}
+            {!isTab && (
+                <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                    <Col xs={24}>
+                        {isMobile ? (
+                            <Flex vertical gap="middle">
+                                <Flex justify="space-between" align="center">
+                                    <span
+                                      onClick={() => navigate(-1)}
+                                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                      <ArrowLeftOutlined /> Back
+                                    </span>
+                                </Flex>
+                                <div>
+                                    <Title level={3} className="shift-title">Attendance Details</Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
+                                            { title: 'Employee Details' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        ) : (
+                            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                                <Flex align="center" gap="large">
+                                    <span
+                                      onClick={() => navigate(-1)}
+                                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                    >
+                                      <ArrowLeftOutlined /> Back
+                                    </span>
+                                    <div>
+                                        <Title level={2} className="shift-title">Attendance Details</Title>
+                                        <Breadcrumb
+                                            className="shift-breadcrumb-pointer"
+                                            items={[
+                                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                                { title: 'Attendance Register', onClick: () => navigate('/attendance/register') },
+                                                { title: 'Employee Details' },
+                                            ]}
+                                        />
+                                    </div>
+                                </Flex>
+                            </Flex>
+                        )}
+                    </Col>
+                </Row>
+            )}
 
             <Row gutter={[24, 24]}>
                 {/* Sidebar */}
                 <Col xs={24} lg={6}>
-                    <Card variant="borderless" style={{ textAlign: 'center' }}>
+                    <Card
+                        variant="borderless"
+                        title={isTab ? "Shift Details" : undefined}
+                        style={{ textAlign: isTab ? 'left' : 'center' }}
+                    >
                         {rosterLoading ? (
-                            <Spin />
+                            <div style={{ textAlign: 'center', padding: '20px 0' }}><Spin /></div>
                         ) : (
-                            <div style={{ padding: '24px 0' }}>
-                                <div style={{
-                                    width: 80, height: 80, borderRadius: '50%',
-                                    background: '#1890ff', display: 'flex', alignItems: 'center',
-                                    justifyContent: 'center', margin: '0 auto 16px', color: 'white', fontSize: 32,
-                                }}>
-                                    <UserOutlined />
-                                </div>
-                                <Title level={4} style={{ margin: 0 }}>
-                                    {currentRoster?.empName || currentEmpNo}
-                                </Title>
-                                <Text type="secondary">{currentEmpNo}</Text>
-                                {currentRoster && (
-                                    <div style={{ marginTop: 8 }}>
-                                        <Tag color="blue">{currentRoster.shiftName || 'No Shift'}</Tag>
-                                    </div>
+                            <>
+                                {!isTab && (
+                                    <>
+                                        <div style={{ padding: '24px 0' }}>
+                                            {empJobDetails?.photo ? (
+                                                <img
+                                                    src={empJobDetails.photo}
+                                                    alt="Employee Photo"
+                                                    style={{
+                                                        width: 80, height: 80, borderRadius: '50%',
+                                                        objectFit: 'cover', margin: '0 auto 16px', display: 'block',
+                                                        boxShadow: '0 4px 10px rgba(24, 144, 255, 0.3)',
+                                                    }}
+                                                />
+                                            ) : (
+                                                <div style={{
+                                                    width: 80, height: 80, borderRadius: '50%',
+                                                    background: '#1890ff', display: 'flex', alignItems: 'center',
+                                                    justifyContent: 'center', margin: '0 auto 16px', color: 'white', fontSize: 32,
+                                                    boxShadow: '0 4px 10px rgba(24, 144, 255, 0.3)',
+                                                }}>
+                                                    <UserOutlined />
+                                                </div>
+                                            )}
+                                            <Title level={4} style={{ margin: 0 }}>
+                                                {currentRoster?.empName || empJobDetails?.empName || propEmpName || currentEmpNo}
+                                            </Title>
+                                            <Text type="secondary">{currentEmpNo}</Text>
+                                            {currentRoster && (
+                                                <div style={{ marginTop: 8 }}>
+                                                    <Tag color="blue">{currentRoster.shiftName || 'No Shift'}</Tag>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <Divider style={{ margin: '12px 0' }} />
+                                    </>
                                 )}
-                            </div>
-                        )}
-                        <Divider style={{ margin: '12px 0' }} />
-                        <div style={{ textAlign: 'left', padding: '0 12px' }}>
-                            {currentRoster && (
-                                <>
+                                <div style={{ textAlign: 'left', padding: isTab ? '4px 0' : '0 12px' }}>
                                     <div style={{ marginBottom: 12 }}>
                                         <Text type="secondary" style={{ fontSize: 12 }}>Current Shift</Text>
                                         <div style={{ fontWeight: 500 }}>
-                                            {currentRoster.shiftName} ({currentRoster.shiftCode})
+                                            {currentRoster ? `${currentRoster.shiftName} (${currentRoster.shiftCode})` : 'No shift assigned'}
                                         </div>
                                     </div>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Shift Hours</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {fmt12(currentRoster.shiftStartTime)} – {fmt12(currentRoster.shiftEndTime)}
+                                    {currentRoster && (
+                                        <div style={{ marginBottom: 12 }}>
+                                            <Text type="secondary" style={{ fontSize: 12 }}>Shift Hours</Text>
+                                            <div style={{ fontWeight: 500 }}>
+                                                {fmt12(currentRoster.shiftStartTime)} – {fmt12(currentRoster.shiftEndTime)}
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
                                     <div style={{ marginBottom: 12 }}>
                                         <Text type="secondary" style={{ fontSize: 12 }}>Branch</Text>
-                                        <div style={{ fontWeight: 500 }}>{currentRoster.branchName || '—'}</div>
+                                        <div style={{ fontWeight: 500 }}>
+                                            {currentRoster?.branchName || empJobDetails?.branchName || '—'}
+                                        </div>
                                     </div>
-                                </>
-                            )}
-                        </div>
+                                    <div style={{ marginBottom: 12 }}>
+                                        <Text type="secondary" style={{ fontSize: 12 }}>Division</Text>
+                                        <div style={{ fontWeight: 500 }}>
+                                            {empJobDetails?.division || currentRoster?.divisionName || '—'}
+                                        </div>
+                                    </div>
+                                    <div style={{ marginBottom: 12 }}>
+                                        <Text type="secondary" style={{ fontSize: 12 }}>Department</Text>
+                                        <div style={{ fontWeight: 500 }}>
+                                            {empJobDetails?.department || currentRoster?.departmentName || '—'}
+                                        </div>
+                                    </div>
+                                </div>
+                            </>
+                        )}
                     </Card>
 
                     {/* Monthly Stats */}
                     <Card variant="borderless" style={{ marginTop: 24 }} title="Monthly Statistics">
-                        <Row gutter={[16, 16]}>
+                        <Row gutter={[10, 10]}>
                             {[
                                 { label: 'Present', value: stats.present, color: '#52c41a' },
                                 { label: 'Absent', value: stats.absent, color: '#f5222d' },
                                 { label: 'Late', value: stats.late, color: '#faad14' },
+                                { label: 'Leave', value: stats.leave, color: '#1890ff' },
+                                { label: 'Half Day', value: stats.halfDay, color: '#fa8c16' },
+                                { label: 'Half Day Leave', value: stats.halfDayLeave, color: '#d48806' },
+                                { label: 'Half Day OD', value: stats.halfDayOnDuty, color: '#13c2c2' },
+                                { label: 'On Duty', value: stats.onDuty, color: '#2f54eb' },
+                                { label: 'Week Off', value: stats.weekOff, color: '#8c8c8c' },
+                                { label: 'Holiday', value: stats.holiday, color: '#722ed1' },
+                                { label: 'Holiday Worked', value: stats.holidayWorked, color: '#eb2f96' },
                                 {
                                     label: 'Overtime',
                                     value: stats.overtimeMins > 0 ? `${Math.floor(stats.overtimeMins / 60)}h ${stats.overtimeMins % 60}m` : '0h',
                                     color: '#722ed1',
                                 },
-                                {
-                                    label: 'On Duty',
-                                    value: stats.onDutyMins > 0 ? `${Math.floor(stats.onDutyMins / 60)}h ${stats.onDutyMins % 60}m` : '0h',
-                                    color: '#1890ff',
-                                },
                             ].map(({ label, value, color }) => (
                                 <Col span={12} key={label}>
-                                    <div style={{ textAlign: 'center' }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>{label}</Text>
-                                        <div style={{ fontSize: 20, fontWeight: 700, color }}>{value}</div>
+                                    <div style={{
+                                        padding: '8px 4px',
+                                        borderRadius: '6px',
+                                        background: '#fafafa',
+                                        textAlign: 'center',
+                                        border: '1px solid #f0f0f0'
+                                    }}>
+                                        <Text type="secondary" style={{ fontSize: 11, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={label}>
+                                            {label}
+                                        </Text>
+                                        <div style={{ fontSize: 18, fontWeight: 700, color, marginTop: 2 }}>{value}</div>
                                     </div>
                                 </Col>
                             ))}
@@ -586,12 +844,19 @@ const EmployeeAttendanceDetails: React.FC = () => {
                                                 onPanelChange={(date) => setSelectedMonth(date)}
                                                 headerRender={() => null}  // controlled by the tab header datepicker
                                             />
-                                            <Divider />
-                                            <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
-                                                <Badge status="success" text="Present" />
-                                                <Badge status="error" text="Absent" />
-                                                <Badge status="warning" text="Late" />
-                                                <Badge status="default" text="Off / No Data" />
+                                            <Divider style={{ margin: '16px 0 12px 0' }} />
+                                            <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', padding: '4px 0' }}>
+                                                <Badge color="#52c41a" text="Present" />
+                                                <Badge color="#f5222d" text="Absent" />
+                                                <Badge color="#faad14" text="Late" />
+                                                <Badge color="#1890ff" text="Leave" />
+                                                <Badge color="#fa8c16" text="Half Day" />
+                                                <Badge color="#d48806" text="Half Day Leave" />
+                                                <Badge color="#13c2c2" text="Half Day OD" />
+                                                <Badge color="#2f54eb" text="On Duty" />
+                                                <Badge color="#8c8c8c" text="Week Off" />
+                                                <Badge color="#722ed1" text="Holiday" />
+                                                <Badge color="#eb2f96" text="Holiday Worked" />
                                             </div>
                                         </>
                                     ) : (

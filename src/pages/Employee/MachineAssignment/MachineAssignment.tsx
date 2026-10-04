@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
+import { usePermissions } from '../../../hooks/usePermission';
 import './MachineAssignment.css';
 
 const { Title } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 interface MachineAssignmentData {
   id: string;
@@ -37,6 +39,11 @@ interface MachineAssignmentData {
   efficiencyText?: string;
   workHours?: string;
   performance?: string;
+
+  // Grade Tracking
+  workGradeId?: number;
+  workGradeName?: string;
+  availableGrades?: { id: number; grade: string }[];
 }
 
 // State Data initialization
@@ -45,6 +52,14 @@ const INITIAL_EMPLOYEES: MachineAssignmentData[] = [];
 
 const MachineAssignment: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  // MACHINE_ASSIGNMENT operations gate the edit controls on this page; entering
+  // the page itself is gated by WORK_MANAGEMENT:VIEW_* at the route level.
+  const { hasPermission, hasAnyPermission } = usePermissions();
+  const canAssign = hasAnyPermission(['MACHINE_ASSIGNMENT:CREATE', 'MACHINE_ASSIGNMENT:UPDATE']);
+  const canUpdate = hasPermission('MACHINE_ASSIGNMENT:UPDATE');
+  const canDelete = hasPermission('MACHINE_ASSIGNMENT:DELETE');
   const [activeTab, setActiveTab] = useState("allotment");
   const [unassignedEmployees, setUnassignedEmployees] = useState<MachineAssignmentData[]>(INITIAL_EMPLOYEES);
   const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
@@ -58,6 +73,9 @@ const MachineAssignment: React.FC = () => {
   const [selectedShift, setSelectedShift] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [totalCompanyEmployees, setTotalCompanyEmployees] = useState<number>(0);
+  const [allotmentPagination, setAllotmentPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [performancePagination, setPerformancePagination] = useState({ current: 1, pageSize: 10, total: 0 });
+  const [completedPagination, setCompletedPagination] = useState({ current: 1, pageSize: 10, total: 0 });
 
   // Dropdown data states
   const [branches, setBranches] = useState<any[]>([]);
@@ -157,29 +175,103 @@ const MachineAssignment: React.FC = () => {
   const pendingPerformance = getFilteredData(pendingAssignedEmployees);
   const completedPerformance = getFilteredData(completedAssignedEmployees);
 
+  const [allotmentLoading, setAllotmentLoading] = useState(false);
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [completedLoading, setCompletedLoading] = useState(false);
+
+  const getFilterParams = () => {
+    const params: any = {};
+    if (selectedBranch) params.branchId = selectedBranch;
+    if (selectedDept) params.departmentId = selectedDept;
+    if (selectedShift) params.shiftId = selectedShift;
+    return params;
+  };
+
+  const fetchUnassigned = async (page?: number, pageSize?: number) => {
+    try {
+      setAllotmentLoading(true);
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const params = getFilterParams();
+      const res = await superAdmin.getUnassignedEmployeesForMachine(dateStr, params);
+      const list = res || [];
+      setUnassignedEmployees(list);
+      setAllotmentPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: Array.isArray(list) ? list.length : 0,
+      }));
+    } catch (e) {
+      console.error("Error fetching unassigned employees", e);
+      toastService.error("Failed to load unassigned employees");
+      setUnassignedEmployees([]);
+      setAllotmentPagination(prev => ({ ...prev, current: 1, total: 0 }));
+    } finally {
+      setAllotmentLoading(false);
+    }
+  };
+
+  const fetchPendingPerformance = async (page?: number, pageSize?: number) => {
+    try {
+      setPerformanceLoading(true);
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const params = getFilterParams();
+      const res = await superAdmin.getPendingPerformanceForMachine(dateStr, params);
+      const list = res || [];
+      setPendingAssignedEmployees(list);
+      setPerformancePagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: Array.isArray(list) ? list.length : 0,
+      }));
+    } catch (e) {
+      console.error("Error fetching pending performance", e);
+      toastService.error("Failed to load pending performance assignments");
+      setPendingAssignedEmployees([]);
+      setPerformancePagination(prev => ({ ...prev, current: 1, total: 0 }));
+    } finally {
+      setPerformanceLoading(false);
+    }
+  };
+
+  const fetchCompletedAssignments = async (page?: number, pageSize?: number) => {
+    try {
+      setCompletedLoading(true);
+      const dateStr = selectedDate.format('YYYY-MM-DD');
+      const params = getFilterParams();
+      const res = await superAdmin.getCompletedAssignmentsForMachine(dateStr, params);
+      const list = res || [];
+      setCompletedAssignedEmployees(list);
+      setCompletedPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: Array.isArray(list) ? list.length : 0,
+      }));
+    } catch (e) {
+      console.error("Error fetching completed assignments", e);
+      toastService.error("Failed to load completed assignments");
+      setCompletedAssignedEmployees([]);
+      setCompletedPagination(prev => ({ ...prev, current: 1, total: 0 }));
+    } finally {
+      setCompletedLoading(false);
+    }
+  };
+
   const fetchInitialData = async () => {
     try {
-      const dateStr = selectedDate.format('YYYY-MM-DD');
-
       const machRes = await superAdmin.getAllActiveMachines();
       setMachines(machRes.data || []);
 
-      const unassignedRes = await superAdmin.getUnassignedEmployeesForMachine(dateStr);
-      setUnassignedEmployees(unassignedRes || []);
-
-      const pendingRes = await superAdmin.getPendingPerformanceForMachine(dateStr);
-      setPendingAssignedEmployees(pendingRes || []);
-
-      const completedRes = await superAdmin.getCompletedAssignmentsForMachine(dateStr);
-      setCompletedAssignedEmployees(completedRes || []);
-
-      // Fetch total employees in the company
       const allEmpResp = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } });
       const total = typeof allEmpResp?.totalElements === 'number'
         ? allEmpResp.totalElements
         : (allEmpResp?.data?.totalElements || (Array.isArray(allEmpResp) ? allEmpResp.length : (Array.isArray(allEmpResp?.data) ? allEmpResp.data.length : 0)));
       setTotalCompanyEmployees(total);
 
+      await Promise.allSettled([
+        fetchUnassigned(1, allotmentPagination.pageSize),
+        fetchPendingPerformance(1, performancePagination.pageSize),
+        fetchCompletedAssignments(1, completedPagination.pageSize),
+      ]);
     } catch (error) {
       toastService.error("Failed to load initial data");
     }
@@ -193,6 +285,11 @@ const MachineAssignment: React.FC = () => {
   
   const [performanceForm] = Form.useForm();
   const [assignForm] = Form.useForm();
+
+  const selectedAssignModalDivision = Form.useWatch('modalDivisionId', assignForm);
+  const filteredModalMachines = selectedAssignModalDivision
+    ? machines.filter(m => m.divisionId === selectedAssignModalDivision)
+    : machines;
 
 
   const handlePerformanceClick = (record: MachineAssignmentData) => {
@@ -223,6 +320,9 @@ const MachineAssignment: React.FC = () => {
         jobDetailIds: record.jobDetailIds,
       });
     }
+    if (record.availableGrades && record.availableGrades.length === 1) {
+      assignForm.setFieldValue('workGradeId', record.availableGrades[0].id);
+    }
     setIsAssignModalOpen(true);
 
     try {
@@ -243,6 +343,7 @@ const MachineAssignment: React.FC = () => {
           empNo: selectedEmp.empNo,
           machineIds: values.machineIds,
           shiftId: selectedEmp.shiftId,
+          workGradeId: values.workGradeId,
           workCapacityIds: values.workCapacityIds,
           jobDetailIds: values.jobDetailIds,
           date: selectedDate.format('YYYY-MM-DD')
@@ -334,11 +435,13 @@ const MachineAssignment: React.FC = () => {
       title: 'Action',
       key: 'action',
       render: (_: any, record: MachineAssignmentData) => (
-        <Button 
-          type="text" 
-          icon={<EditOutlined style={{ color: '#1890ff' }} />}
-          onClick={() => handleAssignClick(record)}
-        />
+        canAssign ? (
+          <Button 
+            type="text" 
+            icon={<EditOutlined style={{ color: '#1890ff' }} />}
+            onClick={() => handleAssignClick(record)}
+          />
+        ) : null
       ),
     },
   ];
@@ -351,6 +454,12 @@ const MachineAssignment: React.FC = () => {
     { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
     { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
     { 
+      title: 'Working Grade', 
+      dataIndex: 'workGradeName', 
+      key: 'workGradeName', 
+      render: (val: string, record: MachineAssignmentData) => val || record.grade || '-' 
+    },
+    { 
         title: 'Status', 
         key: 'isLogged',
         render: (_: any, record: MachineAssignmentData) => (
@@ -362,17 +471,21 @@ const MachineAssignment: React.FC = () => {
       key: 'action',
       render: (_: any, record: MachineAssignmentData) => (
         <Space size="small">
-          <Button 
-            type="text" 
-            icon={<FormOutlined style={{ color: '#1890ff', fontSize: '18px' }} />}
-            onClick={() => handlePerformanceClick(record)}
-          />
-          <Button 
-            type="text" 
-            danger
-            icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
-            onClick={() => handleDeleteAssignment(record)}
-          />
+          {canUpdate && (
+            <Button 
+              type="text" 
+              icon={<FormOutlined style={{ color: '#1890ff', fontSize: '18px' }} />}
+              onClick={() => handlePerformanceClick(record)}
+            />
+          )}
+          {canDelete && (
+            <Button 
+              type="text" 
+              danger
+              icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
+              onClick={() => handleDeleteAssignment(record)}
+            />
+          )}
         </Space>
       ),
     },
@@ -385,6 +498,12 @@ const MachineAssignment: React.FC = () => {
     { title: 'Employee Name', dataIndex: 'empName', key: 'empName' },
     { title: 'Shift Name', dataIndex: 'shiftName', key: 'shiftName' },
     { title: 'Machine Name', dataIndex: 'machineNo', key: 'machineNo' },
+    { 
+      title: 'Working Grade', 
+      dataIndex: 'workGradeName', 
+      key: 'workGradeName', 
+      render: (val: string, record: MachineAssignmentData) => val || record.grade || '-' 
+    },
     { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
     { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
     { 
@@ -401,12 +520,14 @@ const MachineAssignment: React.FC = () => {
       key: 'action',
       render: (_: any, record: MachineAssignmentData) => (
         <Space size="small">
-          <Button 
-            type="text" 
-            danger
-            icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
-            onClick={() => handleDeletePerformance(record)}
-          />
+          {canDelete && (
+            <Button 
+              type="text" 
+              danger
+              icon={<DeleteOutlined style={{ fontSize: '18px' }} />}
+              onClick={() => handleDeletePerformance(record)}
+            />
+          )}
         </Space>
       ),
     },
@@ -416,27 +537,53 @@ const MachineAssignment: React.FC = () => {
     <div className="machine-assignment-container">
       <Row className="header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <div>
-                <Title level={2} className="header-title">
-                  <ArrowLeftOutlined 
-                    className="back-icon" 
-                    onClick={() => navigate(-1)} 
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Work Management
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: "Work Management" },
+                    ]}
                   />
-                  Work Management
-                </Title>
-                <Breadcrumb
-                  className="breadcrumb-nav"
-                  items={[
-                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
-                    { title: "Work Management" },
-                  ]}
-                />
-              </div>
+                </div>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Work Management
+                  </Title>
+                  <Breadcrumb
+                    className="breadcrumb-nav"
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: "Work Management" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -598,7 +745,14 @@ const MachineAssignment: React.FC = () => {
               type="primary" 
               icon={<SearchOutlined />} 
               className="h-32"
-              onClick={fetchInitialData}
+              onClick={() => {
+                setAllotmentPagination(prev => ({ ...prev, current: 1 }));
+                setPerformancePagination(prev => ({ ...prev, current: 1 }));
+                setCompletedPagination(prev => ({ ...prev, current: 1 }));
+                fetchUnassigned(1, allotmentPagination.pageSize);
+                fetchPendingPerformance(1, performancePagination.pageSize);
+                fetchCompletedAssignments(1, completedPagination.pageSize);
+              }}
             >
               Apply
             </Button>
@@ -612,6 +766,12 @@ const MachineAssignment: React.FC = () => {
                 setSelectedDiv(null);
                 setSelectedShift(null);
                 setSelectedStatus(null);
+                setAllotmentPagination(prev => ({ ...prev, current: 1 }));
+                setPerformancePagination(prev => ({ ...prev, current: 1 }));
+                setCompletedPagination(prev => ({ ...prev, current: 1 }));
+                fetchUnassigned(1, allotmentPagination.pageSize);
+                fetchPendingPerformance(1, performancePagination.pageSize);
+                fetchCompletedAssignments(1, completedPagination.pageSize);
               }}
             >
               Reset
@@ -623,7 +783,16 @@ const MachineAssignment: React.FC = () => {
       <Card variant="borderless" className="tabs-card">
         <Tabs 
           activeKey={activeTab} 
-          onChange={setActiveTab}
+          onChange={(key) => {
+            setActiveTab(key);
+            if (key === 'allotment') {
+              fetchUnassigned(allotmentPagination.current, allotmentPagination.pageSize);
+            } else if (key === 'performance') {
+              fetchPendingPerformance(performancePagination.current, performancePagination.pageSize);
+            } else if (key === 'completed') {
+              fetchCompletedAssignments(completedPagination.current, completedPagination.pageSize);
+            }
+          }}
           items={[
             {
               key: 'allotment',
@@ -633,7 +802,23 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={allotmentColumns}
                   dataSource={filteredUnassigned}
-                  pagination={{ pageSize: 10 }}
+                  loading={allotmentLoading}
+                  pagination={{
+                    current: allotmentPagination.current,
+                    pageSize: allotmentPagination.pageSize,
+                    total: filteredUnassigned.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['10', '20', '50', '100'],
+                    showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+                    onChange: (page, pageSize) => {
+                      setAllotmentPagination(prev => ({ ...prev, current: page, pageSize }));
+                      fetchUnassigned(page, pageSize);
+                    },
+                    onShowSizeChange: (_current, size) => {
+                      setAllotmentPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                      fetchUnassigned(1, size);
+                    },
+                  }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -646,7 +831,23 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={performanceColumns}
                   dataSource={pendingPerformance}
-                  pagination={{ pageSize: 10 }}
+                  loading={performanceLoading}
+                  pagination={{
+                    current: performancePagination.current,
+                    pageSize: performancePagination.pageSize,
+                    total: pendingPerformance.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['10', '20', '50', '100'],
+                    showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} assignments`,
+                    onChange: (page, pageSize) => {
+                      setPerformancePagination(prev => ({ ...prev, current: page, pageSize }));
+                      fetchPendingPerformance(page, pageSize);
+                    },
+                    onShowSizeChange: (_current, size) => {
+                      setPerformancePagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                      fetchPendingPerformance(1, size);
+                    },
+                  }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -659,7 +860,23 @@ const MachineAssignment: React.FC = () => {
                   rowKey="empNo"
                   columns={completedColumns}
                   dataSource={completedPerformance}
-                  pagination={{ pageSize: 10 }}
+                  loading={completedLoading}
+                  pagination={{
+                    current: completedPagination.current,
+                    pageSize: completedPagination.pageSize,
+                    total: completedPerformance.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ['10', '20', '50', '100'],
+                    showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+                    onChange: (page, pageSize) => {
+                      setCompletedPagination(prev => ({ ...prev, current: page, pageSize }));
+                      fetchCompletedAssignments(page, pageSize);
+                    },
+                    onShowSizeChange: (_current, size) => {
+                      setCompletedPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                      fetchCompletedAssignments(1, size);
+                    },
+                  }}
                   scroll={{ x: 'max-content' }}
                 />
               )
@@ -679,7 +896,7 @@ const MachineAssignment: React.FC = () => {
       >
         <div style={{ marginBottom: 16 }}>
           <p><strong>Machine:</strong> {selectedEmp?.machineNo || '-'}</p>
-          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Working Grade:</strong> {selectedEmp?.workGradeName || selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
           <p><strong>Work Capacity:</strong> {selectedEmp?.displayWorkCapacity || '-'}</p>
           <p><strong>Job Description:</strong> {selectedEmp?.displayJobDesc || '-'}</p>
@@ -710,13 +927,23 @@ const MachineAssignment: React.FC = () => {
         destroyOnClose
       >
         <div style={{ marginBottom: 16 }}>
-          <p><strong>Grade:</strong> {selectedEmp?.grade || '-'}</p>
+          <p><strong>Primary Grade:</strong> {selectedEmp?.grade || '-'}</p>
           <p><strong>Efficiency:</strong> {selectedEmp?.displayEfficiency || '-'}</p>
         </div>
         <Form form={assignForm} layout="vertical">
+            <Form.Item name="workGradeId" label="Working Grade" rules={[{ required: true, message: 'Please select a working grade' }]}>
+                <Select placeholder="Select Working Grade" showSearch optionFilterProp="label">
+                    {selectedEmp?.availableGrades?.map(g => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
+                </Select>
+            </Form.Item>
+            <Form.Item name="modalDivisionId" label="Division">
+                <Select placeholder="Select Division to filter machines" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
+                    {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
+                </Select>
+            </Form.Item>
             <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
-                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label">
-                    {machines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
+                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label" disabled={!selectedAssignModalDivision && divList.length > 0}>
+                    {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
             </Form.Item>
             <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true }]}>

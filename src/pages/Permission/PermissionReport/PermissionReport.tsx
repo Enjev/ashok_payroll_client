@@ -83,6 +83,9 @@ const PermissionReport: React.FC = () => {
   const [detailsVisible, setDetailsVisible] = useState(false);
 
   const canViewReport = hasPermission("ON_DUTY:VIEW_ALL");
+  const canExportReport =
+    hasPermission("ON_DUTY:EXPORT") ||
+    hasPermission("ON_DUTY:VIEW_ALL");
 
   const [loading, setLoading] = useState(false);
   const [permissionHistory, setPermissionHistory] = useState<any[]>([]);
@@ -526,40 +529,81 @@ const PermissionReport: React.FC = () => {
   return (
     <div className="permission-report-container">
       {/* Breadcrumb & Header */}
-      <Row style={{ marginBottom: 32 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="flex-start">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-              <Button 
-                type="text" 
-                icon={<ArrowLeftOutlined />} 
-                onClick={() => navigate("/reports")}
-                style={{ padding: 0, color: '#000000' }}
-              >
-                Back
-              </Button>
-              <div style={{ marginLeft: '16px' }}>
-                <Title level={4} style={{ margin: 0, marginBottom: 4 }}>Permission & On-Duty Report</Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
-                    { title: "Permission & On-Duty Report" },
-                  ]}
-                />
-              </div>
-            </div>
-            <Flex align="center" gap="small">
-              <Button
-                type="primary"
-                icon={<FilePdfOutlined />}
-                onClick={handleExportPDF}
-              >
-                Export Report
-              </Button>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                                  <Title level={3} style={{ margin: 0 }}>
+                                    Permission & On-Duty Report
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: "4px" }}
+                                    items={[
+                                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/reports")}>Reports</span> },
+                                      { title: "Permission & On-Duty Report" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
+                <Flex align="center" gap="small">
+                                  {canExportReport && (
+                                  <Button
+                                    type="primary"
+                                    icon={<FilePdfOutlined />}
+                                    onClick={handleExportPDF}
+                                  >
+                                    Export Report
+                                  </Button>
+                                  )}
+                                </Flex>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Permission & On-Duty Report
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/reports")}>Reports</span> },
+                      { title: "Permission & On-Duty Report" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="small">
+                {canExportReport && (
+                <Button
+                  type="primary"
+                  icon={<FilePdfOutlined />}
+                  onClick={handleExportPDF}
+                >
+                  Export Report
+                </Button>
+                )}
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -720,68 +764,45 @@ const PermissionReport: React.FC = () => {
       <br />
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-            <div className="stat-content">
-              <div className="stat-icon-wrapper icon-total">
-                <AuditOutlined />
-              </div>
-              <div className="stat-info">
-                <Text className="stat-label">Total Requests</Text>
-                <Text className="stat-value">{summary.total}</Text>
-              </div>
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Requests</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626' }}>{summary.total}</div>
+          </Card>
+        </Col>
+        <Col xs={12} sm={8} md={5} lg={5}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Approved</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircleFilled style={{ color: '#3f8600', fontSize: 20 }} />
+              {summary.approved}
             </div>
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-            <div className="stat-content">
-              <div className="stat-icon-wrapper icon-approved">
-                <CheckCircleFilled />
-              </div>
-              <div className="stat-info">
-                <Text className="stat-label">Approved</Text>
-                <Text className="stat-value" style={{ color: '#52c41a' }}>{summary.approved}</Text>
-              </div>
+        <Col xs={12} sm={8} md={5} lg={5}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Pending</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ClockCircleFilled style={{ color: '#faad14', fontSize: 20 }} />
+              {summary.pending}
             </div>
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-            <div className="stat-content">
-              <div className="stat-icon-wrapper icon-pending">
-                <ClockCircleFilled />
-              </div>
-              <div className="stat-info">
-                <Text className="stat-label">Pending</Text>
-                <Text className="stat-value" style={{ color: '#faad14' }}>{summary.pending}</Text>
-              </div>
+        <Col xs={12} sm={8} md={5} lg={5}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Rejected</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CloseCircleFilled style={{ color: '#cf1322', fontSize: 20 }} />
+              {summary.rejected}
             </div>
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-            <div className="stat-content">
-              <div className="stat-icon-wrapper icon-rejected">
-                <CloseCircleFilled />
-              </div>
-              <div className="stat-info">
-                <Text className="stat-label">Rejected</Text>
-                <Text className="stat-value" style={{ color: '#f5222d' }}>{summary.rejected}</Text>
-              </div>
-            </div>
-          </Card>
-        </Col>
-        <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-          <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-            <div className="stat-content">
-              <div className="stat-icon-wrapper icon-today">
-                <TeamOutlined />
-              </div>
-              <div className="stat-info">
-                <Text className="stat-label">Pending Hours</Text>
-                <Text className="stat-value" style={{ color: '#722ed1' }}>{summary.pendingDuration.toFixed(2)}</Text>
-              </div>
+        <Col xs={12} sm={8} md={5} lg={5}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Pending Hours</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <TeamOutlined style={{ color: '#722ed1', fontSize: 20 }} />
+              {summary.pendingDuration.toFixed(2)}
             </div>
           </Card>
         </Col>
@@ -899,11 +920,13 @@ const PermissionReport: React.FC = () => {
           title="Permission & On-Duty Requests" 
           variant="borderless"
           extra={
+            canExportReport ? (
             <Tooltip title="Export to Excel">
               <Button type="default" size="small" icon={<FileExcelOutlined style={{ color: '#31a24c' }} />} onClick={handleExportExcel} className="table-export-btn">
                 Export Excel
               </Button>
             </Tooltip>
+            ) : null
           }
         >
           <Table

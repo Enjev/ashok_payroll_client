@@ -1,19 +1,21 @@
 import React, { useState } from "react";
 import {
   Card, Table, Button, DatePicker, Row, Col, Typography, Space, Flex, Breadcrumb,
-  message, Alert, Tag, Tooltip, Select, Segmented, Drawer, Descriptions,
+  Alert, Tag, Tooltip, Select, Segmented, Drawer, Descriptions, Grid,
 } from "antd";
 import {
   ArrowLeftOutlined, HomeOutlined, FilePdfOutlined, FileExcelOutlined,
   SearchOutlined, EyeOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
+import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import { payrollCalculationService } from "../../../services/api.services";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
+const { useBreakpoint } = Grid;
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════════
@@ -41,9 +43,10 @@ const { RangePicker } = DatePicker;
  * SCREEN VS PDF
  * -------------
  * On screen the grid runs wide (employees down, days across) and scrolls horizontally, which is
- * free here. The PDF deliberately does the opposite — one employee per page with days running
- * down — because 31 day-columns each carrying a code plus two times needs ~550mm and A4 landscape
- * only gives 277mm. Same data, laid out for the medium.
+ * free here. The PDF now reproduces the company's paper muster: the same wide grid, one row per
+ * employee, all employees continuous, on A4 landscape — it carries only a short code per day
+ * (no punch times), which is what makes ~31 day-columns fit in 277mm. The CSV remains the long
+ * form, one row per employee per day with the times, for pivoting.
  */
 
 /** Colour per day code. Kept muted: this is a document, not a dashboard. */
@@ -64,6 +67,8 @@ const CODE_COLOR: Record<string, string> = {
 
 const AttendanceRegisterReport: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   /** Defaults to the current month, which is what this report is asked for most of the time. */
   const [range, setRange] = useState<any>([dayjs().startOf("month"), dayjs().endOf("month")]);
@@ -74,6 +79,11 @@ const AttendanceRegisterReport: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [searched, setSearched] = useState(false);
   const [detail, setDetail] = useState<any>(null);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 25,
+    total: 0,
+  });
 
   /**
    * Collapse the two export buttons to icon-only when the Employee No(s) field is on screen.
@@ -93,25 +103,33 @@ const AttendanceRegisterReport: React.FC = () => {
 
   const validate = (): boolean => {
     if (!from() || !to()) {
-      message.error("Choose a date range first.");
+      toastService.error("Choose a date range first.");
       return false;
     }
     if (mode === "SELECTED" && !empNos()) {
-      message.error("Enter at least one employee number, or switch to All Employees.");
+      toastService.error("Enter at least one employee number, or switch to All Employees.");
       return false;
     }
     return true;
   };
 
-  const load = async () => {
+  const load = async (page?: number, pageSize?: number) => {
     if (!validate()) return;
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
     setLoading(true);
     try {
       const res = await payrollCalculationService.getAttendanceRegister(from(), to(), empNos());
-      setData(res?.data ?? res);
+      const resData = res?.data ?? res;
+      setData(resData);
+      setPagination(prev => ({
+        current: pageNum,
+        pageSize: sizeNum,
+        total: resData?.employees?.length ?? 0,
+      }));
       setSearched(true);
     } catch (err: any) {
-      message.error(typeof err === "string" ? err : "Failed to load the attendance register");
+      toastService.error(typeof err === "string" ? err : "Failed to load the attendance register");
       setData(null);
       setSearched(true);
     } finally {
@@ -128,9 +146,9 @@ const AttendanceRegisterReport: React.FC = () => {
       );
       const who = empNos()?.length === 1 ? empNos()![0] : "All";
       downloadBlobResponse(response, `Attendance-Register_${who}_${from()}_to_${to()}.${format}`);
-      message.success(`Attendance register downloaded (${format.toUpperCase()})`);
+      toastService.success(`Attendance register downloaded (${format.toUpperCase()})`);
     } catch (err: any) {
-      message.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
+      toastService.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
     } finally {
       setDownloading(null);
     }
@@ -221,12 +239,18 @@ const AttendanceRegisterReport: React.FC = () => {
         render: (r: any) => <Text strong>{r.attendedDays}</Text>,
       },
       {
-        title: "",
+        title: "Action",
         fixed: "right" as const,
-        width: 60,
+        width: 70,
+        align: "center" as const,
         render: (r: any) => (
-          <Button type="text" icon={<EyeOutlined style={{ color: "#1890ff" }} />}
-                  onClick={() => setDetail(r)} />
+          <Tooltip title="View Details">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => setDetail(r)}
+            />
+          </Tooltip>
         ),
       },
     );
@@ -246,15 +270,60 @@ const AttendanceRegisterReport: React.FC = () => {
   const noDataCount = data?.employeesWithNoData?.length || 0;
 
   return (
-    <div style={{ padding: 24 }}>
-      <Flex align="center" gap={8} style={{ marginBottom: 4 }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>Back</Button>
-        <Title level={2} style={{ margin: 0 }}>Attendance Register</Title>
-      </Flex>
-      <Breadcrumb
-        style={{ marginBottom: 16 }}
-        items={[{ href: "/", title: <HomeOutlined /> }, { title: "Attendance" }, { title: "Register" }]}
-      />
+    <div style={{ padding: isMobile ? 16 : 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+              </Flex>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                  Attendance Register
+                </Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Attendance", onClick: () => navigate("/attendance") },
+                    { title: "Register" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Attendance Register
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Register" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       <Card style={{ marginBottom: 16 }}>
         <Row gutter={[16, 16]} align="bottom">
@@ -314,10 +383,18 @@ const AttendanceRegisterReport: React.FC = () => {
                 On xs the columns each take the full width, so there is no squeeze and the labels
                 stay — hence keying off `mode` rather than the breakpoint. */}
             <Space wrap>
-              <Button type="primary" icon={<SearchOutlined />} loading={loading} onClick={load}>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                loading={loading}
+                onClick={() => {
+                  setPagination(prev => ({ ...prev, current: 1 }));
+                  load(1, pagination.pageSize);
+                }}
+              >
                 Generate
               </Button>
-              <Tooltip title="Download as PDF — one employee per page, days running down">
+              <Tooltip title="Download as PDF — the paper muster grid, one row per employee">
                 <Button
                   icon={<FilePdfOutlined />}
                   loading={downloading === "pdf"}
@@ -341,8 +418,8 @@ const AttendanceRegisterReport: React.FC = () => {
           </Col>
         </Row>
         <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 12 }}>
-          The PDF prints one employee per page with the days running down, which is the readable
-          form for signing and filing. The CSV is one row per employee per day, ready to pivot.
+          The PDF prints the paper muster grid — one row per employee, days running across — which
+          is the form for signing and filing. The CSV is one row per employee per day, ready to pivot.
         </Text>
       </Card>
 
@@ -391,7 +468,22 @@ const AttendanceRegisterReport: React.FC = () => {
           dataSource={data?.employees || []}
           scroll={{ x: scrollX }}
           size="small"
-          pagination={{ defaultPageSize: 25, showSizeChanger: true, pageSizeOptions: [10, 25, 50, 100], showTotal: (t, r) => `${r[0]}-${r[1]} of ${t}` }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: data?.employees?.length ?? pagination.total,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "25", "50", "100"],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+            onChange: (page, pageSize) => {
+              setPagination(prev => ({ ...prev, current: page, pageSize }));
+              load(page, pageSize);
+            },
+            onShowSizeChange: (_current, size) => {
+              setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+              load(1, size);
+            },
+          }}
           locale={{
             emptyText: searched
               ? "No attendance records for this period."

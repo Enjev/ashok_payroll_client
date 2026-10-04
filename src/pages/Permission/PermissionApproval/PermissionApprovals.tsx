@@ -74,6 +74,13 @@ interface PermissionApprovalRow {
   clientLocation?: string;
   comments?: string;
   approvedAt?: string;
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  designationId?: number;
+  salaryCategoryId?: number;
+  gender?: string;
+  accommodationId?: number;
 }
 
 // Helper: derive start/end dates from view mode selection
@@ -150,10 +157,18 @@ const PermissionApprovals: React.FC = () => {
   const [employees, setEmployees] = useState<{ label: string, value: string }[]>([]);
   const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [departments, setDepartments] = useState<any[]>([]);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [designations, setDesignations] = useState<any[]>([]);
   const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [genders, setGenders] = useState<{ id: string; name: string }[]>([]);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
 
   useEffect(() => {
     const userData = localStorage.getItem("user");
@@ -168,8 +183,12 @@ const PermissionApprovals: React.FC = () => {
       fetchApprovals();
       fetchHistory();
       fetchBranches();
+      fetchDivisions();
       fetchDepartments();
       fetchDesignations();
+      fetchCategories();
+      fetchGenders();
+      fetchAccommodations();
       fetchSubordinates();
     }
   }, [approverEmpNo]);
@@ -179,12 +198,39 @@ const PermissionApprovals: React.FC = () => {
     let filtered = [...source];
 
     // Filter by selected employee
-    if (selectedEmployeeNo) {
-      filtered = filtered.filter((item) => item.empNo === selectedEmployeeNo);
+    if (selectedEmployeeNo && selectedEmployeeNo.trim()) {
+      const q = selectedEmployeeNo.trim().toLowerCase();
+      filtered = filtered.filter(
+        (item) =>
+          item.empNo?.toLowerCase().includes(q) ||
+          item.empName?.toLowerCase().includes(q)
+      );
     }
 
     if (typeFilter) {
       filtered = filtered.filter((item) => item.permType === typeFilter);
+    }
+
+    if (selectedBranch) {
+      filtered = filtered.filter((item) => !item.branchId || item.branchId === selectedBranch);
+    }
+    if (selectedDivision) {
+      filtered = filtered.filter((item) => !item.divisionId || item.divisionId === selectedDivision);
+    }
+    if (selectedDept) {
+      filtered = filtered.filter((item) => !item.departmentId || item.departmentId === selectedDept);
+    }
+    if (selectedDesig) {
+      filtered = filtered.filter((item) => !item.designationId || item.designationId === selectedDesig);
+    }
+    if (selectedCategory) {
+      filtered = filtered.filter((item) => !item.salaryCategoryId || item.salaryCategoryId === selectedCategory);
+    }
+    if (selectedGender) {
+      filtered = filtered.filter((item) => !item.gender || item.gender.toLowerCase() === selectedGender.toLowerCase());
+    }
+    if (selectedAccommodation) {
+      filtered = filtered.filter((item) => !item.accommodationId || item.accommodationId === selectedAccommodation);
     }
 
     // Apply date range filter based on view mode
@@ -201,7 +247,23 @@ const PermissionApprovals: React.FC = () => {
     }
 
     setFilteredApprovals(filtered);
-  }, [approvals, historyApprovals, selectedEmployeeNo, typeFilter, selectedBranch, selectedDept, selectedDesig, displayMode, selectedDate, dateRange, activeTab]);
+  }, [
+    approvals,
+    historyApprovals,
+    selectedEmployeeNo,
+    typeFilter,
+    selectedBranch,
+    selectedDivision,
+    selectedDept,
+    selectedDesig,
+    selectedCategory,
+    selectedGender,
+    selectedAccommodation,
+    displayMode,
+    selectedDate,
+    dateRange,
+    activeTab,
+  ]);
 
   const mapRows = (data: any[]): PermissionApprovalRow[] =>
     data.map((row: any, index: number) => ({
@@ -221,6 +283,13 @@ const PermissionApprovals: React.FC = () => {
       clientLocation: row.clientLocation,
       comments: row.comments,
       approvedAt: row.approvedAt,
+      branchId: row.branchId || row.branch_id || row.Employee?.branchId,
+      divisionId: row.divisionId || row.division_id || row.Employee?.divisionId,
+      departmentId: row.departmentId || row.department_id || row.Employee?.departmentId,
+      designationId: row.designationId || row.designation_id || row.Employee?.designationId,
+      salaryCategoryId: row.salaryCategoryId || row.salary_category_id || row.categoryId || row.Employee?.salaryCategoryId,
+      gender: row.gender || row.Employee?.gender,
+      accommodationId: row.accommodationId || row.accommodation_id || row.Employee?.accommodationId,
     }));
 
   const fetchApprovals = async () => {
@@ -244,7 +313,7 @@ const PermissionApprovals: React.FC = () => {
     try {
       const resp = await permissionService.getAllApprovals(approverEmpNo);
       const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
-      const mappedRows = mapRows(raw).filter(r => r.status !== "PENDING");
+      const mappedRows = mapRows(raw).filter(r => r.status === "APPROVED" || r.status === "REJECTED");
       setHistoryApprovals(mappedRows);
     } catch (e: any) {
       setHistoryApprovals([]);
@@ -309,6 +378,73 @@ const PermissionApprovals: React.FC = () => {
     }
   };
 
+  const fetchDivisions = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("DIV");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+      const divList = raw.map((item: any) => ({
+        id: item.lookupId ?? item.id,
+        name: item.lookupValue ?? item.name
+      })).filter((item: any) => item.id != null && item.name != null);
+      setDivisions(divList);
+    } catch (e: any) {
+      setDivisions([]);
+    }
+  };
+
+  const fetchCategories = async () => {
+    try {
+      const resp = await superAdmin.getAllCategories();
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : (Array.isArray(resp) ? resp : []);
+      const catList = raw.map((c: any) => ({
+        id: c.salaryCatId ?? c.id,
+        name: c.salaryCatName ?? c.name,
+      })).filter((item: any) => item.id != null && item.name != null);
+      setCategories(catList);
+    } catch (e: any) {
+      setCategories([]);
+    }
+  };
+
+  const fetchGenders = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("GENDER");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+      if (raw.length > 0) {
+        setGenders(raw.map((item: any) => ({
+          id: String(item.lookupValue || item.name || item.lookupId),
+          name: String(item.lookupValue || item.name)
+        })));
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" }
+        ]);
+      }
+    } catch (e: any) {
+      setGenders([
+        { id: "Male", name: "Male" },
+        { id: "Female", name: "Female" },
+        { id: "Other", name: "Other" }
+      ]);
+    }
+  };
+
+  const fetchAccommodations = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("ACCOMMODATION");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : [];
+      const accList = raw.map((item: any) => ({
+        id: item.lookupId ?? item.id,
+        name: item.lookupValue ?? item.name
+      })).filter((item: any) => item.id != null && item.name != null);
+      setAccommodations(accList);
+    } catch (e: any) {
+      setAccommodations([]);
+    }
+  };
+
   const handleOpenActionModal = (record: PermissionApprovalRow, type: "approve" | "reject") => {
     setSelectedRecord(record);
     setActionType(type);
@@ -319,8 +455,12 @@ const PermissionApprovals: React.FC = () => {
   const handleReset = () => {
     setSelectedEmployeeNo(undefined);
     setSelectedBranch(null);
+    setSelectedDivision(null);
     setSelectedDept(null);
     setSelectedDesig(null);
+    setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setDisplayMode("custom");
     setSelectedDate(dayjs());
     setDateRange([null, null]);
@@ -595,33 +735,45 @@ const PermissionApprovals: React.FC = () => {
   const isLoading = activeTab === 'pending' ? loading : historyLoading;
 
   return (
-    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+    <div className="permission-approvals-page" style={{ padding: isMobile ? "16px" : "24px" }}>
       {/* ── Header ──────────────────────────────── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col xs={24}>
           {isMobile ? (
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
-                <span 
-                  onClick={() => navigate(-1 as any)} 
-                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                >
-                  <ArrowLeftOutlined /> Back
-                </span>
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                                  <Title level={3} style={{ margin: 0 }}>Permission & OD Approvals</Title>
+                                  <Breadcrumb style={{ marginTop: 4 }} items={[
+                                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                    { title: "Approvals" },
+                                  ]} />
+                                </div>
+                </Flex>
+                <Space>
+                                  <TableOutlined />
+                                  <Switch
+                                    checked={viewMode === "table"}
+                                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                                    checkedChildren="Table"
+                                    unCheckedChildren="Card"
+                                  />
+                                  <AppstoreOutlined />
+                                </Space>
               </Flex>
-              <div style={{ textAlign: "center" }}>
-                <Title level={3} style={{ margin: 0 }}>Permission & OD Approvals</Title>
-                <Breadcrumb style={{ marginTop: 4, justifyContent: "center" }} items={[
-                  { title: <HomeOutlined />, onClick: () => navigate("/") },
-                  { title: "Approvals" },
-                ]} />
-              </div>
             </Flex>
           ) : (
             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
               <Flex align="center" gap="large">
-                <span 
-                  onClick={() => navigate(-1 as any)} 
+                <span
+                  onClick={() => navigate(-1)}
                   style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
                   <ArrowLeftOutlined /> Back
@@ -676,7 +828,7 @@ const PermissionApprovals: React.FC = () => {
                 {getDatePicker()}
               </div>
 
-              <div style={{ width: 180 }}>
+              <div style={{ width: 150 }}>
                 <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
                 <Select
                   placeholder="Select Branch"
@@ -690,23 +842,21 @@ const PermissionApprovals: React.FC = () => {
                 />
               </div>
 
-              <div style={{ minWidth: '220px', flex: 1 }}>
-                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee</div>
+              <div style={{ width: 150 }}>
+                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
                 <Select
-                  placeholder="Select employee..."
-                  value={selectedEmployeeNo}
-                  onChange={(value) => setSelectedEmployeeNo(value)}
+                  placeholder="Select Division"
+                  value={selectedDivision}
+                  onChange={(value) => setSelectedDivision(value)}
                   allowClear
                   showSearch
+                  optionFilterProp="label"
                   style={{ width: "100%" }}
-                  filterOption={(input, option) =>
-                    (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-                  }
-                  options={employees}
+                  options={divisions.map(d => ({ label: d.name, value: d.id }))}
                 />
               </div>
 
-              <div style={{ width: 160 }}>
+              <div style={{ width: 150 }}>
                 <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
                 <Select
                   placeholder="Select Department"
@@ -720,7 +870,7 @@ const PermissionApprovals: React.FC = () => {
                 />
               </div>
 
-              <div style={{ width: 160 }}>
+              <div style={{ width: 150 }}>
                 <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
                 <Select
                   placeholder="Select Designation"
@@ -731,6 +881,48 @@ const PermissionApprovals: React.FC = () => {
                   optionFilterProp="label"
                   style={{ width: "100%" }}
                   options={designations.map(d => ({ label: d.name, value: d.id }))}
+                />
+              </div>
+
+              <div style={{ width: 150 }}>
+                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Category</div>
+                <Select
+                  placeholder="Select Category"
+                  value={selectedCategory}
+                  onChange={(value) => setSelectedCategory(value)}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: "100%" }}
+                  options={categories.map(c => ({ label: c.name, value: c.id }))}
+                />
+              </div>
+
+              <div style={{ width: 120 }}>
+                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+                <Select
+                  placeholder="Select Gender"
+                  value={selectedGender}
+                  onChange={(value) => setSelectedGender(value)}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: "100%" }}
+                  options={genders.map(g => ({ label: g.name, value: g.name }))}
+                />
+              </div>
+
+              <div style={{ width: 150 }}>
+                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+                <Select
+                  placeholder="Select Accommodation"
+                  value={selectedAccommodation}
+                  onChange={(value) => setSelectedAccommodation(value)}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: "100%" }}
+                  options={accommodations.map(a => ({ label: a.name, value: a.id }))}
                 />
               </div>
 
@@ -746,6 +938,23 @@ const PermissionApprovals: React.FC = () => {
                     { label: "Permission", value: "PERMISSION" },
                     { label: "On Duty", value: "ON_DUTY" },
                   ]}
+                />
+              </div>
+
+              <div style={{ width: 180 }}>
+                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+                <Input
+                  placeholder="Search by Emp No / Name"
+                  prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+                  value={selectedEmployeeNo}
+                  onChange={(e) => setSelectedEmployeeNo(e.target.value)}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                  onPressEnter={() => {
+                    fetchApprovals();
+                    fetchHistory();
+                  }}
                 />
               </div>
 
@@ -805,16 +1014,14 @@ const PermissionApprovals: React.FC = () => {
         </div>
       ) : (
         viewMode === "table" ? (
-          <div style={{ overflowX: "auto" }}>
-            <Table
-              rowKey="key"
-              columns={columns}
-              dataSource={filteredApprovals}
-              pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total: number, range: number[]) => `${range[0]}-${range[1]} of ${total} items` }}
-              size="small"
-              scroll={{ x: "max-content" }}
-            />
-          </div>
+          <Table
+            rowKey="key"
+            columns={columns}
+            dataSource={filteredApprovals}
+            pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (total: number, range: number[]) => `${range[0]}-${range[1]} of ${total} items` }}
+            size="small"
+            scroll={{ x: "max-content" }}
+          />
         ) : (
           renderCardView(filteredApprovals)
         )

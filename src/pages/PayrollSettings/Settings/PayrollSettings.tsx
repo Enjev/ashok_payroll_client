@@ -42,6 +42,9 @@ const categories = [
       { name: "Rate Multiplier", path: "/payrollsettings/rate-multiplier" },
       { name: "Attendance Reward", path: "/payrollsettings/attendance-reward" },
       { name: "Food Deduction", path: "/payrollsettings/food-deduction" },
+      { name: "Travel Deduction", path: "/payrollsettings/travel-deduction" },
+      { name: "Bonus", path: "/payrollsettings/bonus-master" },
+      { name: "Calculation Setting", path: "/salary/calculation-settings" },
     ],
   },
   {
@@ -99,7 +102,7 @@ const PayrollSettings: React.FC = () => {
     <div className="setup-container">
       <Flex align="center" gap="large" style={{ marginBottom: 32 }}>
         <span
-          onClick={() => navigate("/")}
+          onClick={() => navigate(-1)}
           style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
         >
           <ArrowLeftOutlined /> Back

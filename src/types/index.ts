@@ -71,6 +71,40 @@ export interface BranchData {
   isActive?: boolean;
 }
 
+/** Company Bank Account data */
+export interface CompanyBankAccountData {
+  bankAccountId?: number;
+  companyId: number;
+  companyCode?: string;
+  companyName?: string;
+  bankName: string;
+  ifscCode: string;
+  accountNumber: string;
+  accountType: "Saving" | "OCC Account" | "OD Account" | "Current Account" | "Loan" | "BG" | "MMD" | "FD" | string;
+  accountPurpose: string;
+  city: string;
+  status: string;
+  isActive: boolean;
+  createdBy?: string;
+  createdDateTime?: string;
+  updatedBy?: string;
+  updatedDateTime?: string;
+}
+
+/** Company Bank Account request payload */
+export interface CompanyBankAccountRequest {
+  bankAccountId?: number;
+  companyId: number;
+  bankName: string;
+  ifscCode: string;
+  accountNumber: string;
+  accountType: string;
+  accountPurpose: string;
+  city: string;
+  status?: string;
+  isActive?: boolean;
+}
+
 /** Benefits norms configuration */
 export interface BenefitsNorm {
   id?: number;
@@ -126,6 +160,7 @@ export interface ManualAttendanceRequest {
   empNo: string;
   attendDate: string;       // YYYY-MM-DD
   status: string;
+  shiftId?: number;
   inTime?: string;          // HH:mm:ss
   outTime?: string;         // HH:mm:ss
   overtimeMins?: number;
@@ -133,6 +168,197 @@ export interface ManualAttendanceRequest {
   onDutyMins?: number;
   remarks?: string;
   branchId?: number;
+}
+
+export type ManualPunchRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+/**
+ * A manual punch-in awaiting (or past) approval. `current*` is the day as it stood when the
+ * request was raised; `proposed*` is what approving it will change the day to.
+ */
+export interface ManualPunchRequest {
+  id: number;
+  empNo: string;
+  empName: string;
+  departmentName?: string;
+  branchName?: string;
+  attendDate: string;
+  branchId?: number;
+  shiftId?: number;
+  shiftName?: string;
+
+  currentStatus?: string;
+  currentFirstIn?: string;
+  currentLastOut?: string;
+  currentWorkHours?: number;
+  currentPunchCount?: number;
+  currentIsManualOverride?: boolean;
+
+  proposedStatus: string;
+  proposedInTime?: string;
+  proposedOutTime?: string;
+  proposedOvertimeMins?: number;
+  proposedPermissionMins?: number;
+  proposedOnDutyMins?: number;
+  remarks?: string;
+
+  status: ManualPunchRequestStatus;
+  currentLevel: number;
+
+  requestedByEmpNo?: string;
+  requestedByName?: string;
+  requestedAt?: string;
+
+  approverEmpNo?: string;
+  approverName?: string;
+  approverNotes?: string;
+  approvedAt?: string;
+
+  rejectedBy?: string;
+  rejectedByName?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
+
+  appliedSummaryId?: number;
+}
+
+export interface ManualPunchSummary {
+  totalRequests: number;
+  pendingApprovals: number;
+  approved: number;
+  rejected: number;
+  cancelled: number;
+}
+
+export interface ManualPunchAction {
+  action: 'APPROVE' | 'REJECT';
+  notes?: string;
+  rejectionReason?: string;
+  level?: number;
+}
+
+/** Manual Attendance Report record row */
+export interface ManualAttendanceReportRow {
+  punchId: number;
+  empNo: string;
+  empName: string;
+  salaryCategory: string;
+  division: string;
+  department: string;
+  designation: string;
+  branchId: number;
+  branchName: string;
+  attendDate?: string;
+  status?: string;
+  shiftId?: number;
+  shiftName?: string;
+  punchTime: string;
+  punchDirection: string; // IN, OUT
+  punchLocation?: string;
+  punchSource: string; // MANUAL
+  inTime?: string;
+  outTime?: string;
+}
+
+/** Query params for manual attendance report */
+export interface ManualAttendanceReportParams {
+  startDate: string;
+  endDate: string;
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  shiftId?: number;
+  designationId?: number;
+  salaryCategoryId?: number;
+  punchDirection?: string;
+  searchTerm?: string;
+}
+
+/** Current Salary Detail Report record item */
+export interface CurrentSalaryDetailItem {
+  empNo: string;
+  empName: string;
+  department: string;
+  division?: string;
+  designation?: string;
+  salaryCategory?: string;
+  branchId?: number;
+  branchName?: string;
+  grade?: string;
+  dos?: string; // Last Date of Increment
+  doj?: string; // Date of Joining
+  basic: number;
+  da: number;
+  hra: number;
+  waAndOther: number;
+  total: number;
+  variables?: Record<string, number>;
+}
+
+/** Current Salary Detail Report API response */
+export interface CurrentSalaryReportResponse {
+  masterVariables: string[];
+  records: CurrentSalaryDetailItem[];
+}
+
+/** Query params for current salary report */
+export interface CurrentSalaryReportParams {
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  designationId?: number;
+  salaryCategoryId?: number;
+  grade?: string;
+  searchTerm?: string;
+}
+
+/** Allowance & Deduction Periodical Report Item */
+export interface AllowanceDeductionReportItem {
+  sno?: number;
+  empNo: string;
+  empName: string;
+  category?: string;
+  department?: string;
+  division?: string;
+  designation?: string;
+  branchName?: string;
+  branchId?: number;
+  gender?: string;
+  accommodation?: string;
+  variableId?: number;
+  variableName: string;
+  amount: number;
+  variableType: string;
+  payMonth?: string;
+  calculationDetail?: string;
+  source?: 'MASTER_RULE' | 'ASSIGNED';
+}
+
+/** Allowance & Deduction Periodical Report API Response */
+export interface AllowanceDeductionReportResponse {
+  payMonth: string;
+  totalRecords: number;
+  totalEmployees: number;
+  totalIncentives: number;
+  totalDeductions: number;
+  netAmount: number;
+  records: AllowanceDeductionReportItem[];
+}
+
+/** Query params for Allowance & Deduction Periodical Report */
+export interface AllowanceDeductionReportParams {
+  payMonth?: string;
+  branchId?: number;
+  divisionId?: number;
+  departmentId?: number;
+  designationId?: number;
+  gender?: string;
+  accommodation?: string;
+  categoryId?: number;
+  variableType?: string;
+  variableId?: number;
+  variableName?: string;
+  searchTerm?: string;
 }
 
 /** Query params for the work-validation report endpoint */
@@ -147,6 +373,9 @@ export interface WorkValidationParams {
   categoryName?: string;
   status?: string;
   attendanceStatus?: string;
+  searchTerm?: string;
+  page?: number;
+  size?: number;
 }
 
 // =============================================================================

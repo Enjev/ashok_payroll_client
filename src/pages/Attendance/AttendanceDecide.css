@@ -94,8 +94,60 @@
   font-weight: 500;
 }
 
-.action-buttons .ant-btn {
-  margin-right: 8px;
+.action-buttons {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ── Action Buttons Styling (Approve & Reject) ────────────────── */
+.btn-approve {
+  border-radius: 6px !important;
+  background: linear-gradient(135deg, #2d83ec 0%, #1e6acc 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  box-shadow: 0 4px 10px rgba(45, 131, 236, 0.25) !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  padding: 0 12px !important;
+  cursor: pointer;
+}
+
+.btn-approve:hover,
+.btn-approve:focus {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 10px rgba(45, 131, 236, 0.3) !important;
+  color: #ffffff !important;
+}
+
+.btn-reject {
+  border-radius: 6px !important;
+  background-color: #fff1f0 !important;
+  border: 1px solid #ffccc7 !important;
+  color: #ff4d4f !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  padding: 0 12px !important;
+  cursor: pointer;
+}
+
+.btn-reject:hover,
+.btn-reject:focus {
+  background-color: #ff4d4f !important;
+  border-color: #ff4d4f !important;
+  color: #ffffff !important;
+  transform: translateY(-2px);
 }
 
 .original-time-box {
@@ -105,3 +157,35 @@
   border: 1px solid #f0f0f0;
   margin-bottom: 16px;
 }
+
+/* Work sessions: the stints a split day's taps show */
+.work-sessions-panel {
+  border: 1px solid #b5f5ec;
+  background: #e6fffb;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.work-sessions-list {
+  margin-top: 6px;
+}
+.work-sessions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0;
+}
+.work-sessions-gap {
+  padding: 2px 0 2px 12px;
+  border-left: 2px dashed #87e8de;
+  margin-left: 18px;
+  font-size: 12px;
+}
+.work-sessions-totals {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #b5f5ec;
+  font-size: 13px;
+}
+

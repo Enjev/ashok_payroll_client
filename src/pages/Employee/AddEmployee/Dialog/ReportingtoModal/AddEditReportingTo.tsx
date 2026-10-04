@@ -9,8 +9,9 @@ import {
   Empty,
   Pagination,
   Button,
+  Spin,
 } from "antd";
-import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined, LoadingOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import "./AddEditReportingTo.css";
@@ -18,6 +19,7 @@ import "./AddEditReportingTo.css";
 interface IReportingManagerModalProps {
   isOpen: boolean;
   selectedManagers: string[];
+  initialLabelMap?: Record<string, string>;
   onApply: (managers: string[], labelMap?: Record<string, string>) => void;
   onCancel: () => void;
 }
@@ -29,6 +31,7 @@ interface IReportingManagerModalProps {
 export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
   isOpen,
   selectedManagers,
+  initialLabelMap,
   onApply,
   onCancel,
 }) => {
@@ -46,12 +49,17 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setManagerDraftSelection(selectedManagers);
+      if (initialLabelMap) {
+        setManagerLabelMap(initialLabelMap);
+      } else {
+        setManagerLabelMap({});
+      }
       setManagerSearchTerm("");
       setApiEmployees([]);
       setManagerPage(1);
       setManagerTotal(0);
     }
-  }, [isOpen, selectedManagers]);
+  }, [isOpen, selectedManagers, initialLabelMap]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -63,36 +71,34 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
   }, [searchTimer]);
 
   /**
-   * Fetch manager options from API
+   * Fetch manager options from API (restricted to Staff via backend logic)
    */
-  const fetchManagerOptions = async (keyword: string, pageNumber: number) => {
+  const fetchManagerOptions = async (
+    keyword: string,
+    pageNumber: number
+  ) => {
     try {
       setSearchLoading(true);
 
-      const res = await superAdmin.getAllEmployees({
-        gridProperties: { pageNumber, pageSize: 20 },
-        search: { searchTerm: keyword },
-      });
+      const res = await superAdmin.searchManagersQuick(keyword, 50);
 
-      const content = res?.data?.content || [];
+      // The backend returns an ApiResponse object, so the list is in res.data
+      const content = res?.data || [];
       setApiEmployees(content);
       setManagerPage(pageNumber);
-      setManagerTotal(Number(res?.data?.totalElements || 0));
+      setManagerTotal(content.length);
 
       // Build label map for display names
       setManagerLabelMap((prev) => {
-        const next = { ...prev };
+        const newMap = { ...prev };
         content.forEach((emp: any) => {
-          const label =
-            emp.empName ||
-            `${emp.firstName || ""} ${emp.lastName || ""}`.trim() ||
-            emp.empNo;
-          if (emp.empNo) next[emp.empNo] = label;
+          const name = emp.empName || `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+          newMap[String(emp.empNo)] = name ? name : String(emp.empNo);
         });
-        return next;
+        return newMap;
       });
     } catch (err) {
-      console.error("Failed to search managers", err);
+      console.error("Failed to fetch managers", err);
       toastService.error("Failed to search managers");
     } finally {
       setSearchLoading(false);
@@ -182,9 +188,27 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
       {/* Search Bar */}
       <Flex gap={10} className="manager-picker-top-search" style={{ marginBottom: 16 }}>
         <Input
-          placeholder="Search by Emp ID or Name (min 3 characters)"
+          placeholder="Search staff by Emp ID or Name (min 3 characters)"
           value={managerSearchTerm}
-          onChange={(e) => setManagerSearchTerm(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setManagerSearchTerm(val);
+            if (val.trim().length >= 3) {
+              setSearchLoading(true);
+            } else {
+              setSearchLoading(false);
+              setApiEmployees([]);
+            }
+          }}
+          suffix={
+            searchLoading ? (
+              <Spin
+                indicator={
+                  <LoadingOutlined style={{ fontSize: 16, color: "#2563eb" }} spin />
+                }
+              />
+            ) : null
+          }
           allowClear
           style={{ flex: 1 }}
         />
@@ -195,11 +219,25 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
         {/* Left Column - Available Employees */}
         <Col span={12} className="manager-picker-col manager-picker-left">
           <div className="manager-picker-col-title">
-            Available Employees
+            Available Staff Employees
           </div>
 
           <div className="manager-picker-scroll">
-            {apiEmployees.length === 0 ? (
+            {searchLoading ? (
+              <div className="manager-picker-loading-container">
+                <Spin
+                  indicator={
+                    <LoadingOutlined style={{ fontSize: 28, color: "#2563eb" }} spin />
+                  }
+                />
+                <div className="manager-picker-loading-text">
+                  Searching employees
+                  <span className="global-pulse-dot">.</span>
+                  <span className="global-pulse-dot">.</span>
+                  <span className="global-pulse-dot">.</span>
+                </div>
+              </div>
+            ) : apiEmployees.length === 0 ? (
               <div className="manager-picker-empty">
                 <Empty
                   description={
@@ -211,7 +249,6 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
               </div>
             ) : (
               <List
-                loading={searchLoading}
                 dataSource={apiEmployees}
                 renderItem={(emp: any) => {
                   const empNo = emp.empNo;
@@ -260,8 +297,10 @@ export const AddEditReportingTo: React.FC<IReportingManagerModalProps> = ({
                 total={managerTotal}
                 pageSize={20}
                 showSizeChanger={false}
+                disabled={searchLoading}
                 onChange={(page: number) => {
                   setManagerPage(page);
+                  setSearchLoading(true);
                   fetchManagerOptions(managerSearchTerm, page);
                 }}
                 size="small"

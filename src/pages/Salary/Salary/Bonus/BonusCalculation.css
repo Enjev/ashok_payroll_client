@@ -1,0 +1,51 @@
+/* Bonus Calculation Page Styles - Styled like SalaryAssignment */
+
+.bonus-calc-container {
+  padding: 24px;
+}
+
+.bonus-calc-header {
+  margin-bottom: 24px;
+}
+
+/* Card Styling - Same as SalaryAssignment */
+.ant-card {
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02),
+    0 2px 4px 0 rgba(0, 0, 0, 0.02);
+  border: 1px solid #f0f0f0;
+}
+
+/* Table Header Styles - Exact match to SalaryAssignment */
+.ant-table-thead > tr > th {
+  background-color: #fafafa;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+
+/* Table Row Hover Effect - Exact match to SalaryAssignment */
+.ant-table tbody > tr:hover > td {
+  background-color: #f5f5f5;
+}
+
+/* Action Buttons Styling - Exact match to SalaryAssignment */
+.ant-btn-text {
+  color: #1890ff;
+}
+
+.ant-btn-text:hover {
+  color: #40a9ff;
+}
+
+.ant-btn-text.ant-btn-dangerous {
+  color: #ff4d4f;
+}
+
+.ant-btn-text.ant-btn-dangerous:hover {
+  color: #ff7875;
+}
+
+/* Empty State Styling */
+.ant-empty {
+  padding: 24px;
+}

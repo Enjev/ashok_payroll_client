@@ -1,0 +1,154 @@
+.payment-distribution-container {
+  padding: 24px;
+  background-color: #ffffff;
+  min-height: 100vh;
+}
+
+.payment-distribution-header {
+  margin-bottom: 20px;
+}
+
+.payment-distribution-header-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.payment-distribution-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.payment-distribution-stat-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.payment-distribution-filter-card {
+  margin-bottom: 20px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: #fafbfc;
+}
+
+.payment-distribution-filter-card .filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.payment-distribution-filter-card .filter-label.required::after {
+  content: " *";
+  color: #ef4444;
+}
+
+.payment-distribution-table-card {
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.payment-distribution-table-card .ant-card-body {
+  padding: 0;
+}
+
+.payment-distribution-toolbar {
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.payment-distribution-table {
+  width: 100%;
+}
+
+.payment-distribution-table .ant-table-sticky-holder {
+  background: #f1f5f9;
+  z-index: 20;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.payment-distribution-table .ant-table-thead > tr > th {
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 12px 14px;
+  white-space: nowrap;
+}
+
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-left,
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-left-last,
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-right,
+.payment-distribution-table .ant-table-thead .ant-table-cell-fix-right-first {
+  background: #f1f5f9 !important;
+  z-index: 21;
+}
+
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-left,
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-left-last,
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-right,
+.payment-distribution-table .ant-table-tbody .ant-table-cell-fix-right-first {
+  background: #ffffff;
+}
+
+.payment-distribution-table .ant-table-tbody > tr > td {
+  padding: 12px 14px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.payment-distribution-table .ant-table-tbody > tr:hover > td,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left-last,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right,
+.payment-distribution-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right-first {
+  background: #f8fafc !important;
+}
+
+.payment-distribution-bottom-bar {
+  padding: 16px 20px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f8fafc;
+  flex-wrap: wrap;
+  gap: 12px;
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.amount-tag {
+  font-weight: 700;
+  font-size: 14px;
+  color: #16a34a;
+}
+
+.bank-acc-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 500;
+  color: #1e293b;
+}
+

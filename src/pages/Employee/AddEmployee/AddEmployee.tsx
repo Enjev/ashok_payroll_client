@@ -44,7 +44,8 @@ import {
   HomeOutlined,
   CheckOutlined,
   DeleteOutlined,
-  FilePdfOutlined
+  FilePdfOutlined,
+  ArrowLeftOutlined
 } from "@ant-design/icons";
 
 import dayjs from 'dayjs';
@@ -223,12 +224,19 @@ export const AddEmployeeModal: React.FC = () => {
       form.isFieldsTouched() &&
       currentLocation.pathname !== nextLocation.pathname
   );
+
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+
+  const handleConfirmCancel = () => {
+    setIsCancelModalOpen(false);
+    isSubmitting.current = true;
+    navigate(-1);
+  };
   const { modal } = App.useApp();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const rowGutter = [isMobile ? 8 : 16, isMobile ? 8 : 16] as [number, number];
   const { user } = useAuth();
-
 
   const [apiEmployees, setApiEmployees] = useState<Array<{ empNo: string; firstName?: string; lastName?: string; empName?: string }>>([]);
   const [managerPickerModalOpen, setManagerPickerModalOpen] = useState(false);
@@ -319,6 +327,7 @@ export const AddEmployeeModal: React.FC = () => {
   }>({});
   const [photoUploading, setPhotoUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [navigating, setNavigating] = useState(false);
 
   // Generic Add Lookup Modal State
   const [isAddLookupModalOpen, setIsAddLookupModalOpen] = useState(false);
@@ -779,7 +788,7 @@ export const AddEmployeeModal: React.FC = () => {
         superAdmin.getCommonLookups('GENDER'),
         superAdmin.getCommonLookups('CATEGORY'),
         superAdmin.getCommonLookups('HANDICAP'),
-        superAdmin.getCommonLookups('RELATION'),
+        superAdmin.getCommonLookups('FAMILY_RELATION'),
         superAdmin.getCommonLookups('QUAL'),
         superAdmin.getCommonLookups('EDU_DEPT'),
         superAdmin.getCommonLookups('NATION'),
@@ -1081,7 +1090,7 @@ export const AddEmployeeModal: React.FC = () => {
       } else if (stepIndex === 9) {
         // STEP 9: Family Data
         const [relationRes] = await Promise.allSettled([
-          superAdmin.getCommonLookups('RELATION'),
+          superAdmin.getCommonLookups('FAMILY_RELATION'),
         ]).then(results => results.map(r => r.status === 'fulfilled' ? r.value : null));
 
         setRelationOptions(processLookup(relationRes));
@@ -1675,6 +1684,7 @@ export const AddEmployeeModal: React.FC = () => {
             form.setFieldsValue({ bloodGroup: newRecord.id });
             break;
           case 'RELATION':
+          case 'FAMILY_RELATION':
             setRelationOptions((prev: any) => [...prev, newRecord]);
             if (activeListIndex !== null) {
               const familyData = form.getFieldValue('familyData') || [];
@@ -2279,7 +2289,8 @@ export const AddEmployeeModal: React.FC = () => {
       case 'UNIVERSITY': return 'University';
       case 'INSTITUTION': return 'Institution';
       case 'NATION': return 'Nationality';
-      case 'RELATION': return 'Relationship';
+      case 'RELATION':
+      case 'FAMILY_RELATION': return 'Relationship';
       case 'LANG': return 'Mother Tongue';
       case 'HANDICAP': return 'Handicap Category';
       case 'SKILL': return 'Skill';
@@ -2532,6 +2543,7 @@ export const AddEmployeeModal: React.FC = () => {
 
       switch (stepIndex) {
         case 0: // Basic Info
+          if ((form.getFieldError('empNo') || []).length > 0) return false;
           return !!(formValues.empNo && formValues.firstName && formValues.lastName &&
             formValues.genderId && formValues.dob && dayjs(formValues.dob).isValid());
         case 1: // Job
@@ -2542,6 +2554,10 @@ export const AddEmployeeModal: React.FC = () => {
           return !!(bd && (bd.isPf || bd.isEsi || bd.pfNo || bd.uanNo || bd.esiNo || bd.isTravel || bd.isFood || bd.isResidence || (bd.volPfPct !== undefined && bd.volPfPct !== null)));
         case 3: // Contact
           const samePermanent = formValues.permanentSameAsCurrent !== false;
+          if ((form.getFieldError('mobileNo') || []).length > 0) return false;
+          if ((form.getFieldError('emailId') || []).length > 0) return false;
+          if (formValues.mobileNo && !/^[6-9][0-9]{9}$/.test(formValues.mobileNo)) return false;
+          if (formValues.emailId && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formValues.emailId.trim())) return false;
           const hasCurrentContact = !!(formValues.mobileNo && formValues.address &&
             formValues.nation && formValues.contactState);
           if (samePermanent) return hasCurrentContact;
@@ -2655,6 +2671,10 @@ export const AddEmployeeModal: React.FC = () => {
             await form.validateFields(['empNo', 'firstName', 'lastName', 'genderId', 'dob'] as any);
             return { valid: true };
           }
+          const empNoErrors = form.getFieldError('empNo');
+          if (empNoErrors && empNoErrors.length > 0) {
+            return { valid: false, errorMessage: empNoErrors[0] };
+          }
           // Intermediate – read directly from form store (fields not in DOM)
           const missing0: string[] = [];
           if (!v.empNo) missing0.push('Employee Number');
@@ -2669,7 +2689,7 @@ export const AddEmployeeModal: React.FC = () => {
         // ── Mandatory: Job ────────────────────────────────────────────────────
         case 1: {
           if (isCurrentStep) {
-            await form.validateFields(['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId'] as any);
+            await form.validateFields(['dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos'] as any);
             return { valid: true };
           }
           const missing1: string[] = [];
@@ -2678,6 +2698,7 @@ export const AddEmployeeModal: React.FC = () => {
           if (!v.department) missing1.push('Department');
           if (!v.designation) missing1.push('Designation');
           if (!v.salaryCategoryId) missing1.push('Salary Category');
+          if (!v.reportsNos || v.reportsNos.length === 0) missing1.push('Reporting Manager');
           if (missing1.length > 0) return { valid: false, errorMessage: missing1.slice(0, 3).join(', ') };
           return { valid: true };
         }
@@ -2687,11 +2708,43 @@ export const AddEmployeeModal: React.FC = () => {
           if (isCurrentStep) {
             const sameAsCurrent = form.getFieldValue('permanentSameAsCurrent');
             const contactFields = sameAsCurrent !== false
-              ? ['mobileNo', 'address', 'nation', 'contactState']
-              : ['mobileNo', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
+              ? ['mobileNo', 'emailId', 'address', 'nation', 'contactState']
+              : ['mobileNo', 'emailId', 'address', 'nation', 'contactState', 'permanentAddress', 'permanentNation', 'permanentState'];
             await form.validateFields(contactFields as any);
             return { valid: true };
           }
+
+          // ── Intermediate check (when user is on another step like Job/Benefits) ──
+          // 1. Check if Ant Design already flagged mobile or email as invalid/duplicate
+          const mobileErrors = form.getFieldError('mobileNo');
+          if (mobileErrors && mobileErrors.length > 0) {
+            return { valid: false, errorMessage: mobileErrors[0] };
+          }
+          const emailErrors = form.getFieldError('emailId');
+          if (emailErrors && emailErrors.length > 0) {
+            return { valid: false, errorMessage: emailErrors[0] };
+          }
+
+          // 2. Validate format patterns
+          if (v.mobileNo && !/^[6-9][0-9]{9}$/.test(v.mobileNo)) {
+            return { valid: false, errorMessage: 'Mobile number must be a valid 10-digit number starting with 6-9' };
+          }
+          if (v.emailId && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.emailId.trim())) {
+            return { valid: false, errorMessage: 'Please enter a valid email address' };
+          }
+
+          // 3. Check uniqueness if format is valid
+          if (v.mobileNo && /^[6-9][0-9]{9}$/.test(v.mobileNo)) {
+            try {
+              const res = await superAdmin.checkUniqueness({ mobile: v.mobileNo });
+              if (res && res.data && res.data.mobileExists) {
+                return { valid: false, errorMessage: 'This mobile number is already registered to another employee' };
+              }
+            } catch {}
+          }
+
+
+          // 4. Required fields check
           const missing3: string[] = [];
           if (!v.mobileNo) missing3.push('Mobile Number');
           if (!v.address) missing3.push('Address');
@@ -2817,11 +2870,21 @@ export const AddEmployeeModal: React.FC = () => {
         default:
           return { valid: true };
       }
-    } catch {
-      // form.validateFields threw – only reachable when step === current (fields are mounted)
+    } catch (err: any) {
+      // form.validateFields threw – extract actual error messages if available
+      let errorMsg = `Please complete all required fields in ${getStepName(step)}.`;
+      if (err?.errorFields && Array.isArray(err.errorFields) && err.errorFields.length > 0) {
+        const fieldErrors = err.errorFields
+          .map((f: any) => f.errors?.join(', '))
+          .filter(Boolean);
+        if (fieldErrors.length > 0) {
+          const unique = Array.from(new Set(fieldErrors));
+          errorMsg = unique.slice(0, 3).join(', ') + (unique.length > 3 ? ` (+${unique.length - 3} more)` : '');
+        }
+      }
       return {
         valid: false,
-        errorMessage: `Please complete all required fields in ${getStepName(step)}.`,
+        errorMessage: errorMsg,
       };
     }
   };
@@ -2841,9 +2904,9 @@ export const AddEmployeeModal: React.FC = () => {
       }
 
       // ── FORWARD / JUMP NAVIGATION ────────────────────────────────────────
-      // Sequentially validate every step from `current` up to (but not including)
-      // `targetStep`. Stop at the first step that fails and navigate the user there.
-      for (let step = current; step < targetStep; step++) {
+      // Sequentially validate every step up to (but not including) `targetStep`.
+      // Stop at the first step that fails and navigate the user there.
+      for (let step = 0; step < targetStep; step++) {
         const result = await validateSingleStepForIconNav(step);
 
         if (!result.valid) {
@@ -2856,7 +2919,7 @@ export const AddEmployeeModal: React.FC = () => {
           toastService.error(
             result.errorMessage
               ? `${getStepName(step)}: ${result.errorMessage}`
-              : `Please complete ${getStepName(step)} before proceeding.`
+              : `The ${getStepName(step)} page has validation errors. Please resolve them before proceeding.`
           );
           return;
         }
@@ -2919,7 +2982,12 @@ export const AddEmployeeModal: React.FC = () => {
   }, [current, allFormValues, getCurrentStepFields]);
 
   const next = async () => {
-    await navigateToStep(Math.min(current + 1, stepMeta.length - 1));
+    setNavigating(true);
+    try {
+      await navigateToStep(Math.min(current + 1, stepMeta.length - 1));
+    } finally {
+      setNavigating(false);
+    }
   };
 
   const prev = () => navigateToStep(Math.max(current - 1, 0));
@@ -3357,16 +3425,11 @@ export const AddEmployeeModal: React.FC = () => {
         form.resetFields();
         navigate('/Employee');
       } else {
-        toastService.error(response?.message || "Failed to save employee");
+        toastService.error(response?.errmessage || response?.message || "Failed to save employee");
       }
     } catch (error: any) {
-      if (error?.status === "error") {
-        toastService.error(error.message || "Failed to save employee");
-      } else if (error?.response?.data?.message) {
-        toastService.error(error.response.data.message);
-      } else {
-        toastService.error(error?.message || "Failed to save employee");
-      }
+      const errMsg = error?.errmessage || error?.message || error?.response?.data?.errmessage || error?.response?.data?.message || (typeof error === 'string' ? error : "Failed to save employee");
+      toastService.error(errMsg);
     } finally {
       setPhotoUploading(false);
       setSaving(false);
@@ -4027,6 +4090,7 @@ export const AddEmployeeModal: React.FC = () => {
             <Col xs={24} md={12}>
               <Form.Item
                 label="Reporting To (Max 5)"
+                required
               >
                 <Form.Item
                   name="reportsNos"
@@ -4034,7 +4098,10 @@ export const AddEmployeeModal: React.FC = () => {
                   rules={[
                     {
                       validator: (_, value) => {
-                        if (value && value.length > 5) {
+                        if (!value || value.length === 0) {
+                          return Promise.reject(new Error("Please select at least one reporting manager"));
+                        }
+                        if (value.length > 5) {
                           return Promise.reject(new Error("Maximum 5 reporting managers allowed"));
                         }
                         return Promise.resolve();
@@ -4595,9 +4662,27 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item
                 name="mobileNo"
                 label="Mobile Number"
+                validateFirst
+                validateTrigger={["onBlur"]}
                 rules={[
                   { required: true, message: "Mobile number is required" },
-                  { pattern: /^[6-9][0-9]{9}$/, message: "Must be a valid 10-digit Indian mobile starting with 6-9" }
+                  { pattern: /^[6-9][0-9]{9}$/, message: "Must be a valid 10-digit Indian mobile starting with 6-9" },
+                  {
+                    validator: async (_, value) => {
+                      if (!value) return Promise.resolve();
+                      // Skip uniqueness check if format is invalid
+                      if (!/^[6-9][0-9]{9}$/.test(value)) return Promise.resolve();
+                      try {
+                        const res = await superAdmin.checkUniqueness({ mobile: value });
+                        if (res && res.data && res.data.mobileExists) {
+                          return Promise.reject(new Error("This mobile number is already registered to another employee"));
+                        }
+                        return Promise.resolve();
+                      } catch (error) {
+                        return Promise.resolve();
+                      }
+                    }
+                  }
                 ]}
               >
                 <Input
@@ -4628,24 +4713,13 @@ export const AddEmployeeModal: React.FC = () => {
               <Form.Item
                 name="emailId"
                 label="Email"
-                validateTrigger={["onBlur"]} // Validate on blur to reduce API calls
+                validateFirst
+                validateTrigger={["onBlur"]}
                 rules={[
-                  { type: 'email', transform: (value) => value ? value.trim() : value, message: 'Please enter a valid email' },
                   {
-                    validator: async (_, value) => {
-                      if (!value) return Promise.resolve();
-                      const trimmedValue = value.trim();
-                      try {
-                        const res = await superAdmin.checkUniqueness({ email: trimmedValue });
-                        if (res && res.data && res.data.emailExists) {
-                          return Promise.reject(new Error("Email already registered"));
-                        }
-                        return Promise.resolve();
-                      } catch (error) {
-
-                        return Promise.resolve();
-                      }
-                    }
+                    type: 'email',
+                    transform: (value) => value ? value.trim() : value,
+                    message: 'Please enter a valid email address'
                   }
                 ]}
               >
@@ -4830,6 +4904,7 @@ export const AddEmployeeModal: React.FC = () => {
                   <Form.Item
                     name="permanentAddress"
                     label="Street Name / House No"
+                    required
                     rules={[{
                       validator: (_, value) => {
                         if (form.getFieldValue('permanentSameAsCurrent') || value) return Promise.resolve();
@@ -4845,6 +4920,7 @@ export const AddEmployeeModal: React.FC = () => {
                       <Form.Item
                         name="permanentNation"
                         label="Country"
+                        required
                         rules={[{
                           validator: (_, value) => {
                             if (form.getFieldValue('permanentSameAsCurrent') || value) return Promise.resolve();
@@ -4890,6 +4966,7 @@ export const AddEmployeeModal: React.FC = () => {
                       <Form.Item
                         name="permanentState"
                         label="State"
+                        required
                         rules={[{
                           validator: (_, value) => {
                             if (form.getFieldValue('permanentSameAsCurrent') || value) return Promise.resolve();
@@ -5669,7 +5746,7 @@ export const AddEmployeeModal: React.FC = () => {
                                       icon={<PlusOutlined />}
                                       onClick={() => {
                                         setNewLookupValue(relationSearch);
-                                        setActiveLookupCategory("RELATION");
+                                        setActiveLookupCategory("FAMILY_RELATION");
                                         setActiveListIndex(name);
                                         setIsAddLookupModalOpen(true);
                                       }}
@@ -5783,36 +5860,30 @@ export const AddEmployeeModal: React.FC = () => {
 
       {/* ── Header Zone 1: Breadcrumb + Title ────────── */}
       <div className="add-employee-header">
-        {/* Title row */}
-        {isMobile ? (
-          <div className="header-title-center">
-            <Title level={4} className="header-title-inline">
+        <Flex align="center" gap="large">
+          <span
+            onClick={() => setIsCancelModalOpen(true)}
+            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+          >
+            <ArrowLeftOutlined /> Back
+          </span>
+          <div>
+            <Title level={isMobile ? 4 : 3} className="header-title-inline" style={{ margin: 0 }}>
               Add Employee
-              <span className="header-step-label header-step-label--mobile">
+              <span className={isMobile ? "header-step-label header-step-label--mobile" : "header-step-label header-step-label--desktop"}>
                 • {stepMeta[current].title} ({current + 1}/{stepMeta.length})
               </span>
             </Title>
+            <Breadcrumb
+              style={{ marginTop: 4 }}
+              items={[
+                { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> </span> },
+                { title: <span onClick={() => navigate('/Employee')} className="breadcrumb-link">Employee</span> },
+                { title: 'Add Employee' },
+              ]}
+            />
           </div>
-        ) : (
-          <div className="header-title-row">
-            <Title level={3} className="header-title-inline">
-              Add Employee
-              <span className="header-step-label header-step-label--desktop">
-                • {stepMeta[current].title} (Step {current + 1} of {stepMeta.length})
-              </span>
-            </Title>
-          </div>
-        )}
-
-        {/* Breadcrumb */}
-        <Breadcrumb
-          className="add-employee-breadcrumb"
-          items={[
-            { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> Home</span> },
-            { title: <span onClick={() => navigate('/Employee')} className="breadcrumb-link">Employee</span> },
-            { title: 'Add Employee' },
-          ]}
-        />
+        </Flex>
       </div>
 
       {/* ── Scrollable Form Body ─────────────────────── */}
@@ -5901,7 +5972,7 @@ export const AddEmployeeModal: React.FC = () => {
       {/* ── Fixed Footer Action Bar ──────────────────── */}
       <div className="add-employee-footer">
         <Flex justify="flex-end" gap={12} wrap="wrap">
-          <Button onClick={() => navigate('/Employee')}>Cancel</Button>
+          <Button onClick={() => setIsCancelModalOpen(true)}>Cancel</Button>
           {current > 0 && (
             <Button onClick={prev}>Previous</Button>
           )}
@@ -5914,7 +5985,7 @@ export const AddEmployeeModal: React.FC = () => {
               >
                 Save as Draft
               </Button>
-              <Button type="primary" onClick={next}>
+              <Button type="primary" onClick={next} loading={navigating}>
                 Next
               </Button>
             </>
@@ -5940,6 +6011,7 @@ export const AddEmployeeModal: React.FC = () => {
       <AddEditReportingTo
         isOpen={managerPickerModalOpen}
         selectedManagers={form.getFieldValue("reportsNos") || []}
+        initialLabelMap={managerLabelMap}
         onApply={(managers: string[], labelMap?: Record<string, string>) => {
           form.setFieldValue("reportsNos", managers);
           if (labelMap) {
@@ -6238,13 +6310,23 @@ export const AddEmployeeModal: React.FC = () => {
       </Modal>
 
       <WarningDialog
+        open={isCancelModalOpen}
+        title="Confirm Cancel"
+        content="Are you sure you want to cancel?"
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Confirm"
+        onCancel={() => setIsCancelModalOpen(false)}
+        onProceed={handleConfirmCancel}
+      />
+
+      <WarningDialog
         open={blocker.state === "blocked"}
         title="Unsaved Changes"
         content="You have unsaved changes. Are you sure you want to leave this page? Your progress will be lost."
         onCancel={() => blocker.reset?.()}
         onProceed={() => blocker.proceed?.()}
-        cancelButtonLabel="Stay / Cancel"
-        proceedButtonLabel="Leave Page / Confirm"
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Leave"
       />
     </div>
   );

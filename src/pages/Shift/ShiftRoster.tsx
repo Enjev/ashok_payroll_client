@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, AutoComplete, Tooltip } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined } from "@ant-design/icons";
+import { Table, Typography, Button, Space, Row, Col, Popconfirm, Tag, Breadcrumb, Input, Grid, Flex, Spin, Pagination, Select, Card, Switch, Tooltip, Alert, Modal, List } from "antd";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, SearchOutlined, TableOutlined, AppstoreOutlined, LockOutlined, UnlockOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { shiftRosterService, superAdmin } from "../../services/api.services";
+import { usePermissions } from "../../hooks/usePermission";
 import AddEditShiftRosterModal from "./Dialogs/AddEditShiftRosterModal";
 import dayjs from "dayjs";
 import toastService from "../../utils/toastService";
@@ -18,6 +19,10 @@ const ShiftRoster: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission("SHIFT_ROSTER:CREATE");
+    const canUpdate = hasPermission("SHIFT_ROSTER:UPDATE");
+    const canDelete = hasPermission("SHIFT_ROSTER:DELETE");
 
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<any[]>([]);
@@ -29,12 +34,20 @@ const ShiftRoster: React.FC = () => {
     // Filters
     const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
     const [branches, setBranches] = useState<any[]>([]);
+    const [divisions, setDivisions] = useState<any[]>([]);
+    const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
     const [departments, setDepartments] = useState<any[]>([]);
     const [selectedDept, setSelectedDept] = useState<number | null>(null);
     const [designations, setDesignations] = useState<any[]>([]);
     const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
     const [shifts, setShifts] = useState<any[]>([]);
     const [selectedShift, setSelectedShift] = useState<number | null>(null);
+    const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
+    const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+    const [genders, setGenders] = useState<any[]>([]);
+    const [selectedGender, setSelectedGender] = useState<string | null>(null);
+    const [accommodations, setAccommodations] = useState<any[]>([]);
+    const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
 
     // Live search timeout
@@ -43,9 +56,13 @@ const ShiftRoster: React.FC = () => {
     // Applied values for fetching
     const [appliedFilters, setAppliedFilters] = useState({
         branchId: null as number | null,
+        divisionId: null as number | null,
         shiftId: null as number | null,
         deptId: null as number | null,
         designationId: null as number | null,
+        salaryCategoryId: null as number | null,
+        gender: null as string | null,
+        accommodationId: null as number | null,
         searchTerm: ""
     });
 
@@ -59,21 +76,34 @@ const ShiftRoster: React.FC = () => {
 
     const fetchDropdowns = async () => {
         try {
-            const [branchRes, deptRes, desgRes, shiftRes] = await Promise.all([
+            const [branchRes, deptRes, desgRes, shiftRes, divRes, catRes, genderRes, accomRes] = await Promise.all([
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
                 // Active shifts only — filtering by a retired shift would return rows nobody can act on.
-                superAdmin.getActiveShiftList()
+                superAdmin.getActiveShiftList(),
+                superAdmin.getCommonLookups("DIV"),
+                superAdmin.getAllCategories(),
+                superAdmin.getCommonLookups("GENDER").catch(() => []),
+                superAdmin.getCommonLookups("ACCOMMODATION").catch(() => [])
             ]);
 
             const branchList = branchRes.data?.result || branchRes.data || branchRes || [];
             const deptList = deptRes.data?.result || deptRes.data || deptRes || [];
             const desgList = desgRes.data?.result || desgRes.data || desgRes || [];
             const shiftList = shiftRes?.data?.result || shiftRes?.data || shiftRes || [];
+            const divList = divRes.data?.result || divRes.data || divRes || [];
+            const catList = catRes?.data?.content || catRes?.data || catRes || [];
+            const genderList = (genderRes as any)?.data?.result || (genderRes as any)?.data || genderRes || [];
+            const accomList = (accomRes as any)?.data?.result || (accomRes as any)?.data || accomRes || [];
 
             setBranches(Array.isArray(branchList) ? branchList.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })) : []);
-            setDepartments(Array.isArray(deptList) ? deptList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
+            setDivisions(Array.isArray(divList) ? divList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
+            setDepartments(Array.isArray(deptList) ? deptList.map((d: any) => ({
+                id: d.lookupId || d.id,
+                name: d.lookupValue || d.name,
+                parentId: d.parentId || d.parentLookupId || d.parentLookup?.lookupId
+            })) : []);
             setDesignations(Array.isArray(desgList) ? desgList.map((d: any) => ({ id: d.lookupId || d.id, name: d.lookupValue || d.name })) : []);
             setShifts(Array.isArray(shiftList) ? shiftList.map((sh: any) => ({
                 id: sh.shiftId ?? sh.id,
@@ -81,10 +111,36 @@ const ShiftRoster: React.FC = () => {
                 code: sh.shiftCode,
                 isRotational: sh.isRotational
             })).filter((sh: any) => sh.id != null) : []);
+            setSalaryCategories(Array.isArray(catList) ? catList.map((c: any) => ({
+                id: c.categoryId ?? c.id,
+                name: c.categoryName ?? c.name
+            })).filter((c: any) => c.id != null) : []);
+
+            const parsedGenders = Array.isArray(genderList) ? genderList.map((g: any) => ({
+                id: g.lookupId || g.id || g.value,
+                name: g.lookupValue || g.name || g.label || g.value
+            })).filter((g: any) => g.id != null && g.name != null) : [];
+            setGenders(parsedGenders.length > 0 ? parsedGenders : [
+                { id: "Male", name: "Male" },
+                { id: "Female", name: "Female" },
+                { id: "Other", name: "Other" }
+            ]);
+
+            setAccommodations(Array.isArray(accomList) ? accomList.map((a: any) => ({
+                id: a.lookupId || a.id || a.value,
+                name: a.lookupValue || a.name || a.label || a.value
+            })).filter((a: any) => a.id != null && a.name != null) : []);
         } catch (_error) {
             // Silently fail - filters will be empty
         }
     };
+
+    const filteredDepartments = React.useMemo(() => {
+        if (!selectedDivision) return departments;
+        const filtered = departments.filter((d: any) => d.parentId === selectedDivision);
+        return filtered.length > 0 ? filtered : departments;
+    }, [departments, selectedDivision]);
+
 
     const fetchData = async (page = pagination.current, size = pagination.pageSize) => {
         setLoading(true);
@@ -92,9 +148,13 @@ const ShiftRoster: React.FC = () => {
             const response = await shiftRosterService.searchRosters({
                 searchTerm: appliedFilters.searchTerm,
                 branchId: appliedFilters.branchId || undefined,
+                divisionId: appliedFilters.divisionId || undefined,
                 shiftId: appliedFilters.shiftId || undefined,
                 deptId: appliedFilters.deptId || undefined,
                 designationId: appliedFilters.designationId || undefined,
+                salaryCategoryId: appliedFilters.salaryCategoryId || undefined,
+                gender: appliedFilters.gender || undefined,
+                accommodationId: appliedFilters.accommodationId || undefined,
                 page: page - 1,
                 size: size,
                 sortBy: 'createdDateTime',
@@ -126,25 +186,20 @@ const ShiftRoster: React.FC = () => {
 
     const handleSearchChange = (value: string) => {
         setSearchText(value);
-        
         if (searchTimeout) clearTimeout(searchTimeout);
-        
-        const timeout = setTimeout(() => {
-            // Search is direct fetch
-            setAppliedFilters(prev => ({ ...prev, searchTerm: value }));
-            setPagination(prev => ({ ...prev, current: 1 }));
-        }, 500);
-
-        setSearchTimeout(timeout);
     };
 
     const handleApply = () => {
         setAppliedFilters(prev => ({
             ...prev,
             branchId: selectedBranch,
+            divisionId: selectedDivision,
             shiftId: selectedShift,
             deptId: selectedDept,
             designationId: selectedDesignation,
+            salaryCategoryId: selectedSalaryCategory,
+            gender: selectedGender,
+            accommodationId: selectedAccommodation,
             searchTerm: searchText // Sync search as well just in case
         }));
         setPagination(prev => ({ ...prev, current: 1 }));
@@ -153,14 +208,22 @@ const ShiftRoster: React.FC = () => {
     const handleResetClick = () => {
         setSearchText("");
         setSelectedBranch(null);
+        setSelectedDivision(null);
         setSelectedShift(null);
         setSelectedDept(null);
         setSelectedDesignation(null);
+        setSelectedSalaryCategory(null);
+        setSelectedGender(null);
+        setSelectedAccommodation(null);
         setAppliedFilters({
             branchId: null,
+            divisionId: null,
             shiftId: null,
             deptId: null,
             designationId: null,
+            salaryCategoryId: null,
+            gender: null,
+            accommodationId: null,
             searchTerm: ""
         });
         setPagination(prev => ({ ...prev, current: 1 }));
@@ -193,15 +256,15 @@ const ShiftRoster: React.FC = () => {
 
     const columns = [
         {
-            title: 'Employee',
+            title: 'EMP ID',
+            dataIndex: 'empNo',
+            key: 'empNo',
+            width: 120,
+        },
+        {
+            title: 'NAME',
             dataIndex: 'empName',
             key: 'empName',
-            render: (text: string, record: any) => (
-                <div>
-                    <div>{text}</div>
-                    <small className="shift-text-muted">{record.empNo}</small>
-                </div>
-            )
         },
         {
             title: 'Shift',
@@ -260,15 +323,19 @@ const ShiftRoster: React.FC = () => {
             key: 'actions',
             render: (_: any, record: any) => (
                 <Space>
-                    <Button
-                        type="text"
-                        icon={<EditOutlined className="shift-edit-icon" />}
-                        onClick={() => {
-                            setEditData(record);
-                            setModalOpen(true);
-                        }}
-                    />
-                    {record.shiftIsRotational && (
+                    {canUpdate && (
+                        <Tooltip title="Edit Shift Assignment">
+                            <Button
+                                type="text"
+                                icon={<EditOutlined className="shift-edit-icon" />}
+                                onClick={() => {
+                                    setEditData(record);
+                                    setModalOpen(true);
+                                }}
+                            />
+                        </Tooltip>
+                    )}
+                    {canUpdate && record.shiftIsRotational && (
                         <Tooltip title={record.isLocked
                             ? "Release — the rotation will move this employee again"
                             : "Pin to this shift — the rotation will skip this employee"}>
@@ -279,15 +346,17 @@ const ShiftRoster: React.FC = () => {
                             />
                         </Tooltip>
                     )}
-                    <Popconfirm
-                        title="Delete Assignment"
-                        description="Are you sure you want to remove this shift assignment?"
-                        onConfirm={() => handleDelete(record.rosterId)}
-                        okText="Yes"
-                        cancelText="No"
-                    >
-                        <Button type="text" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
+                    {canDelete && (
+                        <Popconfirm
+                            title="Delete Assignment"
+                            description="Are you sure you want to remove this shift assignment?"
+                            onConfirm={() => handleDelete(record.rosterId)}
+                            okText="Yes"
+                            cancelText="No"
+                        >
+                            <Button type="text" danger icon={<DeleteOutlined />} />
+                        </Popconfirm>
+                    )}
                 </Space>
             )
         }
@@ -300,33 +369,37 @@ const ShiftRoster: React.FC = () => {
                     {isMobile ? (
                         <Flex vertical gap="middle">
                             <Flex justify="space-between" align="center">
-                                <span 
-                                    onClick={() => navigate("/payrollsettings/shift")} 
-                                    className="shift-back-link"
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <Space>
-                                    <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-                                        setEditData(null);
-                                        setModalOpen(true);
-                                    }} size="small">Assign Shift</Button>
-                                    <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")} size="small">Bulk Assign</Button>
+                                    {canCreate && (
+                                        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+                                            setEditData(null);
+                                            setModalOpen(true);
+                                        }} size="small">Assign Shift</Button>
+                                    )}
+                                    {canCreate && (
+                                        <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")} size="small">Bulk Assign</Button>
+                                    )}
                                 </Space>
                             </Flex>
-                            <div className="shift-header-center">
+                            <div>
                                 <Title level={3} className="shift-title">Shift Roster</Title>
-                                <Breadcrumb className="shift-breadcrumb-center" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Roster" }]} />
+                                <Breadcrumb className="shift-breadcrumb-pointer" items={[{ title: <HomeOutlined />, onClick: () => navigate("/") }, { title: "Shift Roster" }]} />
                             </div>
                         </Flex>
                     ) : (
                         <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                             <Flex align="center" gap="large">
-                                <span 
-                                    onClick={() => navigate("/payrollsettings/shift")} 
-                                    className="shift-back-link-desktop"
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                                 >
-                                    <ArrowLeftOutlined /> Back
+                                  <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
                                     <Title level={2} className="shift-title">Shift Roster</Title>
@@ -345,11 +418,15 @@ const ShiftRoster: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                                 <Space>
-                                    <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-                                        setEditData(null);
-                                        setModalOpen(true);
-                                    }}>Assign Shift</Button>
-                                    <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")}>Bulk Assign Shift</Button>
+                                    {canCreate && (
+                                        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+                                            setEditData(null);
+                                            setModalOpen(true);
+                                        }}>Assign Shift</Button>
+                                    )}
+                                    {canCreate && (
+                                        <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")}>Bulk Assign Shift</Button>
+                                    )}
                                 </Space>
                             </Flex>
                         </Flex>
@@ -357,25 +434,126 @@ const ShiftRoster: React.FC = () => {
                 </Col>
             </Row>
 
-            {/* Search bar section mirroring Employee.tsx pattern */}
+            {/* Search bar section: Branch, Division, Shift, Dep, Design, Searchbar */}
             <Card variant="borderless" className="shift-search-card" styles={{ body: { padding: "16px 24px" } }}>
-                <div className="shift-filter-row">
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                <div
+                    className="shift-filter-row"
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
+                    {/* 1. Branch */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Branch</div>
                         <Select 
                             placeholder="Select Branch" 
                             className="shift-filter-select" 
                             allowClear 
                             showSearch 
-                            optionFilterProp="children" 
+                            optionFilterProp="label" 
                             value={selectedBranch} 
-                            onChange={(val) => setSelectedBranch(val)}
-                        >
-                            {branches.map(b => <Option key={b.id} value={b.id}>{b.name}</Option>)}
-                        </Select>
+                            onChange={(val) => setSelectedBranch(val ?? null)}
+                            options={branches.map(b => ({ label: b.name, value: b.id }))}
+                        />
                     </div>
 
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
+                    {/* 2. Division */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Division</div>
+                        <Select 
+                            placeholder="Select Division" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="label" 
+                            value={selectedDivision} 
+                            onChange={(val) => {
+                                setSelectedDivision(val ?? null);
+                                setSelectedDept(null);
+                            }}
+                            options={divisions.map(d => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    {/* 3. Department (Dep) */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Department</div>
+                        <Select 
+                            placeholder="Select Department" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="label" 
+                            value={selectedDept} 
+                            onChange={(val) => setSelectedDept(val ?? null)}
+                            options={filteredDepartments.map(d => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    {/* 4. Designation (Design) */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Designation</div>
+                        <Select 
+                            placeholder="Select Designation" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="label" 
+                            value={selectedDesignation} 
+                            onChange={(val) => setSelectedDesignation(val ?? null)}
+                            options={designations.map(d => ({ label: d.name, value: d.id }))}
+                        />
+                    </div>
+
+                    {/* 5. Salary Category */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Salary Category</div>
+                        <Select 
+                            placeholder="Select Category" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="label" 
+                            value={selectedSalaryCategory} 
+                            onChange={(val) => setSelectedSalaryCategory(val ?? null)}
+                            options={salaryCategories.map(c => ({ label: c.name, value: c.id }))}
+                        />
+                    </div>
+
+                    {/* 6. Gender */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Gender</div>
+                        <Select 
+                            placeholder="Select Gender" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="label" 
+                            value={selectedGender} 
+                            onChange={(val) => setSelectedGender(val ?? null)}
+                            options={genders.map(g => ({ label: g.name, value: g.name }))}
+                        />
+                    </div>
+
+                    {/* 7. Accommodation */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
+                        <div className="shift-filter-label">Accommodation</div>
+                        <Select 
+                            placeholder="Select Accommodation" 
+                            className="shift-filter-select" 
+                            allowClear 
+                            showSearch 
+                            optionFilterProp="label" 
+                            value={selectedAccommodation} 
+                            onChange={(val) => setSelectedAccommodation(val ?? null)}
+                            options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+                        />
+                    </div>
+
+                    {/* 8. Shift */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Shift</div>
                         <Select
                             placeholder="Select Shift"
@@ -408,49 +586,22 @@ const ShiftRoster: React.FC = () => {
                         />
                     </div>
 
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-flex"}>
+                    {/* 9. Search Employee (Searchbar) */}
+                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed"}>
                         <div className="shift-filter-label">Search Employee</div>
                         <Input
-                            value={searchText}
-                            onChange={(e) => handleSearchChange(e.target.value)}
                             onPressEnter={handleApply}
-                            placeholder="Search name or ID..."
+                            placeholder="Search employee name or ID..."
                             prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
                             allowClear
+                            autoComplete="off"
                             className="shift-filter-input"
+                            value={searchText}
+                            onChange={(e) => handleSearchChange(e.target.value)}
                         />
                     </div>
 
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
-                        <div className="shift-filter-label">Department</div>
-                        <Select 
-                            placeholder="Select Department" 
-                            className="shift-filter-select" 
-                            allowClear 
-                            showSearch 
-                            optionFilterProp="children" 
-                            value={selectedDept} 
-                            onChange={(val) => setSelectedDept(val)}
-                        >
-                            {departments.map(d => <Option key={d.id} value={d.id}>{d.name}</Option>)}
-                        </Select>
-                    </div>
-
-                    <div className={isMobile ? "shift-filter-col-full" : "shift-filter-col-fixed-220"}>
-                        <div className="shift-filter-label">Designation</div>
-                        <Select 
-                            placeholder="Select Designation" 
-                            className="shift-filter-select" 
-                            allowClear 
-                            showSearch 
-                            optionFilterProp="children" 
-                            value={selectedDesignation} 
-                            onChange={(val) => setSelectedDesignation(val)}
-                        >
-                            {designations.map(d => <Option key={d.id} value={d.id}>{d.name}</Option>)}
-                        </Select>
-                    </div>
-
+                    {/* Actions */}
                     <div className="shift-filter-actions">
                         <Button 
                             type="primary" 
@@ -486,8 +637,14 @@ const ShiftRoster: React.FC = () => {
                                     <Col xs={24} sm={12} md={8} lg={6} key={row.rosterId}>
                                         <Card hoverable size="small" title={<span className="shift-card-title">{row.empName}</span>} extra={
                                             <Space>
-                                                <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
-                                                <Popconfirm title="Delete Assignment" onConfirm={() => handleDelete(row.rosterId)}><Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>
+                                                {canUpdate && (
+                                                    <Tooltip title="Edit Shift Assignment">
+                                                        <Button type="text" size="small" icon={<EditOutlined className="shift-edit-icon" />} onClick={() => { setEditData(row); setModalOpen(true); }} />
+                                                    </Tooltip>
+                                                )}
+                                                {canDelete && (
+                                                    <Popconfirm title="Delete Assignment" onConfirm={() => handleDelete(row.rosterId)}><Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>
+                                                )}
                                             </Space>
                                         } className="shift-roster-card">
                                             <div className="shift-roster-card-detail">
@@ -522,7 +679,9 @@ const ShiftRoster: React.FC = () => {
                 mode={editData ? "edit" : "add"}
                 data={editData}
                 onCancel={() => setModalOpen(false)}
-                onSave={() => fetchData()}
+                onSave={() => {
+                    fetchData();
+                }}
             />
         </div>
     );

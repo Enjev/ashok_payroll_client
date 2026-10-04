@@ -62,7 +62,7 @@
 }
 
 body {
-    font-family: "Poppins", serif;
+    font-family: var(--font-family);
     font-weight: var(--fw-regular);
     letter-spacing: 0;
 }
@@ -149,7 +149,7 @@ h6 {
 /* Style for the buttons */
 .clear-red-outline,
 .primary-btn {
-    font-family: Poppins;
+    font-family: var(--font-family);
     font-weight: var(--fw-medium);
     font-size: var(--paragraph);
     line-height: 1.44;
@@ -493,9 +493,9 @@ th {
 }
 
 td {
-    font-family: "Poppins", serif;
+    font-family: var(--font-family);
     font-weight: var(--fw-regular);
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--river-bed);
 }
@@ -661,6 +661,58 @@ html {
     font-weight: 700 !important;
     background: #f4f6fa !important;
     color: #222 !important;
+}
+
+/* ── Wide tables scroll inside themselves instead of bleeding out ──────────
+   Ant Design leaves .ant-table-content at overflow-x: visible, and a table with
+   no scroll.x renders table-layout: auto. As soon as the columns' widths add up
+   to more than the container, the table simply grew past its own card: the page
+   picked up the scrollbar, the card clipped the sides, and the first and last
+   columns ended up half-visible with no obvious way to reach them.
+
+   Making the table's own scroll container carry the overflow gives every table
+   a bottom scrollbar of its own, whether or not the page that renders it passed
+   a scroll prop.
+
+   Only .ant-table-content is touched, and that is deliberate. It is the single
+   element holding both header and body when no scroll prop is set, so the two
+   scroll together and stay aligned. A table using scroll={{ y }} instead splits
+   them into .ant-table-header and .ant-table-body, and Ant Design pins the
+   body's overflow-x to keep the columns lined up with the header — forcing that
+   to auto would let the body slide sideways underneath a header that stayed
+   put. ViewDaywiseOvertimeModal is exactly that shape, so the body is left to
+   Ant Design. */
+.ant-table-wrapper {
+    max-width: 100%;
+}
+
+.ant-table-wrapper .ant-table-content {
+    overflow-x: auto;
+}
+
+/* A wide table's scrollbar has to be visible to be discoverable — an overlay
+   scrollbar that only appears mid-gesture is no help when the cue you need is
+   "there are more columns this way". */
+.ant-table-content::-webkit-scrollbar,
+.ant-table-body::-webkit-scrollbar {
+    height: 8px;
+}
+
+.ant-table-content::-webkit-scrollbar-track,
+.ant-table-body::-webkit-scrollbar-track {
+    background: #f1f4f8;
+    border-radius: 4px;
+}
+
+.ant-table-content::-webkit-scrollbar-thumb,
+.ant-table-body::-webkit-scrollbar-thumb {
+    background: #c3ccd9;
+    border-radius: 4px;
+}
+
+.ant-table-content::-webkit-scrollbar-thumb:hover,
+.ant-table-body::-webkit-scrollbar-thumb:hover {
+    background: #a9b4c4;
 }
 
 /* Ant Design Card */
@@ -919,3 +971,90 @@ th.compact-filter-column .ant-table-column-title {
     grid-column: span 1 !important;
   }
 }
+
+/* Global Back Link matching ShiftRoster.tsx & LogPerformance.tsx */
+.shift-back-link,
+.shift-back-link:hover,
+.shift-back-link:focus,
+.shift-back-link:active {
+  cursor: pointer;
+  color: black !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  user-select: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.shift-back-link-desktop,
+.shift-back-link-desktop:hover,
+.shift-back-link-desktop:focus,
+.shift-back-link-desktop:active {
+  cursor: pointer;
+  color: black !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  user-select: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+/* Shared hover & active micro-animations for all back links */
+.shift-back-link:hover,
+.shift-back-link-desktop:hover {
+  opacity: 0.7;
+}
+
+.shift-back-link:active,
+.shift-back-link-desktop:active {
+  opacity: 0.5;
+  transform: translateX(-3px);
+}
+
+/* Universal Breadcrumb Hand Cursor across the entire website */
+.ant-breadcrumb,
+.ant-breadcrumb * {
+  cursor: pointer !important;
+}
+
+/* Universal Breadcrumb Hover Highlight across the entire website */
+.ant-breadcrumb-link {
+  transition: color 0.2s ease !important;
+}
+
+.ant-breadcrumb-link:hover,
+.ant-breadcrumb-link:hover * {
+  color: #1677ff !important;
+}
+
+
+/*Santhosh vro have asked to remove the Back button from the Entity page*/
+/* Hide page header back buttons globally */
+span:has(> .anticon-arrow-left),
+.shift-back-link,
+.shift-back-link-desktop {
+  display: none !important;
+}
+
+/* Zebra striping for dense admin tables (Entity & Operation, Role Permissions).
+   Opt-in per table via className="zebra-rows"; odd rows get a light band so long
+   operation/toggle rows stay easy to track across the wide column set. */
+.zebra-rows .ant-table-tbody > tr.zebra-odd > td {
+  background-color: #fafafa;
+}
+
+/* Ant Design AutoComplete with nested Input: eliminate double border and extra padding */
+.ant-select-auto-complete .ant-select-selector,
+.ant-select:has(.ant-input-affix-wrapper) .ant-select-selector {
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  height: auto !important;
+}
+
+

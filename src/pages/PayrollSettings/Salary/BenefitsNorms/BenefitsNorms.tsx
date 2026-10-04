@@ -2,34 +2,35 @@ import React, { useState, useEffect } from "react";
 import {
   Card,
   Button,
-  Spin,
   Row,
   Col,
   Typography,
   Breadcrumb,
-  Descriptions,
   Space,
   Empty,
   Grid,
   Flex,
   Switch,
   Table,
+  Input,
 } from "antd";
 import {
   EditOutlined,
   HomeOutlined,
-  SettingOutlined,
   PlusOutlined,
   ArrowLeftOutlined,
   TableOutlined,
   AppstoreOutlined,
+  SearchOutlined,
+  ReloadOutlined,
 } from "@ant-design/icons";
+import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
 import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
 import AddEditBenefitsNormModal from "./Dialog/AddEditBenefitsNorm";
-import "./BenefitsNorms.css";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -58,11 +59,18 @@ const BenefitsNormsPage: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Benefits Norms");
 
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
+
   const [modalOpen, setModalOpen] = useState(false);
   const [settingsList, setSettingsList] = useState<BenefitsNorm[]>([]);
   const [editingSetting, setEditingSetting] = useState<BenefitsNorm | null>(null);
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
+  const [searchText, setSearchText] = useState("");
+
+  const currentViewMode = isMobile ? "card" : viewMode;
 
   useEffect(() => {
     fetchCurrentSettings();
@@ -90,6 +98,15 @@ const BenefitsNormsPage: React.FC = () => {
     }
   };
 
+  const handleSearch = () => {
+    // Search is applied dynamically through filteredSettings
+  };
+
+  const handleReset = () => {
+    setSearchText("");
+    fetchCurrentSettings();
+  };
+
   const handleEditClick = (record: BenefitsNorm) => {
     setEditingSetting(record);
     setModalOpen(true);
@@ -106,7 +123,12 @@ const BenefitsNormsPage: React.FC = () => {
     setModalOpen(false);
   };
 
-  const columns = [
+  const filteredSettings = settingsList.filter((item) => {
+    if (!searchText.trim()) return true;
+    return item.benefitName?.toLowerCase().includes(searchText.trim().toLowerCase());
+  });
+
+  const columns: ColumnsType<BenefitsNorm> = [
     {
       title: "Benefit Name",
       dataIndex: "benefitName",
@@ -114,7 +136,7 @@ const BenefitsNormsPage: React.FC = () => {
       render: (text: string) => <strong>{text}</strong>,
     },
     {
-      title: "Min.Limit",
+      title: "Min. Limit",
       dataIndex: "minimumLimit",
       key: "minimumLimit",
     },
@@ -127,64 +149,72 @@ const BenefitsNormsPage: React.FC = () => {
       title: "Employee Cont. (%)",
       dataIndex: "employeeContribution",
       key: "employeeContribution",
+      render: (val: number) => `${val}%`,
     },
     {
       title: "Employer Cont. (%)",
       dataIndex: "employerContribution",
       key: "employerContribution",
+      render: (val: number) => `${val}%`,
     },
     {
       title: "Employer EPS (%)",
       dataIndex: "employerEPS",
       key: "employerEPS",
+      render: (val: number) => `${val}%`,
     },
     {
       title: "EPF Admin (%)",
       dataIndex: "epfAdmin",
       key: "epfAdmin",
+      render: (val: number) => `${val}%`,
     },
     {
       title: "EDLI (%)",
       dataIndex: "edli",
       key: "edli",
+      render: (val: number) => `${val}%`,
     },
     {
       title: "EDLI Admin (%)",
       dataIndex: "edliAdmin",
       key: "edliAdmin",
+      render: (val: number) => `${val}%`,
     },
     {
       title: "Effective From",
       dataIndex: "effectiveFrom",
       key: "effectiveFrom",
-      render: (val: string) => new Date(val).toLocaleDateString(),
+      render: (val: string) => (val ? new Date(val).toLocaleDateString() : "-"),
     },
     {
-      title: "",
+      title: "Action",
       key: "action",
-      render: (_: any, record: BenefitsNorm) => (
-        <Button
-          type="text"
-          icon={<EditOutlined style={{ color: "var(--button-bg)" }} />}
-          onClick={() => handleEditClick(record)}
-        />
+      render: (_, record) => (
+        <Space>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEditClick(record)}>
+              <EditOutlined />
+            </Button>
+          )}
+        </Space>
       ),
     },
   ];
 
   return (
-    <div className="benefits-norms-container">
-      {/* Header with Back Button, Breadcrumb, and View Toggle */}
+    <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      {/* Header with Back Button, Breadcrumb, View Toggle and Add Button */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate("/payrollsettings")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
                   Benefits Norms
@@ -217,137 +247,145 @@ const BenefitsNormsPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
+              {canCreate && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    setEditingSetting(null);
+                    setModalOpen(true);
+                  }}
+                >
+                  Add Benefit Norm
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
       </Row>
 
-      {/* Loading Spinner */}
-      {loading && (
-        <div className="benefits-norms-loading">
-          <Spin size="large" tip="Loading..." />
-        </div>
-      )}
+      {/* Search Toolbar */}
+      <Flex gap="small" style={{ marginBottom: 16 }}>
+        <Input
+          placeholder="Search by benefit name"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onPressEnter={handleSearch}
+          allowClear
+          style={{ height: "32px", flex: 1 }}
+        />
+        <Button
+          type="primary"
+          icon={<SearchOutlined />}
+          onClick={handleSearch}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Apply"}
+        </Button>
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={handleReset}
+          style={{ height: "32px" }}
+        >
+          {!isMobile && "Reset"}
+        </Button>
+      </Flex>
 
       {/* Main Content */}
-      {!loading && (
-        <Row gutter={[24, 24]}>
-          {settingsList && settingsList.length > 0 ? (
-            <>
-              {/* Settings Cards */}
-              {viewMode === "card" &&
-                settingsList.map((setting) => (
-                  <Col xs={24} key={setting.id || setting.benefitName}>
-                    <Card className="benefits-norms-card">
-                      <div className="benefits-norms-card-header">
-                        <Title level={3}>{setting.benefitName} Settings</Title>
-                        <Button
-                          type="primary"
-                          icon={<EditOutlined />}
-                          onClick={() => handleEditClick(setting)}
-                        >
-                          Edit Settings
-                        </Button>
-                      </div>
-
-                      <Descriptions
-                        bordered
-                        size={isMobile ? "small" : "default"}
-                        column={isMobile ? 1 : 2}
-                        className="benefits-norms-descriptions"
-                      >
-                        <Descriptions.Item label="Benefit Name">
-                          {setting.benefitName}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Minimum Limit">
-                          {setting.minimumLimit}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Ceiling Limit">
-                          {setting.ceilingLimit}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Employee Contribution">
-                          {setting.employeeContribution}%
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Employer Contribution">
-                          {setting.employerContribution}%
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Employer EPS">
-                          {setting.employerEPS}%
-                        </Descriptions.Item>
-                        <Descriptions.Item label="EPF Admin">
-                          {setting.epfAdmin}%
-                        </Descriptions.Item>
-                        <Descriptions.Item label="EDLI">
-                          {setting.edli}%
-                        </Descriptions.Item>
-                        <Descriptions.Item label="EDLI Admin">
-                          {setting.edliAdmin}%
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Effective From">
-                          {new Date(setting.effectiveFrom).toLocaleDateString()}
-                        </Descriptions.Item>
-                        {setting.updatedDateTime && (
-                          <Descriptions.Item label="Last Updated">
-                            {new Date(setting.updatedDateTime).toLocaleDateString()}
-                          </Descriptions.Item>
-                        )}
-                      </Descriptions>
-                    </Card>
-                  </Col>
-                ))}
-
-              {/* Table View */}
-              {viewMode === "table" && (
-                <Col xs={24}>
-                  <Card className="benefits-norms-card">
-                    <div className="benefits-norms-card-header" style={{ marginBottom: 16 }}>
-                      <Title level={3}>Benefits Norms</Title>
-                      <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={() => {
-                          setEditingSetting(null);
-                          setModalOpen(true);
-                        }}
-                      >
-                        Add New
-                      </Button>
-                    </div>
-                    <Table
-                      columns={columns}
-                      dataSource={settingsList}
-                      rowKey={(record: BenefitsNorm) => record.id?.toString() || record.benefitName}
-                      pagination={false}
-                      scroll={{ x: "max-content" }}
-                    />
-                  </Card>
-                </Col>
-              )}
-            </>
-          ) : (
-            <>
-              {/* No Settings Card */}
-              <Col xs={24}>
-                <Card className="benefits-norms-card">
-                  <Empty
-                    description="No Benefits Norms Settings Found"
-                    style={{ margin: "40px 0" }}
-                  >
+      {currentViewMode === "table" ? (
+        <Table
+          columns={columns}
+          dataSource={filteredSettings}
+          rowKey={(record: BenefitsNorm) => record.id?.toString() || record.benefitName}
+          loading={loading}
+          pagination={false}
+          scroll={{ x: "max-content" }}
+        />
+      ) : (
+        <Row gutter={[16, 16]}>
+          {filteredSettings.length > 0 ? (
+            filteredSettings.map((item) => (
+              <Col xs={24} sm={12} md={12} lg={8} key={item.id || item.benefitName}>
+                <Card
+                  title={item.benefitName}
+                  size={isMobile ? "default" : "small"}
+                  extra={canUpdate ? (
                     <Button
-                      type="primary"
-                      size="large"
-                      icon={<PlusOutlined />}
-                      onClick={() => {
-                        setEditingSetting(null);
-                        setModalOpen(true);
-                      }}
-                    >
-                      Create First Settings
-                    </Button>
-                  </Empty>
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEditClick(item)}
+                    />
+                  ) : null}
+                >
+                  <Flex vertical gap="small">
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Min Limit</span>
+                      <span style={{ fontWeight: 500 }}>{item.minimumLimit}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Ceiling Limit</span>
+                      <span style={{ fontWeight: 500 }}>{item.ceilingLimit}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Employee Cont.</span>
+                      <span style={{ fontWeight: 500 }}>{item.employeeContribution}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Employer Cont.</span>
+                      <span style={{ fontWeight: 500 }}>{item.employerContribution}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Employer EPS</span>
+                      <span style={{ fontWeight: 500 }}>{item.employerEPS}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>EPF Admin</span>
+                      <span style={{ fontWeight: 500 }}>{item.epfAdmin}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>EDLI</span>
+                      <span style={{ fontWeight: 500 }}>{item.edli}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>EDLI Admin</span>
+                      <span style={{ fontWeight: 500 }}>{item.edliAdmin}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Effective From</span>
+                      <span style={{ fontWeight: 500 }}>
+                        {item.effectiveFrom ? new Date(item.effectiveFrom).toLocaleDateString() : "-"}
+                      </span>
+                    </Flex>
+                    {item.updatedDateTime && (
+                      <Flex justify="space-between">
+                        <span style={{ color: "gray" }}>Last Updated</span>
+                        <span>{new Date(item.updatedDateTime).toLocaleDateString()}</span>
+                      </Flex>
+                    )}
+                  </Flex>
                 </Card>
               </Col>
-            </>
+            ))
+          ) : (
+            <Col span={24}>
+              <Empty
+                description="No Benefits Norms Settings Found"
+                style={{ margin: "40px 0" }}
+              >
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditingSetting(null);
+                      setModalOpen(true);
+                    }}
+                  >
+                    Add Benefit Norm
+                  </Button>
+                )}
+              </Empty>
+            </Col>
           )}
         </Row>
       )}

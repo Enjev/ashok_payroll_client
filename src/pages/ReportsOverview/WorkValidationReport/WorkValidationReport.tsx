@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid } from 'antd';
-import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid, Input } from 'antd';
+import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -10,6 +10,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
+import { usePermissions } from '../../../hooks/usePermission';
 import './WorkValidationReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -67,6 +68,8 @@ export interface WorkValidationData {
     workHours: string;
     loggedHours: string;
     allocatedMachines: string;
+    workGradeId?: number;
+    workGrade?: string;
     performance: string;
     efficiencyText: string;
     assignmentStatus: string;
@@ -83,6 +86,12 @@ const WorkValidationReport: React.FC = () => {
     const navigate = useNavigate();
     const screens = useBreakpoint();
     const isMobile = !screens.md;
+    const { hasAnyPermission } = usePermissions();
+    const canExport = hasAnyPermission([
+        "REPORT_WORK_VALIDATION:EXPORT",
+        "REPORT_WORK_VALIDATION:VIEW_ALL",
+        "ATTENDANCE:VIEW_ALL",
+    ]);
 
     const [loading, setLoading] = useState<boolean>(false);
     const [data, setData] = useState<WorkValidationData[]>([]);
@@ -107,33 +116,71 @@ const WorkValidationReport: React.FC = () => {
     const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
     const [selectedStatus, setSelectedStatus] = useState<string | undefined>();
     const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<string | undefined>();
+    const [searchTerm, setSearchTerm] = useState<string>('');
+    const [appliedSearchTerm, setAppliedSearchTerm] = useState<string>('');
     
     const [exportingPdf, setExportingPdf] = useState(false);
-    const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'category' | 'shift'>('division_dept');
+    const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division_dept' | 'category' | 'shift'>('overall');
     
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
+    const [totalRecords, setTotalRecords] = useState(0);
+    const [appliedFilters, setAppliedFilters] = useState<any>(null);
+    const [hasSearched, setHasSearched] = useState(false);
 
-    const fetchData = async () => {
+    const handleApply = () => {
+        setAppliedSearchTerm(searchTerm);
+        const filters = {
+            viewMode, selectedDate, dateRange,
+            branchId: selectedBranch,
+            divisionId: selectedDivision,
+            departmentId: selectedDepartment,
+            shiftId: selectedShift,
+            categoryName: selectedCategory,
+            status: selectedStatus,
+            attendanceStatus: selectedAttendanceStatus,
+            searchTerm
+        };
+        setAppliedFilters(filters);
+        setCurrentPage(1);
+        setHasSearched(true);
+        fetchReportData(1, pageSize, filters);
+    };
+
+    const fetchReportData = async (page: number, size: number, filters: any = appliedFilters) => {
+        if (!filters) return;
         setLoading(true);
         try {
-            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+            const { startDate, endDate } = getDateRange(filters.viewMode, filters.selectedDate, filters.dateRange);
             const response = await superAdmin.getWorkValidationData({
                 startDate,
                 endDate,
                 includeAbsent: false,
-                branchId: selectedBranch ?? undefined,
-                divisionId: selectedDivision ?? undefined,
-                departmentId: selectedDepartment ?? undefined,
-                shiftId: selectedShift ?? undefined,
-                categoryName: selectedCategory ?? undefined,
-                status: selectedStatus ?? undefined,
-                attendanceStatus: selectedAttendanceStatus ?? undefined,
+                branchId: filters.branchId ?? undefined,
+                divisionId: filters.divisionId ?? undefined,
+                departmentId: filters.departmentId ?? undefined,
+                shiftId: filters.shiftId ?? undefined,
+                categoryName: filters.categoryName ?? undefined,
+                status: filters.status ?? undefined,
+                attendanceStatus: filters.attendanceStatus ?? undefined,
+                searchTerm: filters.searchTerm || undefined,
+                page: page - 1,
+                size: size
             });
-            setData(response || []);
+            
+            if (response && response.content !== undefined) {
+                setData(response.content);
+                setTotalRecords(response.totalElements || response.content.length);
+            } else {
+                const arr = Array.isArray(response) ? response : [];
+                setData(arr);
+                setTotalRecords(arr.length);
+            }
         } catch (error) {
             console.error("Error fetching work validation data", error);
             toastService.error("Failed to fetch work validation report data.");
+            setData([]);
+            setTotalRecords(0);
         } finally {
             setLoading(false);
         }
@@ -176,7 +223,6 @@ const WorkValidationReport: React.FC = () => {
 
     useEffect(() => {
         fetchFilters();
-        fetchData();
     }, []);
 
     const getStatusColor = (status: string) => {
@@ -222,6 +268,13 @@ const WorkValidationReport: React.FC = () => {
             width: 150,
         },
         {
+            title: 'Salary Category',
+            dataIndex: 'categoryName',
+            key: 'categoryName',
+            width: 130,
+            render: (text: string) => text || '-',
+        },
+        {
             title: 'Date',
             dataIndex: 'attendDate',
             key: 'attendDate',
@@ -250,6 +303,13 @@ const WorkValidationReport: React.FC = () => {
             dataIndex: 'allocatedMachines',
             key: 'allocatedMachines',
             width: 180,
+        },
+        {
+            title: 'Working Grade',
+            dataIndex: 'workGrade',
+            key: 'workGrade',
+            width: 120,
+            render: (text: string) => text || '-'
         },
         {
             title: 'Working Hrs',
@@ -285,14 +345,35 @@ const WorkValidationReport: React.FC = () => {
         },
     ];
 
-    const handleDownloadPDF = (reportType: 'division_dept' | 'category' | 'shift' = 'division_dept') => {
-        if (data.length === 0) {
-            toastService.warning("No data available to export.");
+    const handleDownloadPDF = async (reportType: 'overall' | 'division_dept' | 'category' | 'shift' = 'overall') => {
+        if (!appliedFilters) {
+            toastService.warning("Please apply filters before exporting.");
             return;
         }
 
         try {
             setExportingPdf(true);
+            const { startDate, endDate } = getDateRange(appliedFilters.viewMode, appliedFilters.selectedDate, appliedFilters.dateRange);
+            const allData = await superAdmin.getWorkValidationDataAll({
+                startDate,
+                endDate,
+                includeAbsent: false,
+                branchId: appliedFilters.branchId ?? undefined,
+                divisionId: appliedFilters.divisionId ?? undefined,
+                departmentId: appliedFilters.departmentId ?? undefined,
+                shiftId: appliedFilters.shiftId ?? undefined,
+                categoryName: appliedFilters.categoryName ?? undefined,
+                status: appliedFilters.status ?? undefined,
+                attendanceStatus: appliedFilters.attendanceStatus ?? undefined,
+                searchTerm: appliedFilters.searchTerm || undefined,
+            });
+
+            if (!allData || allData.length === 0) {
+                toastService.warning("No data available to export.");
+                setExportingPdf(false);
+                return;
+            }
+
             const doc = new jsPDF({ orientation: "landscape" });
             const pageWidth = doc.internal.pageSize.getWidth();
             const pageHeight = doc.internal.pageSize.getHeight();
@@ -310,21 +391,26 @@ const WorkValidationReport: React.FC = () => {
 
             doc.setFontSize(9);
             doc.setTextColor(100, 116, 139);
-            const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
             const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
             doc.text(`Date: ${dateStr}`, 14, 32);
 
             // Grouping Logic
-            const groupedData = data.reduce((acc, curr) => {
-                let groupKey = "Unknown";
+            let dataToProcess = [...allData];
+            if (reportType === 'category') {
+                dataToProcess.sort((a, b) => (a.categoryName || "").localeCompare(b.categoryName || ""));
+            }
+
+            const groupedData = dataToProcess.reduce((acc, curr) => {
+                let groupKey = "All Employees";
+                
                 if (reportType === 'division_dept') {
                     const div = curr.division || "Unknown Division";
                     const dept = curr.department || "Unknown Department";
                     groupKey = `${div} - ${dept}`;
-                } else if (reportType === 'category') {
-                    groupKey = curr.categoryName || "Unknown Category";
                 } else if (reportType === 'shift') {
                     groupKey = curr.shiftName || "Unknown Shift";
+                } else if (reportType === 'category') {
+                    groupKey = curr.categoryName || "Unknown Category";
                 }
 
                 if (!acc[groupKey]) {
@@ -340,11 +426,13 @@ const WorkValidationReport: React.FC = () => {
                 { header: "S.No", dataKey: "sno" },
                 { header: "Emp ID", dataKey: "empNo" },
                 { header: "Emp Name", dataKey: "empName" },
+                { header: "Salary Category", dataKey: "categoryName" },
                 { header: "Date", dataKey: "attendDate" },
                 { header: "Shift", dataKey: "shiftName" },
                 { header: "In", dataKey: "firstInTime" },
                 { header: "Out", dataKey: "lastOutTime" },
                 { header: "Assigned Machine", dataKey: "allocatedMachines" },
+                { header: "Grade", dataKey: "workGrade" },
                 { header: "Work Hrs", dataKey: "workHours" },
                 { header: "Logged Hrs", dataKey: "loggedHours" },
                 { header: "Attendance", dataKey: "attendanceStatus" },
@@ -352,7 +440,7 @@ const WorkValidationReport: React.FC = () => {
                 { header: "Validation Status", dataKey: "assignmentStatus" },
             ];
 
-            Object.entries(groupedData).forEach(([groupName, groupRecords], index) => {
+            (Object.entries(groupedData) as [string, any[]][]).forEach(([groupName, groupRecords], index) => {
                 if (index > 0) {
                     currentY += 15;
                     if (currentY > pageHeight - 30) {
@@ -367,18 +455,22 @@ const WorkValidationReport: React.FC = () => {
                 
                 let labelPrefix = "";
                 if (reportType === 'division_dept') labelPrefix = "Division & Dept: ";
-                else if (reportType === 'category') labelPrefix = "Salary Category: ";
                 else if (reportType === 'shift') labelPrefix = "Shift: ";
+                else if (reportType === 'category') labelPrefix = "Salary Category: ";
 
-                doc.text(`${labelPrefix}${groupName}`, 14, currentY);
+                if (reportType === 'overall') {
+                    doc.text("Overall Report", 14, currentY);
+                } else {
+                    doc.text(`${labelPrefix}${groupName}`, 14, currentY);
+                }
                 currentY += 5;
 
                 autoTable(doc, {
                     startY: currentY,
                     head: [tableColumns.map(c => c.header)],
-                    body: groupRecords.map((r, i) => [
-                        i + 1, r.empNo, r.empName, r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
-                        r.allocatedMachines, r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
+                    body: (groupRecords as any[]).map((r: any, i: number) => [
+                        i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
+                        r.allocatedMachines, r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
                     ]),
                     styles: { fontSize: 8, cellPadding: 3 },
                     headStyles: { fillColor: [41, 128, 185], textColor: 255 },
@@ -390,33 +482,32 @@ const WorkValidationReport: React.FC = () => {
                 });
             });
 
-            // Signatures Section
-            if (currentY > pageHeight - 40) {
+            // Signatures Section - anchored near the bottom with ample signing space
+            if (currentY > pageHeight - 45) {
                 doc.addPage();
-                currentY = 40;
-            } else {
-                currentY += 40;
+                currentY = 30;
             }
+
+            const sigLineY = Math.max(currentY + 35, pageHeight - 32);
+            const sigTextY = sigLineY + 6;
 
             doc.setFontSize(10);
             doc.setTextColor(24, 43, 73);
             doc.setFont("helvetica", "bold");
-            
-            const lineY = currentY - 8;
-            doc.setDrawColor(100);
-            doc.setLineWidth(0.5);
-            
-            // Supervisor (Left)
-            doc.text("Supervisor", 40, currentY, { align: "center" });
-            doc.line(20, lineY, 60, lineY);
-            
-            // Manager (Center)
-            doc.text("Manager", pageWidth / 2, currentY, { align: "center" });
-            doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
-            
-            // General Manager (Right)
-            doc.text("General Manager", pageWidth - 40, currentY, { align: "center" });
-            doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+            doc.setDrawColor(120, 140, 160);
+            doc.setLineWidth(0.75);
+
+            // Supervisor (Left) - centered around 50mm
+            doc.line(20, sigLineY, 80, sigLineY);
+            doc.text("Supervisor", 50, sigTextY, { align: "center" });
+
+            // Manager (Center) - centered around pageWidth / 2
+            doc.line(pageWidth / 2 - 30, sigLineY, pageWidth / 2 + 30, sigLineY);
+            doc.text("Manager", pageWidth / 2, sigTextY, { align: "center" });
+
+            // General Manager (Right) - centered around pageWidth - 50mm
+            doc.line(pageWidth - 80, sigLineY, pageWidth - 20, sigLineY);
+            doc.text("General Manager", pageWidth - 50, sigTextY, { align: "center" });
 
             // Footer
             const pageCount = (doc as any).internal.getNumberOfPages();
@@ -445,26 +536,35 @@ const WorkValidationReport: React.FC = () => {
     return (
         <div className="reports-overview-container">
             <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-                <div>
-                    <Title level={2} style={{ margin: 0 }}>Work Validation Report</Title>
-                    <Breadcrumb
-                        style={{ marginTop: 8 }}
-                        items={[
-                            { title: <HomeOutlined />, onClick: () => navigate('/') },
-                            { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate('/reports')}>Reports</span> },
-                            { title: 'Work Validation' },
-                        ]}
-                    />
-                </div>
+                <Flex align="center" gap="large">
+                    <span
+                        onClick={() => navigate(-1)}
+                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                    >
+                        <ArrowLeftOutlined /> Back
+                    </span>
+                    <div>
+                        <Title level={2} style={{ margin: 0 }}>Work Validation Report</Title>
+                        <Breadcrumb
+                            style={{ marginTop: 8 }}
+                            items={[
+                                { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate('/reports')}>Reports</span> },
+                                { title: 'Work Validation' },
+                            ]}
+                        />
+                    </div>
+                </Flex>
                 <Flex gap="small" align="center">
                     <Select
                         value={selectedReportType}
-                        onChange={(value: 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
-                        style={{ width: 230 }}
+                        onChange={(value: 'overall' | 'division_dept' | 'category' | 'shift') => setSelectedReportType(value)}
+                        style={{ width: 250 }}
                         options={[
+                            { value: "overall", label: "Overall" },
                             { value: "division_dept", label: "Group by Division & Department" },
-                            { value: "shift", label: "Group by Shift" },
-                            { value: "category", label: "Group by Salary Category" }
+                            { value: "category", label: "Group by Salary Category" },
+                            { value: "shift", label: "Group by Shift" }
                         ]}
                     />
                     <Button
@@ -473,6 +573,7 @@ const WorkValidationReport: React.FC = () => {
                         icon={<FilePdfOutlined />}
                         onClick={() => handleDownloadPDF(selectedReportType)}
                         loading={exportingPdf}
+                        disabled={!canExport || !hasSearched}
                     >
                         Export PDF
                     </Button>
@@ -481,7 +582,14 @@ const WorkValidationReport: React.FC = () => {
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px", marginBottom: 24 }}>
                 {/* view mode |date | branch | divison | shift  | depatemnt | salary category | include absent tick box | apply  | reset */}
-                <div className="filter-bar">
+                <div
+                    className="filter-bar"
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            handleApply();
+                        }
+                    }}
+                >
                     <div className="field">
                         <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
                         <Select
@@ -612,11 +720,25 @@ const WorkValidationReport: React.FC = () => {
                         />
                     </div>
 
+                    <div className="field search-field" style={{ width: 180, flex: "0 0 180px" }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+                        <Input
+                            placeholder="Search employee, ID, machine..."
+                            allowClear
+                            autoComplete="off"
+                            prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onPressEnter={handleApply}
+                            style={{ width: "100%", height: 32 }}
+                        />
+                    </div>
+
                     <div className="actions" style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
                         <Button
                             type="primary"
                             icon={<SearchOutlined />}
-                            onClick={fetchData}
+                            onClick={handleApply}
                             style={{ height: 32 }}
                             loading={loading}
                         >
@@ -635,6 +757,13 @@ const WorkValidationReport: React.FC = () => {
                                 setSelectedCategory(undefined);
                                 setSelectedStatus(undefined);
                                 setSelectedAttendanceStatus(undefined);
+                                setSearchTerm('');
+                                setAppliedSearchTerm('');
+                                setCurrentPage(1);
+                                setAppliedFilters(null);
+                                setHasSearched(false);
+                                setData([]);
+                                setTotalRecords(0);
                             }}
                             style={{ height: 32 }}
                         >
@@ -646,7 +775,7 @@ const WorkValidationReport: React.FC = () => {
 
             <div style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(144,144,144,0.08)", boxShadow: "0 4px 20px rgba(0,0,0,0.02)", padding: "16px 20px" }}>
                 <div style={{ marginBottom: 16 }}>
-                    <Title level={4} style={{ margin: 0 }}>Validation Records ({data.length})</Title>
+                    <Title level={4} style={{ margin: 0 }}>Validation Records {totalRecords > 0 ? `(${totalRecords})` : ''}</Title>
                 </div>
 
                 <Table
@@ -657,11 +786,17 @@ const WorkValidationReport: React.FC = () => {
                     pagination={{
                         current: currentPage,
                         pageSize: pageSize,
+                        total: totalRecords,
                         showSizeChanger: true,
                         pageSizeOptions: ['10', '20', '50', '100'],
                         onChange: (page, size) => {
                             setCurrentPage(page);
-                            if (size) setPageSize(size);
+                            if (size) {
+                                setPageSize(size);
+                                fetchReportData(page, size);
+                            } else {
+                                fetchReportData(page, pageSize);
+                            }
                         }
                     }}
                     scroll={{ x: 'max-content' }}

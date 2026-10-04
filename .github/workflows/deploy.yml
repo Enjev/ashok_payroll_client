@@ -23,6 +23,24 @@ concurrency:
   group: deploy-${{ github.ref_name }}
   cancel-in-progress: true
 
+# ─────────────────────────────────────────────────────────────
+# WHERE THESE JOBS RUN
+#
+# Every job runs on GitHub-hosted ubuntu-latest. The org briefly fell
+# back to the self-hosted VPS runner (labels: self-hosted, linux, x64,
+# payroll-vps) when Actions minutes ran out in Sep 2026; that switch was
+# reverted on 29 Sep 2026. If minutes ever run out again, replace each
+# `runs-on: ubuntu-latest` below with the self-hosted label list. The
+# linux/x64/payroll-vps labels are required on purpose: a runner that only
+# carries the generic "self-hosted" label will not pick these jobs up.
+# ─────────────────────────────────────────────────────────────
+
+# All run: scripts are bash. Explicit so they behave the same on any runner,
+# including a Windows one, where steps would otherwise default to PowerShell.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # ─────────────────────────────────────────────────────────────
   # Determine environment from branch

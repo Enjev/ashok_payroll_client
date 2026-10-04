@@ -31,6 +31,7 @@ import toastService from "../../../../utils/toastService";
 import { superAdmin } from "../../../../services/api.services";
 import AddEditFoodDeduction, { FoodDeductionData } from "./Dialog/AddEditFoodDeduction";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -40,6 +41,10 @@ const FoodDeductionPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Food Deduction");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -177,10 +182,13 @@ const FoodDeductionPage: React.FC = () => {
       render: (val: number) => `₹${val.toFixed(2)}`,
     },
     {
-      title: "On Leave",
-      dataIndex: "deductOnLeave",
-      key: "deductOnLeave",
-      render: (val: number) => (val === 1 ? "Deduct" : "Skip"),
+      title: "On Present",
+      dataIndex: "deductOnPresent",
+      key: "deductOnPresent",
+      render: (val: number, record: FoodDeductionData) => {
+        const effectiveVal = val ?? record.deductOnLeave;
+        return effectiveVal === 1 ? "Deduct" : "Skip";
+      },
     },
     {
       title: "On Absent",
@@ -202,11 +210,13 @@ const FoodDeductionPage: React.FC = () => {
       title: "Action",
       key: "action",
       render: (_, record) => (
-        <Button
-          type="text"
-          icon={<EditOutlined />}
-          onClick={() => handleEdit(record)}
-        />
+        canUpdate ? (
+          <Button
+            type="text"
+            icon={<EditOutlined />}
+            onClick={() => handleEdit(record)}
+          />
+        ) : null
       ),
     },
   ];
@@ -218,11 +228,11 @@ const FoodDeductionPage: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate("/payrollsettings")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
                   Food Deduction
@@ -232,10 +242,9 @@ const FoodDeductionPage: React.FC = () => {
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
-                      title: "Payroll Settings",
+                      title: "Master Setting",
                       onClick: () => navigate("/payrollsettings"),
                     },
-                    { title: "Salary" },
                     { title: "Food Deduction" },
                   ]}
                 />
@@ -256,9 +265,11 @@ const FoodDeductionPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Rule
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Rule
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -323,13 +334,13 @@ const FoodDeductionPage: React.FC = () => {
               <Card
                 title={`${item.salaryCategoryName} - ${item.variableName}`}
                 size={isMobile ? "default" : "small"}
-                extra={
+                extra={canUpdate ? (
                   <Button
                     type="text"
                     icon={<EditOutlined />}
                     onClick={() => handleEdit(item)}
                   />
-                }
+                ) : null}
               >
                 <Flex vertical gap="small">
                   <Flex justify="space-between">

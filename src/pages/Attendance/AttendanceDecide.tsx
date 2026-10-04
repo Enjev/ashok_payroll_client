@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Row,
   Col,
@@ -16,8 +17,13 @@ import {
   Typography,
   Space,
   Statistic,
-  message,
+  Spin,
   Tooltip,
+  Checkbox,
+  Grid,
+  Flex,
+  Breadcrumb,
+  Tabs,
 } from "antd";
 import {
   CheckOutlined,
@@ -29,20 +35,39 @@ import {
   ClockCircleOutlined,
   WarningOutlined,
   SearchOutlined,
+  ReloadOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import { useAuth } from "../../route/AppContext";
 import "./AttendanceDecide.css";
+import toastService from "../../utils/toastService";
 import customParseFormat from "dayjs/plugin/customParseFormat";
+import { formatWireTime } from "../../utils/timeFormat";
+import WorkSessionsPanel from "./components/WorkSessionsPanel";
+import { formatMins } from "../../utils/workSessions";
 
 dayjs.extend(customParseFormat);
 
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
+
+/** Weekly-off and holiday work may carry overtime whatever the salary category. */
+const CALENDAR_DAY_STATUSES = ["WEEK_OFF", "HOLIDAY", "HOLIDAY_WORKED"];
+
+/** Staff and Trainees earn no overtime on a working day; the API refuses it as well. */
+const overtimeNotApplicable = (record: any, status?: string) =>
+  record?.categoryEarnsOvertime === false && !CALENDAR_DAY_STATUSES.includes(status || "");
+
+const overtimeNotApplicableText = (record: any) =>
+  `Overtime is not applicable for the ${record?.salaryCategoryName || "employee's"} salary category.`;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+type TabKey = "PENDING" | "HISTORY";
 
 const getDateRange = (
   mode: ViewMode,
@@ -79,13 +104,19 @@ const getDateRange = (
 };
 
 export const AttendanceDecide: React.FC = () => {
+  const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const { permissions } = useAuth();
-  const hasAdminPermission = permissions.includes("ATTENDANCE:ADMIN");
+  // The page opens with ATTENDANCE_CORRECTION:VIEW_ALL; each action has its own operation.
+  const canApprove = permissions.includes("ATTENDANCE_CORRECTION:APPROVE"); // approve, reject, revert
+  const canEdit = permissions.includes("ATTENDANCE_CORRECTION:UPDATE");
 
   // State
   const [loading, setLoading] = useState(false);
   const [records, setRecords] = useState<any[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [filteredFlags, setFilteredFlags] = useState<string[]>([]);
   
   // Filters
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
@@ -104,16 +135,39 @@ export const AttendanceDecide: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"PENDING" | "HISTORY">("PENDING");
+  const [activeTab, setActiveTab] = useState<TabKey>("PENDING");
+  const [pendingTotal, setPendingTotal] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  const handleTabChange = (key: string) => {
+    setSelectedRowKeys([]);
+    setFilteredFlags([]);
+    setSelectedStatus(null);
+    setCurrentPage(1);
+    setActiveTab(key as TabKey);
+  };
 
   // Modal State
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [modalMode, setModalMode] = useState<"EDIT" | "APPROVE">("EDIT");
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [isBulkEditModalVisible, setIsBulkEditModalVisible] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
+  // Worked minutes the reviewer took from the work-sessions panel; sent so the day's hours are the
+  // stints, not first-in to last-out.
+  const [settledWorkMins, setSettledWorkMins] = useState<number | null>(null);
   const [form] = Form.useForm();
   const [bulkForm] = Form.useForm();
+  const watchedStatus = Form.useWatch("decidedStatus", form);
+  const otBlocked = overtimeNotApplicable(editingRecord, watchedStatus);
+
+  // Moving a Staff day off a weekly-off status takes its overtime with it.
+  useEffect(() => {
+    if (isModalVisible && otBlocked) form.setFieldsValue({ decidedOtMins: 0 });
+  }, [isModalVisible, otBlocked, form]);
   
   // Quick Actions (Approve/Reject Modal)
   const [isQuickActionModalVisible, setIsQuickActionModalVisible] = useState(false);
@@ -215,10 +269,17 @@ export const AttendanceDecide: React.FC = () => {
         data = res.data || [];
       }
       
-      setRecords(data.map((r: any) => ({ ...r, key: r.decideId })));
+      let fetchedData = data.map((r: any) => ({ ...r, key: r.decideId }));
+      // History tab: only show APPROVED and REJECTED
+      if (activeTab === "HISTORY") {
+        fetchedData = fetchedData.filter((r: any) =>
+          r.status === "APPROVED" || r.status === "REJECTED"
+        );
+      }
+      setRecords(fetchedData);
       setSelectedRowKeys([]);
     } catch (err: any) {
-      message.error(err || "Failed to fetch decide records.");
+      toastService.error(err || "Failed to fetch decide records.");
     } finally {
       setLoading(false);
     }
@@ -226,7 +287,22 @@ export const AttendanceDecide: React.FC = () => {
 
   useEffect(() => {
     fetchRecords();
-  }, [fetchRecords]);
+  }, [activeTab]);
+
+  const handleReset = () => {
+    setViewMode("daily");
+    setSelectedDate(dayjs().subtract(1, 'day'));
+    setDateRange([dayjs().startOf("month"), dayjs().subtract(1, 'day')]);
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDepartment(null);
+    setSelectedCategory(null);
+    setSelectedShift(null);
+    setSelectedStatus(null);
+    setSearchTerm("");
+    setFilteredFlags([]);
+    setSelectedRowKeys([]);
+  };
 
   const getDatePicker = () => {
     switch (viewMode) {
@@ -288,20 +364,20 @@ export const AttendanceDecide: React.FC = () => {
   const handleApprove = async (id: number, remarks?: string) => {
     try {
       await attendanceService.approveDecideRecord(id, remarks);
-      message.success("Record approved successfully");
+      toastService.success("Record approved successfully");
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to approve record");
+      toastService.error(err || "Failed to approve record");
     }
   };
 
   const handleReject = async (id: number, remarks?: string) => {
     try {
       await attendanceService.rejectDecideRecord(id, remarks);
-      message.success("Record rejected successfully");
+      toastService.success("Record rejected successfully");
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to reject record");
+      toastService.error(err || "Failed to reject record");
     }
   };
 
@@ -311,16 +387,16 @@ export const AttendanceDecide: React.FC = () => {
     // Prevent bulk approving missing punch records
     const brokenSelected = records.filter(r => selectedRowKeys.includes(r.decideId) && r.flagType && r.flagType.includes("MISSED"));
     if (brokenSelected.length > 0) {
-      message.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
+      toastService.error(`Cannot bulk approve ${brokenSelected.length} record(s) with missing punches. Please edit them individually.`);
       return;
     }
 
     try {
       await attendanceService.bulkApproveDecide({ decideIds: selectedRowKeys as number[] });
-      message.success(`Bulk approved ${selectedRowKeys.length} records`);
+      toastService.success(`Bulk approved ${selectedRowKeys.length} records`);
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to bulk approve");
+      toastService.error(err || "Failed to bulk approve");
     }
   };
 
@@ -328,20 +404,20 @@ export const AttendanceDecide: React.FC = () => {
     if (!selectedRowKeys.length) return;
     try {
       await attendanceService.bulkRejectDecide({ decideIds: selectedRowKeys as number[] });
-      message.success(`Bulk rejected ${selectedRowKeys.length} records`);
+      toastService.success(`Bulk rejected ${selectedRowKeys.length} records`);
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to bulk reject");
+      toastService.error(err || "Failed to bulk reject");
     }
   };
 
   const handleRevert = async (id: number) => {
     try {
       await attendanceService.revertDecideRecord(id);
-      message.success("Record reverted to pending successfully");
+      toastService.success("Record reverted to pending successfully");
       fetchRecords();
     } catch (err: any) {
-      message.error(err || "Failed to revert record");
+      toastService.error(err || "Failed to revert record");
     }
   };
 
@@ -349,14 +425,17 @@ export const AttendanceDecide: React.FC = () => {
   const openEditModal = (record: any, mode: "EDIT" | "APPROVE" = "EDIT") => {
     setEditingRecord(record);
     setModalMode(mode);
+    setSettledWorkMins(null);
     // Pre-fill with previously decided values if record was already EDITED,
     // otherwise fall back to the original values
     const inTime = record.decision === "PENDING" ? record.originalInTime : (record.decidedInTime || record.originalInTime);
     const outTime = record.decidedOutTime || record.originalOutTime;
-    const otMins = record.decidedOtMins !== null && record.decidedOtMins !== undefined
-      ? record.decidedOtMins
-      : (record.originalOtMins || 0);
     const status = record.decidedStatus || record.originalStatus || "PRESENT";
+    const otMins = overtimeNotApplicable(record, status)
+      ? 0
+      : record.decidedOtMins !== null && record.decidedOtMins !== undefined
+        ? record.decidedOtMins
+        : (record.originalOtMins || 0);
     form.setFieldsValue({
       decidedInTime: inTime ? dayjs(inTime, "HH:mm:ss") : null,
       decidedOutTime: outTime ? dayjs(outTime, "HH:mm:ss") : null,
@@ -370,28 +449,32 @@ export const AttendanceDecide: React.FC = () => {
   const submitEdit = async () => {
     try {
       const values = await form.validateFields();
+      setModalLoading(true);
       const payload = {
         decidedInTime: values.decidedInTime ? values.decidedInTime.format("HH:mm:ss") : null,
         decidedOutTime: values.decidedOutTime ? values.decidedOutTime.format("HH:mm:ss") : null,
         decidedOtMins: values.decidedOtMins,
         decidedStatus: values.decidedStatus,
         adminRemarks: values.adminRemarks,
+        ...(settledWorkMins !== null ? { decidedWorkMins: settledWorkMins } : {}),
       };
       
       await attendanceService.editDecideRecord(editingRecord.decideId, payload);
       
       if (modalMode === "APPROVE") {
         await attendanceService.approveDecideRecord(editingRecord.decideId, values.adminRemarks);
-        message.success("Record reviewed and approved successfully!");
+        toastService.success("Record approved. Any OT is now awaiting sign-off in Overtime Approvals.");
       } else {
-        message.success("Edit saved. An admin can now review and approve the record.");
+        toastService.success("Edit saved. An admin can now review and approve the record.");
       }
       
       setIsModalVisible(false);
       fetchRecords();
     } catch (err: any) {
       if (err.errorFields) return; // validation error
-      message.error(err || "Failed to edit record");
+      toastService.error(err || "Failed to edit record");
+    } finally {
+      setModalLoading(false);
     }
   };
 
@@ -412,12 +495,12 @@ export const AttendanceDecide: React.FC = () => {
       };
       
       await attendanceService.bulkEditDecide(payload);
-      message.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
+      toastService.success(`Bulk edited ${selectedRowKeys.length} records successfully`);
       setIsBulkEditModalVisible(false);
       fetchRecords();
     } catch (err: any) {
       if (err.errorFields) return;
-      message.error(err || "Failed to bulk edit records");
+      toastService.error(err || "Failed to bulk edit records");
     }
   };
 
@@ -434,15 +517,15 @@ export const AttendanceDecide: React.FC = () => {
     try {
       if (quickActionType === "APPROVE") {
         await attendanceService.approveDecideRecord(quickActionRecordId, quickActionRemarks);
-        message.success("Record approved successfully");
+        toastService.success("Record approved successfully");
       } else {
         await attendanceService.rejectDecideRecord(quickActionRecordId, quickActionRemarks);
-        message.success("Record rejected successfully");
+        toastService.success("Record rejected successfully");
       }
       setIsQuickActionModalVisible(false);
       fetchRecords();
     } catch (err: any) {
-      message.error(err || `Failed to ${quickActionType.toLowerCase()} record`);
+      toastService.error(err || `Failed to ${quickActionType.toLowerCase()} record`);
     } finally {
       setQuickActionLoading(false);
     }
@@ -451,12 +534,50 @@ export const AttendanceDecide: React.FC = () => {
   // Helpers
   const getFlagColor = (flag: string | undefined | null) => {
     if (!flag) return "default";
+    if (flag === "SPLIT_SESSIONS") return "cyan";
     if (flag.includes("OT")) return "purple";
     if (flag.includes("MISSED")) return "volcano";
-    if (flag.includes("LATE") || flag.includes("EARLY")) return "orange";
+    if (flag === "ANOMALY") return "purple";
+    if (flag.includes("LATE") || flag.includes("EARLY") || flag.includes("UNMATCHED") || flag.includes("LEAVE")) return "orange";
     if (flag.includes("HOLIDAY") || flag.includes("WEEKOFF")) return "geekblue";
     return "default";
   };
+
+  const getFlagLabel = (flag: string | undefined | null) => {
+    if (!flag) return "—";
+    const map: Record<string, string> = {
+      MISSED_IN: "Missed In",
+      MISSED_OUT: "Missed Out",
+      LATE_IN: "Late In",
+      EARLY_OUT: "Early Out",
+      OT_ABOVE_THRESHOLD: "OT Above Threshold",
+      SPLIT_SESSIONS: "Split Work Sessions",
+      HOLIDAY_PUNCH: "Holiday Punch",
+      WEEKOFF_PUNCH: "Weekoff Punch",
+      ANOMALY: "Anomaly",
+      UNMATCHED_PUNCH: "Unmatched Punch",
+      WORKED_ON_LEAVE: "Worked On Leave",
+      WORKED_ON_HOLIDAY: "Worked On Holiday",
+      WORKED_ON_WEEKOFF: "Worked On Weekoff",
+    };
+    return map[flag] || flag.replace(/_/g, " ");
+  };
+
+  const FLAG_FILTER_OPTIONS = [
+    { text: "Missed In", value: "MISSED_IN" },
+    { text: "Missed Out", value: "MISSED_OUT" },
+    { text: "Late In", value: "LATE_IN" },
+    { text: "Early Out", value: "EARLY_OUT" },
+    { text: "OT Above Threshold", value: "OT_ABOVE_THRESHOLD" },
+    { text: "Split Work Sessions", value: "SPLIT_SESSIONS" },
+    { text: "Holiday Punch", value: "HOLIDAY_PUNCH" },
+    { text: "Weekoff Punch", value: "WEEKOFF_PUNCH" },
+    { text: "Anomaly", value: "ANOMALY" },
+    { text: "Unmatched Punch", value: "UNMATCHED_PUNCH" },
+    { text: "Worked On Leave", value: "WORKED_ON_LEAVE" },
+    { text: "Worked On Holiday", value: "WORKED_ON_HOLIDAY" },
+    { text: "Worked On Weekoff", value: "WORKED_ON_WEEKOFF" },
+  ];
 
   const getDecisionColor = (decision: string | undefined | null) => {
     if (!decision) return "default";
@@ -487,12 +608,95 @@ export const AttendanceDecide: React.FC = () => {
       render: (text: string) => dayjs(text).format("DD MMM YYYY"),
     },
     {
-      title: "Flag",
+      title: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div>Flag</div>
+          {filteredFlags.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+              {filteredFlags.map((f) => (
+                <Tag
+                  key={f}
+                  color={getFlagColor(f)}
+                  style={{ margin: 0, fontSize: 9, padding: '0 4px', lineHeight: '14px', border: 'none' }}
+                >
+                  {getFlagLabel(f)}
+                </Tag>
+              ))}
+            </div>
+          )}
+        </div>
+      ),
       dataIndex: "flagType",
       key: "flagType",
+      width: 170,
+      filteredValue: filteredFlags.length > 0 ? filteredFlags : null,
+      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }: any) => (
+        <div style={{ padding: 12, minWidth: 210 }}>
+          <Checkbox.Group
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              maxHeight: 280,
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              paddingRight: 8,
+            }}
+            value={selectedKeys}
+            onChange={(list) => {
+              setSelectedKeys(list);
+            }}
+          >
+            {FLAG_FILTER_OPTIONS.map((opt) => (
+              <Checkbox
+                key={opt.value}
+                value={opt.value}
+                style={{ marginInlineStart: 0 }}
+              >
+                {opt.text}
+              </Checkbox>
+            ))}
+          </Checkbox.Group>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              borderTop: '1px solid #f0f0f0',
+              paddingTop: 10,
+              marginTop: 10,
+            }}
+          >
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                if (clearFilters) clearFilters();
+                setFilteredFlags([]);
+                confirm();
+              }}
+              style={{ padding: 0 }}
+            >
+              Reset
+            </Button>
+            <Button
+              type="primary"
+              size="small"
+              onClick={() => {
+                setFilteredFlags((selectedKeys as string[]) || []);
+                confirm();
+              }}
+            >
+              OK
+            </Button>
+          </div>
+        </div>
+      ),
+      onFilter: (value: any, record: any) => {
+        return (record.flagType || "") === value;
+      },
       render: (text: string) => (
         <Tag color={getFlagColor(text)} className="flag-tag">
-          {text.replace(/_/g, " ")}
+          {getFlagLabel(text)}
         </Tag>
       ),
     },
@@ -503,10 +707,28 @@ export const AttendanceDecide: React.FC = () => {
         const inTime = r.decision === "PENDING" ? r.originalInTime : r.decidedInTime || r.originalInTime;
         const outTime = r.decision === "PENDING" ? r.originalOutTime : r.decidedOutTime || r.originalOutTime;
         
+        const stints: any[] = r.sessions || [];
         return (
           <>
-            <div>IN: {inTime ? dayjs(`2000-01-01T${inTime}`).format("hh:mm A") : "—"}</div>
-            <div>OUT: {outTime ? dayjs(`2000-01-01T${outTime}`).format("hh:mm A") : "—"}</div>
+            <div>IN: {formatWireTime(inTime)}</div>
+            <div>OUT: {formatWireTime(outTime)}</div>
+            {stints.length > 1 && (
+              <Tooltip
+                title={
+                  <>
+                    {stints.map((s: any, i: number) => (
+                      <div key={i}>
+                        {s.inTime ? dayjs(s.inTime).format("DD MMM hh:mm A") : "No punch-in"} →{" "}
+                        {s.outTime ? dayjs(s.outTime).format("DD MMM hh:mm A") : "No punch-out"}
+                      </div>
+                    ))}
+                    <div>At work {formatMins(r.workedMins)} of {formatMins(r.spanMins)}</div>
+                  </>
+                }
+              >
+                <Tag color="cyan" style={{ marginTop: 4 }}>{stints.length} stints</Tag>
+              </Tooltip>
+            )}
           </>
         );
       },
@@ -522,6 +744,39 @@ export const AttendanceDecide: React.FC = () => {
           </span>
         );
       }
+    },
+    {
+      // Approving a correction does not make its OT payable — it raises the minutes into Overtime
+      // Approvals. Without this column an admin has no way to tell that the OT they signed off is
+      // still sitting in someone else's queue.
+      title: "OT Approval",
+      key: "otApproval",
+      render: (_: any, r: any) => {
+        const status: string | null = r.otApprovalStatus || null;
+        if (!status) {
+          const ot = r.decision === "PENDING" ? r.originalOtMins : (r.decidedOtMins ?? r.originalOtMins);
+          return ot > 0 && r.decision === "PENDING"
+            ? <Tooltip title="Approving this correction will send the OT to Overtime Approvals"><Tag>NOT RAISED</Tag></Tooltip>
+            : <span style={{ color: "#bfbfbf" }}>—</span>;
+        }
+        const colors: Record<string, string> = {
+          PENDING: "gold",
+          APPROVED: "green",
+          REJECTED: "red",
+          WITHDRAWN: "default",
+        };
+        const tips: Record<string, string> = {
+          PENDING: "Waiting in Overtime Approvals — these minutes are not payable yet",
+          APPROVED: `Approved in Overtime Approvals — ${r.otApprovedMins || 0} min(s) now on the register`,
+          REJECTED: "Rejected in Overtime Approvals — not payable",
+          WITHDRAWN: "Withdrawn — the correction removed or reverted this OT",
+        };
+        return (
+          <Tooltip title={tips[status] || status}>
+            <Tag color={colors[status] || "default"}>{status}</Tag>
+          </Tooltip>
+        );
+      },
     },
     {
       title: "Shift",
@@ -548,7 +803,7 @@ export const AttendanceDecide: React.FC = () => {
               <Tooltip title={r.adminRemarks || "No remarks"}>
                 <Tag color={getDecisionColor(r.decision)}>{r.decision}</Tag>
               </Tooltip>
-              {hasAdminPermission && (
+              {canApprove && (
                 <Tooltip title="Revert decision back to pending">
                   <Button
                     type="text"
@@ -575,18 +830,21 @@ export const AttendanceDecide: React.FC = () => {
         const isBroken = r.flagType && r.flagType.includes("MISSED");
         const isEdited = r.decision === "EDITED";
         return (
-          <Space size="small" className="action-buttons">
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => openEditModal(r, "EDIT")}
-            >
-              {isEdited ? "Re-Edit" : "Edit"}
-            </Button>
-            {hasAdminPermission && (
+          <Space size="small" align="center" className="action-buttons">
+            {canEdit && (
+              <Tooltip title={isEdited ? "Re-Edit" : "Edit"}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                  onClick={() => openEditModal(r, "EDIT")}
+                />
+              </Tooltip>
+            )}
+            {canApprove && (
               <>
                 <Button
-                  type="primary"
+                  className="btn-approve"
                   size="small"
                   icon={<CheckOutlined />}
                   onClick={() => openEditModal(r, "APPROVE")}
@@ -594,8 +852,7 @@ export const AttendanceDecide: React.FC = () => {
                   Approve
                 </Button>
                 <Button
-                  type="primary"
-                  danger
+                  className="btn-reject"
                   size="small"
                   icon={<CloseOutlined />}
                   onClick={() => openQuickAction("REJECT", r.decideId)}
@@ -613,45 +870,87 @@ export const AttendanceDecide: React.FC = () => {
   // Apply the shift filter once and share it between the table and the stats cards
   // so they are always in sync (#10 shift filter consistency, #15 stats sync)
   const displayedRecords = useMemo(() => {
-    if (!selectedShift) return records;
-    const targetShift = selectedShift.trim().toLowerCase();
-    return records.filter(r => 
-      r.shiftName && r.shiftName.trim().toLowerCase() === targetShift
-    );
-  }, [records, selectedShift]);
+    let result = records;
+    if (selectedShift) {
+      const targetShift = selectedShift.trim().toLowerCase();
+      result = result.filter(r => 
+        r.shiftName && r.shiftName.trim().toLowerCase() === targetShift
+      );
+    }
+    if (selectedStatus) {
+      result = result.filter(r => r.flagType === selectedStatus);
+    }
+    return result;
+  }, [records, selectedShift, selectedStatus]);
 
   // Stats derived from displayed (filtered) records, not raw records
-  const pendingCount = activeTab === "PENDING" ? displayedRecords.length : 0;
+  useEffect(() => {
+    if (activeTab === "PENDING") {
+      setPendingTotal(displayedRecords.length);
+    }
+  }, [activeTab, displayedRecords.length]);
+
+  const pendingCount = activeTab === "PENDING" ? displayedRecords.length : pendingTotal;
   const otCount = displayedRecords.filter(r => (r.originalOtMins || 0) >= 60).length;
   const anomalyCount = displayedRecords.filter(r => r.flagType && r.flagType.includes("MISSED")).length;
 
   return (
     <div className="decide-container">
-      <Row className="decide-header-row" align="middle" justify="space-between">
-        <Col>
-          <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
-          <Text type="secondary">Review and correct flagged attendance records</Text>
-        </Col>
-        <Col>
-          <Space>
-            <Button.Group>
-              <Button 
-                type={activeTab === "PENDING" ? "primary" : "default"}
-                onClick={() => { setSelectedRowKeys([]); setActiveTab("PENDING"); }}
-              >
-                Pending
-              </Button>
-              <Button 
-                type={activeTab === "HISTORY" ? "primary" : "default"}
-                onClick={() => { setSelectedRowKeys([]); setActiveTab("HISTORY"); }}
-              >
-                History
-              </Button>
-            </Button.Group>
-            <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
-              Refresh
-            </Button>
-          </Space>
+      <Row className="decide-header-row" align="middle" justify="space-between" gutter={[16, 16]}>
+        <Col xs={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading} size="small">
+                  Refresh
+                </Button>
+              </Flex>
+              <div>
+                <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
+                <Breadcrumb
+                  style={{ marginTop: 4 }}
+                  items={[
+                    { title: <HomeOutlined />, onClick: () => navigate("/") },
+                    { title: "Attendance", onClick: () => navigate("/attendance") },
+                    { title: "Attendance Correction" },
+                  ]}
+                />
+              </div>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Attendance Correction</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
+                      { title: "Attendance Correction" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
+                  Refresh
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -674,7 +973,14 @@ export const AttendanceDecide: React.FC = () => {
       </Row>
 
       <Card className="filter-card">
-        <div className="filter-container">
+        <div
+          className="filter-container"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              fetchRecords();
+            }
+          }}
+        >
           <div className="filter-item-120">
             <div className="filter-label">View Mode</div>
             <Select
@@ -775,35 +1081,75 @@ export const AttendanceDecide: React.FC = () => {
               onPressEnter={fetchRecords}
             />
           </div>
+          <div className="filter-item-200">
+            <div className="filter-label">Status</div>
+            <Select
+              placeholder="All Status"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              className="w-100"
+              value={selectedStatus}
+              onChange={(v) => setSelectedStatus(v ?? null)}
+              options={FLAG_FILTER_OPTIONS.map((f) => ({
+                label: f.text,
+                value: f.value,
+              }))}
+            />
+          </div>
           <div className="filter-actions">
             <Button 
-              icon={<FilterOutlined />} 
               type="primary" 
+              icon={<SearchOutlined />} 
               className="h-32"
               onClick={fetchRecords}
+              loading={loading}
             >
-              Filter
+              Apply
+            </Button>
+            <Button 
+              icon={<ReloadOutlined />} 
+              className="h-32"
+              onClick={handleReset}
+            >
+              Reset
             </Button>
           </div>
         </div>
       </Card>
 
-      <Card 
-        className="table-card" 
-        bodyStyle={{ padding: 0 }}
-        title={activeTab === "PENDING" ? "Records Needing Attention" : "Correction History"}
-        extra={
-          activeTab === "PENDING" && selectedRowKeys.length > 0 && (
-            <Space>
-              <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>
-              {hasAdminPermission && (
-                <Button type="primary" onClick={handleBulkApprove}>Approve Selected ({selectedRowKeys.length})</Button>
-              )}
-              <Button danger onClick={handleBulkReject}>Reject Selected ({selectedRowKeys.length})</Button>
-            </Space>
-          )
-        }
-      >
+      <Card variant="borderless" className="table-card">
+        <Tabs
+          activeKey={activeTab}
+          onChange={handleTabChange}
+          tabBarExtraContent={
+            activeTab === "PENDING" && selectedRowKeys.length > 0 && (
+              <Space wrap align="center">
+                {canEdit && <Button onClick={openBulkEditModal}>Bulk Edit Selected ({selectedRowKeys.length})</Button>}
+                {canApprove && (
+                  <Button className="btn-approve" onClick={handleBulkApprove}>
+                    <CheckOutlined /> Approve Selected ({selectedRowKeys.length})
+                  </Button>
+                )}
+                {canApprove && (
+                  <Button className="btn-reject" onClick={handleBulkReject}>
+                    <CloseOutlined /> Reject Selected ({selectedRowKeys.length})
+                  </Button>
+                )}
+              </Space>
+            )
+          }
+          items={[
+            {
+              key: "PENDING",
+              label: `Pending (${pendingCount})`,
+            },
+            {
+              key: "HISTORY",
+              label: "Approval History",
+            },
+          ]}
+        />
         <Table
           rowSelection={activeTab === "PENDING" ? {
             selectedRowKeys,
@@ -816,8 +1162,29 @@ export const AttendanceDecide: React.FC = () => {
           columns={columns}
           dataSource={displayedRecords}
           loading={loading}
-          pagination={{ pageSize: 20 }}
+          pagination={{
+            current: currentPage,
+            pageSize: pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total) => `Total ${total} records`,
+            onChange: (page) => {
+              setCurrentPage(page);
+            },
+            onShowSizeChange: (_, newSize) => {
+              setPageSize(newSize);
+              setCurrentPage(1);
+              fetchRecords();
+            },
+          }}
           scroll={{ x: 1000 }}
+          onChange={(paginationInfo, filters) => {
+            if (filters.flagType) {
+              setFilteredFlags(filters.flagType as string[]);
+            } else {
+              setFilteredFlags([]);
+            }
+          }}
         />
       </Card>
 
@@ -827,18 +1194,20 @@ export const AttendanceDecide: React.FC = () => {
         open={isModalVisible}
         onOk={submitEdit}
         onCancel={() => setIsModalVisible(false)}
-        okText={modalMode === "APPROVE" ? "Approve" : "Save Edit"}
+        okText={modalLoading ? "Editing" : (modalMode === "APPROVE" ? "Approve" : "Save Edit")}
+        confirmLoading={modalLoading}
         width={600}
       >
+        <Spin spinning={modalLoading} tip="Processing...">
         {editingRecord && (
           <>
             <div className="original-time-box">
               <Row gutter={16}>
                 <Col span={12}>
-                  <Text strong>Original In:</Text> {editingRecord.originalInTime ? dayjs(`2000-01-01T${editingRecord.originalInTime}`).format("hh:mm A") : "Missing"}
+                  <Text strong>Original In:</Text> {formatWireTime(editingRecord.originalInTime, { fallback: "Missing" })}
                 </Col>
                 <Col span={12}>
-                  <Text strong>Original Out:</Text> {editingRecord.originalOutTime ? dayjs(`2000-01-01T${editingRecord.originalOutTime}`).format("hh:mm A") : "Missing"}
+                  <Text strong>Original Out:</Text> {formatWireTime(editingRecord.originalOutTime, { fallback: "Missing" })}
                 </Col>
               </Row>
               <div style={{ marginTop: 8 }}>
@@ -847,25 +1216,65 @@ export const AttendanceDecide: React.FC = () => {
                   {editingRecord.flagType.replace(/_/g, " ")}
                 </Tag>
               </div>
+              {editingRecord.otApprovalStatus && (
+                <div style={{ marginTop: 8 }}>
+                  <Text strong>OT approval:</Text>{" "}
+                  <Tag color={editingRecord.otApprovalStatus === "APPROVED" ? "green" : editingRecord.otApprovalStatus === "REJECTED" ? "red" : "gold"}>
+                    {editingRecord.otApprovalStatus}
+                  </Tag>
+                  {editingRecord.otApprovalStatus === "APPROVED" && (
+                    <Text type="secondary"> ({editingRecord.otApprovedMins || 0} mins on the register)</Text>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {editingRecord.sessions && editingRecord.sessions.length > 1 && (
+              <WorkSessionsPanel
+                sessions={editingRecord.sessions}
+                spanMins={editingRecord.spanMins}
+                breakMins={editingRecord.breakMins}
+                expectedWorkMins={editingRecord.expectedWorkMins}
+                onApply={(workedMins, overtimeMins) => {
+                  const ot = otBlocked ? 0 : overtimeMins;
+                  setSettledWorkMins(workedMins);
+                  form.setFieldsValue({ decidedOtMins: ot });
+                  toastService.success(`Using ${formatMins(workedMins)} worked and ${ot} OT mins`);
+                }}
+              />
+            )}
+
+            <div style={{ marginBottom: 12 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                <ClockCircleOutlined /> OT decided here is a claim, not a payable entry. Approving this
+                correction raises the minutes in <Text strong>Overtime &rarr; Overtime Approvals</Text>;
+                the attendance register stays at 0 OT until an overtime approver signs it off.
+              </Text>
             </div>
 
             <Form form={form} layout="vertical">
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Item name="decidedInTime" label="New Punch In">
-                    <TimePicker format="HH:mm:ss" style={{ width: "100%" }} />
+                    <TimePicker format="hh:mm:ss A" use12Hours style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
                   <Form.Item name="decidedOutTime" label="New Punch Out">
-                    <TimePicker format="HH:mm:ss" style={{ width: "100%" }} />
+                    <TimePicker format="hh:mm:ss A" use12Hours style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
               </Row>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
-                    <InputNumber min={0} style={{ width: "100%" }} />
+                  <Form.Item
+                    name="decidedOtMins"
+                    label="OT Mins to claim (0 to remove)"
+                    extra={otBlocked
+                      ? overtimeNotApplicableText(editingRecord)
+                      : "Sent to Overtime Approvals — not payable until approved there."}
+                  >
+                    <InputNumber min={0} style={{ width: "100%" }} disabled={otBlocked} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
@@ -891,6 +1300,7 @@ export const AttendanceDecide: React.FC = () => {
             </Form>
           </>
         )}
+        </Spin>
       </Modal>
 
       {/* Quick Action Modal (Approve/Reject) */}
@@ -907,10 +1317,28 @@ export const AttendanceDecide: React.FC = () => {
           Are you sure you want to {quickActionType.toLowerCase()} this record?
           {quickActionType === "APPROVE"
             ? (quickActionRecordId && records.find(r => r.decideId === quickActionRecordId)?.decision === "EDITED"
-              ? " The edited values will be applied to the register."
-              : " Original values will be kept.")
-            : " It will be hidden from the register."}
+              ? " The edited punch times and status will be applied to the register."
+              : " Original punch times and status will be kept.")
+            : " It will be hidden from the register, and any OT on the day will not be paid."}
         </p>
+        {quickActionType === "APPROVE" && (() => {
+          const rec = records.find(r => r.decideId === quickActionRecordId);
+          const ot = rec ? (rec.decidedOtMins ?? rec.originalOtMins ?? 0) : 0;
+          if (!ot) return null;
+          if (overtimeNotApplicable(rec, rec.decidedStatus || rec.originalStatus)) {
+            return (
+              <p style={{ color: "#8c8c8c" }}>
+                No overtime will be raised. {overtimeNotApplicableText(rec)}
+              </p>
+            );
+          }
+          return (
+            <p style={{ color: "#8c8c8c" }}>
+              The {ot} OT min(s) on this day will be raised in <Text strong>Overtime Approvals</Text> and
+              stay off the register until an overtime approver signs them off.
+            </p>
+          );
+        })()}
         <Input.TextArea
           rows={3}
           placeholder="Optional remarks..."
@@ -932,7 +1360,11 @@ export const AttendanceDecide: React.FC = () => {
         <Form form={bulkForm} layout="vertical">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="decidedOtMins" label="Approved OT Mins (0 to remove)">
+              <Form.Item
+                name="decidedOtMins"
+                label="OT Mins to claim (0 to remove)"
+                extra="Each record's OT is raised separately in Overtime Approvals."
+              >
                 <InputNumber min={0} style={{ width: "100%" }} />
               </Form.Item>
             </Col>

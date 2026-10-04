@@ -31,6 +31,7 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import AddEditDistrict, { DistrictData } from "./Dialog/AddEditDistrict";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
 import "../../Universities/University/Universities.css";
 
 const { Title } = Typography;
@@ -48,6 +49,9 @@ const DistrictPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Districts");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -128,9 +132,11 @@ const DistrictPage: React.FC = () => {
             width: "50%",
             render: (_, record) => (
                 <Space>
-                    <Button type="link" onClick={() => handleEdit(record)}>
-                        <EditOutlined />
-                    </Button>
+                    {canUpdate && (
+                        <Button type="link" onClick={() => handleEdit(record)}>
+                            <EditOutlined />
+                        </Button>
+                    )}
                 </Space>
             ),
         },
@@ -140,12 +146,12 @@ const DistrictPage: React.FC = () => {
         <div className="master-data-container">
             <Flex justify="space-between" align="center" style={{ marginBottom: 24 }} wrap="wrap" gap="middle">
                 <Flex align="center" gap="large">
-                    <span 
-                        onClick={() => navigate(`/payrollsettings/location/countries/${countryId}/states`, { state: { countryName } })} 
-                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                    >
-                        <ArrowLeftOutlined /> Back
-                    </span>
+                    <span
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
                     <div>
                         <Title level={2} style={{ margin: 0 }}>Districts ({stateName})</Title>
                         <Breadcrumb
@@ -183,13 +189,15 @@ const DistrictPage: React.FC = () => {
                             <AppstoreOutlined />
                         </Space>
                     )}
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={handleAdd}
-                    >
-                        Add District
-                    </Button>
+                    {canCreate && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={handleAdd}
+                        >
+                            Add District
+                        </Button>
+                    )}
                 </Flex>
             </Flex>
 
@@ -236,13 +244,15 @@ const DistrictPage: React.FC = () => {
                                 <Card
                                     hoverable
                                     actions={[
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(district)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        ...(canUpdate ? [
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(district)}
+                                            >
+                                                Edit
+                                            </Button>
+                                        ] : [])
                                     ]}
                                 >
                                     <Card.Meta

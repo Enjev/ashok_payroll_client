@@ -18,6 +18,8 @@ import {
   Spin,
   Select,
   Modal,
+  Tabs,
+  Tooltip,
 } from "antd";
 import {
   PlusOutlined,
@@ -32,6 +34,7 @@ import {
   RiseOutlined,
   FileExcelOutlined,
   ExportOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import "./Employee.css";
@@ -76,8 +79,15 @@ const initialMockData: EmployeeRecord[] = [];
 const Employee: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
-  const { hasPermission, checkUrlAccess, isLoading } = usePermissions();
+  const { hasPermission, hasAnyPermission, checkUrlAccess, isLoading } = usePermissions();
   const isMobile = !screens.md;
+  // Any of the five EMPLOYEE view scopes grants list access; the server narrows rows to the
+  // user's branch/division/department for the scoped ops, so the client only needs "can view".
+  const canViewEmployees = hasAnyPermission(["EMPLOYEE:VIEW_ALL", "EMPLOYEE:VIEW_BRANCHWISE", "EMPLOYEE:VIEW_DIVISIONWISE", "EMPLOYEE:VIEW_DEPARTMENTWISE", "EMPLOYEE:VIEW_OWN"]);
+  // Opening the detail profile is its own operation: list access alone must not
+  // reveal the full profile, and detail access alone must not allow mutations.
+  const canViewDetail = hasPermission("EMPLOYEE:VIEW_DETAIL");
+  const canExportEmployees = hasPermission("EMPLOYEE:EXPORT");
   usePageTitle("Employees");
   const [searchText, setSearchText] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -92,16 +102,27 @@ const Employee: React.FC = () => {
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [departments, setDepartments] = useState<any[]>([]);
   const [designations, setDesignations] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [salaryCategories, setSalaryCategories] = useState<any[]>([]);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
   const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
   const [branches, setBranches] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [isBulkExportOpen, setIsBulkExportOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [downloadingEmpNo, setDownloadingEmpNo] = useState<string | null>(null);
+
 
   const openEditModal = (record: EmployeeRecord) => {
-    if (!hasPermission("EMPLOYEE:UPDATE")) {
+    if (!hasAnyPermission(["EMPLOYEE:UPDATE", "EMPLOYEE:UPDATE_OWN"])) {
       toastService.error("You do not have permission to edit employees");
       return;
     }
@@ -111,15 +132,15 @@ const Employee: React.FC = () => {
 
   useEffect(() => {
     // Initial fetch
-    if (!isLoading && hasPermission("EMPLOYEE:VIEW_ALL")) {
-      fetchEmployees();
+    if (!isLoading && canViewEmployees) {
+      fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, "ACTIVE");
       fetchLookups();
     }
   }, [isLoading]);
 
   // Auto-search when search text is 3+ characters (Quick Search)
   useEffect(() => {
-    if (isLoading || !hasPermission("EMPLOYEE:VIEW_ALL")) return;
+    if (isLoading || !canViewEmployees) return;
 
     const trimmedSearch = searchText.trim();
     
@@ -127,28 +148,32 @@ const Employee: React.FC = () => {
     if (trimmedSearch.length >= 3) {
       const timer = setTimeout(() => {
         // Quick search resets to page 1
-        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
       }, 500); // Debounce 500ms
 
       return () => clearTimeout(timer);
     } else if (trimmedSearch.length === 0) {
       // If search is cleared, reset to initial state
       const timer = setTimeout(() => {
-        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+        fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab);
       }, 500);
 
       return () => clearTimeout(timer);
     }
-  }, [searchText]);
+  }, [searchText, activeTab]);
   const fetchLookups = async () => {
     try {
       const results = await Promise.allSettled([
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getActiveBranches(),
+        superAdmin.getDivisions(),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [deptResSettled, desigResSettled, branchResSettled] = results;
+      const [deptResSettled, desigResSettled, branchResSettled, divisionResSettled, salaryCatResSettled, genderResSettled, accomResSettled] = results;
 
       const extractApiData = (response: any) => {
         if (!response) return [];
@@ -198,6 +223,51 @@ const Employee: React.FC = () => {
       } else {
         toastService.error("Unable to reach branches endpoint");
       }
+
+      // Handle Division Response
+      if (divisionResSettled.status === "fulfilled") {
+        const res = divisionResSettled.value;
+        if (res.status) {
+          setDivisions(extractApiData(res).map((d: any) => ({
+            id: d.divisionId || d.id || d.lookupId,
+            name: d.divisionName || d.name || d.lookupValue
+          })));
+        } else {
+          toastService.error(res.errmessage || "Failed to fetch divisions");
+        }
+      } else {
+        toastService.error("Unable to reach divisions endpoint");
+      }
+
+      // Handle Salary Category Response
+      if (salaryCatResSettled.status === "fulfilled") {
+        const res = salaryCatResSettled.value;
+        if (res.status) {
+          setSalaryCategories(extractApiData(res).map((c: any) => ({
+            id: c.categoryId || c.id,
+            name: c.categoryName || c.name
+          })));
+        } else {
+          toastService.error(res.errmessage || "Failed to fetch salary categories");
+        }
+      } else {
+        toastService.error("Unable to reach salary categories endpoint");
+      }
+
+      // Handle Gender Response
+      if (genderResSettled && genderResSettled.status === "fulfilled") {
+        const parsed = processLookup(genderResSettled.value);
+        setGenders(parsed.length > 0 ? parsed : [
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" }
+        ]);
+      }
+
+      // Handle Accommodation Response
+      if (accomResSettled && accomResSettled.status === "fulfilled") {
+        setAccommodations(processLookup(accomResSettled.value));
+      }
     } catch (error) {
       console.error("Error fetching lookups:", error);
       toastService.error("An unexpected error occurred while fetching lookups");
@@ -212,9 +282,14 @@ const Employee: React.FC = () => {
     deptId: number | null = null,
     desigId: number | null = null,
     branchId: number | null = null,
-    status: string | null = null
+    divisionId: number | null = null,
+    categoryId: number | null = null,
+    status: string | null = null,
+    tab: "ACTIVE" | "INACTIVE" = activeTab,
+    genderVal: string | null = null,
+    accommodationVal: number | null = null
   ) => {
-    if (!hasPermission("EMPLOYEE:VIEW_ALL")) return;
+    if (!canViewEmployees) return;
     
     // Validation: Ensure search text has at least 3 characters if provided
     const trimmedSearch = searchText.trim();
@@ -225,13 +300,25 @@ const Employee: React.FC = () => {
     
     setLoading(true);
     try {
+      // Determine effective status:
+      // If status is passed explicitly (non-empty), use it.
+      // Else if selectedStatus is set in the filter, use it.
+      // Otherwise default to the selected tab ('ACTIVE' / 'INACTIVE').
+      const effectiveStatus = status !== null
+        ? (status === "" ? (tab === "ACTIVE" ? "ACTIVE" : "INACTIVE") : status)
+        : (selectedStatus || (tab === "ACTIVE" ? "ACTIVE" : "INACTIVE"));
+
       const request = {
         gridProperties: { pageNumber: page, pageSize: size },
         search: { searchTerm: trimmedSearch || undefined },
         departmentId: deptId !== null ? (deptId === -1 ? undefined : deptId) : (selectedDept || undefined),
         designationId: desigId !== null ? (desigId === -1 ? undefined : desigId) : (selectedDesig || undefined),
         branchId: branchId !== null ? (branchId === -1 ? undefined : branchId) : (selectedBranch || undefined),
-        status: status !== null ? (status === "" ? undefined : status) : (selectedStatus || undefined),
+        divisionId: divisionId !== null ? (divisionId === -1 ? undefined : divisionId) : (selectedDivision || undefined),
+        categoryId: categoryId !== null ? (categoryId === -1 ? undefined : categoryId) : (selectedSalaryCategory || undefined),
+        gender: genderVal !== null ? (genderVal || undefined) : (selectedGender || undefined),
+        accommodationId: accommodationVal !== null ? (accommodationVal || undefined) : (selectedAccommodation || undefined),
+        status: effectiveStatus,
       };
 
       const response = await superAdmin.getAllEmployees(request);
@@ -255,6 +342,45 @@ const Employee: React.FC = () => {
     }
   };
 
+  const handleTabChange = (key: string) => {
+    const newTab = key as "ACTIVE" | "INACTIVE";
+    setActiveTab(newTab);
+    setSelectedStatus(null);
+    setSelectedRowKeys([]);
+    setPagination((prev) => ({ ...prev, current: 1 }));
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, null, newTab);
+  };
+
+  const handleDownloadRelievingOrder = async (record: EmployeeRecord) => {
+    const empNo = record.empNo || record.employeeNo;
+    if (!empNo) {
+      toastService.error("Employee number not found");
+      return;
+    }
+
+    try {
+      setDownloadingEmpNo(empNo);
+      toastService.info(`Generating Relieving Order for ${empNo}...`);
+      const blob = await superAdmin.downloadRelievingOrder(empNo);
+      
+      const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `Relieving_Order_${empNo}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toastService.success("Relieving Order downloaded successfully");
+    } catch (error: any) {
+      console.error("Error downloading relieving order:", error);
+      toastService.error(typeof error === "string" ? error : "Failed to download Relieving Order");
+    } finally {
+      setDownloadingEmpNo(null);
+    }
+  };
+
   // Bulk export "all matching" needs every empNo the active filters yield, not
   // just the page the table happens to be showing, so walk the pages.
   const fetchFilteredEmpNos = async (): Promise<string[]> => {
@@ -263,6 +389,8 @@ const Employee: React.FC = () => {
     let page = 1;
     let totalElements = 0;
 
+    const effectiveStatus = selectedStatus || (activeTab === "ACTIVE" ? "ACTIVE" : "INACTIVE");
+
     do {
       const request = {
         gridProperties: { pageNumber: page, pageSize: 500 },
@@ -270,7 +398,9 @@ const Employee: React.FC = () => {
         departmentId: selectedDept || undefined,
         designationId: selectedDesig || undefined,
         branchId: selectedBranch || undefined,
-        status: selectedStatus || undefined,
+        divisionId: selectedDivision || undefined,
+        categoryId: selectedSalaryCategory || undefined,
+        status: effectiveStatus,
       };
 
       const response = await superAdmin.getAllEmployees(request);
@@ -296,23 +426,21 @@ const Employee: React.FC = () => {
   };
 
   const handleBulkExportClick = () => {
-    if (!hasPermission("EMPLOYEE:UPDATE")) {
+    if (!hasAnyPermission(["EMPLOYEE:EXPORT", "EMPLOYEE:UPDATE"])) {
       toastService.error("You do not have permission to export employee reports");
       return;
     }
     setIsBulkExportOpen(true);
   };
 
-  // Removed redundant fetchQuickSearch to unify with paginated fetchEmployees
-
   const handleSearchClick = () => {
     // Apply button triggers search with current filters + search text
-    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+    fetchEmployees(1, pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab, selectedGender, selectedAccommodation);
   };
 
   // Pagination
   const handleTableChange = (page: number, pageSize?: number) => {
-    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedStatus);
+    fetchEmployees(page, pageSize || pagination.pageSize, selectedDept, selectedDesig, selectedBranch, selectedDivision, selectedSalaryCategory, selectedStatus, activeTab, selectedGender, selectedAccommodation);
   };
 
   const handleResetClick = () => {
@@ -321,8 +449,12 @@ const Employee: React.FC = () => {
     setSelectedDept(null);
     setSelectedDesig(null);
     setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setSelectedStatus(null);
-    fetchEmployees(1, pagination.pageSize, null, null, null, null);
+    fetchEmployees(1, pagination.pageSize, null, null, null, null, null, null, activeTab, null, null);
   };
 
   const openViewModal = (record: EmployeeRecord) => {
@@ -539,6 +671,38 @@ const Employee: React.FC = () => {
     };
   };
 
+  const handleStatusToggle = async (record: EmployeeRecord, checked: boolean) => {
+    const newStatus = checked ? "ACTIVE" : "INACTIVE";
+    const empNo = record.empNo || record.employeeNo;
+    if (!empNo) {
+      toastService.error("Employee ID is missing.");
+      return;
+    }
+    
+    if (record.status === "DRAFT" && newStatus === "ACTIVE") {
+      toastService.error("Draft employees must be completed from the profile view before activation.");
+      return;
+    }
+    if (record.status === "RESIGNED" || record.status === "EXITED" || record.status === "PENDING" || record.status === "APPROVAL PENDING") {
+      toastService.error(`Cannot change status from ${record.status}`);
+      return;
+    }
+
+    try {
+      await superAdmin.updateEmployeeStatus(empNo, newStatus);
+      toastService.success(`Employee ${newStatus.toLowerCase()} successfully`);
+      
+      setEmployees(prev => prev.map(emp => {
+        if ((emp.empNo || emp.employeeNo) === empNo) {
+          return { ...emp, status: newStatus };
+        }
+        return emp;
+      }));
+    } catch (err: any) {
+      toastService.error(err.message || "Failed to update status");
+    }
+  };
+
   const columns: ColumnsType<EmployeeRecord> = [
     {
       title: "EMP ID",
@@ -580,34 +744,55 @@ const Employee: React.FC = () => {
       key: "branchName",
       render: (branch: string) => branch || '-',
     },
-    {
-      title: "STATUS",
-      dataIndex: "status",
-      key: "status",
-      render: (s: string) => {
-        if (s === "DRAFT") return <Tag color="warning">Draft</Tag>;
-        if (s === "INACTIVE") return <Tag color="default">Inactive</Tag>;
-        if (s === "RESIGNED" || s === "EXITED") return <Tag color="error">Resigned</Tag>;
-        if (s === "APPROVAL PENDING" || s === "PENDING") return <Tag color="processing">Approval Pending</Tag>;
-        if (s === "ACTIVE" || !s) return <Tag color="success">Active</Tag>;
-        return <Tag color="magenta">{s}</Tag>;
-      },
-    },
+
     {
       title: "Action",
       key: "action",
-      width: 140,
-      render: (_, record) => (
-        <Space>
-          {hasPermission("EMPLOYEE:VIEW_ALL") && (
-            <Button
-              type="text"
-              icon={<EyeOutlined />}
-              onClick={() => openViewModal(record)}
-            />
-          )}
-        </Space>
-      ),
+      width: 170,
+      render: (_, record) => {
+        const isInactiveOrResigned =
+          activeTab === "INACTIVE" ||
+          record.status === "INACTIVE" ||
+          record.status === "RESIGNED" ||
+          record.status === "EXITED";
+
+        const empNo = record.empNo || record.employeeNo;
+        const isDownloading = downloadingEmpNo === empNo;
+
+        return (
+          <Space size="small">
+            {canViewDetail && (
+              <Tooltip title="View Details">
+                <Button
+                  type="text"
+                  icon={<EyeOutlined />}
+                  onClick={() => openViewModal(record)}
+                />
+              </Tooltip>
+            )}
+            {isInactiveOrResigned && canExportEmployees && (
+              <Tooltip title="Download Relieving Order">
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<DownloadOutlined />}
+                  loading={isDownloading}
+                  onClick={() => handleDownloadRelievingOrder(record)}
+                  style={{
+                    backgroundColor: "#52c41a",
+                    borderColor: "#52c41a",
+                    fontSize: "12px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                  }}
+                >
+                  Download
+                </Button>
+              </Tooltip>
+            )}
+          </Space>
+        );
+      },
     },
   ];
 
@@ -618,11 +803,31 @@ const Employee: React.FC = () => {
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col xs={24}>
           {isMobile ? (
-            // Mobile Header Layout mirroring Operation
+            // Mobile Header Layout
             <Flex vertical gap="middle">
-              <Flex justify="space-between" align="center">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Employees
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Employees" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="small" align="center" wrap="wrap">
                 {hasPermission("EMPLOYEE:CREATE") && (
-                  <Space>
+                  <Space size="small">
                     <Button
                       type="primary"
                       icon={<PlusOutlined />}
@@ -639,6 +844,10 @@ const Employee: React.FC = () => {
                     >
                       Promote
                     </Button>
+                  </Space>
+                )}
+                {hasAnyPermission(["EMPLOYEE:IMPORT", "EMPLOYEE:CREATE"]) && (
+                  <Space size="small">
                     <Button
                       type="default"
                       icon={<FileExcelOutlined />}
@@ -649,8 +858,8 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasPermission("EMPLOYEE:UPDATE") && (
-                  <Space>
+                {hasAnyPermission(["EMPLOYEE:EXPORT", "EMPLOYEE:UPDATE"]) && (
+                  <Space size="small">
                     <Button
                       type="default"
                       icon={<ExportOutlined />}
@@ -662,21 +871,9 @@ const Employee: React.FC = () => {
                   </Space>
                 )}
               </Flex>
-              <div style={{ textAlign: "center" }}>
-                <Title level={3} style={{ margin: 0 }}>
-                  Employees
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4, justifyContent: "center" }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Employees" },
-                  ]}
-                />
-              </div>
             </Flex>
           ) : (
-            // Desktop Header Layout mirroring Operation
+            // Desktop Header Layout
             <Flex
               justify="space-between"
               align="center"
@@ -684,6 +881,12 @@ const Employee: React.FC = () => {
               gap="middle"
             >
               <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
                     Employees
@@ -726,6 +929,10 @@ const Employee: React.FC = () => {
                     >
                       Promote Employee
                     </Button>
+                  </Space>
+                )}
+                {hasAnyPermission(["EMPLOYEE:IMPORT", "EMPLOYEE:CREATE"]) && (
+                  <Space>
                     <Button
                       type="default"
                       icon={<FileExcelOutlined />}
@@ -735,7 +942,7 @@ const Employee: React.FC = () => {
                     </Button>
                   </Space>
                 )}
-                {hasPermission("EMPLOYEE:UPDATE") && (
+                {hasAnyPermission(["EMPLOYEE:EXPORT", "EMPLOYEE:UPDATE"]) && (
                   <Space>
                     <Button
                       type="default"
@@ -752,11 +959,38 @@ const Employee: React.FC = () => {
         </Col>
       </Row>
 
+      {/* Active & Inactive Employee Tabs */}
+      <Tabs
+        activeKey={activeTab}
+        onChange={handleTabChange}
+        size="large"
+        style={{ marginBottom: 16 }}
+        items={[
+          {
+            key: "ACTIVE",
+            label: (
+              <span style={{ fontSize: 15, fontWeight: 500, padding: "0 8px" }}>
+                Active Employees
+              </span>
+            ),
+          },
+          {
+            key: "INACTIVE",
+            label: (
+              <span style={{ fontSize: 15, fontWeight: 500, padding: "0 8px" }}>
+                Inactive Employees
+              </span>
+            ),
+          },
+        ]}
+      />
+
       {/* Search bar section */}
-      {hasPermission("EMPLOYEE:VIEW_ALL") && (
+      {canViewEmployees && (
         <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-            <div style={{ width: 220 }}>
+            {/* 1. Branch */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
               <Select
                 placeholder="Select Branch"
@@ -772,20 +1006,25 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ flex: 1, minWidth: '200px' }}>
-              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search</div>
-              <Input
-                placeholder="Search employee name or ID... (minimum 3 characters)"
-                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                onPressEnter={handleSearchClick}
+            {/* 2. Division */}
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
+              <Select
+                placeholder="Select Division"
+                style={{ width: '100%' }}
                 allowClear
-                style={{ width: "100%", height: "32px" }}
+                showSearch
+                optionFilterProp="label"
+                value={selectedDivision}
+                onChange={(val) => {
+                  setSelectedDivision(val ?? null);
+                }}
+                options={divisions.map(d => ({ label: d.name, value: d.id }))}
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 3. Department */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
               <Select
                 placeholder="Select Department"
@@ -801,7 +1040,8 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 4. Designation */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
               <Select
                 placeholder="Select Designation"
@@ -817,7 +1057,59 @@ const Employee: React.FC = () => {
               />
             </div>
 
-            <div style={{ width: 220 }}>
+            {/* 5. Salary Category */}
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+              <Select
+                placeholder="Select Salary Category"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedSalaryCategory}
+                onChange={(val) => {
+                  setSelectedSalaryCategory(val ?? null);
+                }}
+                options={salaryCategories.map(c => ({ label: c.name, value: c.id }))}
+              />
+            </div>
+
+            {/* 6. Gender */}
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+              <Select
+                placeholder="Select Gender"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedGender}
+                onChange={(val) => {
+                  setSelectedGender(val ?? null);
+                }}
+                options={genders.map(g => ({ label: g.name, value: g.name }))}
+              />
+            </div>
+
+            {/* 7. Accommodation */}
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+              <Select
+                placeholder="Select Accommodation"
+                style={{ width: '100%' }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={selectedAccommodation}
+                onChange={(val) => {
+                  setSelectedAccommodation(val ?? null);
+                }}
+                options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+              />
+            </div>
+
+            {/* 8. Status */}
+            <div style={{ width: 180 }}>
               <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Status</div>
               <Select
                 placeholder="Select Status"
@@ -827,15 +1119,36 @@ const Employee: React.FC = () => {
                 onChange={(val) => {
                   setSelectedStatus(val ?? null);
                 }}
-                options={[
-                  { label: "Active", value: "ACTIVE" },
-                  { label: "Inactive", value: "INACTIVE" },
-                  { label: "Draft", value: "DRAFT" },
-                  { label: "Resigned", value: "RESIGNED" }
-                ]}
+                options={
+                  activeTab === "ACTIVE"
+                    ? [
+                        { label: "Active", value: "ACTIVE" },
+                        { label: "Draft", value: "DRAFT" },
+                      ]
+                    : [
+                        { label: "Inactive", value: "INACTIVE" },
+                        { label: "Resigned", value: "RESIGNED" },
+                      ]
+                }
               />
             </div>
 
+            {/* 9. Search Employee */}
+            <div style={{ width: 180 }}>
+              <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+              <Input
+                placeholder="Search employee name or ID..."
+                prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                onPressEnter={handleSearchClick}
+                allowClear
+                autoComplete="off"
+                style={{ width: "100%", height: "32px" }}
+              />
+            </div>
+
+            {/* Actions */}
             <div>
               <Button 
                 type="primary" 
@@ -927,12 +1240,32 @@ const Employee: React.FC = () => {
                     </Tag>
                   }
                   actions={[
-                    hasPermission("EMPLOYEE:VIEW_ALL") && (
-                      <EyeOutlined
-                        key="view"
-                        onClick={() => openViewModal(emp)}
-                      />
+                    canViewDetail && (
+                      <Tooltip title="View Details" key="view">
+                        <Button
+                          type="text"
+                          icon={<EyeOutlined />}
+                          onClick={() => openViewModal(emp)}
+                        />
+                      </Tooltip>
                     ),
+                    (activeTab === "INACTIVE" ||
+                      emp.status === "INACTIVE" ||
+                      emp.status === "RESIGNED" ||
+                      emp.status === "EXITED") &&
+                      canExportEmployees && (
+                        <Tooltip title="Download Relieving Order" key="download">
+                          <Button
+                            type="text"
+                            icon={<DownloadOutlined />}
+                            loading={downloadingEmpNo === (emp.empNo || emp.employeeNo)}
+                            onClick={() => handleDownloadRelievingOrder(emp)}
+                            style={{ color: "#52c41a", fontWeight: 500 }}
+                          >
+                            Relieving Order
+                          </Button>
+                        </Tooltip>
+                      ),
                   ].filter(Boolean)}
                 >
                   <div

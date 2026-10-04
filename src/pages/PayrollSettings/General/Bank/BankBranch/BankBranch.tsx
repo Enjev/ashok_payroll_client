@@ -22,6 +22,7 @@ import type { ColumnsType } from "antd/es/table";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
 import { BranchData } from "../../../../../types";
 import AddEditBankBranch from "./Dialog/AddEditBankBranch";
 import "./BankBranch.css";
@@ -38,6 +39,9 @@ const BankBranchPage: React.FC = () => {
 
     const bankName = (location.state as any)?.bankName || "Bank";
     usePageTitle(`${bankName} - Branches`);
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [branches, setBranches] = useState<BranchData[]>([]);
     const [loading, setLoading] = useState(false);
@@ -135,9 +139,11 @@ const BankBranchPage: React.FC = () => {
             title: "Action",
             key: "action",
             render: (_, record) => (
-                <Button type="link" onClick={() => handleEdit(record)}>
-                    <EditOutlined />
-                </Button>
+                canUpdate ? (
+                    <Button type="link" onClick={() => handleEdit(record)}>
+                        <EditOutlined />
+                    </Button>
+                ) : null
             ),
         },
     ];
@@ -149,11 +155,11 @@ const BankBranchPage: React.FC = () => {
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
                             <span
-                                onClick={() => navigate("/payrollsettings/banklisting")}
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
                                     {bankName} Branches
@@ -176,9 +182,11 @@ const BankBranchPage: React.FC = () => {
                             </div>
                         </Flex>
                         <Flex align="center" gap="middle">
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Branch
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Branch
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>

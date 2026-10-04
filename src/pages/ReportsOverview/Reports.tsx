@@ -1,7 +1,8 @@
 import React from 'react';
-import { Row, Col, Card, Typography, Breadcrumb, Flex } from 'antd';
+import { Row, Col, Card, Typography, Breadcrumb, Flex, Grid } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
+    ArrowLeftOutlined,
     ClockCircleOutlined,
     CalendarOutlined,
     FileDoneOutlined,
@@ -9,18 +10,26 @@ import {
     HomeOutlined,
     LineChartOutlined,
     DashboardOutlined,
-    FileTextOutlined
+    FileTextOutlined,
+    ScanOutlined,
+    WarningOutlined,
+    AuditOutlined,
+    DollarOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { usePermissions } from '../../hooks/usePermission';
+import { accessForPath, satisfiesAccess } from '../../constants/pageAccess';
 
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 const ReportsOverview: React.FC = () => {
     usePageTitle('Reports Overview');
     const navigate = useNavigate();
-    const { hasPermission, hasAnyPermission } = usePermissions();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
+    const { hasPermission } = usePermissions();
 
     const reportModules = [
         {
@@ -30,17 +39,7 @@ const ReportsOverview: React.FC = () => {
             color: '#1890ff',
             bgColor: '#e6f7ff',
             path: '/attendance/register',
-            permission: 'ATTENDANCE:VIEW_ALL'
         },
-        // {
-        //     title: 'Attendance Monthly Report',
-        //     description: 'Exportable muster roll and monthly attendance register with first-in and last-out punches.',
-        //     icon: <FileTextOutlined />,
-        //     color: '#08979c',
-        //     bgColor: '#e6fffb',
-        //     path: '/attendance/register-report',
-        //     permission: ['ATTENDANCE:VIEW_ALL', 'EMPLOYEE:VIEW_ALL', 'PROCESS_PAYROLL']
-        // },
         {
             title: 'Overtime Reports',
             description: 'Analyze overtime hours and generate comprehensive overtime summaries.',
@@ -48,7 +47,6 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/overtime/report',
-            permission: 'OVERTIME:VIEW_ALL'
         },
         {
             title: 'Leave Reports',
@@ -57,7 +55,6 @@ const ReportsOverview: React.FC = () => {
             color: '#52c41a',
             bgColor: '#f6ffed',
             path: '/leave/report',
-            permission: 'LEAVE:VIEW_ALL'
         },
         {
             title: 'Permission & On-Duty Reports',
@@ -66,7 +63,6 @@ const ReportsOverview: React.FC = () => {
             color: '#722ed1',
             bgColor: '#f9f0ff',
             path: '/permission/report',
-            permission: 'ON_DUTY:VIEW_ALL'
         },
         {
             title: 'Work Performance',
@@ -75,7 +71,6 @@ const ReportsOverview: React.FC = () => {
             color: '#13c2c2',
             bgColor: '#e6fffb',
             path: '/performance-dashboard',
-            permission: 'DASHBOARD:VIEW_ALL'
         },
         {
             title: 'Work Validation',
@@ -84,7 +79,6 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/work-validation',
-            permission: ['ATTENDANCE:VIEW_ALL', 'DASHBOARD:VIEW_ALL']
         },
         {
             title: 'Custom Reports',
@@ -93,28 +87,111 @@ const ReportsOverview: React.FC = () => {
             color: '#eb2f96',
             bgColor: '#fff0f6',
             path: '/hr-overview',
-            permission: 'HR_OVERVIEW:VIEW_ALL'
+        },
+        {
+            title: 'Biometric Report',
+            description: 'View and export raw biometric punch records with device and punch details.',
+            icon: <ScanOutlined />,
+            color: '#08979c',
+            bgColor: '#e6fffb',
+            path: '/reports/automatic-report',
+        },
+        {
+            title: 'Attendance & Exception Report',
+            description: 'Track uninformed continuous absences, late punch-ins, and attendance exceptions over a period.',
+            icon: <WarningOutlined />,
+            color: '#cf1322',
+            bgColor: '#fff1f0',
+            path: '/reports/absenteeism-report',
+        },
+        {
+            title: 'Manual Attendance Report',
+            description: 'View and export manual attendance records and punch details with shift and status.',
+            icon: <AuditOutlined />,
+            color: '#722ed1',
+            bgColor: '#f9f0ff',
+            path: '/reports/manual-attendance-report',
+        },
+        {
+            title: 'Current Salary Detail Report',
+            description: 'View and export employee salary structures, increments, master allowances, and totals.',
+            icon: <DollarOutlined />,
+            color: '#10b981',
+            bgColor: '#ecfdf5',
+            path: '/reports/current-salary-detail-report',
+        },
+        {
+            title: 'Allowance & Deduction Periodical Report',
+            description: 'View and export periodical incentive and deduction reports with master configurations and variable breakdowns.',
+            icon: <FileTextOutlined />,
+            color: '#fa8c16',
+            bgColor: '#fff7e6',
+            path: '/reports/allowance-deduction-report',
+        },
+        {
+            title: 'Work Grade Report',
+            description: 'View and export the company\'s grade report.',
+            icon: <AuditOutlined />,
+            color: '#1890ff',
+            bgColor: '#e6f7ff',
+            path: '/reports/work-grade-report',
         }
     ];
 
-    const availableReports = reportModules.filter(r => 
-        Array.isArray(r.permission) 
-            ? hasAnyPermission(r.permission) 
-            : hasPermission(r.permission as any)
+    // Each card opens only for a session the page's own route guard would let in.
+    const availableReports = reportModules.filter(r =>
+        satisfiesAccess(accessForPath(r.path), hasPermission)
     );
 
     return (
         <div className="reports-overview-container">
-            <div style={{ marginBottom: 50 }}>
-                <Title level={2} style={{ margin: 0 }}>Reports Overview</Title>
-                <Breadcrumb
-                    style={{ marginTop: 8 }}
-                    items={[
-                        { title: <HomeOutlined />, onClick: () => navigate('/') },
-                        { title: 'Reports' },
-                    ]}
-                />
-            </div>
+            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+                <Col span={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={3} style={{ margin: 0 }}>Reports Overview</Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>Reports Overview</Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: 4 }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Reports' },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    )}
+                </Col>
+            </Row>
 
             <Row gutter={[24, 24]}>
                 {availableReports.map((report, index) => (

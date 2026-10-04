@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
-  Card, Row, Col, Typography, Table, Select, Button, Space, Input, AutoComplete,
+  Card, Row, Col, Typography, Table, Select, Button, Space, Input,
   Tag, Empty, DatePicker, Breadcrumb, Grid, Flex
 } from "antd";
 import { useNavigate } from "react-router-dom";
@@ -72,21 +72,6 @@ const HrOverview: React.FC = () => {
   const [selectedShift, setSelectedShift] = useState<number | null>(null);
   const [searchText, setSearchText] = useState<string>("");
   const [downloadFormat, setDownloadFormat] = useState<string>("excel");
-  const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
-
-  const handleEmpSearch = async (value: string) => {
-    setSearchText(value);
-    if (value.length >= 3) {
-      try {
-        const res = await superAdmin.searchEmployeesQuickDebounced(value);
-        if (res && res.data) {
-          setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
-        }
-      } catch {}
-    } else {
-      setEmpOptions([]);
-    }
-  };
 
   // ─── Dropdown Options (from API) ─────────────────────────────────────────────
   const [countries, setCountries] = useState<{ id: number; name: string }[]>([]);
@@ -97,6 +82,7 @@ const HrOverview: React.FC = () => {
   const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [genders, setGenders] = useState<{ id: number | string; name: string }[]>([]);
   const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
   const [shifts, setShifts] = useState<{ id: number; name: string }[]>([]);
   const [lookupsLoading, setLookupsLoading] = useState(false);
@@ -164,7 +150,7 @@ const HrOverview: React.FC = () => {
   const fetchLookups = async () => {
     setLookupsLoading(true);
     try {
-      const [branchRes, deptRes, desigRes, divRes, catRes, accomRes, shiftRes, countryRes] = await Promise.allSettled([
+      const [branchRes, deptRes, desigRes, divRes, catRes, accomRes, shiftRes, countryRes, genderRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getCommonLookups("DESG"),
@@ -173,6 +159,7 @@ const HrOverview: React.FC = () => {
         superAdmin.getCommonLookups("ACCOMMODATION"),   // correct code from AddEmployee
         superAdmin.getAllShifts(),
         superAdmin.getGeoTree("COUNTRY"),
+        superAdmin.getCommonLookups("GENDER"),
       ]);
 
       if (branchRes.status === "fulfilled") {
@@ -194,6 +181,14 @@ const HrOverview: React.FC = () => {
       if (countryRes.status === "fulfilled") {
         const data = extractArray(countryRes.value);
         setCountries(data.map((c: any) => ({ id: c.geoId ?? c.id, name: c.nodeName ?? c.name })));
+      }
+      if (genderRes.status === "fulfilled") {
+        const data = toLookup(genderRes.value);
+        setGenders(data.length > 0 ? data : [
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
       }
     } catch (err) {
       console.error("Failed to load lookups:", err);
@@ -652,20 +647,16 @@ const HrOverview: React.FC = () => {
           </div>
 
           <div style={{ width: "100%" }}>
-            <FL text="Search" />
-            <AutoComplete
-              options={empOptions}
-              onSearch={handleEmpSearch}
-              onSelect={(val) => { setSearchText(val); }}
+            <FL text="Search Employee" />
+            <Input
               value={searchText}
-              onChange={(val) => setSearchText(val)}
-              style={{ width: "100%" }}
-              placeholder="Search employee name"
+              onChange={(e) => setSearchText(e.target.value)}
+              style={{ width: "100%", height: "32px" }}
+              placeholder="Search employee name or ID..."
               allowClear
+              autoComplete="off"
               prefix={<SearchOutlined />}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleApply();
-              }}
+              onPressEnter={handleApply}
             />
           </div>
 
@@ -696,8 +687,8 @@ const HrOverview: React.FC = () => {
             <FL text="Gender" />
             <Select
               value={selectedGender} onChange={setSelectedGender} style={{ width: "100%" }}
-              placeholder="Select Gender" allowClear showSearch optionFilterProp="label"
-              options={[{ label: "Male", value: "Male" }, { label: "Female", value: "Female" }, { label: "Other", value: "Other" }]}
+              placeholder="Select Gender" allowClear showSearch optionFilterProp="label" loading={lookupsLoading}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
             />
           </div>
 
@@ -740,7 +731,7 @@ const HrOverview: React.FC = () => {
           </div>
 
           <div style={{ display: "flex", gap: "8px" }}>
-            <Button type="primary" onClick={handleApply} loading={loading}>
+            <Button type="primary" icon={<SearchOutlined />} onClick={handleApply} loading={loading}>
               Apply
             </Button>
             <Button type="default" icon={<ReloadOutlined />} onClick={handleReset}>

@@ -3,6 +3,7 @@ import { Modal, Steps, Form, Select, Input, Button, Space, Divider, Row, Col, Al
 import { SaveOutlined, PlusOutlined, DeleteOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import { SalaryCategory } from "../SalaryCategory";
 import { useAuth } from "../../../../../route/AppContext";
 
@@ -52,12 +53,14 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                     salaryTypeId: salaryCategoryData.salaryTypeId,
                     workingHours: salaryCategoryData.workingHours,
                     status: salaryCategoryData.status,
+                    otEligible: salaryCategoryData.otEligible !== false,
                     salaryStructures: salaryCategoryData.salaryStructures || [{ variableId: undefined, value: undefined }]
                 });
             } else {
                 form.resetFields();
                 form.setFieldsValue({
                     status: 1,
+                    otEligible: true,
                     salaryStructures: [{ variableId: undefined, value: undefined }]
                 });
             }
@@ -149,7 +152,7 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
             setValidationErrors([]);
             // Validate only fields in the current step
             if (current === 0) {
-                await form.validateFields(['categoryName', 'salaryTypeId', 'workingHours', 'status']);
+                await form.validateFields(['categoryName', 'salaryTypeId', 'workingHours', 'status', 'otEligible']);
 
                 // Additional validation for category name uniqueness
                 const categoryName = form.getFieldValue('categoryName');
@@ -198,6 +201,7 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                 salaryTypeId: values.salaryTypeId,
                 workingHours: parseFloat(values.workingHours),
                 status: values.status,
+                otEligible: values.otEligible !== false,
                 salaryStructures: values.salaryStructures.map((s: any) => ({
                     variableId: s.variableId,
                     value: parseFloat(s.value)
@@ -277,6 +281,7 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                                     { max: 100, message: 'Category name must not exceed 100 characters' },
                                     { whitespace: true, message: 'Category name cannot be empty' }
                                 ]}
+                                normalize={toProperCase}
                             >
                                 <Input
                                     placeholder="e.g. Service Department"
@@ -325,6 +330,19 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                                 <Select showSearch optionFilterProp="children">
                                     <Select.Option value={1}>Active</Select.Option>
                                     <Select.Option value={0}>Inactive</Select.Option>
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item
+                                name="otEligible"
+                                label="Overtime"
+                                rules={[{ required: true }]}
+                                extra="Not applicable: no overtime on working days. Weekly-off and holiday work are unaffected."
+                            >
+                                <Select>
+                                    <Select.Option value={true}>Applicable</Select.Option>
+                                    <Select.Option value={false}>Not applicable</Select.Option>
                                 </Select>
                             </Form.Item>
                         </Col>

@@ -181,33 +181,73 @@ const PermissionSettings: React.FC = () => {
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/permission")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Permission Settings
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    {
-                      title: "Permission and On-Duty",
-                      onClick: () => navigate("/permission"),
-                    },
-                    { title: "Settings" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                                  <Title level={3} style={{ margin: 0 }}>
+                                    Permission Settings
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: "4px" }}
+                                    items={[
+                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                      { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
+                                      { title: "Permission Settings" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
+                <Flex gap="small" align="center" wrap="wrap">
+                                  <Space>
+                                    <TableOutlined />
+                                    <Switch
+                                      checked={viewMode === "table"}
+                                      onChange={(checked) =>
+                                        setViewMode(checked ? "table" : "card")
+                                      }
+                                      checkedChildren="Table"
+                                      unCheckedChildren="Card"
+                                    />
+                                    <AppstoreOutlined />
+                                  </Space>
+                                  <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Setting
+                                  </Button>
+                                </Flex>
+              </Flex>
             </Flex>
-            <Flex align="center" gap="middle">
-              {!isMobile && (
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Permission Settings
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
+                      { title: "Permission Settings" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="middle">
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -220,12 +260,12 @@ const PermissionSettings: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-              )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Setting
-              </Button>
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Setting
+                </Button>
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

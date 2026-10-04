@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Col,
-  DatePicker,
   Empty,
   Flex,
   Grid,
@@ -91,8 +90,8 @@ const SalaryAssignment: React.FC = () => {
 
   const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
   const canDelete = hasPermission("SALARY_ASSIGNMENT:DELETE");
-  const canEdit = hasPermission("SALARY_ASSIGNMENT:EDIT");
-  const canView = hasPermission("SALARY_ASSIGNMENT:VIEW_ALL");
+  const canEdit = hasPermission("SALARY_ASSIGNMENT:UPDATE");
+  const canView = hasPermission("SALARY_ASSIGNMENT:VIEW_ALL") || hasPermission("SALARY_ASSIGNMENT:VIEW_OWN");
 
   // Fetch lookup data (departments, designations, etc.)
   const fetchLookups = async () => {
@@ -243,7 +242,7 @@ const SalaryAssignment: React.FC = () => {
   const designationOptions = mapOptions(designations);
   const divisionOptions = mapOptions(divisions);
   const salaryCategoryOptions = mapOptions(categories);
-  const genderOptions = mapOptions(genders);
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
   const accommodationOptions = mapOptions(accommodations);
 
   const columns = [
@@ -272,7 +271,7 @@ const SalaryAssignment: React.FC = () => {
       width: "12%",
     },
     {
-      title: "BASIC SALARY",
+      title: "GROSS SALARY",
       dataIndex: "basicSalary",
       key: "basicSalary",
       width: "12%",
@@ -401,7 +400,7 @@ const SalaryAssignment: React.FC = () => {
                 <div><span style={{ color: '#8c8c8c' }}>Dept:</span> {record.department || "N/A"}</div>
                 <div><span style={{ color: '#8c8c8c' }}>Desig:</span> {record.designation || "N/A"}</div>
                 <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
-                  <span style={{ color: '#8c8c8c' }}>Basic Salary: </span>
+                  <span style={{ color: '#8c8c8c' }}>Gross Salary: </span>
                   <span style={{ fontWeight: 600 }}>₹{record.basicSalary?.toFixed(2) || "0.00"}</span>
                 </div>
               </div>
@@ -415,64 +414,140 @@ const SalaryAssignment: React.FC = () => {
   return (
     <div style={{ padding: 24 }}>
 
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Salary Apply
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Salary Apply" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Salary Apply
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
+                        { title: "Salary Apply" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Flex gap="small" align="center" wrap="wrap">
+                  {canCreate && (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => navigate("/salary/assignment/add")}
+                      size="small"
+                    >
+                      New
+                    </Button>
+                  )}
+                  {canCreate && (
+                    <Button
+                      type="default"
+                      icon={<PlusOutlined />}
+                      onClick={() => navigate("/salary/assignment/increment")}
+                      size="small"
+                    >
+                      Revision
+                    </Button>
+                  )}
+                  {canView && (
+                    <Button
+                      type="default"
+                      icon={<HistoryOutlined />}
+                      onClick={() => navigate("/salary/assignment/audit")}
+                      size="small"
+                    >
+                      Audit
+                    </Button>
+                  )}
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewMode === "table"}
+                      onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                </Flex>
+              </Flex>
             </Flex>
-            <Space>
-              {canCreate && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate("/salary/assignment/add")}
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
-                  New Salary
-                </Button>
-              )}
-              {canCreate && (
-                <Button
-                  type="default"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate("/salary/assignment/increment")}
-                >
-                  Salary Revision
-                </Button>
-              )}
-              {canView && (
-                <Button
-                  type="default"
-                  icon={<HistoryOutlined />}
-                  onClick={() => navigate("/salary/assignment/audit")}
-                >
-                  Audit Logs
-                </Button>
-              )}
-              <Space style={{ marginLeft: 16 }}>
-                <TableOutlined />
-                <Switch
-                  checked={viewMode === "table"}
-                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                  checkedChildren="Table"
-                  unCheckedChildren="Card"
-                />
-                <AppstoreOutlined />
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Salary Apply
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
+                      { title: "Salary Apply" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space wrap>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/assignment/add")}
+                  >
+                    New Salary
+                  </Button>
+                )}
+                {canCreate && (
+                  <Button
+                    type="default"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/assignment/increment")}
+                  >
+                    Salary Revision
+                  </Button>
+                )}
+                {canView && (
+                  <Button
+                    type="default"
+                    icon={<HistoryOutlined />}
+                    onClick={() => navigate("/salary/assignment/audit")}
+                  >
+                    Audit Logs
+                  </Button>
+                )}
+                <Space style={{ marginLeft: 16 }}>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
               </Space>
-            </Space>
-          </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -488,6 +563,8 @@ const SalaryAssignment: React.FC = () => {
                   placeholder="No or Name"
                   prefix={<SearchOutlined />}
                   onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
+                  allowClear
+                  autoComplete="off"
                   style={{ width: "100%", height: "32px" }}
                 />
               </Form.Item>
@@ -508,9 +585,6 @@ const SalaryAssignment: React.FC = () => {
               </Form.Item>
               <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
                 <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
-              </Form.Item>
-              <Form.Item name="effectiveFromDate" label="Effective From Date" style={{ marginBottom: 0 }}>
-                <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
               </Form.Item>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
                 <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>
@@ -586,14 +660,9 @@ const SalaryAssignment: React.FC = () => {
 
             <div className="drawer-section">
               <h4>Salary Breakdown</h4>
-              <div className="detail-item">
-                <span className="detail-label">Basic Salary:</span>
-                <span className="detail-value">₹{selectedRecord.basicSalary?.toFixed(2)}</span>
-              </div>
-
+              {/* basicSalary from API is the GROSS total (sum of all variables), not the Basic component */}
               {selectedRecord.variables && selectedRecord.variables.length > 0 && (
                 <div className="allowance-section">
-                  <h5>Salary Variables</h5>
                   {selectedRecord.variables.map((variable) => (
                     <div key={variable.id} className="detail-item sub-item">
                       <span className="detail-label">{variable.variableName}:</span>
@@ -602,6 +671,12 @@ const SalaryAssignment: React.FC = () => {
                       </span>
                     </div>
                   ))}
+                  <div className="detail-item" style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed #f0f0f0' }}>
+                    <span className="detail-label" style={{ fontWeight: 600 }}>Gross Total:</span>
+                    <span className="detail-value" style={{ fontWeight: 600, color: "#16a34a" }}>
+                      ₹{selectedRecord.variables.reduce((sum, v) => sum + (Number(v.amount) || 0), 0).toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>

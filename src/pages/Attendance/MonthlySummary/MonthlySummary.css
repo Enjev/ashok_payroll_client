@@ -1,0 +1,141 @@
+.monthly-summary-container {
+  padding: 16px 24px;
+  background-color: #ffffff;
+  min-height: calc(100vh - 64px);
+}
+
+.summary-header-row {
+  margin-bottom: 24px;
+}
+
+.summary-back-link,
+.summary-back-link:hover,
+.summary-back-link:focus,
+.summary-back-link:active {
+  cursor: pointer;
+  color: black !important;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.summary-back-link-desktop,
+.summary-back-link-desktop:hover,
+.summary-back-link-desktop:focus,
+.summary-back-link-desktop:active {
+  cursor: pointer;
+  color: black !important;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+/* Stats Cards */
+.stats-card {
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s;
+}
+
+.stats-card .ant-statistic-title {
+  font-weight: 500 !important;
+  color: #595959;
+}
+
+.stats-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+/* Filter Card */
+.filter-card {
+  margin-bottom: 24px;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+/* Filter Container */
+.filter-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filter-item-120 { width: 120px; }
+.filter-item-140 { width: 140px; }
+.filter-item-160 { width: 160px; }
+.filter-item-200 { width: 200px; }
+.filter-item-220 { width: 220px; }
+.filter-item-flex { flex: 1; min-width: 200px; }
+
+.filter-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}
+
+.w-100 {
+  width: 100%;
+}
+
+.h-32 {
+  height: 32px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.table-card {
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.table-card .ant-card-body {
+  padding: 16px 24px;
+}
+
+.table-card .ant-table-thead > tr > th {
+  background-color: #fafafa;
+  font-weight: 600;
+}
+
+/* ── Re-aggregate icon ────────────────────────────────────────────────────
+   Icon-only and borderless, so it does not read as an empty button next to the
+   labelled Finalize action. Colour and hover state carry the affordance. */
+/* Sized to match the small Finalize button sitting beside it.
+   Previously this was a text button with free padding and a 16px glyph next to a 24px
+   size="small" button, so the two controls had different heights and the pair read as
+   misaligned. A fixed 24px box with a centred 14px glyph lines them up exactly. */
+.reaggregate-icon-btn {
+    color: #1677ff;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reaggregate-icon-btn:hover {
+    color: #0958d9;
+    background: #e6f4ff;
+}
+
+.reaggregate-icon-btn .anticon {
+    font-size: 14px;
+    line-height: 1;
+}

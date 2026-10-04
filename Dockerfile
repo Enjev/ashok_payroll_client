@@ -23,6 +23,16 @@ ENV NODE_ENV=${BUILD_ENV}
 ENV REACT_APP_VERSION=${REACT_APP_VERSION}
 ENV REACT_APP_API_BASE_URL=${REACT_APP_API_BASE_URL}
 
+# Keep the build's memory bounded. It runs on the self-hosted CI runner, which
+# shares the VPS with the live apps and has no swap: with source maps on, this
+# build exhausted RAM and the kernel OOM killer started killing processes.
+# - GENERATE_SOURCEMAP=false drops the largest part of the build's memory use
+#   (and stops shipping .map files, i.e. readable source, to browsers).
+# - The heap cap makes an oversized build fail inside Node with a clear
+#   "heap out of memory" error instead of pushing the whole host into OOM.
+ENV GENERATE_SOURCEMAP=false
+ENV NODE_OPTIONS=--max-old-space-size=3072
+
 RUN npm run build
 
 # Stage 2: Serve with Nginx

@@ -1,9 +1,39 @@
-import React, { useState, useCallback, useMemo, useRef } from "react";
+import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, Typography, Row, Col, DatePicker, Button, Table, Space, Input, Select, Tooltip, Breadcrumb, Flex, Modal, Divider, Grid } from "antd";
-import { SearchOutlined, ReloadOutlined, FileExcelOutlined, FilePdfOutlined, UserOutlined, ArrowLeftOutlined, HomeOutlined, AuditOutlined, TeamOutlined, CheckCircleFilled, ClockCircleFilled, CloseCircleFilled } from "@ant-design/icons";
+import {
+  Card,
+  Typography,
+  Row,
+  Col,
+  DatePicker,
+  Button,
+  Table,
+  Space,
+  Input,
+  Select,
+  Tooltip,
+  Breadcrumb,
+  Flex,
+  Modal,
+  Divider,
+  Grid,
+  Tag
+} from "antd";
+import {
+  SearchOutlined,
+  ReloadOutlined,
+  FileExcelOutlined,
+  FilePdfOutlined,
+  UserOutlined,
+  ArrowLeftOutlined,
+  HomeOutlined,
+  AuditOutlined,
+  TeamOutlined,
+  CheckCircleFilled,
+  ClockCircleFilled,
+  CloseCircleFilled
+} from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
-import { Pie, Column, Bar } from "@ant-design/plots";
 import "./OvertimeReport.css";
 import { overtimeService, superAdmin } from "../../../services/api.services";
 import { useGridFiller } from "../../../hooks/useGridFiller";
@@ -17,13 +47,14 @@ import autoTable from 'jspdf-autotable';
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
 import weekOfYear from "dayjs/plugin/weekOfYear";
 import advancedFormat from "dayjs/plugin/advancedFormat";
-
+import customParseFormat from "dayjs/plugin/customParseFormat";
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
 dayjs.extend(advancedFormat);
+dayjs.extend(customParseFormat);
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
 
@@ -51,6 +82,31 @@ const initialFilters: OvertimeFilters = {
   designationId: undefined
 };
 
+export interface OvertimeReportRecord {
+  key: string | number;
+  sno: number;
+  empId: string;
+  empName: string;
+  division: string;
+  department: string;
+  rawDate: string;
+  overtimeDate: string;
+  shift: string;
+  otHours: string;
+  otStartTime: string;
+  otEndTime: string;
+  otRateMultiplier: string;
+  status: string;
+  approver: string;
+  departmentId?: number;
+  divisionId?: number;
+  id?: number | string;
+  branchName: string;
+  reason: string;
+  approverRemarks: string;
+  createdDateTime: string;
+}
+
 const OvertimeReport: React.FC = () => {
   const filterBarRef = useRef<HTMLDivElement>(null);
   useGridFiller(filterBarRef, '.field, .actions');
@@ -70,27 +126,35 @@ const OvertimeReport: React.FC = () => {
   const [departments, setDepartments] = useState<{ label: string, value: number, parentId?: number, divisionName?: string }[]>([]);
   const [designations, setDesignations] = useState<{ label: string, value: number }[]>([]);
   const reportTableRef = useRef<HTMLDivElement>(null);
-  const otTypeChartRef = useRef<any>(null);
-  const statusChartRef = useRef<any>(null);
-  const deptChartRef = useRef<any>(null);
 
-  const { user, isLoadingPermissions, hasPermission } = useAuth();
+  const { isLoadingPermissions, hasPermission } = useAuth();
   const isFetchingRef = useRef(false);
 
-  const [selectedRecord, setSelectedRecord] = useState<any>(null);
+  const [selectedRecord, setSelectedRecord] = useState<OvertimeReportRecord | null>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
 
-  const canViewReport = hasPermission("OVERTIME:VIEW_ALL");
+  const canViewReport =
+    hasPermission("OVERTIME_REPORT:VIEW_ALL") ||
+    hasPermission("OVERTIME:VIEW_ALL");
+  const canExportReport =
+    hasPermission("OVERTIME_REPORT:EXPORT") ||
+    hasPermission("OVERTIME:EXPORT") ||
+    hasPermission("OVERTIME:VIEW_ALL");
 
   const [loading, setLoading] = useState(false);
-  const [overtimeHistory, setOvertimeHistory] = useState<any[]>([]);
-  const [filteredReport, setFilteredReport] = useState<any[]>([]);
+  const [overtimeHistory, setOvertimeHistory] = useState<OvertimeReportRecord[]>([]);
+  const [filteredReport, setFilteredReport] = useState<OvertimeReportRecord[]>([]);
   const [summary, setSummary] = useState({
     total: 0,
     pending: 0,
     approved: 0,
     rejected: 0,
     pendingHours: 0
+  });
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
   });
 
   const fetchMetaData = useCallback(async () => {
@@ -134,7 +198,7 @@ const OvertimeReport: React.FC = () => {
     }
   }, []);
 
-  const calculateSummary = useCallback((data: any[]) => {
+  const calculateSummary = useCallback((data: OvertimeReportRecord[]) => {
     const stats = {
       total: data.length,
       pending: data.filter(i => i.status === 'PENDING').length,
@@ -145,50 +209,120 @@ const OvertimeReport: React.FC = () => {
     setSummary(stats);
   }, []);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: typeof appliedFilters) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
+    const activeFilters = filtersToUse || appliedFilters;
     setLoading(true);
     try {
+      let startDate: string | undefined;
+      let endDate: string | undefined;
+      if (viewMode === 'daily') {
+        startDate = selectedDate.format('YYYY-MM-DD');
+        endDate = selectedDate.format('YYYY-MM-DD');
+      } else if (viewMode === 'weekly') {
+        startDate = selectedDate.startOf('week').format('YYYY-MM-DD');
+        endDate = selectedDate.endOf('week').format('YYYY-MM-DD');
+      } else if (viewMode === 'monthly') {
+        startDate = selectedDate.startOf('month').format('YYYY-MM-DD');
+        endDate = selectedDate.endOf('month').format('YYYY-MM-DD');
+      } else if (viewMode === 'quarterly') {
+        startDate = selectedDate.startOf('quarter').format('YYYY-MM-DD');
+        endDate = selectedDate.endOf('quarter').format('YYYY-MM-DD');
+      } else if (viewMode === 'custom' && dateRange[0] && dateRange[1]) {
+        startDate = dateRange[0].format('YYYY-MM-DD');
+        endDate = dateRange[1].format('YYYY-MM-DD');
+      }
+
       const resp = await overtimeService.getOvertimeReport({
-        branchId: appliedFilters.branchId,
-        search: appliedFilters.search,
-        status: appliedFilters.status,
-        departmentId: appliedFilters.departmentId,
-        designationId: appliedFilters.designationId
+        branchId: activeFilters.branchId,
+        divisionId: activeFilters.divisionId,
+        departmentId: activeFilters.departmentId,
+        designationId: activeFilters.designationId,
+        search: activeFilters.search,
+        status: activeFilters.status,
+        startDate,
+        endDate,
+        page: pageNum - 1,
+        size: sizeNum
       } as any);
 
       let data: any[] = [];
+      let totalCount = 0;
+      let respPage = pageNum;
       if (resp?.data?.content && Array.isArray(resp.data.content)) {
         data = resp.data.content;
+        totalCount = resp.data.totalElements ?? data.length;
+        respPage = (resp.data.number ?? (pageNum - 1)) + 1;
+      } else if (resp?.content && Array.isArray(resp.content)) {
+        data = resp.content;
+        totalCount = resp.totalElements ?? data.length;
+        respPage = (resp.number ?? (pageNum - 1)) + 1;
       } else if (resp && Array.isArray(resp.data)) {
         data = resp.data;
+        totalCount = data.length;
       } else if (Array.isArray(resp)) {
         data = resp;
+        totalCount = data.length;
       }
 
-      const mapped = data.map((row: any, idx: number) => ({
-        key: row.overtimeId || row.id || idx,
-        empId: row.empNo,
-        empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
-        department: row.deptName || (row.department ? row.department.deptName : "N/A"),
-        overtimeDate: row.overtimeDate ? dayjs(row.overtimeDate).format('DD MMM YYYY') : "N/A",
-        otStartTime: row.otStartTime || "N/A",
-        otEndTime: row.otEndTime || "N/A",
-        otHours: row.otHoursFormatted || row.otMinutes ? (row.otMinutes / 60).toFixed(2) : "0",
-        otRateMultiplier: row.otRateMultiplier || "1x",
-        status: row.status,
-        approver: row.approverName || "Pending",
-        departmentId: row.departmentId || row.department?.lookupId,
-        id: row.id || row.overtimeId,
-        branchName: row.branchName || "N/A",
-        reason: row.reason || "N/A",
-        approverRemarks: row.approverRemarks || "N/A",
-        createdDateTime: row.createdDateTime || "N/A"
-      }));
+      const mapped: OvertimeReportRecord[] = data.map((row: any, idx: number) => {
+        const rawDate = row.overtimeDate || row.date || "";
+        const formattedDate = rawDate ? dayjs(rawDate).format('DD/MM/YYYY') : "N/A";
+
+        let otHours = "0.00";
+        if (row.otHoursFormatted && !row.otHoursFormatted.includes(':')) {
+          otHours = Number(row.otHoursFormatted).toFixed(2);
+        } else if (row.otMinutes != null) {
+          otHours = (Number(row.otMinutes) / 60).toFixed(2);
+        } else if (row.otHours != null) {
+          otHours = Number(row.otHours).toFixed(2);
+        } else if (row.otHoursFormatted && row.otHoursFormatted.includes(':')) {
+          const parts = row.otHoursFormatted.split(':');
+          const hours = parseInt(parts[0], 10) || 0;
+          const mins = parseInt(parts[1], 10) || 0;
+          otHours = (hours + mins / 60).toFixed(2);
+        }
+
+        const division = row.division || (row.employee?.jobDetail?.division?.lookupValue) || "-";
+        const department = row.deptName || (row.department ? row.department.deptName || row.department.lookupValue : (row.employee?.jobDetail?.department?.lookupValue || "-"));
+        const shift = row.shift || row.shiftName || (row.dailySummary?.shift?.shiftName || "-");
+
+        return {
+          key: row.overtimeId || row.id || idx,
+          sno: (pageNum - 1) * sizeNum + idx + 1,
+          empId: row.empNo || row.employeeId || "-",
+          empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
+          division: division,
+          department: department,
+          rawDate: rawDate,
+          overtimeDate: formattedDate,
+          shift: shift,
+          otHours: otHours,
+          otStartTime: row.otStartTime || "N/A",
+          otEndTime: row.otEndTime || "N/A",
+          otRateMultiplier: row.otRateMultiplier ? `${row.otRateMultiplier}x` : "1x",
+          status: row.status || "PENDING",
+          approver: row.approverName || "Pending",
+          departmentId: row.departmentId || row.department?.lookupId,
+          divisionId: row.divisionId || row.employee?.jobDetail?.division?.lookupId,
+          id: row.id || row.overtimeId,
+          branchName: row.branchName || "N/A",
+          reason: row.reason || "N/A",
+          approverRemarks: row.approverRemarks || row.comments || "N/A",
+          createdDateTime: row.createdDateTime || "N/A"
+        };
+      });
 
       setOvertimeHistory(mapped);
+      setPagination({
+        current: respPage,
+        pageSize: sizeNum,
+        total: totalCount,
+      });
       calculateSummary(mapped);
 
-      if ((appliedFilters.search || appliedFilters.branchId || appliedFilters.departmentId) && reportTableRef.current) {
+      if ((activeFilters.search || activeFilters.branchId || activeFilters.departmentId) && reportTableRef.current) {
         reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     } catch (e: any) {
@@ -196,9 +330,9 @@ const OvertimeReport: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [appliedFilters, calculateSummary]);
+  }, [appliedFilters, calculateSummary, viewMode, selectedDate, dateRange]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (isLoadingPermissions || !canViewReport) {
       return;
     }
@@ -220,7 +354,7 @@ const OvertimeReport: React.FC = () => {
     };
 
     loadAllData();
-  }, [fetchMetaData, fetchData, selectedDate, dateRange, viewMode, isLoadingPermissions, canViewReport]);
+  }, [fetchMetaData, fetchData, isLoadingPermissions, canViewReport]);
 
   const filteredDepartments = selectedFilters.divisionId
     ? departments.filter(d => d.parentId === selectedFilters.divisionId)
@@ -228,6 +362,8 @@ const OvertimeReport: React.FC = () => {
 
   const handleApplyFilters = () => {
     setAppliedFilters(selectedFilters);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, selectedFilters);
   };
 
   const handleResetFilters = () => {
@@ -236,21 +372,25 @@ const OvertimeReport: React.FC = () => {
     setViewMode('monthly');
     setSelectedDate(dayjs());
     setDateRange([dayjs().startOf('month'), dayjs()]);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, initialFilters);
   };
 
-  React.useEffect(() => {
+  // Synchronize client-side filtering and strict ordering by Date, Division, and Department
+  useEffect(() => {
     let filtered = [...overtimeHistory];
 
     if (appliedFilters.search) {
       try {
         const regex = new RegExp(appliedFilters.search, 'i');
         filtered = filtered.filter(f =>
-          regex.test(f.empName)
+          regex.test(f.empName) || regex.test(f.empId)
         );
       } catch (e) {
         const lowerSearch = appliedFilters.search.toLowerCase();
         filtered = filtered.filter(f =>
-          f.empName.toLowerCase().includes(lowerSearch)
+          f.empName.toLowerCase().includes(lowerSearch) ||
+          f.empId.toLowerCase().includes(lowerSearch)
         );
       }
     }
@@ -264,23 +404,60 @@ const OvertimeReport: React.FC = () => {
 
     if (appliedFilters.divisionId) {
       const deptIds = departments.filter(d => d.parentId === appliedFilters.divisionId).map(d => d.value);
-      filtered = filtered.filter(f => deptIds.includes(f.departmentId));
+      filtered = filtered.filter(f =>
+        f.divisionId === appliedFilters.divisionId ||
+        (f.departmentId && deptIds.includes(f.departmentId))
+      );
     }
 
     if (appliedFilters.departmentId) {
       const targetDeptId = appliedFilters.departmentId;
-      const targetDept = departments.find(d => d.value == targetDeptId);
+      const targetDept = departments.find(d => d.value === targetDeptId);
 
       filtered = filtered.filter(f => {
-        const idMatch = f.departmentId == targetDeptId;
+        const idMatch = f.departmentId === targetDeptId;
         const nameMatch = targetDept ? (f.department === targetDept.label) : false;
         return idMatch || nameMatch;
       });
     }
 
-    setFilteredReport(filtered);
-  }, [appliedFilters, overtimeHistory, departments]);
+    // Required Ordering: Date, Division, Department
+    filtered.sort((a, b) => {
+      // 1. Date
+      const dateA = a.rawDate ? dayjs(a.rawDate).valueOf() : (a.overtimeDate ? dayjs(a.overtimeDate, 'DD/MM/YYYY').valueOf() : 0);
+      const dateB = b.rawDate ? dayjs(b.rawDate).valueOf() : (b.overtimeDate ? dayjs(b.overtimeDate, 'DD/MM/YYYY').valueOf() : 0);
+      if (dateA !== dateB) {
+        return dateA - dateB;
+      }
+      // 2. Division
+      const divA = (a.division || '').toLowerCase();
+      const divB = (b.division || '').toLowerCase();
+      const divComp = divA.localeCompare(divB);
+      if (divComp !== 0) {
+        return divComp;
+      }
+      // 3. Department
+      const deptA = (a.department || '').toLowerCase();
+      const deptB = (b.department || '').toLowerCase();
+      const deptComp = deptA.localeCompare(deptB);
+      if (deptComp !== 0) {
+        return deptComp;
+      }
+      // 4. Employee ID
+      return String(a.empId || '').localeCompare(String(b.empId || ''));
+    });
 
+    // Re-index S.No based on order
+    const ordered = filtered.map((item, index) => ({
+      ...item,
+      sno: index + 1
+    }));
+
+    setFilteredReport(ordered);
+    calculateSummary(ordered);
+  }, [appliedFilters, overtimeHistory, departments, calculateSummary]);
+
+  // Excel Export matching report structure & order
   const handleExportExcel = async () => {
     if (filteredReport.length === 0) {
       toastService.info("No data available to export");
@@ -300,39 +477,76 @@ const OvertimeReport: React.FC = () => {
           const worksheet = workbook.addWorksheet('Overtime Report');
 
           worksheet.columns = [
-            { header: 'Employee ID', key: 'empId', width: 15 },
-            { header: 'Employee Name', key: 'empName', width: 25 },
-            { header: 'Department', key: 'department', width: 20 },
-            { header: 'Overtime Date', key: 'overtimeDate', width: 15 },
-            { header: 'Start Time', key: 'otStartTime', width: 12 },
-            { header: 'End Time', key: 'otEndTime', width: 12 },
-            { header: 'Hours', key: 'otHours', width: 10 },
-            { header: 'Rate Multiplier', key: 'otRateMultiplier', width: 12 },
-            { header: 'Status', key: 'status', width: 12 },
-            { header: 'Approver', key: 'approver', width: 15 },
+            { header: 'S.No', key: 'sno', width: 8 },
+            { header: 'Employee ID', key: 'empId', width: 16 },
+            { header: 'Employee Name', key: 'empName', width: 28 },
+            { header: 'Division', key: 'division', width: 22 },
+            { header: 'Department', key: 'department', width: 24 },
+            { header: 'Date', key: 'overtimeDate', width: 16 },
+            { header: 'Shift', key: 'shift', width: 18 },
+            { header: 'OT Hours', key: 'otHours', width: 15 },
           ];
 
-          filteredReport.forEach(item => {
+          let totalHours = 0;
+          filteredReport.forEach((item, index) => {
+            const hrs = parseFloat(item.otHours) || 0;
+            totalHours += hrs;
             worksheet.addRow({
+              sno: index + 1,
               empId: item.empId,
               empName: item.empName,
-              department: item.department,
+              division: item.division || '-',
+              department: item.department || '-',
               overtimeDate: item.overtimeDate,
-              otStartTime: item.otStartTime,
-              otEndTime: item.otEndTime,
-              otHours: item.otHours,
-              otRateMultiplier: item.otRateMultiplier,
-              status: item.status,
-              approver: item.approver,
+              shift: item.shift || '-',
+              otHours: hrs,
             });
           });
 
-          worksheet.getRow(1).font = { bold: true };
+          // Summary Total Row
+          const totalRow = worksheet.addRow({
+            sno: '',
+            empId: '',
+            empName: '',
+            division: '',
+            department: '',
+            overtimeDate: '',
+            shift: 'TOTAL',
+            otHours: Number(totalHours.toFixed(2)),
+          });
+          totalRow.font = { bold: true };
+
+          // Header styling
+          worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
           worksheet.getRow(1).fill = {
             type: 'pattern',
             pattern: 'solid',
-            fgColor: { argb: 'FFE0E0E0' }
+            fgColor: { argb: 'FF182B49' }
           };
+
+          // Borders & alignments
+          worksheet.eachRow((row, rowNumber) => {
+            row.eachCell((cell, colNumber) => {
+              cell.border = {
+                top: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+                left: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+                bottom: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+                right: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+              };
+              if (rowNumber > 1) {
+                if ([1, 2, 6, 7].includes(colNumber)) {
+                  cell.alignment = { horizontal: 'center' };
+                } else if (colNumber === 8) {
+                  cell.alignment = { horizontal: 'right' };
+                  if (typeof cell.value === 'number') {
+                    cell.numFmt = '0.00';
+                  }
+                }
+              } else {
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+              }
+            });
+          });
 
           const buffer = await workbook.xlsx.writeBuffer();
           const data = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -346,172 +560,168 @@ const OvertimeReport: React.FC = () => {
     });
   };
 
+  // PDF Export matching Image 3 & Image 4 reference design:
+  // - Clean layout with centered company name and report subtitle
+  // - Metric cards row REMOVED as requested in Image 3
+  // - Clean tabular layout ordered by Date, Division, and Department
+  // - Signatures block preserved at bottom: Supervisor, Manager, General Manager
   const handleExportPDF = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
       const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
 
-      doc.setFontSize(20);
+      // Company Name (Centered, bold - Image 4)
+      doc.setFontSize(15);
       doc.setTextColor(24, 43, 73);
       doc.setFont("helvetica", "bold");
-      doc.text("Ashok Textile Mills Pvt Ltd", 14, 18);
-      
-      doc.setFontSize(14);
-      doc.setTextColor(71, 85, 105);
-      doc.setFont("helvetica", "normal");
-      doc.text("Overtime Management Comprehensive Report", 14, 26);
+      doc.text("ASHOK TEXTILE MILLS (P) LTD", pageWidth / 2, 14, { align: "center" });
 
-      doc.setFontSize(9);
+      // Subtitle / Report Title
+      doc.setFontSize(11);
+      doc.setTextColor(51, 65, 85);
+      doc.setFont("helvetica", "bold");
+      doc.text("Overtime Report", pageWidth / 2, 20, { align: "center" });
+
+      // Period Information
+      doc.setFontSize(8.5);
       doc.setTextColor(100, 116, 139);
-      const isFiltered = (appliedFilters.search || appliedFilters.status || appliedFilters.branchId || appliedFilters.departmentId);
-      doc.text(`Report Period: ${isFiltered ? 'Filtered Results' : 'System-wide'}`, 14, 33);
+      doc.setFont("helvetica", "normal");
+      let periodText = "Period: System-wide";
+      if (viewMode === 'monthly') {
+        periodText = `Period: Month of ${selectedDate.format('MMMM YYYY')}`;
+      } else if (viewMode === 'daily') {
+        periodText = `Period: Date ${selectedDate.format('DD/MM/YYYY')}`;
+      } else if (viewMode === 'weekly') {
+        periodText = `Period: ${selectedDate.startOf('week').format('DD/MM/YYYY')} to ${selectedDate.endOf('week').format('DD/MM/YYYY')}`;
+      } else if (viewMode === 'quarterly') {
+        periodText = `Period: Q${selectedDate.quarter()} ${selectedDate.year()}`;
+      } else if (viewMode === 'custom' && dateRange[0] && dateRange[1]) {
+        periodText = `Period: ${dateRange[0].format('DD/MM/YYYY')} to ${dateRange[1].format('DD/MM/YYYY')}`;
+      }
+      doc.text(periodText, pageWidth / 2, 25, { align: "center" });
 
-      const boxY = 40;
-      const boxHeight = 16;
-      const gap = 4;
-
-      const summaries = [
-        { label: "Total", value: summary.total, color: [24, 144, 255] },
-        { label: "Approved", value: summary.approved, color: [82, 196, 26] },
-        { label: "Pending", value: summary.pending, color: [250, 173, 20] },
-        { label: "Rejected", value: summary.rejected, color: [245, 34, 45] },
-        { label: "Pending Hrs", value: summary.pendingHours.toFixed(2), color: [114, 46, 209] }
+      // Table Headers matching specification: Employee ID, Employee Name, Division, Department, Date, Shift, OT Hours
+      const headers = [
+        ["S.No", "Employee ID", "Employee Name", "Division", "Department", "Date", "Shift", "OT Hours"]
       ];
 
-      const totalGaps = (summaries.length - 1) * gap;
-      const boxWidth = (pageWidth - 28 - totalGaps) / Math.max(5, summaries.length);
-
-      summaries.forEach((m, idx) => {
-        const x = 14 + idx * (boxWidth + gap);
-        doc.setFillColor(248, 250, 252);
-        doc.setDrawColor(226, 232, 240);
-        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, "FD");
-
-        doc.setFontSize(7);
-        doc.setTextColor(100, 116, 139);
-        doc.text(m.label, x + 4, boxY + 6);
-
-        doc.setFontSize(11);
-        doc.setTextColor(m.color[0], m.color[1], m.color[2]);
-        doc.text(String(m.value), x + 4, boxY + 13);
-      });
-
-      let currentY = boxY + boxHeight + 15;
-
-      doc.setFontSize(12);
-      doc.setTextColor(40);
-      doc.text("Comprehensive Overtime Transaction Records", 14, currentY);
-
-      const tableData = filteredReport.map(item => [
+      const tableData = filteredReport.map((item, index) => [
+        index + 1,
         item.empId,
         item.empName,
-        item.department,
+        item.division || "-",
+        item.department || "-",
         item.overtimeDate,
-        item.otStartTime,
-        item.otEndTime,
-        item.otHours,
-        item.otRateMultiplier,
-        item.status
+        item.shift || "-",
+        Number(item.otHours || 0).toFixed(2)
       ]);
 
-      const headers = [["Emp ID", "Employee", "Department", "Date", "Start", "End", "Hours", "Rate", "Status"]];
+      const totalOtHours = filteredReport.reduce((acc, curr) => acc + (parseFloat(curr.otHours) || 0), 0);
 
+      // Summary Total Row
+      tableData.push([
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "TOTAL",
+        totalOtHours.toFixed(2)
+      ]);
+
+      // Direct Table rendering (metric boxes removed as requested in Image 3)
       autoTable(doc, {
         head: headers,
         body: tableData,
-        startY: currentY + 5,
+        startY: 29,
         styles: {
           fontSize: 8,
-          cellPadding: 2.5,
+          cellPadding: 2.2,
           textColor: [30, 41, 59],
-          lineColor: [226, 232, 240],
-          lineWidth: 0.2,
+          lineColor: [180, 180, 180],
+          lineWidth: 0.1,
         },
         headStyles: {
           fillColor: [24, 43, 73],
           textColor: [255, 255, 255],
           fontStyle: "bold",
-          fontSize: 8.5,
+          fontSize: 8,
+          halign: "center",
         },
-        bodyStyles: {
-          textColor: [71, 85, 105],
+        columnStyles: {
+          0: { halign: "center", cellWidth: 12 }, // S.No
+          1: { halign: "center", cellWidth: 22 }, // Employee ID
+          2: { halign: "left", cellWidth: 38 },   // Employee Name
+          3: { halign: "left", cellWidth: 26 },   // Division
+          4: { halign: "left", cellWidth: 28 },   // Department
+          5: { halign: "center", cellWidth: 22 }, // Date
+          6: { halign: "center", cellWidth: 22 }, // Shift
+          7: { halign: "right", cellWidth: 18 },  // OT Hours
         },
         alternateRowStyles: {
-          fillColor: [248, 250, 252],
+          fillColor: [250, 250, 250],
         },
-        margin: { top: 40 },
+        didParseCell: (data) => {
+          // Format the last total row
+          if (data.row.index === tableData.length - 1) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [240, 240, 240];
+            if (data.column.index === 6) {
+              data.cell.styles.halign = 'right';
+            }
+          }
+        },
+        margin: { left: 11, right: 11, top: 29, bottom: 22 },
         didDrawPage: (data) => {
-          doc.setFontSize(8);
-          doc.setTextColor(150);
-          doc.text(`Page ${data.pageNumber}`, pageWidth - 25, doc.internal.pageSize.height - 10);
-          doc.text("Payroll & Overtime Management System - Confidential", 14, doc.internal.pageSize.height - 10);
+          doc.setFontSize(7.5);
+          doc.setTextColor(140);
+          doc.text(`Page ${data.pageNumber}`, pageWidth - 20, pageHeight - 8);
+          doc.text("Ashok Textile Mills (P) Ltd - Confidential", 12, pageHeight - 8);
         }
       });
 
+      // Signature section (Supervisor, Manager, General Manager)
       let finalY = (doc as any).lastAutoTable.finalY || 40;
-      const currentPageHeight = doc.internal.pageSize.getHeight();
-      if (finalY + 50 > currentPageHeight) {
-          doc.addPage();
-          finalY = 40;
+      if (finalY + 35 > pageHeight) {
+        doc.addPage();
+        finalY = 32;
       } else {
-          finalY += 40;
+        finalY += 30;
       }
 
-      doc.setFontSize(10);
+      doc.setFontSize(9);
       doc.setTextColor(24, 43, 73);
       doc.setFont("helvetica", "bold");
-      
-      const lineY = finalY - 8;
-      doc.setDrawColor(100);
-      doc.setLineWidth(0.5);
-      
+
+      const lineY = finalY - 7;
+      doc.setDrawColor(120);
+      doc.setLineWidth(0.4);
+
       // Supervisor (Left)
-      doc.text("Supervisor", 40, finalY, { align: "center" });
-      doc.line(20, lineY, 60, lineY);
-      
+      doc.text("Supervisor", 36, finalY, { align: "center" });
+      doc.line(16, lineY, 56, lineY);
+
       // Manager (Center)
       doc.text("Manager", pageWidth / 2, finalY, { align: "center" });
-      doc.line(pageWidth / 2 - 25, lineY, pageWidth / 2 + 25, lineY);
-      
-      // General Manager (Right)
-      doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
-      doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
+      doc.line(pageWidth / 2 - 20, lineY, pageWidth / 2 + 20, lineY);
 
-      doc.save(`Overtime_Full_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
-      toastService.success("Full PDF report exported successfully");
+      // General Manager (Right)
+      doc.text("General Manager", pageWidth - 36, finalY, { align: "center" });
+      doc.line(pageWidth - 56, lineY, pageWidth - 16, lineY);
+
+      doc.save(`Overtime_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
+      toastService.success("Overtime report PDF exported successfully");
     } catch (error) {
-      console.error("Full PDF Export failed:", error);
-      toastService.error("Failed to export full PDF report");
+      console.error("PDF Export failed:", error);
+      toastService.error("Failed to export PDF report");
     }
   };
-
-  const otHoursChartData = useMemo(() => {
-    const dist = filteredReport.reduce((acc: any, curr: any) => {
-      acc[curr.status] = (acc[curr.status] || 0) + parseFloat(curr.otHours);
-      return acc;
-    }, {});
-    return Object.keys(dist)
-      .filter(key => key !== 'undefined')
-      .map(key => ({ type: key, value: parseFloat(dist[key].toFixed(2)) }));
-  }, [filteredReport]);
-
-  const deptChartData = useMemo(() => {
-    const dist = filteredReport.reduce((acc: any, curr: any) => {
-      acc[curr.department] = (acc[curr.department] || 0) + parseFloat(curr.otHours);
-      return acc;
-    }, {});
-    return Object.keys(dist)
-      .filter(key => key !== 'undefined' && key !== 'N/A')
-      .map(key => ({ org: key, count: parseFloat(dist[key].toFixed(2)) }));
-  }, [filteredReport]);
-
-  const statusChartData = useMemo(() => {
-    const dist = filteredReport.reduce((acc: any, curr: any) => {
-      acc[curr.status] = (acc[curr.status] || 0) + 1;
-      return acc;
-    }, {});
-    return Object.keys(dist).map(key => ({ status: key, value: dist[key] }));
-  }, [filteredReport]);
 
   const getDatePicker = () => {
     switch (viewMode) {
@@ -552,52 +762,85 @@ const OvertimeReport: React.FC = () => {
 
   return (
     <div className="overtime-report-container" style={{ minHeight: "100vh", padding: 0, background: "#ffffff" }}>
-      <div style={{ padding: "24px" }}>
+      <div style={{ padding: isMobile ? "16px" : "24px" }}>
         <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
           <Col span={24}>
-            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-              <Flex align="center" gap="large">
-                <div
-                  onClick={() => navigate("/reports")}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    cursor: 'pointer',
-                    color: '#000000',
-                    fontSize: '14px',
-                    fontWeight: 500
-                  }}
-                >
-                  <ArrowLeftOutlined /> Back
-                </div>
-                <div>
-                  <Title level={4} style={{ margin: 0 }}>
-                    Overtime Management Report
-                  </Title>
-                  <Breadcrumb
-                    style={{ marginTop: "4px" }}
-                    items={[
-                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                      { title: <a onClick={() => navigate("/reports")}>Reports</a> },
-                      { title: "Overtime Report" },
-                    ]}
-                  />
-                </div>
+            {isMobile ? (
+              <Flex vertical gap="middle">
+                <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                  <Flex align="center" gap="large">
+                    <span
+                      onClick={() => navigate(-1)}
+                      style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                    >
+                      <ArrowLeftOutlined /> Back
+                    </span>
+                    <div>
+                      <Title level={3} style={{ margin: 0 }}>
+                        Overtime Management Report
+                      </Title>
+                      <Breadcrumb
+                        style={{ marginTop: 4 }}
+                        items={[
+                          { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                          { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                          { title: "Overtime Report" },
+                        ]}
+                      />
+                    </div>
+                  </Flex>
+                  {canExportReport && (
+                  <Button
+                    type="primary"
+                    icon={<FilePdfOutlined />}
+                    onClick={handleExportPDF}
+                    size="small"
+                  >
+                    Export Report
+                  </Button>
+                  )}
+                </Flex>
               </Flex>
-              <Flex align="center" gap="small">
-                <Button
-                  type="primary"
-                  icon={<FilePdfOutlined />}
-                  onClick={handleExportPDF}
-                >
-                  Export Report
-                </Button>
+            ) : (
+              <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={2} style={{ margin: 0 }}>
+                      Overtime Management Report
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: "4px" }}
+                      items={[
+                        { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                        { title: <a onClick={() => navigate("/reports")}>Reports</a> },
+                        { title: "Overtime Report" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Flex align="center" gap="small">
+                  {canExportReport && (
+                  <Button
+                    type="primary"
+                    icon={<FilePdfOutlined />}
+                    onClick={handleExportPDF}
+                  >
+                    Export Report
+                  </Button>
+                  )}
+                </Flex>
               </Flex>
-            </Flex>
+            )}
           </Col>
         </Row>
 
+        {/* Filter Bar */}
         <div className="filter-bar" ref={filterBarRef}>
           <div className="field">
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>View Mode</div>
@@ -683,7 +926,7 @@ const OvertimeReport: React.FC = () => {
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Employee Search</div>
             <Input
               prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-              placeholder="Search by Name..."
+              placeholder="Search by ID or Name..."
               value={selectedFilters.search}
               onChange={e => setSelectedFilters(prev => ({ ...prev, search: e.target.value }))}
               onPressEnter={handleApplyFilters}
@@ -736,165 +979,57 @@ const OvertimeReport: React.FC = () => {
 
         <Divider style={{ margin: "24px 0" }} />
 
+        {/* Metric Summary Cards */}
         <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-total">
-                  <AuditOutlined />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Total Requests</Text>
-                  <Text className="stat-value">{summary.total}</Text>
-                </div>
+          <Col xs={12} sm={8} md={4} lg={4}>
+            <Card variant="borderless" className="auto-report-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Requests</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: '#0f172a' }}>{summary.total}</div>
+            </Card>
+          </Col>
+
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" className="auto-report-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Approved</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: '#16a34a', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CheckCircleFilled style={{ fontSize: 20 }} />
+                {summary.approved}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-approved">
-                  <CheckCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Approved</Text>
-                  <Text className="stat-value" style={{ color: '#52c41a' }}>{summary.approved}</Text>
-                </div>
+
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" className="auto-report-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Pending</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: '#d97706', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ClockCircleFilled style={{ fontSize: 20 }} />
+                {summary.pending}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-pending">
-                  <ClockCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Pending</Text>
-                  <Text className="stat-value" style={{ color: '#faad14' }}>{summary.pending}</Text>
-                </div>
+
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" className="auto-report-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Rejected</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CloseCircleFilled style={{ fontSize: 20 }} />
+                {summary.rejected}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-rejected">
-                  <CloseCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Rejected</Text>
-                  <Text className="stat-value" style={{ color: '#f5222d' }}>{summary.rejected}</Text>
-                </div>
-              </div>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-today">
-                  <TeamOutlined />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Pending Hours</Text>
-                  <Text className="stat-value" style={{ color: '#722ed1' }}>{summary.pendingHours.toFixed(2)}</Text>
-                </div>
+
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" className="auto-report-stat-card" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Pending Hours</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: '#7c3aed', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <TeamOutlined style={{ fontSize: 20 }} />
+                {summary.pendingHours.toFixed(2)}
               </div>
             </Card>
           </Col>
         </Row>
 
-        <Row gutter={[24, 24]} style={{ marginBottom: 24 }}>
-          <Col xs={24} md={12} lg={8}>
-            <Card title="Overtime Hours by Status" variant="borderless" styles={{ body: { height: 320, padding: '10px 0' } }}>
-              {otHoursChartData.length > 0 ? (
-                <Pie
-                  data={otHoursChartData}
-                  onReady={(chart) => otTypeChartRef.current = chart}
-                  angleField="value"
-                  colorField="type"
-                  radius={0.8}
-                  innerRadius={0.6}
-                  label={{
-                    text: 'value',
-                    position: 'inside',
-                    style: { fontSize: 12, fill: '#fff', textAlign: 'center' },
-                  }}
-                  legend={{ position: 'bottom' }}
-                />
-              ) : (
-                <Flex align="center" justify="center" style={{ height: '100%' }}>
-                  <Text type="secondary">No data for hours distribution</Text>
-                </Flex>
-              )}
-            </Card>
-          </Col>
-
-          <Col xs={24} md={12} lg={10}>
-            <Card title="Departmental Hours Distribution" variant="borderless" styles={{ body: { height: 320, padding: '10px 20px' } }}>
-              {deptChartData.length > 0 ? (
-                <Column
-                  data={deptChartData}
-                  onReady={(chart) => deptChartRef.current = chart}
-                  xField="org"
-                  yField="count"
-                  legend={false}
-                  label={{
-                    position: 'top',
-                    style: { fill: '#333', fontSize: 12, fontWeight: 500 },
-                  }}
-                  color="#1890ff"
-                  columnStyle={{
-                    radius: [6, 6, 0, 0]
-                  }}
-                  tooltip={{
-                    formatter: (datum: any) => {
-                      return {
-                        name: 'Total Hours',
-                        value: datum.count.toFixed(2)
-                      };
-                    }
-                  }}
-                  smooth={false}
-                  animation={{ appear: { animation: 'scale-in-y', duration: 500 } }}
-                />
-              ) : (
-                <Flex align="center" justify="center" style={{ height: '100%' }}>
-                  <Text type="secondary">No organizational data</Text>
-                </Flex>
-              )}
-            </Card>
-          </Col>
-
-          <Col xs={24} md={12} lg={6}>
-            <Card title="Request Status" variant="borderless" styles={{ body: { height: 320, padding: '10px 0' } }}>
-              {statusChartData.length > 0 ? (
-                <Pie
-                  data={statusChartData}
-                  onReady={(chart) => statusChartRef.current = chart}
-                  angleField="value"
-                  colorField="status"
-                  radius={0.8}
-                  label={{
-                    text: 'value',
-                    position: 'outside',
-                  }}
-                  color={({ status }: any) => {
-                    if (status === 'APPROVED') return '#52c41a';
-                    if (status === 'REJECTED') return '#f5222d';
-                    return '#faad14';
-                  }}
-                  legend={{ position: 'bottom' }}
-                />
-              ) : (
-                <Flex align="center" justify="center" style={{ height: '100%' }}>
-                  <Text type="secondary">No status data</Text>
-                </Flex>
-              )}
-            </Card>
-          </Col>
-        </Row>
-
+        {/* Table Records (Charts row removed as marked in Image 1: "i maeked remove it") */}
         <Row gutter={[24, 24]} style={{ marginBottom: 24 }} ref={reportTableRef}>
           <Col xs={24}>
             <Card
@@ -903,6 +1038,7 @@ const OvertimeReport: React.FC = () => {
               variant="borderless"
               styles={{ body: { padding: 0 } }}
               extra={
+                canExportReport ? (
                 <Button
                   type="default"
                   size="small"
@@ -912,6 +1048,7 @@ const OvertimeReport: React.FC = () => {
                 >
                   Export Excel
                 </Button>
+                ) : null
               }
             >
               <Table
@@ -919,22 +1056,52 @@ const OvertimeReport: React.FC = () => {
                 dataSource={filteredReport}
                 loading={loading}
                 pagination={{
-                  pageSize: 10,
+                  current: pagination.current,
+                  pageSize: pagination.pageSize,
+                  total: pagination.total,
                   showSizeChanger: true,
+                  pageSizeOptions: ["10", "20", "50", "100"],
                   showQuickJumper: false,
-                  showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
-                  position: ['bottomRight']
+                  showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records (Ordered by Date, Division, Department)`,
+                  position: ['bottomRight'],
+                  onChange: (page, pageSize) => {
+                    setPagination(prev => ({ ...prev, current: page, pageSize }));
+                    fetchData(page, pageSize);
+                  },
+                  onShowSizeChange: (_current, size) => {
+                    setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                    fetchData(1, size);
+                  },
                 }}
-                scroll={{ x: true }}
+                scroll={{ x: 'max-content' }}
                 size="middle"
                 columns={[
-                  { title: "Emp ID", dataIndex: "empId", key: "empId", width: 100, align: "center" as const },
                   {
-                    title: "Employee",
+                    title: "S.No",
+                    dataIndex: "sno",
+                    key: "sno",
+                    width: 70,
+                    align: "center",
+                    render: (_: any, record: OvertimeReportRecord) => record.sno
+                  },
+                  {
+                    title: "Employee ID",
+                    dataIndex: "empId",
+                    key: "empId",
+                    width: 130,
+                    align: "center",
+                    render: (text: string) => (
+                      <Tag color="cyan" style={{ fontWeight: 600, fontSize: 13, padding: '2px 8px' }}>
+                        {text}
+                      </Tag>
+                    )
+                  },
+                  {
+                    title: "Employee Name",
                     dataIndex: "empName",
                     key: "empName",
-                    width: 180,
-                    render: (text, record) => (
+                    width: 220,
+                    render: (text: string, record: OvertimeReportRecord) => (
                       <Space>
                         <UserOutlined style={{ color: '#1890ff' }} />
                         <Typography.Link
@@ -949,14 +1116,60 @@ const OvertimeReport: React.FC = () => {
                       </Space>
                     )
                   },
-                  { title: "Dept", dataIndex: "department", key: "department", width: 130 },
-                  { title: "Date", dataIndex: "overtimeDate", key: "overtimeDate", width: 110, align: "center" as const },
-                  { title: "Start Time", dataIndex: "otStartTime", key: "otStartTime", width: 100, align: "center" as const },
-                  { title: "End Time", dataIndex: "otEndTime", key: "otEndTime", width: 100, align: "center" as const },
-                  { title: "Hours", dataIndex: "otHours", key: "otHours", width: 80, align: "right" as const },
-                  { title: "Rate", dataIndex: "otRateMultiplier", key: "otRateMultiplier", width: 80, align: "center" as const },
                   {
-                    title: "Status", dataIndex: "status", key: "status", width: 110, align: "center" as const,
+                    title: "Division",
+                    dataIndex: "division",
+                    key: "division",
+                    width: 160,
+                    render: (div: string) => div || "-"
+                  },
+                  {
+                    title: "Department",
+                    dataIndex: "department",
+                    key: "department",
+                    width: 170,
+                    render: (dept: string) => dept || "-"
+                  },
+                  {
+                    title: "Date",
+                    dataIndex: "overtimeDate",
+                    key: "overtimeDate",
+                    width: 120,
+                    align: "center",
+                    render: (date: string) => (
+                      <span style={{ fontWeight: 500 }}>{date}</span>
+                    )
+                  },
+                  {
+                    title: "Shift",
+                    dataIndex: "shift",
+                    key: "shift",
+                    width: 140,
+                    align: "center",
+                    render: (shift: string) => (
+                      <Tag color="blue" style={{ borderRadius: 4, padding: '1px 8px', fontWeight: 500 }}>
+                        {shift || "-"}
+                      </Tag>
+                    )
+                  },
+                  {
+                    title: "OT Hours",
+                    dataIndex: "otHours",
+                    key: "otHours",
+                    width: 110,
+                    align: "right",
+                    render: (hrs: string) => (
+                      <span style={{ fontWeight: 700, color: '#182b49' }}>
+                        {Number(hrs || 0).toFixed(2)}
+                      </span>
+                    )
+                  },
+                  {
+                    title: "Status",
+                    dataIndex: "status",
+                    key: "status",
+                    width: 120,
+                    align: "center",
                     render: (status: string) => {
                       let colorClass = "";
                       if (status === "APPROVED") colorClass = "status-approved";
@@ -966,12 +1179,32 @@ const OvertimeReport: React.FC = () => {
                     }
                   }
                 ]}
+                summary={(pageData) => {
+                  let pageTotalOt = 0;
+                  pageData.forEach(({ otHours }) => {
+                    pageTotalOt += parseFloat(otHours) || 0;
+                  });
+                  return (
+                    <Table.Summary fixed>
+                      <Table.Summary.Row style={{ backgroundColor: '#fafafa', fontWeight: 600 }}>
+                        <Table.Summary.Cell index={0} colSpan={7} align="right">
+                          Total OT Hours (This Page)
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={1} align="right">
+                          <span style={{ color: '#182b49', fontWeight: 700 }}>{pageTotalOt.toFixed(2)}</span>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={2} />
+                      </Table.Summary.Row>
+                    </Table.Summary>
+                  );
+                }}
               />
             </Card>
           </Col>
         </Row>
       </div>
 
+      {/* Details Modal */}
       <Modal
         title={<Space><AuditOutlined style={{ color: '#1890ff' }} />Comprehensive Overtime Details</Space>}
         open={detailsVisible}
@@ -979,7 +1212,7 @@ const OvertimeReport: React.FC = () => {
         footer={[
           <Button key="close" onClick={() => setDetailsVisible(false)}>Close</Button>
         ]}
-        width={500}
+        width={540}
       >
         {selectedRecord && (
           <div style={{ padding: '4px 0' }}>
@@ -987,7 +1220,13 @@ const OvertimeReport: React.FC = () => {
               <Row gutter={[16, 12]}>
                 <Col span={24}>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>Employee Name</Typography.Text>
-                  <div style={{ fontWeight: 600, fontSize: 16 }}>{selectedRecord.empName} <span style={{ color: '#8c8c8c', fontWeight: 400, fontSize: 12 }}>({selectedRecord.empId})</span></div>
+                  <div style={{ fontWeight: 600, fontSize: 16 }}>
+                    {selectedRecord.empName} <span style={{ color: '#8c8c8c', fontWeight: 400, fontSize: 12 }}>({selectedRecord.empId})</span>
+                  </div>
+                </Col>
+                <Col span={12}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Division</Typography.Text>
+                  <div style={{ fontWeight: 500 }}>{selectedRecord.division}</div>
                 </Col>
                 <Col span={12}>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>Department</Typography.Text>
@@ -997,20 +1236,24 @@ const OvertimeReport: React.FC = () => {
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>Branch</Typography.Text>
                   <div style={{ fontWeight: 500, color: '#1890ff' }}>{selectedRecord.branchName}</div>
                 </Col>
+                <Col span={12}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Shift</Typography.Text>
+                  <div style={{ fontWeight: 500 }}>{selectedRecord.shift}</div>
+                </Col>
               </Row>
             </Card>
 
-            <Typography.Text strong style={{ display: 'block', marginBottom: 12 }}>Overtime Details</Typography.Text>
+            <Typography.Text strong style={{ display: 'block', marginBottom: 12 }}>Overtime Information</Typography.Text>
             <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
               <Col span={12}>
                 <div style={{ background: '#f9f9f9', padding: 12, borderRadius: 8 }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>Overtime Date</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>Date</Typography.Text>
                   <div style={{ fontWeight: 500 }}>{selectedRecord.overtimeDate}</div>
                 </div>
               </Col>
               <Col span={12}>
                 <div style={{ background: '#f0f7ff', padding: 12, borderRadius: 8 }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>Hours</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>OT Hours</Typography.Text>
                   <div style={{ fontWeight: 500, color: '#0050b3' }}>{selectedRecord.otHours} hrs</div>
                 </div>
               </Col>

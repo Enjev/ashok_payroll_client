@@ -1,0 +1,41 @@
+/*
+ * Every pop-up stays inside the screen.
+ *
+ * antd opens a modal 100px from the top and lets it grow as tall as its content, so a long one —
+ * the attendance correction window with its work-sessions panel, for one — ran past the bottom of
+ * the screen and took its Save / Cancel buttons with it. Here every modal is held within the
+ * viewport: the title and the buttons stay put and only the body scrolls.
+ *
+ * antd 5 writes its own styles with zero specificity, so these plain selectors apply without
+ * !important and without touching each of the app's modals.
+ */
+
+.ant-modal-wrap .ant-modal {
+  top: 24px;
+  padding-bottom: 0;
+  max-width: calc(100vw - 32px);
+}
+
+/* A centred modal is positioned by antd itself; only the height cap applies to it. */
+.ant-modal-wrap.ant-modal-centered .ant-modal {
+  top: 0;
+}
+
+.ant-modal-wrap .ant-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+}
+
+.ant-modal-wrap .ant-modal .ant-modal-header,
+.ant-modal-wrap .ant-modal .ant-modal-footer {
+  flex: 0 0 auto;
+}
+
+.ant-modal-wrap .ant-modal .ant-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Button, DatePicker, Select, Card, Typography, Row, Col, Avatar, Divider, Checkbox, Upload, Spin, Steps, Tag, Timeline, Modal, Table, Tooltip, Space } from 'antd';
-import { ArrowLeftOutlined, CheckCircleOutlined, UserOutlined, UploadOutlined, ClockCircleOutlined, CheckOutlined, CloseOutlined, StopOutlined, FileTextOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Form, Input, Button, DatePicker, Select, Card, Typography, Row, Col, Avatar, Divider, Checkbox, Upload, Spin, Steps, Tag, Timeline, Modal, Table, Tooltip, Space, Grid, Breadcrumb, Flex } from 'antd';
+import { ArrowLeftOutlined, CheckCircleOutlined, UserOutlined, UploadOutlined, ClockCircleOutlined, CheckOutlined, CloseOutlined, StopOutlined, FileTextOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, HomeOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ApplyResignation.css';
+import '../../../Shift/Shift.css';
 import { superAdmin, leaveService, fileUploadService } from '../../../../services/api.services';
 import dayjs from 'dayjs';
 import toastService from '../../../../utils/toastService';
@@ -10,6 +11,7 @@ import toastService from '../../../../utils/toastService';
 const { Title, Text } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
+const { useBreakpoint } = Grid;
 
 interface EmployeeData {
   empNo: string;
@@ -57,6 +59,8 @@ const ApplyResignation: React.FC = () => {
     const [reportingManagerId, setReportingManagerId] = useState<string | null>(null);
     const [withdrawalLoading, setWithdrawalLoading] = useState(false);
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
 
     // Fetch approver info similar to ApplyOvertime
     const fetchApproverInfo = async (empNo: string) => {
@@ -198,22 +202,30 @@ const ApplyResignation: React.FC = () => {
                 lastWorkingDay: values.lastWorkingDay.format('YYYY-MM-DD'),
                 reasonForExit: values.reasonForExit,
                 otherReason: values.otherReason || null,
-                personalEmailAddress: values.personalEmailAddress,
+                personalEmailAddress: values.personalEmailAddress?.trim() || null,
                 reportingManager: values.reportingManager || null,
                 notes: values.notes || null,
             };
 
-            // Extract the actual File object from Ant Design's Upload state and
-            // pass it to initiateExitProcess so the backend receives the file.
-            const fileToUpload: File | null =
-                resignationLetter instanceof File
-                    ? resignationLetter
-                    : (resignationLetter?.originFileObj ?? null);
+            // Extract the actual File object from either component state or form values
+            const rawFile = resignationLetter || values.resignationLetter;
+            let fileToUpload: File | null = null;
+            if (rawFile instanceof File) {
+                fileToUpload = rawFile;
+            } else if (rawFile?.originFileObj instanceof File) {
+                fileToUpload = rawFile.originFileObj;
+            } else if (Array.isArray(rawFile) && rawFile.length > 0) {
+                const first = rawFile[0];
+                fileToUpload = first instanceof File ? first : (first?.originFileObj instanceof File ? first.originFileObj : null);
+            } else if (rawFile?.fileList?.[0]) {
+                const first = rawFile.fileList[0];
+                fileToUpload = first instanceof File ? first : (first?.originFileObj instanceof File ? first.originFileObj : null);
+            }
 
             let uploadedFileUrl = null;
             if (fileToUpload) {
                 const uploadResp = await fileUploadService.uploadFile(fileToUpload, 'resignation');
-                uploadedFileUrl = uploadResp.data || uploadResp.result;
+                uploadedFileUrl = uploadResp?.data?.key || uploadResp?.data?.url || (typeof uploadResp?.data === 'string' ? uploadResp.data : null) || uploadResp?.result || null;
             }
 
             const payload = {
@@ -346,24 +358,64 @@ const ApplyResignation: React.FC = () => {
     const isWithdrawn = resignationData?.status === 'WITHDRAWN';
     const isPending = resignationData?.status === 'PENDING_APPROVAL';
 
+    const pageTitle = hasActiveResignation
+        ? 'Resignation Status'
+        : isReapplying
+            ? 'Re-apply for Resignation'
+            : 'Apply Resignation';
+
     return (
-        <div className="exit-process-container">
+        <div className={`exit-process-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>
             {/* Header */}
-            <div className="exit-process-header">
-                <Button
-                    type="text"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate(-1)}
-                    className="back-btn"
-                />
-                <Title level={5} style={{ margin: 0, fontWeight: 600 }}>
-                    {hasActiveResignation
-                        ? 'Resignation Status'
-                        : isReapplying
-                            ? 'Re-apply for Resignation'
-                            : 'Apply Resignation'}
-                </Title>
-            </div>
+            <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                <Col xs={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex align="center" gap="large">
+                                <span 
+                                    onClick={() => navigate(-1)} 
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={3} className="shift-title">{pageTitle}</Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Exit Process', onClick: () => navigate(-1) },
+                                            { title: pageTitle },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span 
+                                    onClick={() => navigate(-1)} 
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} className="shift-title">{pageTitle}</Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate('/') },
+                                            { title: 'Exit Process', onClick: () => navigate(-1) },
+                                            { title: pageTitle },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    )}
+                </Col>
+            </Row>
 
             <Row gutter={[24, 24]} className="exit-process-content">
                 {/* Left Column - Content toggles between Status View and Form */}
@@ -551,13 +603,12 @@ const ApplyResignation: React.FC = () => {
                                         <Col xs={24} md={12}>
                                             <Form.Item
                                                 name="personalEmailAddress"
-                                                label={<span className="custom-label">Personal Email Address</span>}
+                                                label={<span className="custom-label">Personal Email Address <span style={{ color: '#8c8c8c', fontWeight: 400 }}>(Optional)</span></span>}
                                                 rules={[
-                                                    { required: true, message: 'Please enter your personal email' },
                                                     { type: 'email', message: 'Please enter a valid email' },
                                                 ]}
                                             >
-                                                <Input placeholder="Enter your personal email" type="email" />
+                                                <Input placeholder="Enter your personal email (optional)" type="email" />
                                             </Form.Item>
                                         </Col>
 
@@ -607,10 +658,23 @@ const ApplyResignation: React.FC = () => {
                                                 getValueFromEvent={(e) => Array.isArray(e) ? e : e?.fileList}
                                             >
                                                 <Upload
-                                                    beforeUpload={() => false}
+                                                    beforeUpload={(file) => {
+                                                        setResignationLetter(file);
+                                                        return false;
+                                                    }}
+                                                    onRemove={() => setResignationLetter(null)}
                                                     maxCount={1}
                                                     accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                                                    onChange={({ fileList }) => setResignationLetter(fileList[0]?.originFileObj || null)}
+                                                    onChange={({ file, fileList }) => {
+                                                        if (!fileList || fileList.length === 0) {
+                                                            setResignationLetter(null);
+                                                        } else {
+                                                            const actual = file?.originFileObj || fileList[0]?.originFileObj || file;
+                                                            if (actual instanceof File) {
+                                                                setResignationLetter(actual);
+                                                            }
+                                                        }
+                                                    }}
                                                 >
                                                     <Button icon={<UploadOutlined />}>Upload Letter</Button>
                                                 </Upload>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePermissions } from "../../hooks/usePermission"; // Import usePermissions
+import { accessForPath, satisfiesAccess } from "../../constants/pageAccess";
 import { Layout, Menu, Button, Badge } from "antd";
 import { useApprovalBadges } from "../../contexts/ApprovalBadgeContext";
 import {
@@ -18,9 +19,11 @@ import {
   BarChartOutlined,
   LayoutOutlined,
   CustomerServiceOutlined,
+  AppstoreOutlined,
+  RiseOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
-import logo from "../../assets/logo/ashok-logo.png";
+import logo from "../../assets/logo/ashok_logo_landscape.png";
 const { Sider } = Layout;
 
 interface SideNavProps {
@@ -36,14 +39,16 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
   const [logoVisible, setLogoVisible] = useState(!collapsed);
   const [openKeys, setOpenKeys] = useState<string[]>([]);
 
-  const { hasAnyPermission, hasPermission } = usePermissions();
-  const { overtimeCount, leaveCount, permissionCount } = useApprovalBadges();
+  const { hasPermission } = usePermissions();
+  // One registry (constants/pageAccess.ts) decides both the menu link and the route guard.
+  const can = (path: string) => satisfiesAccess(accessForPath(path), hasPermission);
+  const { leaveCount, permissionCount } = useApprovalBadges();
 
   const getMenuItems = () => {
     const baseItems = [];
 
-    // Dashboard - Requires DASHBOARD:VIEW_ALL permission
-    if (hasPermission('DASHBOARD:VIEW_ALL')) {
+    // Dashboard
+    if (can("dashboard/:sectionKey")) {
       baseItems.push({
         key: "/",
         icon: <DashboardOutlined />,
@@ -53,12 +58,18 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Shift Management
-    if (hasAnyPermission(['SHIFT:VIEW_ALL'])) {
-      const shiftChildren = [
-        { key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" },
-        { key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" }
-      ];
+    const shiftChildren = [];
+    if (can("payrollsettings/shift")) {
+      shiftChildren.push({ key: "/payrollsettings/shift", label: "Shift Definitions", path: "/payrollsettings/shift" });
+    }
+    if (can("shift/roster")) {
+      shiftChildren.push({ key: "/shift/roster", label: "Shift Roster", path: "/shift/roster" });
+    }
+    if (can("shift/bulk-assign")) {
+      shiftChildren.push({ key: "/shift/bulk-assign", label: "Shift Assign", path: "/shift/bulk-assign" });
+    }
 
+    if (shiftChildren.length > 0) {
       baseItems.push({
         key: "/shift",
         icon: <CarryOutOutlined />,
@@ -69,16 +80,23 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     // Employee Module
     const employeeChildren = [];
-    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL'])) {
+    if (can("employee")) {
       employeeChildren.push({ key: "/employee", label: "Employee List", path: "/employee" });
     }
+    if (can("employee/helper-list")) {
+      employeeChildren.push({ key: "/employee/helper-list", label: "Adolescent List", path: "/employee/helper-list" });
+    }
 
-    if (hasAnyPermission(['EMPLOYEE:APPROVE'])) {
+    if (can("employee/exitprocess/resignation-approvals")) {
       employeeChildren.push({ key: "/employee/exitprocess/resignation-approvals", label: "Resignation Approvals", path: "/employee/exitprocess/resignation-approvals" });
     }
 
-    if (hasAnyPermission(['EMPLOYEE:VIEW_ALL', 'EMPLOYEE:CREATE', 'EMPLOYEE:UPDATE'])) {
+    if (can("employee/grade-assignment")) {
       employeeChildren.push({ key: "/employee/grade-assignment", label: "Grade Assignment", path: "/employee/grade-assignment" });
+    }
+
+    if (can("employee/log-performance")) {
+      employeeChildren.push({ key: "/employee/log-performance", label: "Log Performance", path: "/employee/log-performance" });
     }
 
     if (employeeChildren.length > 0) {
@@ -99,21 +117,35 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       }
     }
 
-    // Attendance Module
-    // My Attendance → ATTENDANCE:VIEW_OWN (Employee)
-    // Attendance Register → ATTENDANCE:VIEW_ALL (HR/Admin/higher)
-    // Manual Attendance → ATTENDANCE:ADMIN (HR/Admin/higher)
+    // Worker Promotion Module
+    if (can("employee/worker-promotion")) {
+      baseItems.push({
+        key: "/employee/worker-promotion",
+        icon: <RiseOutlined />,
+        label: "Worker Promotion",
+        path: "/employee/worker-promotion",
+      });
+    }
+
+    // Attendance Module — every link is decided by constants/pageAccess.ts
     const attendanceChildren = [];
-    if (hasPermission('ATTENDANCE:VIEW_OWN')) {
+    if (can("attendance")) {
       attendanceChildren.push({ key: "/attendance", label: "My Attendance", path: "/attendance" });
     }
-    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'ATTENDANCE:ADMIN'])) {
+    if (can("attendance/register")) {
       attendanceChildren.push({ key: "/attendance/register", label: "Attendance Register", path: "/attendance/register" });
-      attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
-      attendanceChildren.push({ key: "/attendance/work-management", label: "Work Management", path: "/attendance/work-management" });
     }
-    if (hasPermission('ATTENDANCE:ADMIN')) {
+    if (can("attendance/decide")) {
+      attendanceChildren.push({ key: "/attendance/decide", label: "Attendance Correction", path: "/attendance/decide" });
+    }
+    if (can("attendance/monthly-summary")) {
+      attendanceChildren.push({ key: "/attendance/monthly-summary", label: "Monthly Summary", path: "/attendance/monthly-summary" });
+    }
+    if (can("attendance/manual-punch")) {
       attendanceChildren.push({ key: "/attendance/manual-punch", label: "Manual Attendance", path: "/attendance/manual-punch" });
+    }
+    if (can("attendance/manual-punch/approvals")) {
+      attendanceChildren.push({ key: "/attendance/manual-punch/approvals", label: "Manual Punch Approvals", path: "/attendance/manual-punch/approvals" });
     }
 
     if (attendanceChildren.length > 0) {
@@ -125,34 +157,46 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       });
     }
 
+    // Work Management Module — entry needs only the WORK_MANAGEMENT view permission;
+    // MACHINE_ASSIGNMENT operations gate the edit controls inside the page.
+    if (can("attendance/work-management")) {
+      baseItems.push({
+        key: "/attendance/work-management",
+        icon: <AppstoreOutlined />,
+        label: "Work Management",
+        path: "/attendance/work-management",
+      });
+    }
+
     // Overtime Module
     const overtimeChildren = [];
-    if (hasAnyPermission(['OVERTIME:VIEW_OWN', 'OVERTIME:APPLY', 'OVERTIME:VIEW_ALL'])) {
+    if (can("overtime")) {
       overtimeChildren.push({ key: "/overtime", label: "My Overtime", path: "/overtime" });
     }
-    if (hasPermission('OVERTIME:APPROVE')) {
+    if (can("overtime/approvals")) {
+      // No pending-count badge here. The count came from a context that fetched once on mount and
+      // was never refreshed after an approve/reject, so it sat on the last number it happened to
+      // see — showing "1" against an empty queue.
       overtimeChildren.push({
         key: "/overtime/approvals",
-        label: overtimeCount > 0 ? (
-          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Overtime Approvals">Overtime Approvals</span>
-            <Badge count={overtimeCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
-          </div>
-        ) : "Overtime Approvals",
+        label: "Overtime Approvals",
         path: "/overtime/approvals"
       });
     }
+    if (can("overtime/payment")) {
+      overtimeChildren.push({
+        key: "/overtime/payment",
+        label: "Overtime Payment",
+        path: "/overtime/payment",
+      });
+    }
+
 
     if (overtimeChildren.length > 0) {
       baseItems.push({
         key: "/overtime-module",
         icon: <ClockCircleOutlined />,
-        label: overtimeCount > 0 && !openKeys.includes("/overtime-module") ? (
-          <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }} title="Overtime">Overtime</span>
-            <Badge count={overtimeCount} style={{ backgroundColor: '#faad14', flexShrink: 0, transform: 'scale(1.15)', transformOrigin: 'right center' }} />
-          </div>
-        ) : "Overtime",
+        label: "Overtime",
         children: overtimeChildren,
       });
     }
@@ -160,10 +204,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     // Leave Module
     // Validation: Any leave related permission
     const leaveChildren = [];
-    if (hasPermission('LEAVE:APPLY')) {
+    if (can("leave/apply")) {
       leaveChildren.push({ key: "/leave/apply", label: "Leave Apply", path: "/leave/apply" });
     }
-    if (hasPermission('LEAVE:APPROVE')) {
+    if (can("leave/approvals")) {
       leaveChildren.push({
         key: "/leave/approvals",
         label: leaveCount > 0 ? (
@@ -175,12 +219,15 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/leave/approvals"
       });
     }
-    if (hasPermission('LEAVE:VIEW_OWN')) {
+    if (can("leave/calendar")) {
       // Calendar usually requires viewing own data
       leaveChildren.push({ key: "/leave/calendar", label: "Leave Calendar", path: "/leave/calendar" });
     }
-    if (hasPermission('HOLIDAY:VIEW_ALL')) {
+    if (can("leave/holidays")) {
       leaveChildren.push({ key: "/leave/holidays", label: "Holiday Calendar", path: "/leave/holidays" });
+    }
+    if (can("leave/earned-leave")) {
+      leaveChildren.push({ key: "/leave/earned-leave", label: "Earned Leave", path: "/leave/earned-leave" });
     }
     // Leave Settings moved to PayrollSettings (Configuration Settings)
 
@@ -200,10 +247,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
     // Permission / OD Module
     const permissionChildren = [];
-    if (hasAnyPermission(['ON_DUTY:VIEW_OWN', 'ON_DUTY:APPLY', 'ON_DUTY:VIEW_ALL'])) {
+    if (can("permission")) {
       permissionChildren.push({ key: "/permission", label: "My Permission / OD", path: "/permission" });
     }
-    if (hasPermission('ON_DUTY:APPROVE')) {
+    if (can("permission/approvals")) {
       permissionChildren.push({
         key: "/permission/approvals",
         label: permissionCount > 0 ? (
@@ -246,47 +293,35 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Salary Module
-    const hasSalaryModuleAccess = hasAnyPermission([
-      'SALARY_ASSIGNMENT:VIEW_ALL',
-      'SALARY_ASSIGNMENT:VIEW_OWN',
-      'PAYSLIP:VIEW_ALL',
-      'PAYSLIP:VIEW_OWN',
-      'ALLOWANCE_DEDUCTION:VIEW_ALL',
-    ]);
-
     // Salary menu, ordered by what people actually come here to do.
-    //
-    // Two naming problems fixed here:
-    //  1. "Apply" meant "apply a salary structure to an employee" — it read as a filter button, not
-    //     a page. It is now "Salary Assignment", which is what it is.
-    //  2. Running payroll had NO menu entry at all: /salary/calculation was only reachable by
-    //     finding a card on the Overview dashboard, even though it is the single most important
-    //     action in the module. It is now a first-class item, named for the action.
     const salaryChildren = [];
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
+    if (can("salary")) {
       salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
     }
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:CREATE', 'PROCESS_PAYROLL'])) {
+    if (can("salary/calculation")) {
       salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
       salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll History", path: "/salary/payroll-runs" });
     }
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:VIEW_ALL', 'SALARY_ASSIGNMENT:VIEW_OWN'])) {
-      salaryChildren.push({ key: "/salary/assignment", label: "Salary Assignment", path: "/salary/assignment" });
+    if (can("salary/payment-distribution")) {
+      salaryChildren.push({ key: "/salary/payment-distribution", label: "Payment Distribution", path: "/salary/payment-distribution" });
     }
-    if (hasAnyPermission(['SALARY_ASSIGNMENT:APPROVE', 'SALARY_ASSIGNMENT:VIEW_ALL'])) {
+    if (can("salary/bonus")) {
+      salaryChildren.push({ key: "/salary/bonus", label: "Bonus", path: "/salary/bonus" });
+    }
+    if (can("salary/assignment")) {
+      salaryChildren.push({ key: "/salary/assignment", label: "View Salary Assignment", path: "/salary/assignment" });
+    }
+    if (can("salary/assignment/approvals")) {
       salaryChildren.push({ key: "/salary/assignment/approvals", label: "Assignment Approvals", path: "/salary/assignment/approvals" });
     }
-    if (hasAnyPermission(['PAYSLIP:VIEW_ALL', 'PAYSLIP:VIEW_OWN'])) {
+    if (can("salary/payslips")) {
       salaryChildren.push({ key: "/salary/payslips", label: "Payslips", path: "/salary/payslips" });
     }
-    if (hasAnyPermission(['ALLOWANCE_DEDUCTION:VIEW_ALL'])) {
+    if (can("salary/allowance-deduction")) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
     }
-    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
-      salaryChildren.push({ key: "/salary/calculation-settings", label: "Calculation Settings", path: "/salary/calculation-settings" });
-    }
 
-    if (hasSalaryModuleAccess && salaryChildren.length > 0) {
+    if (salaryChildren.length > 0) {
       baseItems.push({
         key: "/salary-module",
         icon: <DollarOutlined />,
@@ -296,7 +331,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Reports Module
-    if (hasAnyPermission(['ATTENDANCE:VIEW_ALL', 'OVERTIME:VIEW_ALL', 'LEAVE:VIEW_ALL', 'ON_DUTY:VIEW_ALL', 'DASHBOARD:VIEW_ALL', 'HR_OVERVIEW:VIEW_ALL'])) {
+    if (can("reports")) {
       baseItems.push({
         key: "/reports",
         icon: <BarChartOutlined />,
@@ -306,7 +341,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Master Setting
-    if (hasPermission('PAYROLL_SETTINGS:VIEW_ALL')) {
+    if (can("payrollsettings")) {
       baseItems.push({
         key: "/payrollsettings",
         icon: <SettingOutlined />,
@@ -316,7 +351,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Web Settings
-    if (hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
+    if (can("superadmin/website-settings")) {
       baseItems.push({
         key: "/superadmin/website-settings",
         icon: <LayoutOutlined />,
@@ -492,7 +527,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
               </div>
               <div className="support-text">
                 <span className="support-title">Call for Support</span>
-                <span className="support-phone">+91 9500310465</span>
+                <span className="support-phone">+91  9080871340</span>
               </div>
             </div>
           )}

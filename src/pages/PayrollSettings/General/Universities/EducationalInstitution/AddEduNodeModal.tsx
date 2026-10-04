@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Modal, Input, Select, Form, message } from "antd";
+import { Modal, Input, Select, Form } from "antd";
 import { superAdmin } from "../../../../../services/api.services";
+import toastService from "../../../../../utils/toastService";
 
 interface AddEduNodeModalProps {
   open: boolean;
@@ -39,13 +40,13 @@ const AddEduNodeModal: React.FC<AddEduNodeModalProps> = ({
       const values = await form.validateFields();
 
       if (!values.name || !values.name.trim()) {
-        message.error("Please enter a name");
+        toastService.error("Please enter a name");
         return;
       }
 
       // For INSTITUTION, parent university is required
       if (nodeType === 'INSTITUTION' && !values.parentUniversityId) {
-        message.error("Please select a parent university");
+        toastService.error("Please select a parent university");
         return;
       }
 
@@ -59,7 +60,7 @@ const AddEduNodeModal: React.FC<AddEduNodeModalProps> = ({
       });
 
       if (response && response.status === "success") {
-        message.success(`${nodeType === 'UNIVERSITY' ? 'University' : 'Institution'} added successfully`);
+        toastService.success(`${nodeType === 'UNIVERSITY' ? 'University' : 'Institution'} added successfully`);
 
         const newRecord = {
           id: response.data.eduNodeId,
@@ -71,13 +72,13 @@ const AddEduNodeModal: React.FC<AddEduNodeModalProps> = ({
         form.resetFields();
         onCancel();
       } else {
-        message.error(response?.message || "Failed to add record");
+        toastService.error(response?.message || "Failed to add record");
       }
     } catch (error: any) {
       if (error.errorFields) {
         return;
       }
-      message.error(error?.message || "Failed to add record");
+      toastService.error(error?.message || "Failed to add record");
     } finally {
       setLoading(false);
     }

@@ -19,7 +19,6 @@ import {
   Dropdown,
   Popconfirm,
   Tooltip,
-  message,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -39,6 +38,7 @@ import dayjs from "dayjs";
 import { superAdmin, Salary } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./Loans.css";
+import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -99,7 +99,7 @@ const Loans: React.FC = () => {
       setLoans(data.content || []);
       setTotalElements(data.totalElements || 0);
     } catch (err) {
-      message.error("Failed to fetch loans");
+      toastService.error("Failed to fetch loans");
     } finally {
       setLoading(false);
     }
@@ -164,10 +164,10 @@ const Loans: React.FC = () => {
   const handleCloseLoan = async (loanId: number) => {
     try {
       await Salary.closeLoan(loanId);
-      message.success("Loan closed successfully");
+      toastService.success("Loan closed successfully");
       fetchLoans(currentPage, pageSize);
     } catch (err) {
-      message.error("Failed to close loan");
+      toastService.error("Failed to close loan");
     }
   };
 
@@ -177,7 +177,7 @@ const Loans: React.FC = () => {
       const res = await Salary.getLoanSchedule(loanId);
       setSchedule(res?.data || res || []);
     } catch (err) {
-      message.error("Failed to fetch loan schedule");
+      toastService.error("Failed to fetch loan schedule");
     } finally {
       setScheduleLoading(false);
     }
@@ -303,7 +303,9 @@ const Loans: React.FC = () => {
 
         return (
           <Dropdown menu={{ items }} trigger={["click"]}>
-            <Button type="text" icon={<EditOutlined style={{ fontSize: 18 }} />} />
+            <Tooltip title="Actions">
+              <Button type="text" icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />} />
+            </Tooltip>
           </Dropdown>
         );
       },
@@ -312,41 +314,79 @@ const Loans: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? 16 : 24 }} className="salary-loans-page">
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 40 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/assignment")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Loans & Advances
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary Assignment" },
-                    { title: "Loans" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Loans & Advances
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Loans" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Space wrap>
+                  <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
+                    Types
+                  </Button>
+                  {canCreateLoan && (
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/salary/loans/record")}>
+                      Record Loan
+                    </Button>
+                  )}
+                </Space>
+              </Flex>
             </Flex>
-            <Space>
-              <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
-                Manage Loan Types
-              </Button>
-              {canCreateLoan && (
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/salary/loans/record")}>
-                  Record Loan
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Loans & Advances
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button icon={<SettingOutlined />} onClick={() => navigate("/salary/loans/types")}>
+                  Manage Loan Types
                 </Button>
-              )}
-            </Space>
-          </Flex>
+                {canCreateLoan && (
+                  <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/salary/loans/record")}>
+                    Record Loan
+                  </Button>
+                )}
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -381,6 +421,7 @@ const Loans: React.FC = () => {
             <Input
               placeholder="Search Employee No, Name, Loan Ref..."
               allowClear
+              autoComplete="off"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{ height: '38px' }}

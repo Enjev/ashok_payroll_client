@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Table, Tabs, Button, Card, Typography, Select, Tag, message, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch } from "antd";
+import { Table, Tabs, Button, Card, Typography, Select, Tag, Space, Popconfirm, Breadcrumb, Row, Col, Flex, Input, Tooltip, Switch, Grid } from "antd";
+import toastService from "../../../utils/toastService";
 import { employeeTabsService, superAdmin } from "../../../services/api.services";
-import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined, EyeOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import "./ItApprovals.css";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 const ItApprovals: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [fy, setFy] = useState<string>(() => {
     const date = new Date();
     const year = date.getFullYear();
@@ -106,7 +110,7 @@ const ItApprovals: React.FC = () => {
       const data = res?.data || res || [];
       setDeclarations(Array.isArray(data) ? data : []);
     } catch (err) {
-      message.error("Failed to load IT Declarations");
+      toastService.error("Failed to load IT Declarations");
     } finally {
       setLoadingDec(false);
     }
@@ -119,7 +123,7 @@ const ItApprovals: React.FC = () => {
       const data = res?.data || res || [];
       setPoiList(Array.isArray(data) ? data : []);
     } catch (err) {
-      message.error("Failed to load POI documents");
+      toastService.error("Failed to load POI documents");
     } finally {
       setLoadingPoi(false);
     }
@@ -128,40 +132,40 @@ const ItApprovals: React.FC = () => {
   const handleApproveDec = async (id: number) => {
     try {
       await employeeTabsService.approveItDeclaration(id);
-      message.success("Declaration approved!");
+      toastService.success("Declaration approved!");
       fetchDeclarations();
     } catch (err: any) {
-      message.error(err || "Failed to approve");
+      toastService.error(err || "Failed to approve");
     }
   };
 
   const handleRejectDec = async (id: number) => {
     try {
       await employeeTabsService.rejectItDeclaration(id);
-      message.success("Declaration rejected and unlocked!");
+      toastService.success("Declaration rejected and unlocked!");
       fetchDeclarations();
     } catch (err: any) {
-      message.error(err || "Failed to reject");
+      toastService.error(err || "Failed to reject");
     }
   };
 
   const handleVerifyPoi = async (id: number) => {
     try {
       await employeeTabsService.verifyPoi(id);
-      message.success("POI verified!");
+      toastService.success("POI verified!");
       fetchPoi();
     } catch (err: any) {
-      message.error(err || "Failed to verify");
+      toastService.error(err || "Failed to verify");
     }
   };
 
   const handleRejectPoi = async (id: number) => {
     try {
       await employeeTabsService.rejectPoi(id);
-      message.success("POI rejected!");
+      toastService.success("POI rejected!");
       fetchPoi();
     } catch (err: any) {
-      message.error(err || "Failed to reject");
+      toastService.error(err || "Failed to reject");
     }
   };
 
@@ -210,7 +214,13 @@ const ItApprovals: React.FC = () => {
       key: "actions",
       render: (_: any, record: any) => (
         <Space>
-          <Button type="link" size="small" onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}>View Document</Button>
+          <Tooltip title="View Document">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}
+            />
+          </Tooltip>
           <Button className="btn-approve" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
           <Popconfirm title="Reject this proof?" onConfirm={() => handleRejectPoi(record.id)}>
             <Button className="btn-reject" icon={<CloseOutlined />} disabled={record.status === "REJECTED"}>Reject</Button>
@@ -282,7 +292,14 @@ const ItApprovals: React.FC = () => {
                 </Space>
               ) : (
                 <Space>
-                  <Button size="small" onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}>View</Button>
+                  <Tooltip title="View Document">
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+                      onClick={() => window.open(`http://localhost:8080/api/v1/salary/poi/files/${record.fileName}`, '_blank')}
+                    />
+                  </Tooltip>
                   <Button size="small" type="primary" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
                   <Popconfirm title="Reject this proof?" onConfirm={() => handleRejectPoi(record.id)}>
                     <Button size="small" danger icon={<CloseOutlined />} disabled={record.status === "REJECTED"}>Reject</Button>
@@ -300,39 +317,77 @@ const ItApprovals: React.FC = () => {
     <div style={{ padding: "24px" }} className="it-approvals-page">
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back to Salary
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  IT & POI Approvals
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary" },
-                    { title: "IT & POI Approvals" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      IT & POI Approvals
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: <a onClick={() => navigate("/salary")}>Salary</a> },
+                        { title: "IT & POI Approvals" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewType === "table"}
+                    onChange={(checked) => setViewType(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              </Flex>
             </Flex>
-            <Space>
-              <TableOutlined />
-              <Switch
-                checked={viewType === "table"}
-                onChange={(checked) => setViewType(checked ? "table" : "card")}
-                checkedChildren="Table"
-                unCheckedChildren="Card"
-              />
-              <AppstoreOutlined />
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    IT & POI Approvals
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: <a onClick={() => navigate("/salary")}>Salary</a> },
+                      { title: "IT & POI Approvals" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewType === "table"}
+                  onChange={(checked) => setViewType(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Card,
   Table,
@@ -13,25 +13,27 @@ import {
   Tag,
   Drawer,
   Divider,
-  message,
   Flex,
   Breadcrumb,
-  Grid
+  Grid,
+  Tooltip,
+  Form,
 } from "antd";
 import {
   SearchOutlined,
   PrinterOutlined,
   EyeOutlined,
   DownloadOutlined,
-  FileTextOutlined,
   ArrowLeftOutlined,
   HomeOutlined,
   ReloadOutlined
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
+import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { usePermissions } from "../../../hooks/usePermission";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -40,12 +42,31 @@ const Payslips: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const navigate = useNavigate();
+  const { hasAnyPermission } = usePermissions();
+  // Wage-slip download is the PAYSLIP export action; VIEW_ALL/VIEW_OWN kept as legacy
+  // fallbacks so employees and payroll viewers are not locked out during transition.
+  const canDownloadPayslip = hasAnyPermission([
+    "PAYSLIP:EXPORT",
+    "PAYSLIP:VIEW_ALL",
+    "PAYSLIP:VIEW_OWN",
+  ]);
 
   const [payslips, setPayslips] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [filterMonth, setFilterMonth] = useState<any>(dayjs());
-  
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [filterForm] = Form.useForm();
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
+  const [branchOptions, setBranchOptions] = useState<any[]>([]);
+
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState<any>(null);
   /** Real company name, so the slip never says "COMPANY NAME" to an employee. */
@@ -53,9 +74,68 @@ const Payslips: React.FC = () => {
   const [downloading, setDownloading] = useState<string | null>(null);
 
   useEffect(() => {
+    fetchLookups();
     fetchPayslips();
     fetchCompanyName();
   }, []);
+
+  const fetchLookups = async () => {
+    try {
+      const extractData = (res: any) => {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        if (res.status && res.data) {
+          return Array.isArray(res.data) ? res.data : (res.data.content || []);
+        }
+        if (res.data && Array.isArray(res.data)) return res.data;
+        if (res.content && Array.isArray(res.content)) return res.content;
+        return [];
+      };
+
+      const [deptRes, desigRes, branchRes, divRes, catRes, genderRes, accomRes] = await Promise.all([
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
+      ]);
+
+      setDepartments(extractData(deptRes));
+      setDesignations(extractData(desigRes));
+      setBranchOptions(
+        extractData(branchRes).map((b: any) => ({
+          label: b.branchName || b.name,
+          value: b.branchId ?? b.id,
+        }))
+      );
+      setDivisions(extractData(divRes));
+
+      const categoriesData = extractData(catRes);
+      const transformedCategories = categoriesData.map((cat: any) => ({
+        ...cat,
+        lookupValue: cat.categoryName || cat.name,
+        lookupId: cat.categoryId || cat.id,
+      }));
+      setCategories(transformedCategories);
+
+      const rawGender = extractData(genderRes);
+      if (Array.isArray(rawGender) && rawGender.length > 0) {
+        setGenders(rawGender);
+      } else {
+        setGenders([
+          { lookupId: "MALE", lookupValue: "Male" },
+          { lookupId: "FEMALE", lookupValue: "Female" },
+          { lookupId: "OTHER", lookupValue: "Other" },
+        ]);
+      }
+
+      setAccommodations(extractData(accomRes));
+    } catch (err) {
+      console.error("Failed to load lookups", err);
+    }
+  };
 
   /**
    * The header used to be the literal string "COMPANY NAME". It is master data, so it is read from
@@ -73,27 +153,53 @@ const Payslips: React.FC = () => {
     }
   };
 
-  const fetchPayslips = async () => {
+  const fetchPayslips = async (page?: number, pageSize?: number) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
     setLoading(true);
     try {
-      const monthStr = filterMonth ? filterMonth.format("YYYY-MM") : undefined;
+      const values = filterForm.getFieldsValue();
       const response = await api.get("salary/payslips", {
         params: {
-          empNo: searchText || undefined,
-          month: monthStr,
-          size: 100
+          empNo: values.searchTerm?.trim() || undefined,
+          branchId: values.branchId || undefined,
+          divisionId: values.divisionId || undefined,
+          departmentId: values.departmentId || undefined,
+          designationId: values.designationId || undefined,
+          salaryCategoryId: values.salaryCategoryId || undefined,
+          gender: values.gender || undefined,
+          accommodation: values.accommodation || undefined,
+          page: pageNum - 1,
+          size: sizeNum,
         }
       });
       if (response.data && response.data.data && response.data.data.content) {
         setPayslips(response.data.data.content);
+        setPagination({
+          current: pageNum,
+          pageSize: sizeNum,
+          total: response.data.data.totalElements || response.data.data.content.length,
+        });
       } else {
         setPayslips([]);
+        setPagination(prev => ({ ...prev, current: 1, total: 0 }));
       }
     } catch (_err: any) {
-      message.error("Failed to load payslips");
+      toastService.error("Failed to load payslips");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleApplyFilters = () => {
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchPayslips(1, pagination.pageSize);
+  };
+
+  const handleReset = () => {
+    filterForm.resetFields();
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchPayslips(1, pagination.pageSize);
   };
 
   const handleViewPayslip = async (record: any) => {
@@ -104,7 +210,7 @@ const Payslips: React.FC = () => {
         setDrawerVisible(true);
       }
     } catch (err) {
-      message.error("Failed to fetch payslip details");
+      toastService.error("Failed to fetch payslip details");
     }
   };
 
@@ -121,25 +227,41 @@ const Payslips: React.FC = () => {
    */
   const handleDownloadWageSlip = async (empNo?: string, payMonth?: string) => {
     if (!empNo || !payMonth) {
-      message.error("This payslip is missing its employee or month, so it cannot be downloaded.");
+      toastService.error("This payslip is missing its employee or month, so it cannot be downloaded.");
       return;
     }
     const month = dayjs(payMonth).format("YYYY-MM");
     setDownloading(empNo);
-    message.loading({ content: "Generating wage slip...", key: "slip" });
+    const toastId = toastService.loading("Generating wage slip...");
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, month);
       downloadBlobResponse(response, `Wage-Slip_${empNo}_${month}.pdf`);
-      message.success({ content: "Wage slip downloaded", key: "slip" });
+      toastService.resolve(toastId, "Wage slip downloaded");
     } catch (err: any) {
-      message.error({
-        content: typeof err === "string" ? err : "Failed to download the wage slip",
-        key: "slip",
-      });
+      toastService.reject(
+        toastId,
+        typeof err === "string" ? err : "Failed to download the wage slip",
+      );
     } finally {
       setDownloading(null);
     }
   };
+
+  const mapOptions = (list: any[]) =>
+    list.map((item) => ({
+      label: item.lookupValue || item.name,
+      value: item.lookupId || item.id,
+    }));
+
+  const departmentOptions = mapOptions(departments);
+  const designationOptions = mapOptions(designations);
+  const divisionOptions = mapOptions(divisions);
+  const salaryCategoryOptions = categories.map((cat: any) => ({
+    label: cat.categoryName || cat.lookupValue || cat.name,
+    value: cat.categoryId || cat.lookupId || cat.id,
+  }));
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
+  const accommodationOptions = mapOptions(accommodations);
 
   const columns = [
     {
@@ -151,6 +273,22 @@ const Payslips: React.FC = () => {
           <Text type="secondary" style={{ fontSize: 12 }}>{record.employee?.empNo}</Text>
         </div>
       )
+    },
+    {
+      title: "Branch",
+      render: (record: any) => record.employee?.branch || "-"
+    },
+    {
+      title: "Department",
+      render: (record: any) => record.employee?.department || "-"
+    },
+    {
+      title: "Designation",
+      render: (record: any) => record.employee?.designation || "-"
+    },
+    {
+      title: "Salary Category",
+      render: (record: any) => record.employee?.salaryCategory || "-"
     },
     {
       title: "Pay Month",
@@ -180,15 +318,23 @@ const Payslips: React.FC = () => {
       title: "Action",
       render: (record: any) => (
         <Space>
-          <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => handleViewPayslip(record)}>
-            View
-          </Button>
-          <Button
-            type="text"
-            icon={<DownloadOutlined />}
-            loading={downloading === record.employee?.empNo}
-            onClick={() => handleDownloadWageSlip(record.employee?.empNo, record.payMonth)}
-          />
+          <Tooltip title="View Payslip">
+            <Button
+              type="text"
+              icon={<EyeOutlined style={{ color: '#1890ff', fontSize: 16 }} />}
+              onClick={() => handleViewPayslip(record)}
+            />
+          </Tooltip>
+          <Tooltip title="Download Payslip">
+            {canDownloadPayslip && (
+            <Button
+              type="text"
+              icon={<DownloadOutlined />}
+              loading={downloading === record.employee?.empNo}
+              onClick={() => handleDownloadWageSlip(record.employee?.empNo, record.payMonth)}
+            />
+            )}
+          </Tooltip>
         </Space>
       )
     }
@@ -196,95 +342,141 @@ const Payslips: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
+      {/* ── Header ─────────────────────────────────── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/salary")}
-                style={{
-                  cursor: "pointer",
-                  color: "black",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "16px",
-                  fontWeight: 500,
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Payslips
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    {
-                      title: "Salary",
-                      onClick: () => navigate("/salary"),
-                    },
-                    { title: "Payslips" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Payslips
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      {
+                        title: "Salary",
+                        onClick: () => navigate("/salary"),
+                      },
+                      { title: "Payslips" },
+                    ]}
+                  />
+                </div>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Payslips
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      {
+                        title: "Salary",
+                        onClick: () => navigate("/salary"),
+                      },
+                      { title: "Payslips" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
-      <Flex gap="small" style={{ marginBottom: 16 }}>
-        <Input
-          placeholder="Search by Emp No..."
-          prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          onPressEnter={fetchPayslips}
-          allowClear
-          style={{ height: "32px", flex: 1 }}
-        />
-        <DatePicker
-          picker="month"
-          format="MMMM YYYY"
-          value={filterMonth}
-          onChange={(val) => setFilterMonth(val)}
-          style={{ height: "32px", width: 200 }}
-          allowClear
-          placeholder="Pay Month"
-        />
-        <Button
-          type="primary"
-          icon={<SearchOutlined />}
-          onClick={fetchPayslips}
-          style={{ height: "32px" }}
-          loading={loading}
-        >
-          {!isMobile && "Search"}
-        </Button>
-        <Button
-          icon={<ReloadOutlined />}
-          onClick={() => {
-            setSearchText("");
-            setFilterMonth(dayjs());
-          }}
-          style={{ height: "32px" }}
-        >
-          {!isMobile && "Reset"}
-        </Button>
-      </Flex>
+      {/* Filters Section */}
+      <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
+        <Form form={filterForm} layout="vertical">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                <Input
+                  placeholder="No or Name"
+                  prefix={<SearchOutlined />}
+                  onPressEnter={handleApplyFilters}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                />
+              </Form.Item>
+              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+                <Select placeholder="Category" allowClear showSearch optionFilterProp="label" options={salaryCategoryOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
+                <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>
+                  Apply
+                </Button>
+              </Form.Item>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
+                <Button onClick={handleReset} icon={<ReloadOutlined />} block>
+                  Reset
+                </Button>
+              </Form.Item>
+          </div>
+        </Form>
+      </Card>
 
+      {/* ── Table Card ─────────────────────────────── */}
       <Card>
         <Table
           columns={columns}
           dataSource={payslips}
           rowKey="id"
           loading={loading}
-          pagination={{ pageSize: 10 }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50", "100"],
+            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} payslips`,
+            onChange: (page, pageSize) => {
+              fetchPayslips(page, pageSize);
+            },
+            onShowSizeChange: (_current, size) => {
+              fetchPayslips(1, size);
+            },
+          }}
         />
       </Card>
 
+      {/* ── Payslip Detail Drawer ──────────────────── */}
       <Drawer
         title="Payslip Details"
         width={800}
@@ -293,6 +485,7 @@ const Payslips: React.FC = () => {
         extra={
           <Space>
             <Button icon={<PrinterOutlined />} onClick={() => window.print()}>Print</Button>
+            {canDownloadPayslip && (
             <Button
               type="primary"
               icon={<DownloadOutlined />}
@@ -301,6 +494,7 @@ const Payslips: React.FC = () => {
             >
               Download PDF
             </Button>
+            )}
           </Space>
         }
       >
@@ -322,8 +516,20 @@ const Payslips: React.FC = () => {
                   <Text strong>{selectedPayslip.employee?.empNo}</Text>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #f0f0f0", paddingBottom: 4, marginTop: 8 }}>
+                  <Text type="secondary">Branch:</Text>
+                  <Text strong>{selectedPayslip.employee?.branch || "N/A"}</Text>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #f0f0f0", paddingBottom: 4, marginTop: 8 }}>
                   <Text type="secondary">Department:</Text>
                   <Text strong>{selectedPayslip.employee?.department || "N/A"}</Text>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #f0f0f0", paddingBottom: 4, marginTop: 8 }}>
+                  <Text type="secondary">Designation:</Text>
+                  <Text strong>{selectedPayslip.employee?.designation || "N/A"}</Text>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #f0f0f0", paddingBottom: 4, marginTop: 8 }}>
+                  <Text type="secondary">Salary Category:</Text>
+                  <Text strong>{selectedPayslip.employee?.salaryCategory || "N/A"}</Text>
                 </div>
               </Col>
               <Col span={12}>

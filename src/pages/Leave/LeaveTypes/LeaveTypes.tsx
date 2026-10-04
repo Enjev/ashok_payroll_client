@@ -202,30 +202,81 @@ const LeaveTypes: React.FC = () => {
       {/* Header */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/leave/apply")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Leave Settings
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Leave" },
-                    { title: "Settings" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                                  <Title level={3} style={{ margin: 0 }}>
+                                    Leave Settings
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: "4px" }}
+                                    items={[
+                                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                      { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
+                                      { title: "Leave Settings" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
+                <Flex gap="small" align="center" wrap="wrap">
+                                  <Space>
+                                    <TableOutlined />
+                                    <Switch
+                                      checked={viewMode === "table"}
+                                      onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                                      checkedChildren="Table"
+                                      unCheckedChildren="Card"
+                                    />
+                                    <AppstoreOutlined />
+                                  </Space>
+                                  {hasPermission("LEAVE_TYPE:CREATE") && (
+                                    <Button
+                                      type="primary"
+                                      icon={<PlusOutlined />}
+                                      onClick={() => {
+                                        setSelected(null);
+                                        setModalMode("add");
+                                        setModalOpen(true);
+                                      }}
+                                    >
+                                      Add Leave Type
+                                    </Button>
+                                  )}
+                                </Flex>
+              </Flex>
             </Flex>
-            <Flex align="center" gap="middle">
-              {!isMobile && (
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Leave Settings
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Master Setting", onClick: () => navigate("/payrollsettings") },
+                      { title: "Leave Settings" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="middle">
                 <Space>
                   <TableOutlined />
                   <Switch
@@ -236,22 +287,22 @@ const LeaveTypes: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-              )}
-              {hasPermission("LEAVE_TYPE:CREATE") && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setSelected(null);
-                    setModalMode("add");
-                    setModalOpen(true);
-                  }}
-                >
-                  Add Leave Type
-                </Button>
-              )}
+                {hasPermission("LEAVE_TYPE:CREATE") && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setSelected(null);
+                      setModalMode("add");
+                      setModalOpen(true);
+                    }}
+                  >
+                    Add Leave Type
+                  </Button>
+                )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 

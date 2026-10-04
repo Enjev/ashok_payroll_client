@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex } from 'antd';
-import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { Table, Tag, Button, Space, Typography, Card, Input, Modal, Form, Spin, Select, DatePicker, Tabs, Grid, Row, Col, Breadcrumb, Switch, Flex, Pagination } from 'antd';
+import { EyeOutlined, CheckOutlined, CloseOutlined, SearchOutlined, ReloadOutlined, HomeOutlined, TableOutlined, AppstoreOutlined, ArrowLeftOutlined, DollarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import './ResignationApprovals.css';
 import { superAdmin } from '../../../../services/api.services';
@@ -32,6 +32,11 @@ interface ResignationData {
   approvalDate?: string;
   branch?: string;
   division?: string;
+  salaryCategory?: string;
+  salaryCategoryId?: number;
+  gender?: string;
+  accommodation?: string;
+  accommodationId?: number;
   createdAt: string;
 }
 
@@ -45,6 +50,16 @@ const ResignationApprovals: React.FC = () => {
   const [historyResignations, setHistoryResignations] = useState<ResignationData[]>([]);
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [pendingPagination, setPendingPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [historyPagination, setHistoryPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
   const [approvalModalVisible, setApprovalModalVisible] = useState(false);
   const [rejectionModalVisible, setRejectionModalVisible] = useState(false);
   const [selectedResignation, setSelectedResignation] = useState<ResignationData | null>(null);
@@ -68,6 +83,12 @@ const ResignationApprovals: React.FC = () => {
   const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
   const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [salaryCategories, setSalaryCategories] = useState<{ id: any; name: string }[]>([]);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [genders, setGenders] = useState<{ id: any; name: string }[]>([]);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [accommodations, setAccommodations] = useState<{ id: any; name: string }[]>([]);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
 
   // Helper: derive start/end dates from view mode selection
   const getDateRange = (
@@ -207,6 +228,64 @@ const ResignationApprovals: React.FC = () => {
     }
   };
 
+  const fetchSalaryCategories = async () => {
+    try {
+      const resp = await superAdmin.getAllCategories();
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data
+        : resp?.data?.content && Array.isArray(resp.data.content) ? resp.data.content
+        : Array.isArray(resp) ? resp : [];
+      const list = raw.map((c: any) => ({
+        id: c.categoryId ?? c.id,
+        name: c.categoryName ?? c.name,
+      })).filter((item: any) => item.id != null && item.name != null);
+      setSalaryCategories(list);
+    } catch (e: any) {
+      console.error("Error fetching salary categories:", e);
+      setSalaryCategories([]);
+    }
+  };
+
+  const fetchGenders = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("GENDER");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+      if (raw.length > 0) {
+        setGenders(
+          raw.map((g: any) => ({
+            id: g.lookupValue ?? g.name ?? g.lookupId ?? g.id,
+            name: g.lookupValue ?? g.name ?? g.label ?? String(g),
+          }))
+        );
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+    } catch (e) {
+      setGenders([
+        { id: "Male", name: "Male" },
+        { id: "Female", name: "Female" },
+        { id: "Other", name: "Other" },
+      ]);
+    }
+  };
+
+  const fetchAccommodations = async () => {
+    try {
+      const resp = await superAdmin.getCommonLookups("ACCOMMODATION");
+      const raw = resp?.data && Array.isArray(resp.data) ? resp.data : Array.isArray(resp) ? resp : [];
+      const list = raw.map((a: any) => ({
+        id: a.lookupId ?? a.id ?? a.value,
+        name: a.lookupValue ?? a.name ?? a.label ?? a.value,
+      })).filter((item: any) => item.id != null && item.name != null);
+      setAccommodations(list);
+    } catch (e) {
+      setAccommodations([]);
+    }
+  };
+
   const getDatePicker = () => {
     switch (displayMode) {
       case "daily":
@@ -267,19 +346,20 @@ const ResignationApprovals: React.FC = () => {
     setSelectedDept(null);
     setSelectedDesignation(null);
     setSelectedDivision(null);
+    setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setDisplayMode("custom");
     setSelectedDate(dayjs());
     setDateRange([null, null]);
     setSearchText('');
-    fetchPendingResignations();
-    fetchResignationHistory();
+    setPendingPagination(prev => ({ ...prev, current: 1 }));
+    setHistoryPagination(prev => ({ ...prev, current: 1 }));
+    fetchPendingResignations(1, pendingPagination.pageSize);
+    fetchResignationHistory(1, historyPagination.pageSize);
   };
 
   useEffect(() => {
-    if (!approverEmpNo) {
-      toastService.error('Manager ID not found. Please log in again.');
-      return;
-    }
     fetchPendingResignations();
     fetchResignationHistory();
     fetchSubordinates();
@@ -287,36 +367,37 @@ const ResignationApprovals: React.FC = () => {
     fetchDepartments();
     fetchDesignations();
     fetchDivisions();
+    fetchSalaryCategories();
+    fetchGenders();
+    fetchAccommodations();
   }, []);
 
-  const fetchPendingResignations = async () => {
+  const fetchPendingResignations = async (page?: number, pageSize?: number) => {
     try {
-      if (!approverEmpNo) {
-        toastService.error('Manager ID not found. Please log in again.');
-        return;
-      }
-
       setLoading(true);
-      console.log('Fetching pending resignations for manager:', approverEmpNo);
-      const response = await superAdmin.getPendingResignations(approverEmpNo);
+      console.log('Fetching all pending resignations');
+      const response = await superAdmin.getResignationsByStatus('PENDING_APPROVAL');
       const data = response?.data || response?.result || response || [];
-      setResignations(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setResignations(list);
+      setPendingPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: list.length,
+      }));
     } catch (error: any) {
       console.error('Error fetching resignations:', error);
       const errorMsg = error?.message || error?.error || 'Failed to fetch pending resignations';
       toastService.error(errorMsg);
       setResignations([]);
+      setPendingPagination(prev => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchResignationHistory = async () => {
+  const fetchResignationHistory = async (page?: number, pageSize?: number) => {
     try {
-      if (!approverEmpNo) {
-        return;
-      }
-
       setHistoryLoading(true);
       const [approvedRes, rejectedRes] = await Promise.allSettled([
         superAdmin.getResignationsByStatus('APPROVED'),
@@ -330,9 +411,15 @@ const ResignationApprovals: React.FC = () => {
         : [];
       const combined = [...(Array.isArray(approved) ? approved : []), ...(Array.isArray(rejected) ? rejected : [])];
       setHistoryResignations(combined);
+      setHistoryPagination(prev => ({
+        current: page ?? prev.current,
+        pageSize: pageSize ?? prev.pageSize,
+        total: combined.length,
+      }));
     } catch (error: any) {
       console.error('Error fetching resignation history:', error);
       setHistoryResignations([]);
+      setHistoryPagination(prev => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setHistoryLoading(false);
     }
@@ -392,6 +479,31 @@ const ResignationApprovals: React.FC = () => {
       filtered = filtered.filter(item =>
         item.division && item.division.toLowerCase() ===
           (divisions.find(d => d.id === selectedDivision)?.name || '').toLowerCase()
+      );
+    }
+
+    // Apply salary category filter
+    if (selectedSalaryCategory) {
+      const catName = salaryCategories.find(c => c.id === selectedSalaryCategory)?.name?.toLowerCase();
+      filtered = filtered.filter(item =>
+        (item.salaryCategory && item.salaryCategory.toLowerCase() === catName) ||
+        (item.salaryCategoryId === selectedSalaryCategory)
+      );
+    }
+
+    // Apply gender filter
+    if (selectedGender) {
+      filtered = filtered.filter(item =>
+        item.gender && item.gender.toLowerCase() === selectedGender.toLowerCase()
+      );
+    }
+
+    // Apply accommodation filter
+    if (selectedAccommodation) {
+      const accName = accommodations.find(a => a.id === selectedAccommodation)?.name?.toLowerCase();
+      filtered = filtered.filter(item =>
+        (item.accommodation && item.accommodation.toLowerCase() === accName) ||
+        (item.accommodationId === selectedAccommodation)
       );
     }
 
@@ -462,7 +574,6 @@ const ResignationApprovals: React.FC = () => {
               }
             >
               <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
-                <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
                 <div><span style={{ color: '#8c8c8c' }}>Applied:</span> {dayjs(record.createdAt).format("DD MMM YYYY")}</div>
                 <div><span style={{ color: '#8c8c8c' }}>Last Working:</span> <Tag style={{ marginInlineEnd: 0 }}>{dayjs(record.lastWorkingDay).format("DD MMM YYYY")}</Tag></div>
                 <div><span style={{ color: '#8c8c8c' }}>Department:</span> {record.department}</div>
@@ -549,7 +660,7 @@ const ResignationApprovals: React.FC = () => {
           <div><strong>Name:</strong> {record.employeeName}</div>
           <div><strong>Designation:</strong> {record.designation}</div>
           <div><strong>Department:</strong> {record.department}</div>
-          <div><strong>Applied On:</strong> {dayjs(record.createdAt).format('DD/MM/YYYY HH:mm')}</div>
+          <div><strong>Applied On:</strong> {dayjs(record.createdAt).format('DD/MM/YYYY hh:mm A')}</div>
           <div><strong>Last Working Day:</strong> {dayjs(record.lastWorkingDay).format('DD/MM/YYYY')}</div>
           <div style={{ gridColumn: '1 / -1' }}>
             <strong>Reason for Exit:</strong> <span style={{ textTransform: 'capitalize' }}>{record.reasonForExit ? record.reasonForExit.replace(/_/g, ' ') : ''}</span>
@@ -562,16 +673,16 @@ const ResignationApprovals: React.FC = () => {
 
   const columns = [
     {
-      title: 'Emp ID',
+      title: 'EMP ID',
       dataIndex: 'empNo',
       key: 'empNo',
-      width: 100,
+      width: 110,
     },
     {
-      title: 'Employee Name',
+      title: 'NAME',
       dataIndex: 'employeeName',
       key: 'employeeName',
-      width: 150,
+      width: 200,
     },
     {
       title: 'Designation',
@@ -650,6 +761,16 @@ const ResignationApprovals: React.FC = () => {
               {!isMobile && "Reject"}
             </Button>
           )}
+          {record.status === 'APPROVED' && (
+            <Button
+              className="btn-settle"
+              icon={<DollarOutlined />}
+              onClick={() => navigate(`/employee/${record.empNo}/exit-process/${record.id}/settlement`)}
+              style={{ padding: isMobile ? 0 : undefined, background: '#1890ff', color: 'white', borderColor: '#1890ff' }}
+            >
+              {!isMobile && "Process Settlement"}
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -660,44 +781,83 @@ const ResignationApprovals: React.FC = () => {
       {/* ── Header ─────────────────────────────── */}
       <Row className="header-row" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <div>
-                <Title level={2} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 12, fontWeight: 600 }}>
-                  <ArrowLeftOutlined
-                    style={{ fontSize: 20, cursor: 'pointer' }}
-                    onClick={() => navigate("/employee")}
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0, fontWeight: 600 }}>
+                    Resignation Approvals
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: 'Resignation Approvals' },
+                    ]}
                   />
-                  Resignation Approvals
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
-                    { title: <a onClick={() => navigate("/employee")}>Employees</a> },
-                    { title: 'Resignation Approvals' },
-                  ]}
+                </div>
+              </Flex>
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
                 />
-              </div>
+                <AppstoreOutlined />
+              </Space>
             </Flex>
-            <Space>
-              <TableOutlined />
-              <Switch
-                checked={viewMode === "table"}
-                onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                checkedChildren="Table"
-                unCheckedChildren="Card"
-              />
-              <AppstoreOutlined />
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0, fontWeight: 600 }}>
+                    Resignation Approvals
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <a onClick={() => navigate("/")}><HomeOutlined /></a> },
+                      { title: <a onClick={() => navigate("/employee")}>Employees</a> },
+                      { title: 'Resignation Approvals' },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
       {/* ── Filter Card ─────────────────────────────────── */}
       <Card variant="borderless" style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
-          <div style={{ width: 100 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* 1. View Mode */}
+          <div style={{ width: 120 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>View Mode</div>
             <Select
               value={displayMode}
@@ -713,12 +873,14 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
+          {/* 2. Period */}
           <div style={{ width: 260 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Period</div>
             {getDatePicker()}
           </div>
 
-          <div style={{ width: 180 }}>
+          {/* 3. Branch */}
+          <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
             <Select
               placeholder="Select Branch"
@@ -732,36 +894,7 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
-          <div style={{ flex: 1, minWidth: '120px' }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Employee</div>
-            <Select
-              placeholder="Select employee..."
-              value={selectedEmployeeNo}
-              onChange={(value) => setSelectedEmployeeNo(value)}
-              allowClear
-              showSearch
-              style={{ width: "100%" }}
-              filterOption={(input, option) =>
-                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-              options={employees}
-            />
-          </div>
-
-          <div style={{ width: 160 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
-            <Select
-              placeholder="Select Department"
-              value={selectedDept}
-              onChange={(value) => setSelectedDept(value)}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: "100%" }}
-              options={departments.map(d => ({ label: d.name, value: d.id }))}
-            />
-          </div>
-
+          {/* 4. Division */}
           <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
             <Select
@@ -776,6 +909,22 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
+          {/* 5. Department */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
+            <Select
+              placeholder="Select Department"
+              value={selectedDept}
+              onChange={(value) => setSelectedDept(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={departments.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* 6. Designation (Extra Filter) */}
           <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
             <Select
@@ -790,25 +939,93 @@ const ResignationApprovals: React.FC = () => {
             />
           </div>
 
-          <Button
-            type="primary"
-            icon={<SearchOutlined />}
-            onClick={() => {
-              fetchPendingResignations();
-              fetchResignationHistory();
-            }}
-            style={{ height: '32px', padding: isMobile ? 0 : undefined }}
-          >
-            {!isMobile && "Apply"}
-          </Button>
+          {/* 7. Salary Category */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
+            <Select
+              placeholder="Select Category"
+              value={selectedSalaryCategory}
+              onChange={(value) => setSelectedSalaryCategory(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={salaryCategories.map(c => ({ label: c.name, value: c.id }))}
+            />
+          </div>
 
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={handleReset}
-            style={{ height: '32px', padding: isMobile ? 0 : undefined }}
-          >
-            {!isMobile && "Reset"}
-          </Button>
+          {/* 8. Gender */}
+          <div style={{ width: 140 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+            <Select
+              placeholder="Select Gender"
+              value={selectedGender}
+              onChange={(value) => setSelectedGender(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={genders.map(g => ({ label: g.name, value: g.name }))}
+            />
+          </div>
+
+          {/* 9. Accommodation */}
+          <div style={{ width: 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              value={selectedAccommodation}
+              onChange={(value) => setSelectedAccommodation(value)}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={accommodations.map(a => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
+          {/* 10. Search Employee */}
+          <div style={{ width: 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+            <Input
+              placeholder="Search employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={() => {
+                fetchPendingResignations();
+                fetchResignationHistory();
+              }}
+              allowClear
+              autoComplete="off"
+              style={{ height: "32px", width: "100%" }}
+            />
+          </div>
+
+          {/* Action buttons */}
+          <Space>
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={() => {
+                setPendingPagination(prev => ({ ...prev, current: 1 }));
+                setHistoryPagination(prev => ({ ...prev, current: 1 }));
+                fetchPendingResignations(1, pendingPagination.pageSize);
+                fetchResignationHistory(1, historyPagination.pageSize);
+              }}
+              style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+            >
+              {!isMobile && "Apply"}
+            </Button>
+
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleReset}
+              style={{ height: '32px', padding: isMobile ? 0 : undefined }}
+            >
+              {!isMobile && "Reset"}
+            </Button>
+          </Space>
         </div>
       </Card>
 
@@ -830,11 +1047,46 @@ const ResignationApprovals: React.FC = () => {
                   <Table 
                     columns={columns} 
                     dataSource={getFilteredData(resignations).map(r => ({ ...r, key: r.id }))} 
-                    pagination={{ pageSize: 10 }}
+                    pagination={{
+                      current: pendingPagination.current,
+                      pageSize: pendingPagination.pageSize,
+                      total: getFilteredData(resignations).length,
+                      showSizeChanger: true,
+                      pageSizeOptions: ["10", "20", "50", "100"],
+                      showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} resignations`,
+                      onChange: (page, pageSize) => {
+                        setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                        fetchPendingResignations(page, pageSize);
+                      },
+                      onShowSizeChange: (_current, size) => {
+                        setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                        fetchPendingResignations(1, size);
+                      },
+                    }}
                     scroll={{ x: 1200 }}
                   />
                 ) : (
-                  renderCardView(getFilteredData(resignations))
+                  <>
+                    {renderCardView(getFilteredData(resignations))}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                      <Pagination
+                        current={pendingPagination.current}
+                        pageSize={pendingPagination.pageSize}
+                        total={getFilteredData(resignations).length}
+                        showSizeChanger
+                        pageSizeOptions={["10", "20", "50", "100"]}
+                        showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} resignations`}
+                        onChange={(page, pageSize) => {
+                          setPendingPagination(prev => ({ ...prev, current: page, pageSize }));
+                          fetchPendingResignations(page, pageSize);
+                        }}
+                        onShowSizeChange={(_current, size) => {
+                          setPendingPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                          fetchPendingResignations(1, size);
+                        }}
+                      />
+                    </div>
+                  </>
                 )
               ),
             },
@@ -850,11 +1102,46 @@ const ResignationApprovals: React.FC = () => {
                   <Table 
                     columns={columns} 
                     dataSource={getFilteredData(historyResignations).map(r => ({ ...r, key: r.id }))} 
-                    pagination={{ pageSize: 10 }}
+                    pagination={{
+                      current: historyPagination.current,
+                      pageSize: historyPagination.pageSize,
+                      total: getFilteredData(historyResignations).length,
+                      showSizeChanger: true,
+                      pageSizeOptions: ["10", "20", "50", "100"],
+                      showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} resignations`,
+                      onChange: (page, pageSize) => {
+                        setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                        fetchResignationHistory(page, pageSize);
+                      },
+                      onShowSizeChange: (_current, size) => {
+                        setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                        fetchResignationHistory(1, size);
+                      },
+                    }}
                     scroll={{ x: 1200 }}
                   />
                 ) : (
-                  renderCardView(getFilteredData(historyResignations))
+                  <>
+                    {renderCardView(getFilteredData(historyResignations))}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                      <Pagination
+                        current={historyPagination.current}
+                        pageSize={historyPagination.pageSize}
+                        total={getFilteredData(historyResignations).length}
+                        showSizeChanger
+                        pageSizeOptions={["10", "20", "50", "100"]}
+                        showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} resignations`}
+                        onChange={(page, pageSize) => {
+                          setHistoryPagination(prev => ({ ...prev, current: page, pageSize }));
+                          fetchResignationHistory(page, pageSize);
+                        }}
+                        onShowSizeChange={(_current, size) => {
+                          setHistoryPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                          fetchResignationHistory(1, size);
+                        }}
+                      />
+                    </div>
+                  </>
                 )
               ),
             },

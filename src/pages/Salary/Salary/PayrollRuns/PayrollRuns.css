@@ -5,3 +5,13 @@
 .payroll-stat-card:hover {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
+
+/* Ensure table headers and cell contents always display on a single straight line */
+.ant-table-thead > tr > th {
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+}
+
+.ant-table-tbody > tr > td {
+  white-space: nowrap !important;
+}

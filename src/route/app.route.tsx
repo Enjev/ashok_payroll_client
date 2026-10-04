@@ -1,5 +1,5 @@
 import React from "react";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 import { HomeScreen } from "../pages/Home/Home";
 import NotFound from "../pages/NotFound/NotFound";
 import ForgotPassword from "../pages/Auth/ForgotPassword/ForgotPassword";
@@ -8,18 +8,26 @@ import { LoginGuard } from "./LoginGuard";
 import Unauthorized from "../pages/Unauthorized/Unauthorized";
 import Layout from "../layout/Layout/Layout";
 import Dashboard from "../pages/Dashboard/Dashboard";
+import DashboardSectionFullPage from "../pages/Dashboard/DashboardSectionFullPage";
 import HrOverview from "../pages/Dashboard/HrOverview/HrOverview";
 import PerformanceDashboard from "../pages/Dashboard/PerformanceDashboard/PerformanceDashboard";
 import Profile from "../pages/Profile/Profile";
 import ChangePassword from "../pages/Auth/ChangePassword/ChangePassword";
 import Employee from "../pages/Employee/Employee";
+import HelperList from "../pages/Employee/HelperList/HelperList";
 import AddEmployeeModal from "../pages/Employee/AddEmployee/AddEmployee";
+import LogPerformance from "../pages/Employee/LogPerformance/LogPerformance";
 import ViewEmployee from "../pages/Employee/ViewEditEmployee/ViewEmployee";
 import { ExitProcess } from "../pages/Employee/ExitProcess/ExitProcess";
 import ApplyResignation from "../pages/Employee/ExitProcess/ApplyResignation/ApplyResignation";
 import ResignationApprovals from "../pages/Employee/ExitProcess/ResignationApprovals/ResignationApprovals";
+import { Settlement } from "../pages/Employee/ExitProcess/Settlement/Settlement";
 import Promotion from "../pages/Employee/Promotion/Promotion";
 import GradeAssignment from "../pages/Employee/GradeAssignment/GradeAssignment";
+import WorkerGradePromotion from "../pages/Employee/WorkerGradePromotion/WorkerGradePromotion";
+import InitiateWorkerPromotion from "../pages/Employee/WorkerGradePromotion/InitiateWorkerPromotion";
+import WorkerPromotionDossier from "../pages/Employee/WorkerGradePromotion/WorkerPromotionDossier";
+import WorkerPromotionAuditHistory from "../pages/Employee/WorkerGradePromotion/WorkerPromotionAuditHistory";
 import MachineAssignment from "../pages/Employee/MachineAssignment/MachineAssignment";
 import VariablePage from "../pages/PayrollSettings/Salary/Variable/Variable";
 import Shift from "../pages/Shift/Shift";
@@ -31,7 +39,6 @@ import ManageLoanTypes from "../pages/Salary/Loans/ManageLoanTypes";
 import RecordManualPayment from "../pages/Salary/Loans/RecordManualPayment";
 import Payslips from "../pages/Salary/Salary/Payslips";
 import SalaryAbstract from "../pages/Salary/Salary/SalaryAbstract/SalaryAbstract";
-import AttendanceRegisterReport from "../pages/Attendance/AttendanceRegister/AttendanceRegisterReport";
 import AllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AllowanceAndDeduction";
 import AssignAllowanceAndDeduction from "../pages/Salary/AllowanceAndDeductions/AssignAllowanceAndDeduction/AssignAllowanceAndDeduction";
 import AddSalaryAssignment from "../pages/Salary/Salary/CreateSalaryAssignment/AddSalaryAssignment";
@@ -45,11 +52,15 @@ import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
 import Overtime from "../pages/Overtime/Overtime";
 import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprovals";
 import OvertimeReport from "../pages/Overtime/OvertimeReport/OvertimeReport";
+import OvertimePayment from "../pages/Overtime/OvertimePayment/OvertimePayment";
 import PayrollSettings from "../pages/PayrollSettings/Settings/PayrollSettings";
 import SalaryCategoryPage from "../pages/PayrollSettings/Salary/SalaryCategory/SalaryCategory";
 import RateMultiplierPage from "../pages/PayrollSettings/Salary/RateMultiplier/RateMultiplier";
 import AttendanceRewardPage from "../pages/PayrollSettings/Salary/AttendanceReward/AttendanceReward";
 import FoodDeductionPage from "../pages/PayrollSettings/Salary/FoodDeduction/FoodDeduction";
+import TravelDeductionPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeduction";
+import TravelDeductionEmployeesPage from "../pages/PayrollSettings/Salary/TravelDeduction/TravelDeductionEmployees/TravelDeductionEmployees";
+import BonusMasterPage from "../pages/PayrollSettings/Salary/BonusMaster/BonusMaster";
 import DepartmentPage from "../pages/PayrollSettings/General/Department/Department";
 import LanguagePage from "../pages/PayrollSettings/General/Language/Language";
 import SkillsPage from "../pages/PayrollSettings/General/Skills/Skills";
@@ -65,6 +76,7 @@ import MachinePage from "../pages/PayrollSettings/GradeMaster/Machine/Machine";
 import BankListingPage from "../pages/PayrollSettings/General/Bank/BankListing";
 import BankBranchPage from "../pages/PayrollSettings/General/Bank/BankBranch/BankBranch";
 import CompanyPage from "../pages/PayrollSettings/Organization/Company/Company";
+import CompanyBankAccountPage from "../pages/PayrollSettings/Organization/Company/BankAccount/CompanyBankAccount";
 import BranchPage from "../pages/PayrollSettings/Organization/Branch/Branch";
 import AccommodationPage from "../pages/PayrollSettings/General/Accommodation/Accommodation";
 import BenefitsNormsPage from "../pages/PayrollSettings/Salary/BenefitsNorms/BenefitsNorms";
@@ -84,8 +96,10 @@ import LeaveBalances from "../pages/Leave/LeaveBalance/LeaveBalance";
 import LeaveCalendar from "../pages/Leave/LeaveCalendar/LeaveCalendar";
 import HolidayCalendar from "../pages/Leave/Holiday/Holidays";
 import LeaveSettings from "../pages/Leave/LeaveTypes/LeaveTypes";
+import EarnedLeave from "../pages/Leave/EarnedLeave/EarnedLeave";
 import Attendance from "../pages/Attendance/Attendance";
 import AttendanceRegister from "../pages/Attendance/AttendanceRegister";
+import MonthlySummary from "../pages/Attendance/MonthlySummary/MonthlySummary";
 import { AttendanceDecide } from "../pages/Attendance/AttendanceDecide";
 import ShiftRoster from "../pages/Shift/ShiftRoster";
 import BulkAssignShift from "../pages/Shift/BulkAssignShift";
@@ -94,6 +108,8 @@ import LeaveApprovalsPage from "../pages/Leave/LeaveApprovals/LeaveApprovals";
 import EmployeeAttendanceDetails from "../pages/Attendance/EmployeeAttendanceDetails";
 import ManualPunchAdmin from "../pages/Attendance/ManualPunchAdmin";
 import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
+import ManualPunchApproval from "../pages/Attendance/ManualPunchApproval/ManualPunchApproval";
+import UnregisteredPunches from "../pages/Attendance/UnregisteredPunches/UnregisteredPunches";
 import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
 
 // Permission/On-Duty
@@ -102,20 +118,27 @@ import PermissionApprovals from "../pages/Permission/PermissionApproval/Permissi
 import PermissionReport from "../pages/Permission/PermissionReport/PermissionReport";
 import PermissionSettings from "../pages/Permission/PermissionSettings/PermissionSettings";
 import SalaryCalculationSettings from "../pages/Salary/SalaryCalculationSettings/SalaryCalculationSettings";
+import BonusCalculation from "../pages/Salary/Salary/Bonus/BonusCalculation";
+import PaymentDistribution from "../pages/Salary/PaymentDistribution/PaymentDistribution";
 import ReportsOverview from "../pages/ReportsOverview/Reports";
 import WorkValidationReport from "../pages/ReportsOverview/WorkValidationReport/WorkValidationReport";
+import AutomaticReport from "../pages/ReportsOverview/AutomaticReport/AutomaticReport";
+import AbsenteeismReport from "../pages/ReportsOverview/AbsenteeismReport/AbsenteeismReport";
+import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceReport/ManualAttendanceReport";
+import CurrentSalaryReport from "../pages/ReportsOverview/CurrentSalaryReport/CurrentSalaryReport";
+import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductionReport/AllowanceDeductionReport";
+import WorkGradeReport from "../pages/ReportsOverview/WorkGradeReport/WorkGradeReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { PermissionRoute } from "./PermissionRoute";
+import { HomeRoute } from "./HomeRoute";
 
 // Superadmin
 import WebsiteSettings from "../pages/superadmin/WebsiteSettings/WebsiteSettings";
 import Roles from "../pages/superadmin/Roles/Roles";
-import Operation from "../pages/superadmin/Operation/Operation";
-import EntityAndOperation from "../pages/superadmin/EntityAndOperation/EntityAndOperation";
+import EntityOperationSetup from "../pages/superadmin/EntityOperationSetup/EntityOperationSetup";
 import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
-import Entity from "../pages/superadmin/Entity/Entity";
 import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
 import CronJobs from "../pages/superadmin/CronJobs/CronJobs";
 
@@ -141,15 +164,23 @@ export function AppRoutes() {
             {
               path: "",
               element: (
-                <PermissionRoute permission="DASHBOARD:VIEW_ALL">
+                <HomeRoute>
                   <Dashboard />
+                </HomeRoute>
+              ),
+            },
+            {
+              path: "dashboard/:sectionKey",
+              element: (
+                <PermissionRoute page="dashboard/:sectionKey">
+                  <DashboardSectionFullPage />
                 </PermissionRoute>
               ),
             },
             {
               path: "hr-overview",
               element: (
-                <PermissionRoute permission="HR_OVERVIEW:VIEW_ALL">
+                <PermissionRoute page="hr-overview">
                   <HrOverview />
                 </PermissionRoute>
               ),
@@ -157,7 +188,7 @@ export function AppRoutes() {
             {
               path: "performance-dashboard",
               element: (
-                <PermissionRoute permission="DASHBOARD:VIEW_ALL">
+                <PermissionRoute page="performance-dashboard">
                   <PerformanceDashboard />
                 </PermissionRoute>
               ),
@@ -167,7 +198,7 @@ export function AppRoutes() {
             {
               path: "reports",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "OVERTIME:VIEW_ALL", "LEAVE:VIEW_ALL", "ON_DUTY:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute page="reports">
                   <ReportsOverview />
                 </PermissionRoute>
               ),
@@ -175,31 +206,95 @@ export function AppRoutes() {
             {
               path: "reports/work-validation",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "DASHBOARD:VIEW_ALL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute page="reports/work-validation">
                   <WorkValidationReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/automatic-report",
+              element: (
+                <PermissionRoute page="reports/automatic-report">
+                  <AutomaticReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/absenteeism-report",
+              element: (
+                <PermissionRoute page="reports/absenteeism-report">
+                  <AbsenteeismReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/manual-attendance-report",
+              element: (
+                <PermissionRoute page="reports/manual-attendance-report">
+                  <ManualAttendanceReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/current-salary-detail-report",
+              element: (
+                <PermissionRoute page="reports/current-salary-detail-report">
+                  <CurrentSalaryReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/allowance-deduction-report",
+              element: (
+                <PermissionRoute page="reports/allowance-deduction-report">
+                  <AllowanceDeductionReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/work-grade-report",
+              element: (
+                <PermissionRoute page="reports/work-grade-report">
+                  <WorkGradeReport />
                 </PermissionRoute>
               ),
             },
             {
               path: "employee",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute page="employee">
                   <Employee />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/helper-list",
+              element: (
+                <PermissionRoute page="employee/helper-list">
+                  <HelperList />
                 </PermissionRoute>
               ),
             },
             {
               path: "employee/add",
               element: (
-                <PermissionRoute permission="EMPLOYEE:CREATE">
+                <PermissionRoute page="employee/add">
                   <AddEmployeeModal />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/log-performance",
+              element: (
+                <PermissionRoute page="employee/log-performance">
+                  <LogPerformance />
                 </PermissionRoute>
               ),
             },
             {
               path: "employee/view/:empNo",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute page="employee/view/:empNo">
                   <ViewEmployee />
                 </PermissionRoute>
               ),
@@ -207,15 +302,23 @@ export function AppRoutes() {
             {
               path: "employee/:employeeId/exit-process",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute page="employee/:employeeId/exit-process">
                   <ExitProcess />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/:employeeId/exit-process/:exitId/settlement",
+              element: (
+                <PermissionRoute page="employee/:employeeId/exit-process/:exitId/settlement">
+                  <Settlement />
                 </PermissionRoute>
               ),
             },
             {
               path: "employee/exitprocess/apply-resignation",
               element: (
-                <PermissionRoute permission="EMPLOYEE:UPDATE_OWN">
+                <PermissionRoute page="employee/exitprocess/apply-resignation">
                   <ApplyResignation />
                 </PermissionRoute>
               ),
@@ -223,7 +326,7 @@ export function AppRoutes() {
             {
               path: "employee/exitprocess/resignation-approvals",
               element: (
-                <PermissionRoute permission="EMPLOYEE:APPROVE">
+                <PermissionRoute page="employee/exitprocess/resignation-approvals">
                   <ResignationApprovals />
                 </PermissionRoute>
               ),
@@ -231,7 +334,7 @@ export function AppRoutes() {
             {
               path: "employee/promotion",
               element: (
-                <PermissionRoute permission="EMPLOYEE:UPDATE">
+                <PermissionRoute page="employee/promotion">
                   <Promotion />
                 </PermissionRoute>
               ),
@@ -239,15 +342,63 @@ export function AppRoutes() {
             {
               path: "employee/grade-assignment",
               element: (
-                <PermissionRoute permission="EMPLOYEE:VIEW_ALL">
+                <PermissionRoute page="employee/grade-assignment">
                   <GradeAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion",
+              element: (
+                <PermissionRoute page="employee/worker-promotion">
+                  <WorkerGradePromotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "worker-promotion",
+              element: (
+                <PermissionRoute page="worker-promotion">
+                  <WorkerGradePromotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion/initiate",
+              element: (
+                <PermissionRoute page="employee/worker-promotion/initiate">
+                  <InitiateWorkerPromotion />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion/dossier/:id",
+              element: (
+                <PermissionRoute page="employee/worker-promotion/dossier/:id">
+                  <WorkerPromotionDossier />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "employee/worker-promotion/audit-history",
+              element: (
+                <PermissionRoute page="employee/worker-promotion/audit-history">
+                  <WorkerPromotionAuditHistory />
                 </PermissionRoute>
               ),
             },
             {
               path: "attendance/work-management",
               element: (
-                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                <PermissionRoute page="attendance/work-management">
+                  <MachineAssignment />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "work-management",
+              element: (
+                <PermissionRoute page="work-management">
                   <MachineAssignment />
                 </PermissionRoute>
               ),
@@ -255,7 +406,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings">
                   <PayrollSettings />
                 </PermissionRoute>
               ),
@@ -263,7 +414,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/job-detail",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/job-detail">
                   <JobDetail />
                 </PermissionRoute>
               ),
@@ -271,7 +422,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/work-grade",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/work-grade">
                   <WorkGrade />
                 </PermissionRoute>
               ),
@@ -279,7 +430,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/required-man-power",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/required-man-power">
                   <RequiredManPowerPage />
                 </PermissionRoute>
               ),
@@ -287,7 +438,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/division",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/division">
                   <DivisionPage />
                 </PermissionRoute>
               ),
@@ -295,7 +446,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/department",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/department">
                   <DepartmentPage />
                 </PermissionRoute>
               ),
@@ -303,7 +454,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/language",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/language">
                   <LanguagePage />
                 </PermissionRoute>
               ),
@@ -311,7 +462,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/skills",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/skills">
                   <SkillsPage />
                 </PermissionRoute>
               ),
@@ -319,7 +470,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/recommendation",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/recommendation">
                   <RecommendationPage />
                 </PermissionRoute>
               ),
@@ -327,7 +478,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/religion",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/religion">
                   <ReligionPage />
                 </PermissionRoute>
               ),
@@ -335,7 +486,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/nationality",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/nationality">
                   <NationalityPage />
                 </PermissionRoute>
               ),
@@ -343,7 +494,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/bloodgroup",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/bloodgroup">
                   <BloodGroupPage />
                 </PermissionRoute>
               ),
@@ -351,7 +502,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/work-capacity",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/work-capacity">
                   <WorkCapacityPage />
                 </PermissionRoute>
               ),
@@ -359,7 +510,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/designation",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/designation">
                   <DesignationPage />
                 </PermissionRoute>
               ),
@@ -367,7 +518,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/variable",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/variable">
                   <VariablePage />
                 </PermissionRoute>
               ),
@@ -375,7 +526,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/shift",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/shift">
                   <Shift />
                 </PermissionRoute>
               ),
@@ -383,7 +534,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/salarycategory",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/salarycategory">
                   <SalaryCategoryPage />
                 </PermissionRoute>
               ),
@@ -391,7 +542,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/rate-multiplier",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/rate-multiplier">
                   <RateMultiplierPage />
                 </PermissionRoute>
               ),
@@ -399,7 +550,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/attendance-reward",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/attendance-reward">
                   <AttendanceRewardPage />
                 </PermissionRoute>
               ),
@@ -407,15 +558,39 @@ export function AppRoutes() {
             {
               path: "payrollsettings/food-deduction",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/food-deduction">
                   <FoodDeductionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/travel-deduction",
+              element: (
+                <PermissionRoute page="payrollsettings/travel-deduction">
+                  <TravelDeductionPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/travel-deduction/:id/employees",
+              element: (
+                <PermissionRoute page="payrollsettings/travel-deduction/:id/employees">
+                  <TravelDeductionEmployeesPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/bonus-master",
+              element: (
+                <PermissionRoute page="payrollsettings/bonus-master">
+                  <BonusMasterPage />
                 </PermissionRoute>
               ),
             },
             {
               path: "payrollsettings/educational-institutions",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/educational-institutions">
                   <EducationalInstitutionPage />
                 </PermissionRoute>
               ),
@@ -423,7 +598,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/universities",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/universities">
                   <UniversitiesPage />
                 </PermissionRoute>
               ),
@@ -431,7 +606,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/universities/:universityId/institutions",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/universities/:universityId/institutions">
                   <EducationalInstitutionPage />
                 </PermissionRoute>
               ),
@@ -439,7 +614,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/kyc-category",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/kyc-category">
                   <KycCategoryPage />
                 </PermissionRoute>
               ),
@@ -447,7 +622,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/machine",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/machine">
                   <MachinePage />
                 </PermissionRoute>
               ),
@@ -455,7 +630,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/banklisting",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/banklisting">
                   <BankListingPage />
                 </PermissionRoute>
               ),
@@ -463,7 +638,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/banks/:bankId/branches",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/banks/:bankId/branches">
                   <BankBranchPage />
                 </PermissionRoute>
               ),
@@ -471,15 +646,23 @@ export function AppRoutes() {
             {
               path: "payrollsettings/company",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/company">
                   <CompanyPage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/company/:companyId/bank-accounts",
+              element: (
+                <PermissionRoute page="payrollsettings/company/:companyId/bank-accounts">
+                  <CompanyBankAccountPage />
                 </PermissionRoute>
               ),
             },
             {
               path: "payrollsettings/location/countries",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/location/countries">
                   <CountryPage />
                 </PermissionRoute>
               ),
@@ -487,7 +670,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/location/countries/:countryId/states",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/location/countries/:countryId/states">
                   <StatePage />
                 </PermissionRoute>
               ),
@@ -495,7 +678,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/location/countries/:countryId/states/:stateId/districts",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/location/countries/:countryId/states/:stateId/districts">
                   <DistrictPage />
                 </PermissionRoute>
               ),
@@ -503,7 +686,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/previous-employers",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/previous-employers">
                   <PreviousEmployerPage />
                 </PermissionRoute>
               ),
@@ -511,7 +694,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/branch",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/branch">
                   <BranchPage />
                 </PermissionRoute>
               ),
@@ -519,7 +702,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/accommodation",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/accommodation">
                   <AccommodationPage />
                 </PermissionRoute>
               ),
@@ -527,7 +710,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/benefits-norms",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/benefits-norms">
                   <BenefitsNormsPage />
                 </PermissionRoute>
               ),
@@ -535,7 +718,7 @@ export function AppRoutes() {
             {
               path: "payrollsettings/devices",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="payrollsettings/devices">
                   <DeviceManagement />
                 </PermissionRoute>
               ),
@@ -543,15 +726,31 @@ export function AppRoutes() {
             {
               path: "salary",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                <PermissionRoute page="salary">
                   <SalaryDashboard />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/payment-distribution",
+              element: (
+                <PermissionRoute page="salary/payment-distribution">
+                  <PaymentDistribution />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/bonus",
+              element: (
+                <PermissionRoute page="salary/bonus">
+                  <BonusCalculation />
                 </PermissionRoute>
               ),
             },
             {
               path: "salary/assignment",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                <PermissionRoute page="salary/assignment">
                   <SalaryAssignment />
                 </PermissionRoute>
               ),
@@ -559,7 +758,7 @@ export function AppRoutes() {
             {
               path: "salary/assignment/add",
               element: (
-                <PermissionRoute permission="SALARY_ASSIGNMENT:CREATE">
+                <PermissionRoute page="salary/assignment/add">
                   <AddSalaryAssignment />
                 </PermissionRoute>
               ),
@@ -567,7 +766,7 @@ export function AppRoutes() {
             {
               path: "salary/assignment/increment",
               element: (
-                <PermissionRoute permission="SALARY_ASSIGNMENT:CREATE">
+                <PermissionRoute page="salary/assignment/increment">
                   <AddSalaryIncrement />
                 </PermissionRoute>
               ),
@@ -575,7 +774,7 @@ export function AppRoutes() {
             {
               path: "salary/assignment/audit",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                <PermissionRoute page="salary/assignment/audit">
                   <SalaryAuditLogs />
                 </PermissionRoute>
               ),
@@ -583,7 +782,7 @@ export function AppRoutes() {
             {
               path: "salary/assignment/approvals",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]}>
+                <PermissionRoute page="salary/assignment/approvals">
                   <SalaryAssignmentApprovals />
                 </PermissionRoute>
               ),
@@ -591,7 +790,7 @@ export function AppRoutes() {
             {
               path: "salary/it-declaration-approvals",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:APPROVE", "SALARY_ASSIGNMENT:VIEW_ALL"]}>
+                <PermissionRoute page="salary/it-declaration-approvals">
                   <ItApprovals />
                 </PermissionRoute>
               ),
@@ -599,7 +798,7 @@ export function AppRoutes() {
             {
               path: "salary/calculation",
               element: (
-                <PermissionRoute permissionsAny={["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]}>
+                <PermissionRoute page="salary/calculation">
                   <SalaryCalculation />
                 </PermissionRoute>
               ),
@@ -607,7 +806,7 @@ export function AppRoutes() {
             {
               path: "salary/payroll-runs",
               element: (
-                <PermissionRoute permissionsAny={["PROCESS_PAYROLL", "APPROVE_PAYROLL", "HR_OVERVIEW:VIEW_ALL"]}>
+                <PermissionRoute page="salary/payroll-runs">
                   <PayrollRuns />
                 </PermissionRoute>
               ),
@@ -615,7 +814,7 @@ export function AppRoutes() {
             {
               path: "salary/loans",
               element: (
-                <PermissionRoute permissionsAny={["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]}>
+                <PermissionRoute page="salary/loans">
                   <Loans />
                 </PermissionRoute>
               ),
@@ -623,7 +822,7 @@ export function AppRoutes() {
             {
               path: "salary/loans/record",
               element: (
-                <PermissionRoute permission="LOAN:CREATE">
+                <PermissionRoute page="salary/loans/record">
                   <RecordLoan />
                 </PermissionRoute>
               ),
@@ -631,7 +830,7 @@ export function AppRoutes() {
             {
               path: "salary/loans/types",
               element: (
-                <PermissionRoute permissionsAny={["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]}>
+                <PermissionRoute page="salary/loans/types">
                   <ManageLoanTypes />
                 </PermissionRoute>
               ),
@@ -639,7 +838,7 @@ export function AppRoutes() {
             {
               path: "salary/loans/record-payment/:id",
               element: (
-                <PermissionRoute permissionsAny={["LOAN:CREATE", "LOAN:VIEW_ALL"]}>
+                <PermissionRoute page="salary/loans/record-payment/:id">
                   <RecordManualPayment />
                 </PermissionRoute>
               ),
@@ -649,24 +848,15 @@ export function AppRoutes() {
               // Gated on the same authorities as payslip viewing: it is aggregate pay data.
               path: "salary/abstract",
               element: (
-                <PermissionRoute permissionsAny={["PAYSLIP:VIEW_ALL", "PROCESS_PAYROLL", "APPROVE_PAYROLL"]}>
+                <PermissionRoute page="salary/abstract">
                   <SalaryAbstract />
-                </PermissionRoute>
-              ),
-            },
-            {
-              // Muster roll: every employee, every day, with first-IN / last-OUT punch times.
-              path: "attendance/register-report",
-              element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "EMPLOYEE:VIEW_ALL", "PROCESS_PAYROLL"]}>
-                  <AttendanceRegisterReport />
                 </PermissionRoute>
               ),
             },
             {
               path: "salary/payslips",
               element: (
-                <PermissionRoute permissionsAny={["PAYSLIP:VIEW_ALL", "PAYSLIP:VIEW_OWN"]}>
+                <PermissionRoute page="salary/payslips">
                   <Payslips />
                 </PermissionRoute>
               ),
@@ -674,7 +864,7 @@ export function AppRoutes() {
             {
               path: "salary/allowance-deduction",
               element: (
-                <PermissionRoute permission="ALLOWANCE_DEDUCTION:VIEW_ALL">
+                <PermissionRoute page="salary/allowance-deduction">
                   <AllowanceAndDeduction />
                 </PermissionRoute>
               ),
@@ -682,7 +872,7 @@ export function AppRoutes() {
             {
               path: "salary/allowance-deduction/add-assign",
               element: (
-                <PermissionRoute permission="ALLOWANCE_DEDUCTION:CREATE">
+                <PermissionRoute page="salary/allowance-deduction/add-assign">
                   <AssignAllowanceAndDeduction />
                 </PermissionRoute>
               ),
@@ -692,7 +882,7 @@ export function AppRoutes() {
             {
               path: "overtime",
               element: (
-                <PermissionRoute permission="OVERTIME:VIEW_OWN">
+                <PermissionRoute page="overtime">
                   <Overtime />
                 </PermissionRoute>
               ),
@@ -700,7 +890,7 @@ export function AppRoutes() {
             {
               path: "overtime/approvals",
               element: (
-                <PermissionRoute permission="OVERTIME:VIEW_ALL">
+                <PermissionRoute page="overtime/approvals">
                   <OvertimeApprovals />
                 </PermissionRoute>
               ),
@@ -708,15 +898,23 @@ export function AppRoutes() {
             {
               path: "overtime/report",
               element: (
-                <PermissionRoute permission="OVERTIME:VIEW_ALL">
+                <PermissionRoute page="overtime/report">
                   <OvertimeReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "overtime/payment",
+              element: (
+                <PermissionRoute page="overtime/payment">
+                  <OvertimePayment />
                 </PermissionRoute>
               ),
             },
             {
               path: "leave/apply",
               element: (
-                <PermissionRoute permission="LEAVE:APPLY">
+                <PermissionRoute page="leave/apply">
                   <LeaveApply />
                 </PermissionRoute>
               ),
@@ -724,7 +922,7 @@ export function AppRoutes() {
             {
               path: "leave/balances",
               element: (
-                <PermissionRoute permission="LEAVE:VIEW_OWN">
+                <PermissionRoute page="leave/balances">
                   <LeaveBalances />
                 </PermissionRoute>
               ),
@@ -732,7 +930,7 @@ export function AppRoutes() {
             {
               path: "leave/approvals",
               element: (
-                <PermissionRoute permission="LEAVE:APPROVE">
+                <PermissionRoute page="leave/approvals">
                   <LeaveApprovalsPage />
                 </PermissionRoute>
               ),
@@ -740,7 +938,7 @@ export function AppRoutes() {
             {
               path: "leave/calendar",
               element: (
-                <PermissionRoute permission="LEAVE:VIEW_OWN">
+                <PermissionRoute page="leave/calendar">
                   <LeaveCalendar />
                 </PermissionRoute>
               ),
@@ -748,15 +946,23 @@ export function AppRoutes() {
             {
               path: "leave/holidays",
               element: (
-                <PermissionRoute permission="HOLIDAY:VIEW_ALL">
+                <PermissionRoute page="leave/holidays">
                   <HolidayCalendar />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "leave/earned-leave",
+              element: (
+                <PermissionRoute page="leave/earned-leave">
+                  <EarnedLeave />
                 </PermissionRoute>
               ),
             },
             {
               path: "leave/settings",
               element: (
-                <PermissionRoute permission="LEAVE_TYPE:CREATE">
+                <PermissionRoute page="leave/settings">
                   <LeaveSettings />
                 </PermissionRoute>
               ),
@@ -764,7 +970,7 @@ export function AppRoutes() {
             {
               path: "leave/report",
               element: (
-                <PermissionRoute permission="LEAVE:VIEW_OWN">
+                <PermissionRoute page="leave/report">
                   <LeaveReport />
                 </PermissionRoute>
               ),
@@ -772,7 +978,7 @@ export function AppRoutes() {
             {
               path: "attendance",
               element: (
-                <PermissionRoute permission="ATTENDANCE:VIEW_OWN">
+                <PermissionRoute page="attendance">
                   <Attendance />
                 </PermissionRoute>
               ),
@@ -780,15 +986,23 @@ export function AppRoutes() {
             {
               path: "attendance/register",
               element: (
-                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                <PermissionRoute page="attendance/register">
                   <AttendanceRegister />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/monthly-summary",
+              element: (
+                <PermissionRoute page="attendance/monthly-summary">
+                  <MonthlySummary />
                 </PermissionRoute>
               ),
             },
             {
               path: "attendance/decide",
               element: (
-                <PermissionRoute permissionsAny={["ATTENDANCE:VIEW_ALL", "ATTENDANCE:ADMIN"]}>
+                <PermissionRoute page="attendance/decide">
                   <AttendanceDecide />
                 </PermissionRoute>
               ),
@@ -796,7 +1010,7 @@ export function AppRoutes() {
             {
               path: "attendance/details/:empId",
               element: (
-                <PermissionRoute permission="ATTENDANCE:VIEW_ALL">
+                <PermissionRoute page="attendance/details/:empId">
                   <EmployeeAttendanceDetails />
                 </PermissionRoute>
               ),
@@ -804,7 +1018,7 @@ export function AppRoutes() {
             {
               path: "attendance/manual-punch",
               element: (
-                <PermissionRoute permission="ATTENDANCE:ADMIN">
+                <PermissionRoute page="attendance/manual-punch">
                   <ManualPunchAdmin />
                 </PermissionRoute>
               ),
@@ -812,15 +1026,31 @@ export function AppRoutes() {
             {
               path: "attendance/manual-punch/bulk",
               element: (
-                <PermissionRoute permission="ATTENDANCE:ADMIN">
+                <PermissionRoute page="attendance/manual-punch/bulk">
                   <BulkManualPunchAdmin />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/manual-punch/approvals",
+              element: (
+                <PermissionRoute page="attendance/manual-punch/approvals">
+                  <ManualPunchApproval />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/unregistered-punches",
+              element: (
+                <PermissionRoute page="attendance/unregistered-punches">
+                  <UnregisteredPunches />
                 </PermissionRoute>
               ),
             },
             {
               path: "permission",
               element: (
-                <PermissionRoute permission="ON_DUTY:APPLY">
+                <PermissionRoute page="permission">
                   <PermissionManagement />
                 </PermissionRoute>
               ),
@@ -828,7 +1058,7 @@ export function AppRoutes() {
             {
               path: "permission/approvals",
               element: (
-                <PermissionRoute permission="ON_DUTY:APPROVE">
+                <PermissionRoute page="permission/approvals">
                   <PermissionApprovals />
                 </PermissionRoute>
               ),
@@ -836,7 +1066,7 @@ export function AppRoutes() {
             {
               path: "permission/report",
               element: (
-                <PermissionRoute permission="ON_DUTY:VIEW_ALL">
+                <PermissionRoute page="permission/report">
                   <PermissionReport />
                 </PermissionRoute>
               ),
@@ -844,7 +1074,7 @@ export function AppRoutes() {
             {
               path: "permission/settings",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="permission/settings">
                   <PermissionSettings />
                 </PermissionRoute>
               ),
@@ -852,7 +1082,7 @@ export function AppRoutes() {
             {
               path: "salary/calculation-settings",
               element: (
-                <PermissionRoute permission="PAYROLL_SETTINGS:VIEW_ALL">
+                <PermissionRoute page="salary/calculation-settings">
                   <SalaryCalculationSettings />
                 </PermissionRoute>
               ),
@@ -860,7 +1090,7 @@ export function AppRoutes() {
             {
               path: "shift/roster",
               element: (
-                <PermissionRoute permission="SHIFT:VIEW_ALL">
+                <PermissionRoute page="shift/roster">
                   <ShiftRoster />
                 </PermissionRoute>
               ),
@@ -868,7 +1098,7 @@ export function AppRoutes() {
             {
               path: "attendance/devices",
               element: (
-                <PermissionRoute permission="ATTENDANCE_DEVICE:VIEW">
+                <PermissionRoute page="attendance/devices">
                   <DeviceManagement />
                 </PermissionRoute>
               ),
@@ -876,7 +1106,7 @@ export function AppRoutes() {
             {
               path: "shift/bulk-assign",
               element: (
-                <PermissionRoute permission="SHIFT:CREATE">
+                <PermissionRoute page="shift/bulk-assign">
                   <BulkAssignShift />
                 </PermissionRoute>
               ),
@@ -884,35 +1114,63 @@ export function AppRoutes() {
             // Superadmin Routes
             {
               path: "superadmin/website-settings",
-              element: <WebsiteSettings />,
+              element: (
+                <PermissionRoute page="superadmin/website-settings">
+                  <WebsiteSettings />
+                </PermissionRoute>
+              ),
             },
             {
               path: "superadmin/roles",
-              element: <Roles />,
+              element: (
+                <PermissionRoute page="superadmin/roles">
+                  <Roles />
+                </PermissionRoute>
+              ),
             },
             {
               path: "superadmin/entity",
-              element: <Entity />,
+              element: <Navigate to="/superadmin/entity-operation-setup?step=1" replace />,
             },
             {
               path: "superadmin/operation",
-              element: <Operation />,
+              element: <Navigate to="/superadmin/entity-operation-setup?step=2" replace />,
             },
             {
               path: "superadmin/entity-and-operation",
-              element: <EntityAndOperation />,
+              element: <Navigate to="/superadmin/entity-operation-setup?step=3" replace />,
+            },
+            {
+              path: "superadmin/entity-operation-setup",
+              element: (
+                <PermissionRoute page="superadmin/entity-operation-setup">
+                  <EntityOperationSetup />
+                </PermissionRoute>
+              ),
             },
             {
               path: "superadmin/access-roles",
-              element: <AccessRoles />,
+              element: (
+                <PermissionRoute page="superadmin/access-roles">
+                  <AccessRoles />
+                </PermissionRoute>
+              ),
             },
             {
               path: "superadmin/role-permissions-again",
-              element: <RolePermission />,
+              element: (
+                <PermissionRoute page="superadmin/role-permissions-again">
+                  <RolePermission />
+                </PermissionRoute>
+              ),
             },
             {
               path: "superadmin/cron-jobs",
-              element: <CronJobs />,
+              element: (
+                <PermissionRoute page="superadmin/cron-jobs">
+                  <CronJobs />
+                </PermissionRoute>
+              ),
             },
           ],
         },

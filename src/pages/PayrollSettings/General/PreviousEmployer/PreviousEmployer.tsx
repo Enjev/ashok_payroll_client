@@ -31,6 +31,7 @@ import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditPreviousEmployer, { PreviousEmployerData } from "./Dialog/AddEditPreviousEmployer";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
 import "./PreviousEmployer.css";
 
 const { Title } = Typography;
@@ -41,6 +42,9 @@ const PreviousEmployerPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Previous Employers");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -162,9 +166,11 @@ const PreviousEmployerPage: React.FC = () => {
       width: "20%",
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -174,12 +180,12 @@ const PreviousEmployerPage: React.FC = () => {
     <div className="master-data-container">
       <Flex justify="space-between" align="center" style={{ marginBottom: 24 }} wrap="wrap" gap="middle">
         <Flex align="center" gap="large">
-          <span 
-            onClick={() => navigate("/payrollsettings")} 
-            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-          >
-            <ArrowLeftOutlined /> Back
-          </span>
+          <span
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
           <div>
             <Title level={2} style={{ margin: 0 }}>Previous Employers</Title>
             <Breadcrumb
@@ -208,13 +214,15 @@ const PreviousEmployerPage: React.FC = () => {
               <AppstoreOutlined />
             </Space>
           )}
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleAdd}
-          >
-            Add Previous Employer
-          </Button>
+          {canCreate && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={handleAdd}
+            >
+              Add Previous Employer
+            </Button>
+          )}
         </Flex>
       </Flex>
 
@@ -263,7 +271,7 @@ const PreviousEmployerPage: React.FC = () => {
               <Col xs={24} sm={12} md={8} lg={6} key={employer.employerId}>
                 <Card
                   hoverable
-                  actions={[
+                  actions={canUpdate ? [
                     <Button
                       type="text"
                       icon={<EditOutlined />}
@@ -271,7 +279,7 @@ const PreviousEmployerPage: React.FC = () => {
                     >
                       Edit
                     </Button>
-                  ]}
+                  ] : undefined}
                 >
                   <Card.Meta
                     title={

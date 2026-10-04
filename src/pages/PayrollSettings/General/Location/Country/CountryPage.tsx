@@ -31,6 +31,7 @@ import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import AddEditCountry, { CountryData } from "./Dialog/AddEditCountry";
 import { usePageTitle } from "../../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../../hooks/usePermission";
 import "../../Universities/University/Universities.css"; // Reuse Universities CSS
 
 const { Title } = Typography;
@@ -41,6 +42,9 @@ const CountryPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Countries");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -136,9 +140,11 @@ const CountryPage: React.FC = () => {
             key: "actions",
             width: "25%",
             render: (_, record) => (
-                <Button type="link" onClick={() => handleEdit(record)}>
-                    <EditOutlined />
-                </Button>
+                canUpdate ? (
+                    <Button type="link" onClick={() => handleEdit(record)}>
+                        <EditOutlined />
+                    </Button>
+                ) : null
             ),
         },
     ];
@@ -147,12 +153,12 @@ const CountryPage: React.FC = () => {
         <div className="master-data-container">
             <Flex justify="space-between" align="center" style={{ marginBottom: 24 }} wrap="wrap" gap="middle">
                 <Flex align="center" gap="large">
-                    <span 
-                        onClick={() => navigate("/payrollsettings")} 
-                        style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                    >
-                        <ArrowLeftOutlined /> Back
-                    </span>
+                    <span
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
                     <div>
                         <Title level={2} style={{ margin: 0 }}>Countries</Title>
                         <Breadcrumb
@@ -182,13 +188,15 @@ const CountryPage: React.FC = () => {
                             <AppstoreOutlined />
                         </Space>
                     )}
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={handleAdd}
-                    >
-                        Add Country
-                    </Button>
+                    {canCreate && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={handleAdd}
+                        >
+                            Add Country
+                        </Button>
+                    )}
                 </Flex>
             </Flex>
 
@@ -243,13 +251,15 @@ const CountryPage: React.FC = () => {
                                         >
                                             States
                                         </Button>,
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(country)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        ...(canUpdate ? [
+                                            <Button
+                                                type="text"
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleEdit(country)}
+                                            >
+                                                Edit
+                                            </Button>
+                                        ] : [])
                                     ]}
                                 >
                                     <Card.Meta

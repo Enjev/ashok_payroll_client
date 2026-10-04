@@ -27,6 +27,8 @@ import {
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
+import { superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import AddEditRequiredManPower, { RequiredManPowerData } from "./Dialog/AddEditRequiredManPower";
 
@@ -35,28 +37,14 @@ import "./RequiredManPower.css";
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
 
-// Mock data for frontend development
-const MOCK_DATA: RequiredManPowerData[] = [
-  {
-    id: 1,
-    divisionId: 1,
-    divisionName: "Engineering",
-    departmentId: 1,
-    departmentName: "Software Development",
-    shiftId: 1,
-    shiftName: "Morning Shift",
-    manPowerNeeded: 50,
-    weekoffManPower: 5,
-    absentees: 2,
-    status: 1,
-  },
-];
-
 const RequiredManPowerPage: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Required Man Power");
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -78,25 +66,30 @@ const RequiredManPowerPage: React.FC = () => {
   const fetchData = async (page: number = 1, size: number = 10, search: string = "") => {
     setLoading(true);
     try {
-      // Mock API call for now
-      setTimeout(() => {
-        const filtered = MOCK_DATA.filter((item) =>
-          item.divisionName?.toLowerCase().includes(search.toLowerCase()) ||
-          item.departmentName?.toLowerCase().includes(search.toLowerCase()) ||
-          item.shiftName?.toLowerCase().includes(search.toLowerCase())
-        );
+      const res = await superAdmin.searchRequiredManPower({
+        search: search.trim() || undefined,
+        page: page - 1,
+        size: size,
+      });
 
-        setDataList(filtered);
-        setPagination({
-          current: page,
-          pageSize: size,
-          total: filtered.length,
-        });
-        setLoading(false);
-      }, 500);
+      const pagedData = res?.data;
+      const list = Array.isArray(pagedData?.content)
+        ? pagedData.content
+        : Array.isArray(res?.data)
+        ? res.data
+        : [];
+
+      setDataList(list);
+      setPagination({
+        current: page,
+        pageSize: size,
+        total: pagedData?.totalElements ?? list.length,
+      });
     } catch (error: any) {
-      toastService.error("Failed to fetch data");
+      const errMsg = error?.response?.data?.message || error?.message || "Failed to fetch data";
+      toastService.error(errMsg);
       setDataList([]);
+    } finally {
       setLoading(false);
     }
   };
@@ -132,25 +125,13 @@ const RequiredManPowerPage: React.FC = () => {
     setSelectedRecord(null);
   };
 
-  const handleAddSuccess = (data: RequiredManPowerData) => {
-    // For mock, just append
-    const newData = { ...data, id: Date.now() };
-    MOCK_DATA.push(newData);
-    fetchData(pagination.current, pagination.pageSize, searchText);
-    handleModalClose();
-  };
-
-  const handleEditSuccess = (data: RequiredManPowerData) => {
-    // For mock, just update
-    const index = MOCK_DATA.findIndex((item) => item.id === data.id);
-    if (index > -1) {
-      MOCK_DATA[index] = data;
-    }
+  const handleSuccess = () => {
     fetchData(pagination.current, pagination.pageSize, searchText);
     handleModalClose();
   };
 
   const handleTableChange = (page: number, pageSize: number) => {
+    setPagination((prev) => ({ ...prev, current: page, pageSize }));
     fetchData(page, pageSize, searchText);
   };
 
@@ -193,14 +174,17 @@ const RequiredManPowerPage: React.FC = () => {
     },
     {
       title: "STATUS",
-      dataIndex: "status",
-      key: "status",
+      dataIndex: "isActive",
+      key: "isActive",
       width: "10%",
-      render: (status) => (
-        <Tag color={status === 1 ? "success" : "error"}>
-          {status === 1 ? "Active" : "Inactive"}
-        </Tag>
-      ),
+      render: (isActive, record) => {
+        const active = isActive !== undefined ? isActive : record.status === 1;
+        return (
+          <Tag color={active ? "success" : "error"}>
+            {active ? "Active" : "Inactive"}
+          </Tag>
+        );
+      },
     },
     {
       title: "ACTION",
@@ -208,9 +192,11 @@ const RequiredManPowerPage: React.FC = () => {
       width: 80,
       render: (_, record) => (
         <Space>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -223,11 +209,11 @@ const RequiredManPowerPage: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate("/payrollsettings")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
               <div>
                 <Title level={2} style={{ margin: 0 }}>
                   Required Man Power
@@ -260,9 +246,11 @@ const RequiredManPowerPage: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Add Man Power
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Add Man Power
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -314,11 +302,13 @@ const RequiredManPowerPage: React.FC = () => {
                 title={item.divisionName}
                 size={isMobile ? "default" : "small"}
                 extra={
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => handleEdit(item)}
-                  />
+                  canUpdate ? (
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(item)}
+                    />
+                  ) : null
                 }
               >
                 <Flex vertical gap="small">
@@ -344,9 +334,14 @@ const RequiredManPowerPage: React.FC = () => {
                   </Flex>
                   <Flex justify="space-between">
                     <span style={{ color: "gray" }}>Status</span>
-                    <Tag color={item.status === 1 ? "success" : "error"}>
-                      {item.status === 1 ? "Active" : "Inactive"}
-                    </Tag>
+                    {(() => {
+                      const active = item.isActive !== undefined ? item.isActive : item.status === 1;
+                      return (
+                        <Tag color={active ? "success" : "error"}>
+                          {active ? "Active" : "Inactive"}
+                        </Tag>
+                      );
+                    })()}
                   </Flex>
                 </Flex>
               </Card>
@@ -358,8 +353,9 @@ const RequiredManPowerPage: React.FC = () => {
       <AddEditRequiredManPower
         open={addModalOpen || editModalOpen}
         onCancel={handleModalClose}
-        onSuccess={addModalOpen ? handleAddSuccess : handleEditSuccess}
+        onSuccess={handleSuccess}
         editData={selectedRecord}
+        existingRecords={dataList}
       />
     </div>
   );

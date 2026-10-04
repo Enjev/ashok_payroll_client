@@ -307,7 +307,8 @@ const ApplyPermission: React.FC = () => {
               >
                 <TimePicker
                   style={{ width: "100%" }}
-                  format="HH:mm"
+                  format="hh:mm A"
+                  use12Hours
                   onChange={() => {
                     calculateDuration();
                     form.validateFields(["toTime"]);
@@ -342,7 +343,8 @@ const ApplyPermission: React.FC = () => {
               >
                 <TimePicker
                   style={{ width: "100%" }}
-                  format="HH:mm"
+                  format="hh:mm A"
+                  use12Hours
                   onChange={calculateDuration}
                 />
               </Form.Item>

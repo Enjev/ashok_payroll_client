@@ -14,12 +14,13 @@ import {
   Grid,
   Popconfirm,
   Flex,
-  message,
   Modal,
+  Tooltip,
 } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, PlusOutlined, SaveOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -45,7 +46,7 @@ const ManageLoanTypes: React.FC = () => {
       const res = await superAdmin.getCommonLookups("LOAN_TYPE");
       setLoanTypes(res?.data || res || []);
     } catch (err) {
-      message.error("Failed to fetch loan types");
+      toastService.error("Failed to fetch loan types");
     } finally {
       setLoading(false);
     }
@@ -64,7 +65,7 @@ const ManageLoanTypes: React.FC = () => {
           lookupValue: values.name,
           isActive: true
         });
-        message.success("Loan type updated successfully!");
+        toastService.success("Loan type updated successfully!");
         setEditingId(null);
       } else {
         // Add mode
@@ -73,12 +74,12 @@ const ManageLoanTypes: React.FC = () => {
           lookupValue: values.name,
           isActive: true
         });
-        message.success("New loan type added successfully!");
+        toastService.success("New loan type added successfully!");
       }
       form.resetFields();
       fetchLoanTypes();
     } catch (err: any) {
-      message.error(err?.message || "Failed to save loan type");
+      toastService.error(err?.message || "Failed to save loan type");
     }
   };
 
@@ -97,7 +98,7 @@ const ManageLoanTypes: React.FC = () => {
   const handleDelete = async (id: number) => {
     try {
       await superAdmin.deleteCommonLookup(id);
-      message.success("Loan type deleted successfully!");
+      toastService.success("Loan type deleted successfully!");
       if (editingId === id) {
         handleCancelEdit();
       }
@@ -123,7 +124,13 @@ const ManageLoanTypes: React.FC = () => {
       align: "center" as const,
       render: (_: any, record: LoanType) => (
         <Space>
-          <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+          <Tooltip title="Edit">
+            <Button
+              type="text"
+              icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
+              onClick={() => handleEdit(record)}
+            />
+          </Tooltip>
           <Popconfirm
             title="Are you sure you want to delete this loan type?"
             onConfirm={() => handleDelete(record.lookupId)}
@@ -139,32 +146,59 @@ const ManageLoanTypes: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? 16 : 24 }} className="salary-loans-page">
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 40 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/loans")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back to Loans List
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Manage Loan Types
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary Assignment" },
-                    { title: "Loans", onClick: () => navigate("/salary/loans") },
-                    { title: "Loan Types" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Manage Loan Types
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Loan Types" },
+                    ]}
+                  />
+                </div>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Manage Loan Types
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Loan Types" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

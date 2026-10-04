@@ -86,7 +86,13 @@ const LeaveReport: React.FC = () => {
   const [selectedRecord, setSelectedRecord] = useState<any>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
 
-  const canViewReport = hasPermission("LEAVE:VIEW_ALL");
+  const canViewReport =
+    hasPermission("LEAVE_REPORT:VIEW_ALL") ||
+    hasPermission("LEAVE:VIEW_ALL");
+  const canExportReport =
+    hasPermission("LEAVE_REPORT:EXPORT") ||
+    hasPermission("LEAVE:EXPORT") ||
+    hasPermission("LEAVE:VIEW_ALL");
 
   const [loading, setLoading] = useState(false);
   const [leaveHistory, setLeaveHistory] = useState<any[]>([]);
@@ -97,6 +103,11 @@ const LeaveReport: React.FC = () => {
     approved: 0,
     rejected: 0,
     onLeaveToday: 0
+  });
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
   });
 
 
@@ -152,22 +163,6 @@ const LeaveReport: React.FC = () => {
     }
   }, []);
 
-  const handleApplyFilters = useCallback(() => {
-    setAppliedFilters(selectedFilters);
-  }, [selectedFilters]);
-
-  // Handle direct/live search update with debounce
-  React.useEffect(() => {
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    
-    // Only debounce if the search term changed
-    if (selectedFilters.search !== appliedFilters.search) {
-        searchTimeoutRef.current = setTimeout(() => {
-            setAppliedFilters(prev => ({ ...prev, search: selectedFilters.search }));
-        }, 500);
-    }
-  }, [selectedFilters.search]);
-
   const calculateSummary = useCallback((data: any[]) => {
     const today = dayjs().startOf('day');
     const stats = {
@@ -185,26 +180,41 @@ const LeaveReport: React.FC = () => {
     setSummary(stats);
   }, []);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: LeaveFilters) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
+    const activeFilters = filtersToUse || appliedFilters;
     setLoading(true);
     try {
       const resp = await leaveService.getLeaveReport({ 
-        branchId: appliedFilters.branchId, 
-        search: appliedFilters.search,
-        status: appliedFilters.status,
-        departmentId: appliedFilters.departmentId
+        branchId: activeFilters.branchId, 
+        search: activeFilters.search,
+        status: activeFilters.status,
+        departmentId: activeFilters.departmentId,
+        page: pageNum - 1,
+        size: sizeNum,
       });
       
       let data: any[] = [];
+      let totalCount = 0;
+      let respPage = pageNum;
       // Backend returns a Spring Page<T>: { data: { content: [...], totalElements, ... } }
       if (resp?.data?.content && Array.isArray(resp.data.content)) {
         data = resp.data.content;
+        totalCount = resp.data.totalElements ?? data.length;
+        respPage = (resp.data.number ?? (pageNum - 1)) + 1;
+      } else if (resp?.content && Array.isArray(resp.content)) {
+        data = resp.content;
+        totalCount = resp.totalElements ?? data.length;
+        respPage = (resp.number ?? (pageNum - 1)) + 1;
       } else if (resp && Array.isArray(resp.data)) {
         // Fallback: flat array directly in data (legacy or non-paginated shape)
         data = resp.data;
+        totalCount = data.length;
       } else if (Array.isArray(resp)) {
         // Fallback: bare array response
         data = resp;
+        totalCount = data.length;
       }
 
       const mapped = data.map((row: any, idx: number) => ({
@@ -226,10 +236,15 @@ const LeaveReport: React.FC = () => {
       }));
 
       setLeaveHistory(mapped);
+      setPagination({
+        current: respPage,
+        pageSize: sizeNum,
+        total: totalCount,
+      });
       calculateSummary(mapped);
 
       // Auto-scroll to results if searching
-      if ((appliedFilters.search || appliedFilters.branchId || appliedFilters.departmentId) && reportTableRef.current) {
+      if ((activeFilters.search || activeFilters.branchId || activeFilters.departmentId) && reportTableRef.current) {
         reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     } catch (e: any) {
@@ -238,6 +253,12 @@ const LeaveReport: React.FC = () => {
       setLoading(false);
     }
   }, [appliedFilters, calculateSummary]);
+
+  const handleApplyFilters = useCallback(() => {
+    setAppliedFilters(selectedFilters);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, selectedFilters);
+  }, [selectedFilters, pagination.pageSize, fetchData]);
 
 
   React.useEffect(() => {
@@ -280,7 +301,8 @@ const LeaveReport: React.FC = () => {
     setViewMode('monthly');
     setSelectedDate(dayjs());
     setDateRange([dayjs().startOf('month'), dayjs()]);
-    // The fetchData will auto-trigger via useEffect dependencies
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, initialFilters);
   };
 
   React.useEffect(() => {
@@ -622,46 +644,79 @@ const LeaveReport: React.FC = () => {
       {/* Header Section */}
       <Row gutter={[16, 16]} align="middle">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <div 
-                onClick={() => navigate("/reports")}
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: '8px', 
-                  cursor: 'pointer', 
-                  color: '#000000', 
-                  fontSize: '14px',
-                  fontWeight: 500
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </div>
-              <div>
-                <Title level={4} style={{ margin: 0 }}>
-                  Leave Management Report
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: "4px" }}
-                  items={[
-                    { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
-                    { title: <a onClick={() => navigate("/reports")}>Reports</a> },
-                    { title: "Leave Report" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                                                  <Title level={3} style={{ margin: 0 }}>
+                                    Leave Management Report
+                                  </Title>
+                                  <Breadcrumb
+                                    style={{ marginTop: "4px" }}
+                                    items={[
+                                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/reports")}>Reports</span> },
+                                      { title: "Leave Report" },
+                                    ]}
+                                  />
+                                </div>
+                </Flex>
+                <Flex align="center" gap="small">
+                                  {canExportReport && (
+                                  <Button
+                                    type="primary"
+                                    icon={<FilePdfOutlined />}
+                                    onClick={handleExportPDF}
+                                  >
+                                    Export Report
+                                  </Button>
+                                  )}
+                                </Flex>
+              </Flex>
             </Flex>
-            <Flex align="center" gap="small">
-              <Button
-                type="primary"
-                icon={<FilePdfOutlined />}
-                onClick={handleExportPDF}
-              >
-                Export Report
-              </Button>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Leave Management Report
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: "4px" }}
+                    items={[
+                      { title: <HomeOutlined style={{ cursor: 'pointer' }} />, onClick: () => navigate("/") },
+                      { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/reports")}>Reports</span> },
+                      { title: "Leave Report" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex align="center" gap="small">
+                {canExportReport && (
+                <Button
+                  type="primary"
+                  icon={<FilePdfOutlined />}
+                  onClick={handleExportPDF}
+                >
+                  Export Report
+                </Button>
+                )}
+              </Flex>
             </Flex>
-          </Flex>
+          )}
         </Col>
       </Row>
 
@@ -818,68 +873,45 @@ const LeaveReport: React.FC = () => {
 
       {/* Summary Cards */}
         <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-total">
-                  <AuditOutlined />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Total Requests</Text>
-                  <Text className="stat-value">{summary.total}</Text>
-                </div>
+          <Col xs={12} sm={8} md={4} lg={4}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Requests</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626' }}>{summary.total}</div>
+            </Card>
+          </Col>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Approved</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CheckCircleFilled style={{ color: '#3f8600', fontSize: 20 }} />
+                {summary.approved}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-approved">
-                  <CheckCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Approved</Text>
-                  <Text className="stat-value" style={{ color: '#52c41a' }}>{summary.approved}</Text>
-                </div>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Pending</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ClockCircleFilled style={{ color: '#faad14', fontSize: 20 }} />
+                {summary.pending}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-pending">
-                  <ClockCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Pending</Text>
-                  <Text className="stat-value" style={{ color: '#faad14' }}>{summary.pending}</Text>
-                </div>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Rejected</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CloseCircleFilled style={{ color: '#cf1322', fontSize: 20 }} />
+                {summary.rejected}
               </div>
             </Card>
           </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-rejected">
-                  <CloseCircleFilled />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">Rejected</Text>
-                  <Text className="stat-value" style={{ color: '#f5222d' }}>{summary.rejected}</Text>
-                </div>
-              </div>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={8} style={{ flex: "0 0 20%", maxWidth: "20%" }}>
-            <Card className="stat-card" variant="borderless" styles={{ body: { padding: "16px 20px" } }}>
-              <div className="stat-content">
-                <div className="stat-icon-wrapper icon-today">
-                  <TeamOutlined />
-                </div>
-                <div className="stat-info">
-                  <Text className="stat-label">On Leave Today</Text>
-                  <Text className="stat-value" style={{ color: '#722ed1' }}>{summary.onLeaveToday}</Text>
-                </div>
+          <Col xs={12} sm={8} md={5} lg={5}>
+            <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+              <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>On Leave Today</div>
+              <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <TeamOutlined style={{ color: '#722ed1', fontSize: 20 }} />
+                {summary.onLeaveToday}
               </div>
             </Card>
           </Col>
@@ -980,6 +1012,7 @@ const LeaveReport: React.FC = () => {
               variant="borderless" 
               styles={{ body: { padding: 0 } }}
               extra={
+                canExportReport ? (
                 <Button 
                   type="default" 
                   size="small" 
@@ -989,6 +1022,7 @@ const LeaveReport: React.FC = () => {
                 >
                   Export Excel
                 </Button>
+                ) : null
               }
             >
               <Table
@@ -996,11 +1030,22 @@ const LeaveReport: React.FC = () => {
                 dataSource={filteredReport}
                 loading={loading}
                 pagination={{
-                  pageSize: 10,
+                  current: pagination.current,
+                  pageSize: pagination.pageSize,
+                  total: pagination.total,
                   showSizeChanger: true,
+                  pageSizeOptions: ["10", "20", "50", "100"],
                   showQuickJumper: false,
                   showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
-                  position: ['bottomRight']
+                  position: ['bottomRight'],
+                  onChange: (page, pageSize) => {
+                    setPagination(prev => ({ ...prev, current: page, pageSize }));
+                    fetchData(page, pageSize);
+                  },
+                  onShowSizeChange: (_current, size) => {
+                    setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                    fetchData(1, size);
+                  },
                 }}
                 scroll={{ x: true }}
                 columns={[

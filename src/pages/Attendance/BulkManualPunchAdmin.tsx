@@ -3,19 +3,52 @@ import { useNavigate } from "react-router-dom";
 import {
     Row, Col, Typography, Card, Form, DatePicker, TimePicker, Select,
     Button, Table, Input, Breadcrumb, Flex, Space,
-    Modal, Alert, Progress, AutoComplete, Checkbox
+    Modal, Alert, Progress, Checkbox, Grid
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
     LoginOutlined, LogoutOutlined, SearchOutlined,
     CheckCircleOutlined, WarningOutlined, HomeOutlined,
-    ArrowLeftOutlined, TeamOutlined
+    ArrowLeftOutlined, TeamOutlined, ReloadOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import { formatWireTime } from "../../utils/timeFormat";
+import "../Shift/Shift.css";
+
+// Typed cast so TypeScript knows about the new getEmployeesForBulkSelect method
+const bulkSelectApi = superAdmin as typeof superAdmin & {
+    getEmployeesForBulkSelect: (request: {
+        searchTerm?: string;
+        departmentId?: number;
+        designationId?: number;
+        branchId?: number;
+        divisionId?: number;
+        categoryId?: number;
+        shiftId?: number;
+        size?: number;
+    }) => Promise<any>;
+};
 
 const { Title, Text } = Typography;
+const { useBreakpoint } = Grid;
+
+const parseTimeToDayjs = (timeStr?: string | null): dayjs.Dayjs | null => {
+    if (!timeStr) return null;
+    const clean = timeStr.trim();
+    const parts = clean.split(":");
+    if (parts.length >= 2) {
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        const s = parts[2] ? parseInt(parts[2], 10) : 0;
+        if (!isNaN(h) && !isNaN(m)) {
+            return dayjs().hour(h).minute(m).second(s);
+        }
+    }
+    const d = dayjs(clean, ["HH:mm:ss", "HH:mm", "hh:mm A", "h:mm A"]);
+    return d.isValid() ? d : null;
+};
 
 interface EmployeeRecord {
     empNo: string;
@@ -28,6 +61,8 @@ interface EmployeeRecord {
 
 const BulkManualPunchAdmin: React.FC = () => {
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
     const [form] = Form.useForm();
     const [filterForm] = Form.useForm();
     const attendanceStatus = Form.useWatch("status", form);
@@ -78,7 +113,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                 if (res && res.data) {
                     setEmpOptions(res.data.map((e: any) => ({ value: e.empNo, label: `${e.empName} (${e.empNo})` })));
                 }
-            } catch {}
+            } catch { }
         } else {
             setEmpOptions([]);
         }
@@ -124,11 +159,15 @@ const BulkManualPunchAdmin: React.FC = () => {
             setDesignations(processLookup(desigRes));
             setCategories(processLookup(catRes));
             setDivisions(processLookup(divRes));
-            
-            // Map shifts manually since they usually have shiftId/shiftName
+
+            // Map shifts manually with full details
             setShifts(extractApiData(shiftRes).map((s: any) => ({
                 id: s.shiftId ?? s.id,
-                name: s.shiftName ?? s.name
+                name: s.shiftName ?? s.shift_name ?? s.name,
+                shiftCode: s.shiftCode ?? s.shift_code ?? s.code,
+                startTime: s.startTime ?? s.start_time ?? s.shiftStartTime,
+                endTime: s.endTime ?? s.end_time ?? s.shiftEndTime,
+                isNextDay: s.isNextDay ?? s.is_next_day ?? false,
             })));
         } catch (err) {
             console.error("Failed to load filters", err);
@@ -139,19 +178,30 @@ const BulkManualPunchAdmin: React.FC = () => {
         setLoading(true);
         try {
             const values = filterForm.getFieldsValue();
-            const request = {
-                gridProperties: { pageNumber: 1, pageSize: 1000 }, // fetch up to 1000 for bulk
-                search: { searchTerm: values.searchTerm || "" },
-                departmentId: values.departmentId,
-                designationId: values.designationId,
-                branchId: values.branchId,
-                categoryId: values.categoryId,
-                divisionId: values.divisionId,
-                shiftId: values.shiftId,
-            };
-            const res = await superAdmin.getAllEmployees(request);
+            // Use the lightweight bulk-select endpoint — single JPQL projection,
+            // no MinIO calls, no lazy-collection loads. Same filters as before.
+            const res = await bulkSelectApi.getEmployeesForBulkSelect({
+                searchTerm:    values.searchTerm   || undefined,
+                departmentId:  values.departmentId  || undefined,
+                designationId: values.designationId || undefined,
+                branchId:      values.branchId      || undefined,
+                categoryId:    values.categoryId    || undefined,
+                divisionId:    values.divisionId    || undefined,
+                shiftId:       values.shiftId       || undefined,
+                size: 1000,
+            });
             if (res?.data?.content) {
-                setEmployees(res.data.content);
+                // Map projection fields → EmployeeRecord shape expected by the table
+                setEmployees(
+                    res.data.content.map((e: any) => ({
+                        empNo:       e.empNo,
+                        empName:     e.empName,
+                        department:  e.departmentName  ?? "",
+                        designation: e.designationName ?? "",
+                        branchName:  e.branchName      ?? "",
+                        branchId:    e.branchId        ?? 1,
+                    }))
+                );
             } else {
                 setEmployees([]);
             }
@@ -160,6 +210,21 @@ const BulkManualPunchAdmin: React.FC = () => {
             toastService.error(typeof err === "string" ? err : "Failed to fetch employees");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleShiftChange = (shiftId?: number) => {
+        if (!shiftId) return;
+        const found = shifts.find((s) => s.id === shiftId);
+        if (found && found.startTime && found.endTime) {
+            const startDayjs = parseTimeToDayjs(found.startTime);
+            const endDayjs = parseTimeToDayjs(found.endTime);
+            if (startDayjs && endDayjs) {
+                form.setFieldsValue({
+                    inTime: startDayjs,
+                    outTime: endDayjs,
+                });
+            }
         }
     };
 
@@ -183,13 +248,14 @@ const BulkManualPunchAdmin: React.FC = () => {
     const handleConfirm = async () => {
         const values = form.getFieldsValue();
         const punchDate = values.punchDate.format("YYYY-MM-DD");
-        
+
         setSubmitting(true);
         setTotalToProcess(selectedRowKeys.length);
         setProgress(0);
 
         let successCount = 0;
         let failCount = 0;
+        let firstFailure = "";
 
         for (const empNo of selectedRowKeys) {
             const emp = employees.find(e => e.empNo === empNo);
@@ -200,6 +266,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                     status: values.status,
                     inTime: (values.status === "PRESENT" || values.status === "HALF_DAY" || values.status === "ON_DUTY") ? values.inTime?.format("HH:mm:ss") : undefined,
                     outTime: (values.status === "PRESENT" || values.status === "HALF_DAY" || values.status === "ON_DUTY") ? values.outTime?.format("HH:mm:ss") : undefined,
+                    ...(values.shiftId ? { shiftId: values.shiftId } : {}),
                     overtimeMins: values.hasOvertime ? parseInt(values.overtimeMins, 10) : undefined,
                     permissionMins: values.hasPermission ? parseInt(values.permissionMins, 10) : undefined,
                     onDutyMins: values.hasOnDuty ? parseInt(values.onDutyMins, 10) : undefined,
@@ -207,10 +274,11 @@ const BulkManualPunchAdmin: React.FC = () => {
                     branchId: emp?.branchId || 1
                 };
 
-                await attendanceService.recordManualAttendance(payload);
+                await attendanceService.createManualPunchRequest(payload);
                 successCount++;
             } catch (err) {
-                console.error(`Failed to record attendance for ${empNo}`, err);
+                console.error(`Failed to submit manual attendance for ${empNo}`, err);
+                if (!firstFailure) firstFailure = `${empNo}: ${typeof err === "string" ? err : "request failed"}`;
                 failCount++;
             }
             setProgress(prev => prev + 1);
@@ -220,11 +288,11 @@ const BulkManualPunchAdmin: React.FC = () => {
         setConfirmVisible(false);
 
         if (failCount === 0) {
-            toastService.success(`Successfully recorded attendance for all ${successCount} employees.`);
+            toastService.success(`Submitted ${successCount} entries for approval. They become attendance once approved.`);
         } else {
-            toastService.warning(`Recorded ${successCount} entries. ${failCount} failed.`);
+            toastService.warning(`Submitted ${successCount} entries for approval. ${failCount} failed — ${firstFailure}`);
         }
-        
+
         // Optional: reload employees or clear selection
         setSelectedRowKeys([]);
     };
@@ -238,24 +306,26 @@ const BulkManualPunchAdmin: React.FC = () => {
     ];
 
     return (
-        <div style={{ padding: 24 }}>
+        <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
             {/* Header */}
-            <Row style={{ marginBottom: 24 }}>
-                <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
-                            <span 
-                                onClick={() => navigate("/attendance/manual-punch")} 
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
+            <Row gutter={[16, 16]} align="middle" className="shift-header-row">
+                <Col xs={24}>
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                            </Flex>
                             <div>
-                                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} className="shift-title">
                                     Bulk Manual Attendance
                                 </Title>
                                 <Breadcrumb
-                                    style={{ marginTop: 4 }}
+                                    className="shift-breadcrumb-pointer"
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                                         { title: "Attendance", onClick: () => navigate("/attendance") },
@@ -265,98 +335,119 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 />
                             </div>
                         </Flex>
-                    </Flex>
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                    onClick={() => navigate(-1)}
+                                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                    <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} className="shift-title">
+                                        Bulk Manual Attendance
+                                    </Title>
+                                    <Breadcrumb
+                                        className="shift-breadcrumb-pointer"
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Attendance", onClick: () => navigate("/attendance") },
+                                            { title: "Manual Attendance", onClick: () => navigate("/attendance/manual-punch") },
+                                            { title: "Bulk" },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                        </Flex>
+                    )}
                 </Col>
             </Row>
 
             <Card style={{ marginBottom: 24 }}>
                 <Form form={filterForm} layout="vertical">
-                    <Row gutter={16} align="bottom">
-                        <Col span={3}>
-                            <Form.Item name="branchId" label="Branch">
-                                <Select
-                                    placeholder="Branch"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={branches.map(b => ({ label: b.name, value: b.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="divisionId" label="Division">
-                                <Select
-                                    placeholder="Division"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={divisions.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="shiftId" label="Shift">
-                                <Select
-                                    placeholder="Shift"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={shifts.map(s => ({ label: s.name, value: s.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="departmentId" label="Department">
-                                <Select
-                                    placeholder="Department"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={departments.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="designationId" label="Designation">
-                                <Select
-                                    placeholder="Designation"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={designations.map(d => ({ label: d.name, value: d.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="searchTerm" label="Search Employee">
-                                <Input 
-                                    placeholder="Emp No or Name" 
-                                    prefix={<SearchOutlined />} 
-                                    onPressEnter={fetchEmployees} 
-                                    allowClear 
-                                    style={{ height: '32px' }}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item name="categoryId" label="Salary Category">
-                                <Select
-                                    placeholder="Salary Category"
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    options={categories.map(c => ({ label: c.name, value: c.id }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={3}>
-                            <Form.Item>
-                                <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} block loading={loading}>
-                                    Filter
+                    <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" }}>
+                        <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0, minWidth: 120, flex: "1 1 120px" }}>
+                            <Select
+                                placeholder="Branch"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={branches.map(b => ({ label: b.name, value: b.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0, minWidth: 120, flex: "1 1 120px" }}>
+                            <Select
+                                placeholder="Division"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={divisions.map(d => ({ label: d.name, value: d.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="shiftId" label="Shift" style={{ marginBottom: 0, minWidth: 110, flex: "1 1 110px" }}>
+                            <Select
+                                placeholder="Shift"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={shifts.map(s => ({ label: s.name, value: s.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0, minWidth: 130, flex: "1 1 130px" }}>
+                            <Select
+                                placeholder="Department"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={departments.map(d => ({ label: d.name, value: d.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0, minWidth: 130, flex: "1 1 130px" }}>
+                            <Select
+                                placeholder="Designation"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={designations.map(d => ({ label: d.name, value: d.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="searchTerm" label={<span style={{ whiteSpace: "nowrap" }}>Search Employee</span>} style={{ marginBottom: 0, width: 180 }}>
+                            <Input
+                                placeholder="Emp No or Name"
+                                prefix={<SearchOutlined />}
+                                onPressEnter={fetchEmployees}
+                                allowClear
+                                autoComplete="off"
+                                style={{ height: '32px', width: "100%" }}
+                            />
+                        </Form.Item>
+                        <Form.Item name="categoryId" label={<span style={{ whiteSpace: "nowrap" }}>Salary Category</span>} style={{ marginBottom: 0, minWidth: 130, flex: "1 1 130px" }}>
+                            <Select
+                                placeholder="Salary Category"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                style={{ width: "100%" }}
+                                options={categories.map(c => ({ label: c.name, value: c.id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item style={{ marginBottom: 0, flex: "0 0 auto" }}>
+                            <Flex gap="small">
+                                <Button type="primary" onClick={fetchEmployees} icon={<SearchOutlined />} loading={loading} style={{ height: 32, padding: "0 16px" }}>
+                                    Apply
                                 </Button>
-                            </Form.Item>
-                        </Col>
-                    </Row>
+                                <Button onClick={() => { filterForm.resetFields(); fetchEmployees(); }} icon={<ReloadOutlined />} style={{ height: 32, padding: "0 16px" }}>
+                                    Reset
+                                </Button>
+                            </Flex>
+                        </Form.Item>
+                    </div>
                 </Form>
             </Card>
 
@@ -373,7 +464,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                             rowKey="empNo"
                             size="small"
                             loading={loading}
-                            pagination={{ pageSize: 10 }}
+                            pagination={{ defaultPageSize: 10, showSizeChanger: true, pageSizeOptions: ["10", "20", "50", "100"] }}
                             scroll={{ x: 'max-content', y: 400 }}
                         />
                     </Card>
@@ -399,6 +490,27 @@ const BulkManualPunchAdmin: React.FC = () => {
                                         { value: "WEEK_OFF", label: "Week Off" },
                                         { value: "ON_DUTY", label: "On Duty (Full Day)" },
                                     ]}
+                                />
+                            </Form.Item>
+                            <Form.Item name="shiftId" label="Shift" tooltip="Selecting a shift automatically populates the IN Time and OUT Time">
+                                <Select
+                                    placeholder="Select Shift (Auto-populates IN & OUT times)"
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    onChange={handleShiftChange}
+                                    options={shifts.map((s) => {
+                                        const timeDisplay = s.startTime && s.endTime
+                                            ? ` (${formatWireTime(s.startTime)} – ${formatWireTime(s.endTime)}${s.isNextDay ? " +1d" : ""})`
+                                            : "";
+                                        const codeDisplay = s.shiftCode && !s.name?.toLowerCase().includes(s.shiftCode.toLowerCase())
+                                            ? ` [${s.shiftCode}]`
+                                            : "";
+                                        return {
+                                            value: s.id,
+                                            label: `${s.name}${codeDisplay}${timeDisplay}`,
+                                        };
+                                    })}
                                 />
                             </Form.Item>
                             {(attendanceStatus === "PRESENT" || attendanceStatus === "HALF_DAY" || attendanceStatus === "ON_DUTY" || attendanceStatus === "OVERTIME") && (
@@ -462,7 +574,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                 onClick={handleFormSubmit}
                                 disabled={selectedRowKeys.length === 0}
                             >
-                                Record Bulk Attendance ({selectedRowKeys.length})
+                                Submit For Approval ({selectedRowKeys.length})
                             </Button>
                         </Form>
                     </Card>
@@ -470,7 +582,7 @@ const BulkManualPunchAdmin: React.FC = () => {
             </Row>
 
             <Modal
-                title={<Flex align="center" gap={8}><WarningOutlined style={{ color: "#faad14" }} /> Confirm Bulk Attendance</Flex>}
+                title={<Flex align="center" gap={8}><WarningOutlined style={{ color: "#faad14" }} /> Submit Bulk Attendance For Approval</Flex>}
                 open={confirmVisible}
                 onCancel={() => !submitting && setConfirmVisible(false)}
                 footer={null}
@@ -484,12 +596,17 @@ const BulkManualPunchAdmin: React.FC = () => {
                 ) : (
                     <div>
                         <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
-                            You are about to record manual attendance for <strong>{selectedRowKeys.length}</strong> employees.
+                            You are about to submit manual attendance for <strong>{selectedRowKeys.length}</strong> employees for approval.
                         </Text>
-                        <Alert type="info" showIcon message="This action cannot be easily undone." style={{ marginBottom: 24 }} />
+                        <Alert
+                            type="info"
+                            showIcon
+                            message="Each entry waits in Manual Punch Approvals and becomes attendance only once it is approved."
+                            style={{ marginBottom: 24 }}
+                        />
                         <Flex gap={12} justify="flex-end">
                             <Button onClick={() => setConfirmVisible(false)}>Cancel</Button>
-                            <Button type="primary" onClick={handleConfirm}>Yes, Record Attendance</Button>
+                            <Button type="primary" onClick={handleConfirm}>Submit For Approval</Button>
                         </Flex>
                     </div>
                 )}

@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Col,
-  DatePicker,
   Empty,
   Flex,
   Grid,
@@ -183,7 +182,7 @@ const AllowanceAndDeduction: React.FC = () => {
         department: emp.department || emp.departmentName || "N/A",
         variableType: emp.variableType === "INCENTIVE" ? "Incentive" :
           emp.variableType === "DEDUCTION" ? "Deduction" : emp.variableType || "Salary",
-        variableName: variableMap.get(emp.variableId) || emp.variableName || "Unknown",
+        variableName: variableMap.get(emp.variableId) || (isNaN(Number(emp.variableName)) ? emp.variableName : variableMap.get(Number(emp.variableName))) || emp.variableName || "Unknown",
         amount: emp.amount,
         effectiveFromDate: emp.effectiveFromDate || emp.effectiveDate || "-",
         payMonth: emp.payMonth || "-",
@@ -262,8 +261,8 @@ const AllowanceAndDeduction: React.FC = () => {
   const designationOptions = mapOptions(designations);
   const divisionOptions = mapOptions(divisions);
   const salaryCategoryOptions = mapOptions(categories);
-  const genderOptions = mapOptions(genders);
-  const accommodationOptions = mapOptions(accommodations);
+  const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
+  const accommodationOptions = accommodations.map(a => ({ label: a.lookupValue || a.name, value: a.lookupValue || a.name }));
 
   const handleDeleteEmployee = (assignmentId: number, empNo: string) => {
     Modal.confirm({
@@ -323,6 +322,11 @@ const AllowanceAndDeduction: React.FC = () => {
       dataIndex: "variableName",
       key: "variableName",
       width: "15%",
+      render: (name: any, record: any) => {
+        if (name && isNaN(Number(name))) return name;
+        const v = allVariables.find((item: any) => item.id === Number(name) || item.id === record.variableId);
+        return v?.variableName || name || "-";
+      },
     },
     {
       title: "AMOUNT",
@@ -382,210 +386,129 @@ const AllowanceAndDeduction: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Allowance and Deductions List
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Allowance & Deductions" },
-                  ]}
-                />
-              </div>
-            </Flex>
-            <Space>
-              {canCreate && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
                 >
-                  New Assignment
-                </Button>
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Allowance and Deductions List
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Allowance & Deductions" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              {canCreate && (
+                <div>
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+                    size="small"
+                  >
+                    New Assignment
+                  </Button>
+                </div>
               )}
-            </Space>
-          </Flex>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span 
+                  onClick={() => navigate(-1)} 
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Allowance and Deductions List
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Allowance & Deductions" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                {canCreate && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/allowance-deduction/add-assign")}
+                  >
+                    New Assignment
+                  </Button>
+                )}
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
       {/* Filters Section */}
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">
-          <Row gutter={[16, 16]}>
-            {/* Row 1 */}
-            <Col xs={24} sm={12} md={8} lg={6}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Branch"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={branchOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
+                <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
               </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Division"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={divisionOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Category"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={salaryCategoryOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Gender"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={genderOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Accommodation"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={accommodationOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="variableType" label="Variable Type" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Variable Type"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={variableTypeOptions}
-                  style={{ width: "100%", height: "38px" }}
-                  onChange={() => filterForm.setFieldValue("variableName", undefined)}
-                />
-              </Form.Item>
-            </Col>
-
-            {/* Row 2 */}
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="variableName" label="Variable Name" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Variable Name"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={variableNameOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Department"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={departmentOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="payMonth" label="Pay Month" style={{ marginBottom: 0 }}>
-                <DatePicker
-                  picker="month"
-                  style={{ width: "100%", height: "38px" }}
-                  format="YYYY-MM"
-                  allowClear
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
-              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Designation"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={designationOptions}
-                  style={{ width: "100%", height: "38px" }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={6}>
               <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
                 <Input
                   placeholder="No or Name"
                   prefix={<SearchOutlined />}
-                  onPressEnter={() => fetchAssignments(1, pagination.pageSize)}
-                  style={{ width: "100%", height: "38px" }}
+                  onPressEnter={handleApplyFilters}
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
                 />
               </Form.Item>
-            </Col>
-            <Col xs={12} sm={6} md={4} lg={3}>
+              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+                <Select placeholder="Division" allowClear showSearch optionFilterProp="label" options={divisionOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
+                <Select placeholder="Department" allowClear showSearch optionFilterProp="label" options={departmentOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="designationId" label="Designation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Designation" allowClear showSearch optionFilterProp="label" options={designationOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="salaryCategoryId" label="Salary Category" style={{ marginBottom: 0 }}>
+                <Select placeholder="Category" allowClear showSearch optionFilterProp="label" options={salaryCategoryOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="gender" label="Gender" style={{ marginBottom: 0 }}>
+                <Select placeholder="Gender" allowClear showSearch optionFilterProp="label" options={genderOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="accommodation" label="Accommodation" style={{ marginBottom: 0 }}>
+                <Select placeholder="Accommodation" allowClear showSearch optionFilterProp="label" options={accommodationOptions} style={{ width: "100%" }} />
+              </Form.Item>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
-                <Button
-                  type="primary"
-                  onClick={handleApplyFilters}
-                  icon={<SearchOutlined />}
-                  block
-                  loading={loading}
-                  style={{ height: "38px" }}
-                  title="Apply"
-                >
-                  {screens.xl ? "Apply" : null}
+                <Button type="primary" onClick={handleApplyFilters} icon={<SearchOutlined />} block loading={loading}>
+                  Apply
                 </Button>
               </Form.Item>
-            </Col>
-            <Col xs={12} sm={6} md={4} lg={3}>
               <Form.Item label={<span style={{ visibility: "hidden" }}>Reset</span>} style={{ marginBottom: 0 }}>
-                <Button
-                  onClick={handleReset}
-                  icon={<ReloadOutlined />}
-                  block
-                  style={{ height: "38px" }}
-                  title="Reset"
-                >
-                  {screens.xl ? "Reset" : null}
+                <Button onClick={handleReset} icon={<ReloadOutlined />} block>
+                  Reset
                 </Button>
               </Form.Item>
-            </Col>
-          </Row>
+          </div>
         </Form>
       </Card>
 

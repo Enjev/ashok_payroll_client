@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Table,
   Button,
@@ -21,6 +21,8 @@ import {
   Tooltip,
   Input,
   Checkbox,
+  Select,
+  DatePicker,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -35,11 +37,12 @@ import {
   FundOutlined,
   InfoCircleOutlined,
   DownloadOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import { payrollCalculationService } from "../../../../services/api.services";
+import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
@@ -66,6 +69,13 @@ interface PayrollRun {
   publishedAt?: string;
   revertedBy?: string;
   revertedAt?: string;
+  branchIds?: number[];
+  categoryIds?: number[];
+  employeeCount?: number;
+  divisionIds?: number[];
+  departmentIds?: number[];
+  designationIds?: number[];
+  employeeSearch?: string;
 }
 
 interface RunEntry {
@@ -104,8 +114,6 @@ const STATUS_COLOR: Record<string, string> = {
   REVERTED: "warning",
 };
 
-const STATUS_STEPS = ["DRAFT", "COMPUTED", "APPROVED", "PUBLISHED"];
-
 // ──────────────────────────────────────────────────────────────────────────────
 // Component
 // ──────────────────────────────────────────────────────────────────────────────
@@ -116,13 +124,223 @@ const PayrollRuns: React.FC = () => {
   const { hasPermission } = usePermissions();
   usePageTitle("Payroll Runs");
 
-  const canApprove = hasPermission("APPROVE_PAYROLL");
-  const canProcess = hasPermission("PROCESS_PAYROLL");
+  // The page opens with PAYROLL_RUN:VIEW_ALL; these gate the buttons and match the API, which
+  // requires PAYROLL_RUN:CREATE for every run action.
+  const canApprove = hasPermission("PAYROLL_RUN:CREATE");
+  const canProcess = hasPermission("PAYROLL_RUN:CREATE");
 
   // ── state ──
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+
+  // ── filter states (matching Payslips.tsx) ──
+  const [searchText, setSearchText] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs | null>(null);
+
+  // Master Lookup Options
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string; parentId?: number }[]>([]);
+  const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
+  const [salaryCategories, setSalaryCategories] = useState<{ id: number; name: string }[]>([]);
+  const [genders, setGenders] = useState<{ id: string; name: string }[]>([]);
+  const [accommodations, setAccommodations] = useState<{ id: number; name: string }[]>([]);
+
+  // Selected Filters
+  const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
+  const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesig, setSelectedDesig] = useState<number | null>(null);
+  const [selectedSalaryCategory, setSelectedSalaryCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+
+  // Departments filtered by selected division (matching standard app behavior)
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision) return departments;
+    return departments.filter((d) => !d.parentId || d.parentId === selectedDivision);
+  }, [departments, selectedDivision]);
+
+  useEffect(() => {
+    fetchLookups();
+  }, []);
+
+  const fetchLookups = async () => {
+    try {
+      const results = await Promise.allSettled([
+        superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
+        superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
+        superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
+      ]);
+
+      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accRes] = results;
+
+      const extractApiData = (response: any) => {
+        if (!response) return [];
+        if (Array.isArray(response)) return response;
+        if (response.data !== undefined && Array.isArray(response.data)) return response.data;
+        if (response.data !== undefined && response.data.content !== undefined && Array.isArray(response.data.content)) return response.data.content;
+        return response;
+      };
+
+      const processLookup = (res: any) => {
+        const raw = extractApiData(res);
+        return raw.map((item: any) => ({
+          id: item.lookupId ?? item.id ?? item.value,
+          name: item.lookupValue ?? item.name ?? item.label ?? item.value,
+          parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+        })).filter((item: any) => item.id != null && item.name != null);
+      };
+
+      if (branchRes.status === "fulfilled") {
+        const raw = extractApiData(branchRes.value);
+        setBranches(raw.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
+      }
+      if (divRes.status === "fulfilled") {
+        setDivisions(processLookup(divRes.value));
+      }
+      if (deptRes.status === "fulfilled") {
+        setDepartments(processLookup(deptRes.value));
+      }
+      if (desigRes.status === "fulfilled") {
+        setDesignations(processLookup(desigRes.value));
+      }
+      if (catRes.status === "fulfilled") {
+        const rawCats = extractApiData(catRes.value);
+        setSalaryCategories(
+          rawCats.map((c: any) => ({
+            id: c.categoryId || c.id,
+            name: c.categoryName || c.name,
+          })).filter((c: any) => c.id != null && c.name != null)
+        );
+      }
+      if (genderRes.status === "fulfilled") {
+        const processed = processLookup(genderRes.value);
+        if (processed.length > 0) {
+          setGenders(processed.map((g: any) => ({ id: String(g.name || g.id), name: String(g.name) })));
+        } else {
+          setGenders([
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+      if (accRes.status === "fulfilled") {
+        setAccommodations(processLookup(accRes.value));
+      }
+    } catch {
+      // Silently fail - filters will simply be empty
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSelectedBranch(null);
+    setSelectedDivision(null);
+    setSelectedDept(null);
+    setSelectedDesig(null);
+    setSelectedSalaryCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
+    setSelectedStatus(null);
+    setSelectedMonth(null);
+    setSelectedType(null);
+    setSearchText("");
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchRuns(1, pagination.pageSize);
+  };
+
+  const filteredRuns = useMemo(() => {
+    return runs.filter((run: any) => {
+      if (selectedBranch !== null && run.branchIds && run.branchIds.length > 0) {
+        if (!run.branchIds.includes(selectedBranch)) return false;
+      }
+      if (selectedDivision !== null && run.divisionIds && run.divisionIds.length > 0) {
+        if (!run.divisionIds.includes(selectedDivision)) return false;
+      }
+      if (selectedDept !== null && run.departmentIds && run.departmentIds.length > 0) {
+        if (!run.departmentIds.includes(selectedDept)) return false;
+      }
+      if (selectedDesig !== null && run.designationIds && run.designationIds.length > 0) {
+        if (!run.designationIds.includes(selectedDesig)) return false;
+      }
+      if (selectedSalaryCategory !== null && run.categoryIds && run.categoryIds.length > 0) {
+        if (!run.categoryIds.includes(selectedSalaryCategory)) return false;
+      }
+      if (selectedGender && run.genders && run.genders.length > 0) {
+        if (!run.genders.includes(selectedGender)) return false;
+      }
+      if (selectedAccommodation && run.accommodationIds && run.accommodationIds.length > 0) {
+        if (!run.accommodationIds.includes(selectedAccommodation)) return false;
+      }
+      if (selectedStatus && run.status !== selectedStatus) {
+        return false;
+      }
+      if (selectedMonth && run.payMonth !== selectedMonth.format("YYYY-MM")) {
+        return false;
+      }
+      if (selectedType && run.runType !== selectedType) {
+        return false;
+      }
+      if (searchText && searchText.trim()) {
+        const q = searchText.trim().toLowerCase();
+        const matchesRunId = run.id?.toString().includes(q);
+        const matchesRemarks = run.remarks?.toLowerCase().includes(q);
+        const matchesTriggered = run.triggeredBy?.toLowerCase().includes(q);
+        const matchesApproved = run.approvedBy?.toLowerCase().includes(q);
+        const matchesPublished = run.publishedBy?.toLowerCase().includes(q);
+        const matchesStatus = run.status?.toLowerCase().includes(q);
+        const matchesMonth = run.payMonth?.toLowerCase().includes(q);
+        const matchesType = run.runType?.toLowerCase().includes(q);
+        const matchesEmp = run.employeeSearch?.toLowerCase().includes(q);
+        if (
+          !matchesRunId &&
+          !matchesRemarks &&
+          !matchesTriggered &&
+          !matchesApproved &&
+          !matchesPublished &&
+          !matchesStatus &&
+          !matchesMonth &&
+          !matchesType &&
+          !matchesEmp
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [
+    runs,
+    selectedBranch,
+    selectedDivision,
+    selectedDept,
+    selectedDesig,
+    selectedSalaryCategory,
+    selectedGender,
+    selectedAccommodation,
+    selectedStatus,
+    selectedMonth,
+    selectedType,
+    searchText,
+  ]);
 
   // detail drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -177,7 +395,9 @@ const PayrollRuns: React.FC = () => {
     type === "revert" || type === "discard" || type === "unapprove";
 
   // ── fetch runs ──
-  const fetchRuns = useCallback(async () => {
+  const fetchRuns = useCallback(async (page?: number, pageSize?: number) => {
+    const pageNum = typeof page === "number" ? page : undefined;
+    const sizeNum = typeof pageSize === "number" ? pageSize : undefined;
     setLoading(true);
     try {
       const res = await payrollCalculationService.getRuns();
@@ -185,6 +405,11 @@ const PayrollRuns: React.FC = () => {
         // Sort descending by id (most recent first)
         const sorted = [...res.data].sort((a: PayrollRun, b: PayrollRun) => b.id - a.id);
         setRuns(sorted);
+        setPagination(prev => ({
+          current: pageNum ?? prev.current,
+          pageSize: sizeNum ?? prev.pageSize,
+          total: sorted.length,
+        }));
       }
     } catch (err: any) {
       toastService.error(err?.toString() || "Failed to load payroll runs");
@@ -269,25 +494,28 @@ const PayrollRuns: React.FC = () => {
       title: "Run ID",
       dataIndex: "id",
       key: "id",
-      width: 80,
+      width: 90,
       render: (id) => <Text strong>#{id}</Text>,
     },
     {
       title: "Pay Month",
       dataIndex: "payMonth",
       key: "payMonth",
+      width: 140,
       render: (m) => dayjs(m + "-01").format("MMMM YYYY"),
     },
     {
       title: "Type",
       dataIndex: "runType",
       key: "runType",
+      width: 130,
       render: (t) => <Tag>{t?.replace("_", " ")}</Tag>,
     },
     {
       title: "Status",
       dataIndex: "status",
       key: "status",
+      width: 130,
       render: (s: string) => (
         <Tag color={STATUS_COLOR[s] ?? "default"} style={{ fontWeight: 600 }}>
           {s}
@@ -295,14 +523,26 @@ const PayrollRuns: React.FC = () => {
       ),
     },
     {
+      title: "Employees",
+      key: "employeeCount",
+      width: 140,
+      render: (_, r) => (
+        <Tag color="cyan">
+          <TeamOutlined style={{ marginRight: 4 }} />
+          {r.employeeCount != null ? `${r.employeeCount} Emps` : "—"}
+        </Tag>
+      ),
+    },
+    {
       title: "Triggered",
       key: "triggered",
+      width: 170,
       render: (_, r) => (
         <div>
           <Text style={{ fontSize: 12 }}>{r.triggeredBy ?? "—"}</Text>
           <br />
           <Text type="secondary" style={{ fontSize: 11 }}>
-            {r.triggeredAt ? dayjs(r.triggeredAt).format("DD MMM YYYY HH:mm") : "—"}
+            {r.triggeredAt ? dayjs(r.triggeredAt).format("DD MMM YYYY hh:mm A") : "—"}
           </Text>
         </div>
       ),
@@ -310,13 +550,14 @@ const PayrollRuns: React.FC = () => {
     {
       title: "Approved By",
       key: "approved",
+      width: 170,
       render: (_, r) =>
         r.approvedBy ? (
           <div>
             <Text style={{ fontSize: 12 }}>{r.approvedBy}</Text>
             <br />
             <Text type="secondary" style={{ fontSize: 11 }}>
-              {dayjs(r.approvedAt).format("DD MMM YYYY HH:mm")}
+              {dayjs(r.approvedAt).format("DD MMM YYYY hh:mm A")}
             </Text>
           </div>
         ) : (
@@ -327,6 +568,7 @@ const PayrollRuns: React.FC = () => {
       title: "Remarks",
       dataIndex: "remarks",
       key: "remarks",
+      width: 180,
       ellipsis: true,
       render: (r) => r ?? <Text type="secondary">—</Text>,
     },
@@ -334,20 +576,19 @@ const PayrollRuns: React.FC = () => {
       title: "Actions",
       key: "actions",
       fixed: "right" as const,
-      width: 240,
+      width: 250,
       render: (_, run) => {
         const busy = actionLoading === run.id;
         return (
           <Space wrap>
             <Tooltip title="View run entries">
               <Button
+                type="text"
                 size="small"
-                icon={<EyeOutlined />}
+                icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
                 onClick={() => openRunDetail(run)}
                 loading={busy}
-              >
-                Details
-              </Button>
+              />
             </Tooltip>
 
             {run.status === "COMPUTED" && canApprove && (
@@ -516,85 +757,322 @@ const PayrollRuns: React.FC = () => {
       {/* ── Header ── */}
       <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span
-                onClick={() => navigate("/salary")}
-                style={{
-                  cursor: "pointer",
-                  color: "black",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontSize: 16,
-                  fontWeight: 500,
-                }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Payroll Runs
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Payroll Runs" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Payroll Runs
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Payroll Runs" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Space>
+                  <Button
+                    type="primary"
+                    icon={<FundOutlined />}
+                    onClick={() => navigate("/salary/calculation")}
+                    size="small"
+                  >
+                    New Run
+                  </Button>
+                  <Button
+                    icon={<ReloadOutlined />}
+                    onClick={() => fetchRuns()}
+                    loading={loading}
+                    size="small"
+                  >
+                    Refresh
+                  </Button>
+                </Space>
+              </Flex>
             </Flex>
-            <Space>
-              <Button
-                type="primary"
-                icon={<FundOutlined />}
-                onClick={() => navigate("/salary/calculation")}
-                style={{ height: 32 }}
-              >
-                New Payroll Run
-              </Button>
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={fetchRuns}
-                loading={loading}
-                style={{ height: 32 }}
-              >
-                Refresh
-              </Button>
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Payroll Runs
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Payroll Runs" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button
+                  type="primary"
+                  icon={<FundOutlined />}
+                  onClick={() => navigate("/salary/calculation")}
+                  style={{ height: 32 }}
+                >
+                  New Payroll Run
+                </Button>
+                <Button
+                  icon={<ReloadOutlined />}
+                  onClick={() => fetchRuns()}
+                  loading={loading}
+                  style={{ height: 32 }}
+                >
+                  Refresh
+                </Button>
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
-      {/* ── Lifecycle hint ── */}
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="Payroll Run Lifecycle"
-        description={
-          <Flex gap={8} align="center" wrap="wrap">
-            {STATUS_STEPS.map((s, i) => (
-              <React.Fragment key={s}>
-                <Tag color={STATUS_COLOR[s]} style={{ fontWeight: 600 }}>
-                  {s}
-                </Tag>
-                {i < STATUS_STEPS.length - 1 && (
-                  <Text type="secondary" style={{ fontSize: 11 }}>
-                    →
-                  </Text>
-                )}
-              </React.Fragment>
-            ))}
-            <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-              Approve requires <strong>APPROVE_PAYROLL</strong> permission · Publish &amp; Revert require{" "}
-              <strong>PROCESS_PAYROLL</strong>
-            </Text>
-          </Flex>
-        }
-      />
+      {/* ── Filters Card (matching Payslips.tsx layout & style) ── */}
+      <Card
+        variant="borderless"
+        style={{ marginBottom: 24 }}
+        styles={{ body: { padding: isMobile ? "16px" : "16px 24px" } }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          {/* Pay Month */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Pay Month</div>
+            <DatePicker
+              picker="month"
+              format="MMMM YYYY"
+              placeholder="All Months"
+              value={selectedMonth}
+              onChange={(val) => setSelectedMonth(val)}
+              style={{ width: "100%", height: "32px" }}
+              allowClear
+            />
+          </div>
+
+          {/* Branch */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Branch</div>
+            <Select
+              placeholder="All Branches"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedBranch}
+              onChange={(v) => setSelectedBranch(v ?? null)}
+              options={branches.map((b) => ({ label: b.name, value: b.id }))}
+            />
+          </div>
+
+          {/* Division */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Division</div>
+            <Select
+              placeholder="All Divisions"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDivision}
+              onChange={(v) => {
+                setSelectedDivision(v ?? null);
+                setSelectedDept(null);
+              }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Department */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Department</div>
+            <Select
+              placeholder="All Departments"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDept}
+              onChange={(v) => setSelectedDept(v ?? null)}
+              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Designation */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Designation</div>
+            <Select
+              placeholder="All Designations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedDesig}
+              onChange={(v) => setSelectedDesig(v ?? null)}
+              options={designations.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+
+          {/* Salary Category */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Salary Category</div>
+            <Select
+              placeholder="All Categories"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedSalaryCategory}
+              onChange={(v) => setSelectedSalaryCategory(v ?? null)}
+              options={salaryCategories.map((c) => ({ label: c.name, value: c.id }))}
+            />
+          </div>
+
+          {/* Gender */}
+          <div style={{ width: isMobile ? "100%" : 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Gender</div>
+            <Select
+              placeholder="All Genders"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedGender}
+              onChange={(v) => setSelectedGender(v ?? null)}
+              options={genders.map((g) => ({ label: g.name, value: g.name }))}
+            />
+          </div>
+
+          {/* Accommodation */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Accommodation</div>
+            <Select
+              placeholder="All Accommodations"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              value={selectedAccommodation}
+              onChange={(v) => setSelectedAccommodation(v ?? null)}
+              options={accommodations.map((a) => ({ label: a.name, value: a.id }))}
+            />
+          </div>
+
+          {/* Status */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Status</div>
+            <Select
+              placeholder="All Statuses"
+              style={{ width: "100%" }}
+              allowClear
+              value={selectedStatus}
+              onChange={(v) => setSelectedStatus(v ?? null)}
+              options={[
+                { label: "DRAFT", value: "DRAFT" },
+                { label: "COMPUTED", value: "COMPUTED" },
+                { label: "APPROVED", value: "APPROVED" },
+                { label: "PUBLISHED", value: "PUBLISHED" },
+                { label: "REVERTED", value: "REVERTED" },
+              ]}
+            />
+          </div>
+
+          {/* Run Type */}
+          <div style={{ width: isMobile ? "100%" : 160 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Run Type</div>
+            <Select
+              placeholder="All Types"
+              style={{ width: "100%" }}
+              allowClear
+              value={selectedType}
+              onChange={(v) => setSelectedType(v ?? null)}
+              options={[
+                { label: "Full Run", value: "FULL_RUN" },
+                { label: "Supplementary", value: "SUPPLEMENTARY" },
+                { label: "Off Cycle", value: "OFF_CYCLE" },
+              ]}
+            />
+          </div>
+
+          {/* Search Employee */}
+          <div style={{ width: isMobile ? "100%" : 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Search Employee</div>
+            <Input
+              placeholder="Search run, employee name or ID..."
+              prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              allowClear
+              autoComplete="off"
+              style={{ width: "100%", height: "32px" }}
+              onPressEnter={() => {
+                setPagination(prev => ({ ...prev, current: 1 }));
+                fetchRuns(1, pagination.pageSize);
+              }}
+            />
+          </div>
+
+          {/* Actions */}
+          <div>
+            <Space>
+              <Button
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={() => {
+                  setPagination(prev => ({ ...prev, current: 1 }));
+                  fetchRuns(1, pagination.pageSize);
+                }}
+                loading={loading}
+                style={{ height: "32px" }}
+                title="Apply"
+              >
+                {!isMobile && "Apply"}
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetFilters}
+                style={{ height: "32px" }}
+              >
+                {!isMobile && "Reset"}
+              </Button>
+            </Space>
+          </div>
+
+          {(selectedBranch !== null ||
+            selectedDivision !== null ||
+            selectedDept !== null ||
+            selectedDesig !== null ||
+            selectedSalaryCategory !== null ||
+            selectedStatus ||
+            selectedMonth ||
+            selectedType ||
+            searchText) && (
+            <div style={{ paddingBottom: 6 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Showing <strong>{filteredRuns.length}</strong> of {runs.length} runs
+              </Text>
+            </div>
+          )}
+        </div>
+      </Card>
 
       {/* ── Runs Table ── */}
       <Card>
@@ -606,10 +1084,26 @@ const PayrollRuns: React.FC = () => {
           <Table
             rowKey="id"
             columns={runColumns}
-            dataSource={runs}
-            pagination={{ pageSize: 10, showSizeChanger: true }}
-            scroll={{ x: 900 }}
-            locale={{ emptyText: "No payroll runs found. Start one from the Salary Calculation page." }}
+            dataSource={filteredRuns}
+            pagination={{
+              current: pagination.current,
+              pageSize: pagination.pageSize,
+              total: filteredRuns.length,
+              showSizeChanger: true,
+              pageSizeOptions: ["10", "20", "50", "100"],
+              showTotal: (total, range) =>
+                `${range[0]}-${range[1]} of ${total} runs`,
+              onChange: (page, pageSize) => {
+                setPagination(prev => ({ ...prev, current: page, pageSize }));
+                fetchRuns(page, pageSize);
+              },
+              onShowSizeChange: (_current, size) => {
+                setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                fetchRuns(1, size);
+              },
+            }}
+            scroll={{ x: 1250 }}
+            locale={{ emptyText: "No payroll runs found matching the selected filters." }}
           />
         )}
       </Card>
@@ -693,14 +1187,14 @@ const PayrollRuns: React.FC = () => {
               <Descriptions.Item label="Triggered By">{selectedRun.triggeredBy ?? "—"}</Descriptions.Item>
               <Descriptions.Item label="Triggered At">
                 {selectedRun.triggeredAt
-                  ? dayjs(selectedRun.triggeredAt).format("DD MMM YYYY, HH:mm")
+                  ? dayjs(selectedRun.triggeredAt).format("DD MMM YYYY, hh:mm A")
                   : "—"}
               </Descriptions.Item>
               {selectedRun.approvedBy && (
                 <>
                   <Descriptions.Item label="Approved By">{selectedRun.approvedBy}</Descriptions.Item>
                   <Descriptions.Item label="Approved At">
-                    {dayjs(selectedRun.approvedAt).format("DD MMM YYYY, HH:mm")}
+                    {dayjs(selectedRun.approvedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
                 </>
               )}
@@ -708,7 +1202,7 @@ const PayrollRuns: React.FC = () => {
                 <>
                   <Descriptions.Item label="Published By">{selectedRun.publishedBy}</Descriptions.Item>
                   <Descriptions.Item label="Published At">
-                    {dayjs(selectedRun.publishedAt).format("DD MMM YYYY, HH:mm")}
+                    {dayjs(selectedRun.publishedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
                 </>
               )}
@@ -716,7 +1210,7 @@ const PayrollRuns: React.FC = () => {
                 <>
                   <Descriptions.Item label="Reverted By">{selectedRun.revertedBy}</Descriptions.Item>
                   <Descriptions.Item label="Reverted At">
-                    {dayjs(selectedRun.revertedAt).format("DD MMM YYYY, HH:mm")}
+                    {dayjs(selectedRun.revertedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
                 </>
               )}

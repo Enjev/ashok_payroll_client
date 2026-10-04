@@ -16,11 +16,11 @@ import {
   Space,
   Typography,
   Grid,
-  message,
 } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, SaveOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin, Salary } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -98,10 +98,10 @@ const RecordLoan: React.FC = () => {
 
       await Salary.createLoan(payload);
 
-      message.success("Loan recorded successfully!");
+      toastService.success("Loan recorded successfully!");
       navigate("/salary/loans");
     } catch (error: any) {
-      message.error(error?.message || "Failed to record loan");
+      toastService.error(error?.message || "Failed to record loan");
     } finally {
       setLoading(false);
     }
@@ -109,32 +109,59 @@ const RecordLoan: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? 16 : 24 }} className="salary-loans-page">
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 40 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/loans")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back to Loans List
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Record New Loan
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary Assignment" },
-                    { title: "Loans", onClick: () => navigate("/salary/loans") },
-                    { title: "Record Loan" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Record New Loan
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Record Loan" },
+                    ]}
+                  />
+                </div>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Record New Loan
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Record Loan" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

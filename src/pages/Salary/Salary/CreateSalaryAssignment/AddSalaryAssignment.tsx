@@ -17,7 +17,7 @@ import {
   Tooltip,
   Switch,
 } from "antd";
-import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
+import { HomeOutlined, SearchOutlined, ArrowLeftOutlined, ReloadOutlined, WarningOutlined, UnorderedListOutlined, PlusOutlined } from "@ant-design/icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import dayjs from "dayjs";
 
@@ -751,32 +751,87 @@ const AddSalaryAssignment: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/assignment")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  New Salary Assignment
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
-                    { title: "New Assignment" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      New Salary Assignment
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Flex gap="small" wrap="wrap">
+                  <Button
+                    icon={<PlusOutlined />}
+                    onClick={() => navigate("/salary/assignment/increment")}
+                  >
+                    Salary Revision
+                  </Button>
+                  <Button
+                    icon={<UnorderedListOutlined />}
+                    onClick={() => navigate("/salary/assignment")}
+                  >
+                    View Assigned
+                  </Button>
+                </Flex>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    New Salary Assignment
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Flex gap="small">
+                <Button
+                  icon={<PlusOutlined />}
+                  onClick={() => navigate("/salary/assignment/increment")}
+                >
+                  Salary Revision
+                </Button>
+                <Button
+                  icon={<UnorderedListOutlined />}
+                  onClick={() => navigate("/salary/assignment")}
+                >
+                  View Assigned Employees
+                </Button>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -791,6 +846,8 @@ const AddSalaryAssignment: React.FC = () => {
                   placeholder="No or Name"
                   prefix={<SearchOutlined />}
                   onPressEnter={() => fetchEmployees(1, pagination.pageSize)}
+                  allowClear
+                  autoComplete="off"
                   style={{ width: "100%", height: "32px" }}
                 />
               </Form.Item>

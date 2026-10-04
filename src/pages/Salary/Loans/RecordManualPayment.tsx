@@ -14,7 +14,6 @@ import {
   Select,
   Typography,
   Grid,
-  message,
   Descriptions,
   Radio,
   Tag,
@@ -25,6 +24,7 @@ import { ArrowLeftOutlined, HomeOutlined, SaveOutlined } from "@ant-design/icons
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { Salary } from "../../../services/api.services";
+import toastService from "../../../utils/toastService";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -59,10 +59,10 @@ const RecordManualPayment: React.FC = () => {
         setLoanDetails(found);
         form.setFieldValue("amount", found.emiAmount);
       } else {
-        message.error("Loan details not found");
+        toastService.error("Loan details not found");
       }
     } catch (_err) {
-      message.error("Failed to load loan details");
+      toastService.error("Failed to load loan details");
     } finally {
       setFetchingLoan(false);
     }
@@ -94,10 +94,10 @@ const RecordManualPayment: React.FC = () => {
 
       await Salary.recordManualRepayment(id, payload);
 
-      message.success("Manual repayment recorded successfully!");
+      toastService.success("Manual repayment recorded successfully!");
       navigate("/salary/loans");
     } catch (error: any) {
-      message.error(error?.message || "Failed to record manual repayment");
+      toastService.error(error?.message || "Failed to record manual repayment");
     } finally {
       setLoading(false);
     }
@@ -105,32 +105,59 @@ const RecordManualPayment: React.FC = () => {
 
   return (
     <div style={{ padding: isMobile ? 16 : 24 }} className="salary-loans-page">
-      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 40 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/loans")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back to Loans List
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Record Manual Payment
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary Assignment" },
-                    { title: "Loans", onClick: () => navigate("/salary/loans") },
-                    { title: "Record Payment" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={3} style={{ margin: 0 }}>
+                    Record Manual Payment
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Record Payment" },
+                    ]}
+                  />
+                </div>
+              </Flex>
             </Flex>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Record Manual Payment
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Loans", onClick: () => navigate("/salary/loans") },
+                      { title: "Record Payment" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+            </Flex>
+          )}
         </Col>
       </Row>
 

@@ -36,6 +36,7 @@ interface Employee {
   department: string;
   variableName?: string;
   amount?: string | number;
+  calculationDetail?: string;
   effectiveFromDate?: string;
   payMonth?: string;
   [key: string]: any; // Catch-all for other fields
@@ -67,7 +68,32 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployees, setSelectedEmployees] = useState<React.Key[]>([]);
   const [filterForm] = Form.useForm();
+  const [allVariables, setAllVariables] = useState<Variable[]>([]);
+  const [categoryVariables, setCategoryVariables] = useState<any[]>([]);
+  const [categoryLoading, setCategoryLoading] = useState(false);
   const selectedVariableType = Form.useWatch("variableType", filterForm);
+  const selectedVariableId = Form.useWatch("variableName", filterForm);
+  const selectedVarObj = React.useMemo(() => {
+    if (!selectedVariableId) return null;
+    return (
+      categoryVariables.find((v: any) => (v.variableId || v.id) === selectedVariableId) ||
+      allVariables.find((v) => v.id === selectedVariableId)
+    );
+  }, [allVariables, categoryVariables, selectedVariableId]);
+
+  const isMasterVariable = React.useMemo(() => {
+    if (!selectedVarObj) return false;
+    const name = (selectedVarObj.variableName || "").trim().toLowerCase();
+    return (
+      name.includes("mess fee") ||
+      name.includes("food deduction") ||
+      name.includes("bus fee") ||
+      name.includes("travel fee") ||
+      name.includes("travel deduction") ||
+      name.includes("attendance incentive") ||
+      name.includes("attendance reward")
+    );
+  }, [selectedVarObj]);
   
   // Watch all employee filter fields to enable/disable Apply button
   const branchId = Form.useWatch("branchId", filterForm);
@@ -79,16 +105,12 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const accommodation = Form.useWatch("accommodation", filterForm);
   const searchTerm = Form.useWatch("searchTerm", filterForm);
   
-  // Check if any employee filter is selected
-  const hasAnyEmployeeFilterSelected = !!(
-    branchId ||
-    departmentId ||
-    designationId ||
-    divisionId ||
-    salaryCategoryId ||
-    gender ||
-    accommodation ||
-    searchTerm
+  // Mandatory filters: Branch, Salary Category, Variable Type, Variable Name
+  const isMandatoryFiltersSelected = !!(
+    branchId &&
+    salaryCategoryId &&
+    selectedVariableType &&
+    selectedVariableId
   );
   
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
@@ -102,13 +124,42 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const [accommodations, setAccommodations] = useState<LookupItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<any>(null);
-  const [allVariables, setAllVariables] = useState<Variable[]>([]);
+
+  // Master-variable amounts (mess/bus/reward) are calculated by the backend
+  // preview API — no client-side rule/attendance cache is needed anymore.
 
   useEffect(() => {
     // Fetch lookups and variables at start
     fetchLookups();
     fetchVariables();
   }, []);
+
+  useEffect(() => {
+    if (salaryCategoryId) {
+      let isMounted = true;
+      setCategoryLoading(true);
+      superAdmin
+        .getCategoryWithVariables(Number(salaryCategoryId))
+        .then((res: any) => {
+          if (!isMounted) return;
+          const catData = res?.data || res;
+          const vars = catData?.variables || [];
+          setCategoryVariables(vars);
+        })
+        .catch(() => {
+          if (!isMounted) return;
+          setCategoryVariables([]);
+        })
+        .finally(() => {
+          if (isMounted) setCategoryLoading(false);
+        });
+      return () => {
+        isMounted = false;
+      };
+    } else {
+      setCategoryVariables([]);
+    }
+  }, [salaryCategoryId]);
 
 
 
@@ -126,7 +177,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         superAdmin.getCommonLookups("DESG"),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DIV"),
-        superAdmin.getCommonLookups("CATEGORY"),
+        superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
@@ -181,16 +232,72 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     }
   };
 
+  // Master-variable amount calculation moved to the backend
+  // (GET /api/v1/salary/allowance-deduction/assign-preview).
+
   const fetchEmployees = async (page = 1, pageSize = 10) => {
-    // Validate that at least one employee filter is selected
-    if (!hasAnyEmployeeFilterSelected) {
-      toastService.error("Please select at least one employee filter (Branch, Department, Designation, Division, Category, Gender, Accommodation, or Search)");
+    // Validate mandatory filters: Branch, Salary Category, Variable Type, Variable Name
+    if (!branchId || !salaryCategoryId || !selectedVariableType || !selectedVariableId) {
+      toastService.error("Branch, Salary Category, Variable Type, and Variable Name are mandatory filters.");
       return;
     }
 
     setLoading(true);
     try {
       const values = filterForm.getFieldsValue();
+      const selectedVar =
+        categoryVariables.find((v: any) => (v.variableId || v.id) === values.variableName) ||
+        allVariables.find((v) => v.id === values.variableName);
+      const displayVarName = selectedVar?.variableName || (values.variableName ? String(values.variableName) : "-");
+      const payMonthStr = values.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM");
+      const effectiveFromDate = values.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01");
+
+      // ── Master variables (Mess Fee / Bus Fee / Attendance Reward) ──────────
+      // Amounts are calculated on the BACKEND from master rules + the monthly
+      // attendance summary. The API applies the same employee filters and returns
+      // only eligible employees (amount > 0), already paginated.
+      if (isMasterVariable) {
+        const response = await Salary.getAssignPreview({
+          page: page - 1,
+          size: pageSize,
+          sortBy: "empNo",
+          sortDir: "asc",
+          searchTerm: values.searchTerm || undefined,
+          departmentId: values.departmentId,
+          designationId: values.designationId,
+          divisionId: values.divisionId,
+          branchId: values.branchId,
+          categoryId: values.salaryCategoryId,
+          gender: values.gender,
+          accommodationId: values.accommodation,
+          variableId: Number(selectedVariableId),
+          payMonth: payMonthStr,
+        });
+
+        const data = response?.data;
+        const content = (data?.content || []).map((row: any) => ({
+          ...row,
+          variableName: displayVarName,
+          variableId: selectedVariableId,
+          effectiveFromDate,
+          payMonth: payMonthStr,
+        }));
+
+        setEmployees(content);
+        setAppliedFilters(values);
+        setPagination({
+          current: (data?.currentPage || 0) + 1,
+          pageSize: data?.pageSize || pageSize,
+          total: data?.totalElements || 0,
+        });
+        if (content.length === 0) {
+          toastService.info("No eligible employees found for this allowance/deduction.");
+        }
+        setSelectedEmployees([]);
+        return;
+      }
+
+      // ── Other variables: manual amount, plain employee list ─────────────────
       const response = await superAdmin.getAllEmployees({
         gridProperties: { pageNumber: page, pageSize },
         search: { searchTerm: values.searchTerm || "" },
@@ -203,22 +310,26 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         variableType: values.variableType,
         variableName: values.variableName,
         accommodation: values.accommodation,
-        effectiveFromDate: values.payMonth?.format("YYYY-MM-01"),
+        accommodationId: values.accommodation,
+        effectiveFromDate,
       });
 
       if (response.status && response.data) {
         const dataContent = response.data.content || [];
         if (dataContent.length === 0) {
-           toastService.info("No employees found matching your filters.");
+          toastService.info("No employees found matching your filters.");
         }
-        
-        // Add Variable Name, Amount, and Effective From Date to each employee
+
+        const parsed = values.amount !== undefined && values.amount !== "" ? parseFloat(values.amount) : "-";
         const employeesWithFilters = dataContent.map((emp: any) => ({
           ...emp,
-          variableName: values.variableName || "-",
-          amount: values.amount || "-",
-          effectiveFromDate: values.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01"),
-          payMonth: values.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM"),
+          department: emp.department || emp.jobDetail?.department || "-",
+          variableName: displayVarName,
+          variableId: selectedVar?.id || values.variableName,
+          amount: parsed,
+          calculationDetail: undefined,
+          effectiveFromDate,
+          payMonth: payMonthStr,
         }));
 
         setEmployees(employeesWithFilters);
@@ -246,12 +357,39 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     setEmployees([]);
     setAppliedFilters(null);
     setSelectedEmployees([]);
+    setCategoryVariables([]);
     setPagination({ current: 1, pageSize: 10, total: 0 });
+  };
+
+  const handleSalaryCategoryChange = () => {
+    // Reset dependent fields when salary category changes
+    filterForm.setFieldValue("variableType", undefined);
+    filterForm.setFieldValue("variableName", undefined);
+    filterForm.setFieldValue("amount", undefined);
   };
 
   const handleVariableTypeChange = () => {
     // Reset variable name selection when type changes
     filterForm.setFieldValue("variableName", undefined);
+    filterForm.setFieldValue("amount", undefined);
+  };
+
+  const handleVariableNameChange = (val: any) => {
+    const selectedVar = 
+      categoryVariables.find((v: any) => (v.variableId || v.id) === val) ||
+      allVariables.find((v) => v.id === val);
+    const normName = (selectedVar?.variableName || "").trim().toLowerCase();
+    const isMaster =
+      normName.includes("mess fee") ||
+      normName.includes("food deduction") ||
+      normName.includes("bus fee") ||
+      normName.includes("travel fee") ||
+      normName.includes("travel deduction") ||
+      normName.includes("attendance incentive") ||
+      normName.includes("attendance reward");
+    if (isMaster) {
+      filterForm.setFieldValue("amount", undefined);
+    }
   };
 
   const handleSave = async () => {
@@ -265,7 +403,26 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       return;
     }
 
-    if (!appliedFilters?.amount) {
+    // Find the variable to get variableId and variableType
+    const selectedVariable = 
+      categoryVariables.find((v: any) => (v.variableId || v.id) === appliedFilters.variableName) ||
+      allVariables.find((v) => v.id === appliedFilters.variableName);
+    if (!selectedVariable) {
+      toastService.warning("Selected variable not found");
+      return;
+    }
+
+    const normVarName = (selectedVariable.variableName || "").trim().toLowerCase();
+    const isMasterVar =
+      normVarName.includes("mess fee") ||
+      normVarName.includes("food deduction") ||
+      normVarName.includes("bus fee") ||
+      normVarName.includes("travel fee") ||
+      normVarName.includes("travel deduction") ||
+      normVarName.includes("attendance incentive") ||
+      normVarName.includes("attendance reward");
+
+    if (!isMasterVar && (!appliedFilters?.amount || parseFloat(appliedFilters.amount) <= 0)) {
       toastService.warning("Please enter an amount");
       return;
     }
@@ -274,30 +431,35 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     try {
       const effectiveFromDate = appliedFilters.payMonth?.format("YYYY-MM-01") || dayjs().format("YYYY-MM-01");
       const payMonth = appliedFilters.payMonth?.format("YYYY-MM") || dayjs().format("YYYY-MM");
-
-      // Find the variable to get variableId and variableType
-      // Note: appliedFilters.variableName contains the id (from form Select value)
-      const selectedVariable = allVariables.find((v) => v.id === appliedFilters.variableName);
-      
-      if (!selectedVariable) {
-        toastService.warning("Selected variable not found");
-        setSubmitting(false);
-        return;
-      }
-
-      // Dynamically use the variable type selected by the user in the form and convert to uppercase for the API
       const variableType = String(appliedFilters.variableType).toUpperCase();
+
+      const selectedEmpRows = employees.filter((e) => selectedEmployees.includes(e.empNo));
+      const payloadEmployees = selectedEmpRows.map((emp) => {
+        let empAmt = typeof emp.amount === "number" ? emp.amount : (emp.amount ? parseFloat(emp.amount) : 0);
+        if (isNaN(empAmt)) {
+          empAmt = parseFloat(appliedFilters?.amount || "0") || 0;
+        }
+        return {
+          empNo: String(emp.empNo),
+          amount: empAmt,
+        };
+      });
+
+      // Issue #6: use 0 as the safe fallback — never silently save a ₹0.01 ghost record.
+      // The backend / payroll engine should treat 0-amount records as no-ops.
+      const fallbackAmount =
+        payloadEmployees.find((e) => e.amount > 0)?.amount ||
+        parseFloat(appliedFilters?.amount || "0") ||
+        0;
 
       const payload = {
         variableType,
         variableName: selectedVariable.variableName,
         variableId: selectedVariable.id,
-        amount: parseFloat(appliedFilters.amount),
+        amount: fallbackAmount,
         effectiveFromDate,
         payMonth,
-        employees: selectedEmployees.map((empNo) => ({
-          empNo: String(empNo),
-        })),
+        employees: payloadEmployees,
       };
 
       await Salary.assignEmployees(payload);
@@ -332,9 +494,9 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     value: d.lookupId || d.id,
   }));
 
-  const salaryCategoryOptions = categories.map((c) => ({
-    label: c.lookupValue || c.name,
-    value: c.lookupId || c.id,
+  const salaryCategoryOptions = categories.map((c: any) => ({
+    label: c.categoryName || c.lookupValue || c.name,
+    value: c.id || c.lookupId,
   }));
 
   const genderOptions = genders.map((g) => ({
@@ -342,35 +504,65 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     value: g.lookupValue || g.name,
   }));
 
-  const variableTypeOptions = variableTypes.map((v) => ({
-    label: v.lookupValue || v.name,
-    value: v.lookupId || v.id,
-  }));
+  const variableTypeOptions = React.useMemo(() => {
+    if (!salaryCategoryId) return [];
 
-  const variableNameOptions = React.useMemo(() => {
-    let filtered = allVariables;
-    if (selectedVariableType) {
-      const typeMap: { [key: string]: number } = {
-        "Salary": 0,
-        "Incentive": 1,
-        "Deduction": 2,
-      };
-      const typeNumber = typeMap[selectedVariableType];
-      filtered = allVariables.filter((v) => v.type === typeNumber);
-    }
-    
-    const uniqueMap = new Map<string, number>();
-    filtered.forEach(v => {
-      if (!uniqueMap.has(v.variableName)) {
-        uniqueMap.set(v.variableName, v.id);
+    const types = new Set<string>();
+    categoryVariables.forEach((v: any) => {
+      if (v.variableType === 1 || v.variableTypeLabel?.toLowerCase() === "incentive") {
+        types.add("Incentive");
+      } else if (v.variableType === 2 || v.variableTypeLabel?.toLowerCase() === "deduction") {
+        types.add("Deduction");
       }
     });
+
+    if (types.size > 0) {
+      return Array.from(types).map((type) => ({
+        label: type,
+        value: type,
+      }));
+    }
+
+    return [
+      { label: "Incentive", value: "Incentive" },
+      { label: "Deduction", value: "Deduction" },
+    ];
+  }, [salaryCategoryId, categoryVariables]);
+
+  const variableNameOptions = React.useMemo(() => {
+    if (!salaryCategoryId || !selectedVariableType) return [];
+
+    const typeNum = selectedVariableType === "Incentive" ? 1 : selectedVariableType === "Deduction" ? 2 : 0;
     
+    // Filter from category variables first
+    const vars = categoryVariables.filter((v: any) => {
+      const vType = v.variableType ?? (v.variableTypeLabel?.toLowerCase() === "incentive" ? 1 : v.variableTypeLabel?.toLowerCase() === "deduction" ? 2 : 0);
+      return vType === typeNum;
+    });
+
+    const uniqueMap = new Map<string, number>();
+    vars.forEach((v: any) => {
+      const vId = v.variableId || v.id;
+      const vName = v.variableName || v.name;
+      if (vName && vId && !uniqueMap.has(vName)) {
+        uniqueMap.set(vName, vId);
+      }
+    });
+
+    // Fallback: If no category variables of this type, offer allVariables of this type
+    if (uniqueMap.size === 0) {
+      allVariables.filter((v) => v.type === typeNum).forEach((v) => {
+        if (!uniqueMap.has(v.variableName)) {
+          uniqueMap.set(v.variableName, v.id);
+        }
+      });
+    }
+
     return Array.from(uniqueMap.entries()).map(([name, id]) => ({
       label: name,
       value: id,
-    }));
-  }, [allVariables, selectedVariableType]);
+    })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [salaryCategoryId, selectedVariableType, categoryVariables, allVariables]);
 
   const accommodationOptions = accommodations.map((a) => ({
     label: a.lookupValue || a.name,
@@ -395,18 +587,40 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       dataIndex: "department",
       key: "department",
       width: "20%",
+      render: (dept: any, record: any) => dept || record.jobDetail?.department || "-",
     },
     {
       title: "Variable Name",
       dataIndex: "variableName",
       key: "variableName",
       width: "20%",
+      render: (name: any, record: any) => {
+        if (name && isNaN(Number(name))) return name;
+        const v = 
+          categoryVariables.find((item: any) => (item.variableId || item.id) === Number(name) || (item.variableId || item.id) === record.variableId) ||
+          allVariables.find((item) => item.id === Number(name) || item.id === record.variableId);
+        return v?.variableName || name || "-";
+      },
     },
     {
       title: "Amount",
       dataIndex: "amount",
       key: "amount",
       width: "20%",
+      render: (val: any, record: any) => {
+        if (val === "-" || val === undefined || val === null) return "-";
+        const num = parseFloat(val);
+        const formatted = isNaN(num) ? val : `₹${num.toFixed(2)}`;
+        if (record.calculationDetail) {
+          return (
+            <div>
+              <div style={{ fontWeight: 600 }}>{formatted}</div>
+              <div style={{ fontSize: "11px", color: "#8c8c8c" }}>{record.calculationDetail}</div>
+            </div>
+          );
+        }
+        return formatted;
+      },
     },
     {
       title: "Pay Month",
@@ -434,37 +648,72 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   return (
     <div style={{ padding: 24 }}>
       {/* Header */}
-      <Row style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  Assign Allowance & Deductions
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Assign Employees" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                      Assign Allowance & Deductions
+                    </Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Assign Allowance & Deductions" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Button
+                  type="primary"
+                  onClick={() => navigate("/salary/allowance-deduction")}
+                  size="small"
+                >
+                  View Assigned
+                </Button>
+              </Flex>
             </Flex>
-            <Button
-              type="primary"
-              onClick={() => navigate("/salary/allowance-deduction")}
-            >
-              View Assigned Employees
-            </Button>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>
+                    Assign Allowance & Deductions
+                  </Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Assign Allowance & Deductions" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Button
+                type="primary"
+                onClick={() => navigate("/salary/allowance-deduction")}
+              >
+                View Assigned Employees
+              </Button>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -472,7 +721,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px" } }}>
         <Form form={filterForm} layout="vertical">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
-              <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
+              <Form.Item name="branchId" label="Branch" required style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Branch"
                   allowClear
@@ -482,12 +731,14 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   style={{ width: "100%" }}
                 />
               </Form.Item>
-              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
-                <Input 
-                  placeholder="No or Name" 
-                  prefix={<SearchOutlined />} 
-                  onPressEnter={() => fetchEmployees(1, pagination.pageSize)} 
-                  style={{ width: "100%", height: "32px" }}
+              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
+                <Select
+                  placeholder="Division"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  options={divisionOptions}
+                  style={{ width: "100%" }}
                 />
               </Form.Item>
               <Form.Item name="departmentId" label="Department" style={{ marginBottom: 0 }}>
@@ -507,26 +758,6 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   showSearch
                   optionFilterProp="label"
                   options={designationOptions}
-                  style={{ width: "100%" }}
-                />
-              </Form.Item>
-              <Form.Item name="divisionId" label="Division" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Division"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={divisionOptions}
-                  style={{ width: "100%" }}
-                />
-              </Form.Item>
-              <Form.Item name="salaryCategoryId" label="Category" style={{ marginBottom: 0 }}>
-                <Select
-                  placeholder="Category"
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  options={salaryCategoryOptions}
                   style={{ width: "100%" }}
                 />
               </Form.Item>
@@ -550,33 +781,58 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   style={{ width: "100%" }}
                 />
               </Form.Item>
-
-              <Form.Item name="variableType" label="Variable Type" style={{ marginBottom: 0 }}>
+              <Form.Item name="salaryCategoryId" label="Salary Category" required style={{ marginBottom: 0 }}>
                 <Select
-                  placeholder="Variable Type"
+                  placeholder="Salary Category"
                   allowClear
                   showSearch
+                  optionFilterProp="label"
+                  options={salaryCategoryOptions}
+                  style={{ width: "100%" }}
+                  onChange={handleSalaryCategoryChange}
+                />
+              </Form.Item>
+              <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
+                <Input 
+                  placeholder="No or Name" 
+                  prefix={<SearchOutlined />} 
+                  onPressEnter={() => fetchEmployees(1, pagination.pageSize)} 
+                  allowClear
+                  autoComplete="off"
+                  style={{ width: "100%", height: "32px" }}
+                />
+              </Form.Item>
+
+              <Form.Item name="variableType" label="Variable Type" required style={{ marginBottom: 0 }}>
+                <Select
+                  placeholder={!salaryCategoryId ? "Select Category first" : categoryLoading ? "Loading..." : "Variable Type"}
+                  allowClear
+                  showSearch
+                  disabled={!salaryCategoryId || categoryLoading}
                   optionFilterProp="label"
                   options={variableTypeOptions}
                   style={{ width: "100%" }}
                   onChange={handleVariableTypeChange}
                 />
               </Form.Item>
-              <Form.Item name="variableName" label="Variable Name" style={{ marginBottom: 0 }}>
+              <Form.Item name="variableName" label="Variable Name" required style={{ marginBottom: 0 }}>
                 <Select
-                  placeholder="Variable Name"
+                  placeholder={!salaryCategoryId ? "Select Category first" : !selectedVariableType ? "Select Type first" : "Variable Name"}
                   allowClear
                   showSearch
+                  disabled={!selectedVariableType || variableNameOptions.length === 0}
                   optionFilterProp="label"
                   options={variableNameOptions}
                   style={{ width: "100%" }}
+                  onChange={handleVariableNameChange}
                 />
               </Form.Item>
               <Form.Item name="amount" label="Amount" style={{ marginBottom: 0 }}>
                 <Input
-                  placeholder="Amount"
+                  placeholder={isMasterVariable ? "Auto-fetched from Master" : "Amount"}
                   type="number"
                   step="0.01"
+                  disabled={isMasterVariable}
                   style={{ width: "100%", height: "32px" }}
                 />
               </Form.Item>
@@ -595,8 +851,8 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   icon={<SearchOutlined />} 
                   block 
                   loading={loading}
-                  disabled={!hasAnyEmployeeFilterSelected}
-                  title={!hasAnyEmployeeFilterSelected ? "Please select at least one employee filter" : ""}
+                  disabled={!isMandatoryFiltersSelected}
+                  title={!isMandatoryFiltersSelected ? "Branch, Salary Category, Variable Type, and Variable Name are mandatory" : ""}
                 >
                   Apply
                 </Button>
@@ -626,7 +882,13 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
           rowKey="empNo"
           size="small"
           loading={loading}
-          pagination={false}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            onChange: (page, pageSize) => fetchEmployees(page, pageSize),
+          }}
           scroll={{ x: 800, y: 400 }}
         />
         <Row style={{ marginTop: 24 }} justify="end" gutter={16}>

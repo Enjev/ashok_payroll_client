@@ -1,0 +1,355 @@
+/* Shift Manpower Requirement Dashboard Card Styles */
+
+.shift-manpower-card {
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  margin-top: 24px;
+  margin-bottom: 28px;
+  transition: all 0.25s ease;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.shift-manpower-card,
+.shift-manpower-card * {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.shift-manpower-card:hover {
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  border-color: #cbd5e1;
+}
+
+.shift-manpower-card .ant-card-body {
+  padding: 24px;
+}
+
+/* Header styling */
+.manpower-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.manpower-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.manpower-badge-row {
+  margin-bottom: 4px;
+}
+
+.header-eyebrow-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.manpower-main-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  line-height: 1.4 !important;
+  margin: 0 !important;
+}
+
+.manpower-subtitle {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 400;
+  margin: 0;
+}
+
+/* Controls */
+.manpower-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.date-preset-group {
+  display: flex;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+/* Summary KPI Chips - Matching Turnover Comparison Style (Image 2) */
+.manpower-summary-metrics-row {
+  margin-bottom: 24px;
+}
+
+.attendance-style-stat-card {
+  background: #ffffff !important;
+  border: 1px solid #f0f0f0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  height: 100%;
+  transition: all 0.2s ease;
+}
+
+.attendance-style-stat-card:hover {
+  border-color: #d9d9d9 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+}
+
+.stat-card-label {
+  color: #595959 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  margin-bottom: 4px !important;
+  line-height: 1.4 !important;
+}
+
+.stat-card-value {
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  color: #262626 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  line-height: 1.2 !important;
+}
+
+.stat-card-desc {
+  font-size: 12px !important;
+  color: #8c8c8c !important;
+  margin-top: 4px !important;
+  font-weight: 400 !important;
+  line-height: 1.4 !important;
+}
+
+/* Table Styling */
+.manpower-table-wrapper {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.shift-manpower-table .ant-table-thead>tr>th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  padding: 14px 18px;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+.shift-manpower-table .ant-table-tbody>tr>td {
+  padding: 14px 18px;
+  font-size: 14px;
+  color: #1e293b;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+/* Department Heading Row Styling */
+.dept-header-tr {
+  background: linear-gradient(90deg, #f1f5f9 0%, #f8fafc 100%) !important;
+}
+
+.dept-header-tr:hover>td {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 100%) !important;
+}
+
+.dept-heading-cell {
+  padding: 12px 18px !important;
+  border-top: 1.5px solid #cbd5e1 !important;
+  border-bottom: 1.5px solid #cbd5e1 !important;
+  background: transparent !important;
+}
+
+.shift-manpower-table .ant-table-tbody>tr:first-child .dept-heading-cell {
+  border-top: none !important;
+}
+
+.dept-heading-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.dept-heading-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dept-heading-icon {
+  font-size: 16px;
+  color: #2563eb;
+  background: #dbeafe;
+  padding: 6px;
+  border-radius: 6px;
+}
+
+.dept-heading-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.2px;
+}
+
+.dept-division-tag {
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+  margin: 0;
+}
+
+.dept-shifts-count-tag {
+  font-size: 11px;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.dept-heading-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.dept-subtotal-stat {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.dept-subtotal-stat strong {
+  font-weight: 700;
+  margin-left: 3px;
+}
+
+.val-req {
+  color: #1e293b;
+}
+
+.val-pres {
+  color: #059669;
+}
+
+.val-ot {
+  color: #d97706;
+}
+
+.val-tot {
+  color: #2563eb;
+}
+
+.dept-stat-divider {
+  color: #cbd5e1;
+  font-size: 10px;
+}
+
+.dept-status-tag {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* Shift row styles */
+.shift-data-tr:hover>td {
+  background: #f8fafc !important;
+}
+
+.shift-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+}
+
+.shift-name-text {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.shift-timing-pill {
+  font-size: 11px;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.manpower-val-bold {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.required-val {
+  color: #1e293b;
+}
+
+.present-val {
+  color: #059669;
+}
+
+.ot-val {
+  color: #d97706;
+}
+
+.total-val {
+  color: #2563eb;
+}
+
+.diff-tag {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+/* Empty State */
+.empty-manpower-state {
+  padding: 48px 24px;
+  text-align: center;
+  background: #fafbfc;
+}
+
+/* Total row footer */
+.manpower-total-row {
+  background: #f8fafc !important;
+  font-weight: 700;
+}
+
+.manpower-total-row td {
+  border-top: 2px solid #cbd5e1 !important;
+  border-bottom: none !important;
+  padding: 16px 18px !important;
+}
+
+.total-row-label {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}

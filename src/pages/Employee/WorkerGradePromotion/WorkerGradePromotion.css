@@ -1,0 +1,251 @@
+.worker-promotion-container {
+  padding: 24px;
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+.header-row {
+  margin-bottom: 16px;
+}
+
+.shift-back-link-desktop,
+.shift-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 500;
+  color: #64748b;
+  transition: all 0.2s ease;
+  font-size: 14px;
+}
+
+.shift-back-link-desktop:hover,
+.shift-back-link:hover {
+  color: #1e293b;
+  transform: translateX(-2px);
+}
+
+.breadcrumb-nav {
+  margin-top: 4px;
+}
+
+/* KPI Cards */
+.metrics-section {
+  margin-bottom: 24px;
+}
+
+.kpi-card {
+  border-radius: 12px !important;
+}
+
+.metric-card-total {
+  background: linear-gradient(135deg, #f0f5ff 0%, #d6e4ff 100%);
+  border-radius: 12px;
+}
+
+.metric-title-total {
+  color: #2f54eb;
+  font-weight: 500;
+}
+
+.metric-card-pending {
+  background: linear-gradient(135deg, #fff2e8 0%, #ffd8bf 100%);
+  border-radius: 12px;
+}
+
+.metric-title-pending {
+  color: #fa541c;
+  font-weight: 500;
+}
+
+.metric-card-approved {
+  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  border-radius: 12px;
+}
+
+.metric-title-approved {
+  color: #52c41a;
+  font-weight: 500;
+}
+
+/* Filter Bar */
+.filter-card {
+  margin-bottom: 24px;
+}
+
+.filter-card .ant-card-body {
+  padding: 16px 24px !important;
+}
+
+.filter-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filter-item-200 {
+  width: 200px;
+}
+
+.filter-item-160 {
+  width: 160px;
+}
+
+.filter-item-flex {
+  flex: 1;
+  min-width: 200px;
+}
+
+.filter-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}
+
+.w-100 {
+  width: 100%;
+}
+
+.h-32 {
+  height: 32px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Table Card */
+.table-card {
+  border-radius: 12px !important;
+}
+
+.table-card .ant-tabs-nav {
+  margin-bottom: 16px;
+}
+
+/* Intelligent Worthiness Badges */
+.worthiness-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.worthiness-high {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.worthiness-medium {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.worthiness-low {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.worthiness-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+/* Level Indicator Tag */
+.level-tag {
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+/* Promote Worker Button */
+.promote-action-btn {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3) !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  height: 38px !important;
+  padding: 0 18px !important;
+  transition: all 0.2s ease !important;
+}
+
+.promote-action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4) !important;
+}
+
+/* Dossier Modal / Drawer */
+.dossier-candidate-card {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+}
+
+.dossier-analytics-card {
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 20px;
+  background: #ffffff;
+}
+
+.stat-pill {
+  padding: 12px;
+  border-radius: 10px;
+  text-align: center;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.stat-pill-value {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-pill-label {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+/* Pipeline Stepper */
+.pipeline-step-active {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.timeline-note-box {
+  background: #f8fafc;
+  border-left: 3px solid #3b82f6;
+  padding: 8px 12px;
+  margin-top: 6px;
+  border-radius: 0 6px 6px 0;
+  font-size: 12px;
+  color: #334155;
+}
+
+.selected-worker-row {
+  background-color: #f0fdf4 !important;
+}
+
+.selected-worker-row:hover > td {
+  background-color: #dcfce7 !important;
+}
+

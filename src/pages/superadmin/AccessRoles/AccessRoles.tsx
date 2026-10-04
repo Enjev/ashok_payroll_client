@@ -236,7 +236,7 @@ const AccessRoles: React.FC = () => {
       width: 100,
       render: (_, record) => (
         <Space>
-          {hasPermission('WEBSITE_SETTINGS:UPDATE') && (
+          {hasPermission("WEBSITE_SETTINGS:UPDATE") && (
             <Button
               type="text"
               icon={<EditOutlined />}
@@ -249,25 +249,25 @@ const AccessRoles: React.FC = () => {
             />
           )}
 
-          <Popconfirm
-            title="Are you sure you want to delete this role?"
-            okText="Yes"
-            cancelText="No"
-            onConfirm={() => {
-              const id = record.accessRoleId || record.accessId;
-              if (id) handleDelete(id);
-            }}
-            placement="left"
-          >
-            {hasPermission('WEBSITE_SETTINGS:DELETE') && (
+          {hasPermission("WEBSITE_SETTINGS:DELETE") && (
+            <Popconfirm
+              title="Are you sure you want to delete this role?"
+              okText="Yes"
+              cancelText="No"
+              onConfirm={() => {
+                const id = record.accessRoleId || record.accessId;
+                if (id) handleDelete(id);
+              }}
+              placement="left"
+            >
               <Button
                 type="text"
                 icon={<DeleteOutlined />}
                 danger
                 title="Delete Role"
               />
-            )}
-          </Popconfirm>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -288,7 +288,7 @@ const AccessRoles: React.FC = () => {
                 >
                   <ArrowLeftOutlined /> Back
                 </span>
-                {hasPermission('WEBSITE_SETTINGS:CREATE') && (
+                {hasPermission("WEBSITE_SETTINGS:CREATE") && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -299,12 +299,12 @@ const AccessRoles: React.FC = () => {
                   </Button>
                 )}
               </Flex>
-              <div style={{ textAlign: "center" }}>
-                <Title level={3} style={{ margin: 0 }}>
+              <div>
+                                <Title level={3} style={{ margin: 0 }}>
                   Access Roles
                 </Title>
                 <Breadcrumb
-                  style={{ marginTop: 4, justifyContent: "center" }}
+                  style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
@@ -371,7 +371,7 @@ const AccessRoles: React.FC = () => {
                   />
                   <AppstoreOutlined />
                 </Space>
-                {hasPermission('WEBSITE_SETTINGS:CREATE') && (
+                {hasPermission("WEBSITE_SETTINGS:CREATE") && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -446,32 +446,32 @@ const AccessRoles: React.FC = () => {
                     size={isMobile ? "default" : "small"}
                     extra={
                       <Space>
-                        {hasPermission('WEBSITE_SETTINGS:UPDATE') && (
+                        {hasPermission("WEBSITE_SETTINGS:UPDATE") && (
                           <Button
                             type="text"
                             icon={<EditOutlined />}
                             onClick={() => handleEdit(role)}
                           />
                         )}
-                        <Popconfirm
-                          title="Are you sure you want to delete this role?"
-                          okText="Yes"
-                          cancelText="No"
-                          onConfirm={() => {
-                            const id = role.accessId || role.accessRoleId;
-                            if (id) handleDelete(id);
-                          }}
-                          placement="left"
-                        >
-                          {hasPermission('WEBSITE_SETTINGS:DELETE') && (
+                        {hasPermission("WEBSITE_SETTINGS:DELETE") && (
+                          <Popconfirm
+                            title="Are you sure you want to delete this role?"
+                            okText="Yes"
+                            cancelText="No"
+                            onConfirm={() => {
+                              const id = role.accessId || role.accessRoleId;
+                              if (id) handleDelete(id);
+                            }}
+                            placement="left"
+                          >
                             <Button
                               type="text"
                               icon={<DeleteOutlined />}
                               danger
                               title="Delete Role"
                             />
-                          )}
-                        </Popconfirm>
+                          </Popconfirm>
+                        )}
                       </Space>
                     }
                   >

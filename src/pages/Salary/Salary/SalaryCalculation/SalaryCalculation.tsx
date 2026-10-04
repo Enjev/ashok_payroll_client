@@ -25,6 +25,9 @@ import {
   Spin,
   Steps,
   Progress,
+  Grid,
+  Pagination,
+  Empty,
 } from "antd";
 import {
   HomeOutlined,
@@ -48,7 +51,7 @@ import dayjs from "dayjs";
 import "./SalaryCalculation.css";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
-import { message } from "antd";
+import toastService from "../../../../utils/toastService";
 
 const { Title, Text } = Typography;
 
@@ -124,6 +127,8 @@ const TERMINAL_STATUSES = ["COMPUTED", "APPROVED", "PUBLISHED", "REVERTED", "DIS
 
 const SalaryCalculation: React.FC = () => {
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [filterForm] = Form.useForm();
   const [employees, setEmployees] = useState<PayrollEmployee[]>([]);
   const [loadingEmployees, setLoadingEmployees] = useState(false);
@@ -153,6 +158,11 @@ const SalaryCalculation: React.FC = () => {
    * table paginates so a larger fetch is rarely what you actually want.
    */
   const [employeePageSize, setEmployeePageSize] = useState<number>(50);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 25,
+    total: 0,
+  });
   /** Employee number whose payslip PDF is currently downloading. */
   const [downloadingSlip, setDownloadingSlip] = useState<string | null>(null);
 
@@ -169,9 +179,9 @@ const SalaryCalculation: React.FC = () => {
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, payMonth);
       downloadBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
-      message.success(`Wage slip downloaded for ${empNo}`);
+      toastService.success(`Wage slip downloaded for ${empNo}`);
     } catch (err: any) {
-      message.error(typeof err === "string" ? err : "Failed to download the payslip");
+      toastService.error(typeof err === "string" ? err : "Failed to download the payslip");
     } finally {
       setDownloadingSlip(null);
     }
@@ -213,11 +223,19 @@ const SalaryCalculation: React.FC = () => {
 
   // Filter state — mirrors Employee.tsx pattern
   const [branches, setBranches] = useState<any[]>([]);
+  const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [genders, setGenders] = useState<any[]>([]);
+  const [accommodations, setAccommodations] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<number | null>(null);
   const [selectedDept, setSelectedDept] = useState<number | null>(null);
+  const [selectedDesignation, setSelectedDesignation] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
 
   React.useEffect(() => {
     fetchLookups();
@@ -253,9 +271,9 @@ const SalaryCalculation: React.FC = () => {
         attempts++;
         if (attempts > MAX_ATTEMPTS) {
           stopPolling();
-          message.warning(
+          toastService.warning(
             `Payroll run #${runId} is still processing after 10 minutes. It is safe to leave this ` +
-              `page — check Salary > Payroll Runs for the outcome.`
+            `page — check Salary > Payroll Runs for the outcome.`
           );
           return;
         }
@@ -270,10 +288,10 @@ const SalaryCalculation: React.FC = () => {
             stopPolling();
             writeActiveRun(null); // nothing left to resume
             if (run.status === "COMPUTED") {
-              message.success(`Payroll run #${runId} computed successfully — ready for approval.`);
+              toastService.success(`Payroll run #${runId} computed successfully — ready for approval.`);
               fetchProcessedStatus();
             } else if (run.status === "FAILED") {
-              message.error(
+              toastService.error(
                 `Payroll run #${runId} failed. Open Salary > Payroll Runs to see the reason.`
               );
             }
@@ -316,12 +334,12 @@ const SalaryCalculation: React.FC = () => {
           // It finished while we were away — show the outcome and stop tracking it.
           writeActiveRun(null);
           if (run.status === "COMPUTED") {
-            message.success(`Payroll run #${run.id} finished while you were away — ready for approval.`);
+            toastService.success(`Payroll run #${run.id} finished while you were away — ready for approval.`);
             fetchProcessedStatus();
           }
         } else {
           attachToRun(marker.id, marker.payMonth, marker.startedAt);
-          message.info(`Reconnected to payroll run #${marker.id}, still processing…`);
+          toastService.info(`Reconnected to payroll run #${marker.id}, still processing…`);
         }
       } catch {
         writeActiveRun(null); // the run is gone or unreachable; do not keep retrying forever
@@ -339,37 +357,27 @@ const SalaryCalculation: React.FC = () => {
   }, []);
 
   /**
-   * Re-check the finalization gate whenever the pay month changes.
-   *
-   * Deliberately non-blocking: if the check itself fails we leave the action enabled and let the
-   * API's 409 be authoritative, rather than locking the user out because of a transient error.
+   * Clear eligibility state when the user changes the selected employees or month.
+   * Eligibility is only checked on-demand when clicking "Calculate Selected", so
+   * changing the selection invalidates the current check.
    */
   React.useEffect(() => {
-    const payMonth = payrollMonth?.format("YYYY-MM");
-    if (!payMonth) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await payrollCalculationService.checkEligibility(payMonth);
-        if (!cancelled) setEligibility(res?.data ?? null);
-      } catch {
-        if (!cancelled) setEligibility(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [payrollMonth]);
+    setEligibility(null);
+  }, [payrollMonth, selectedRowKeys]);
 
   const fetchLookups = async () => {
     try {
       const results = await Promise.allSettled([
         superAdmin.getActiveBranches(),
+        superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
+        superAdmin.getCommonLookups("GENDER"),
+        superAdmin.getCommonLookups("ACCOMMODATION"),
       ]);
 
-      const [branchResSettled, deptResSettled, catResSettled] = results;
+      const [branchResSettled, divResSettled, deptResSettled, desgResSettled, catResSettled, genderResSettled, accResSettled] = results;
 
       // Shared helpers — same as Employee.tsx
       const extractApiData = (response: any) => {
@@ -403,10 +411,22 @@ const SalaryCalculation: React.FC = () => {
         }
       }
 
+      // Divisions
+      if (divResSettled.status === "fulfilled") {
+        const res = divResSettled.value;
+        if (res.status) setDivisions(processLookup(res));
+      }
+
       // Departments
       if (deptResSettled.status === "fulfilled") {
         const res = deptResSettled.value;
         if (res.status) setDepartments(processLookup(res));
+      }
+
+      // Designations
+      if (desgResSettled.status === "fulfilled") {
+        const res = desgResSettled.value;
+        if (res.status) setDesignations(processLookup(res));
       }
 
       // Salary Categories
@@ -420,6 +440,33 @@ const SalaryCalculation: React.FC = () => {
               .filter((c: any) => c.id && c.name)
           );
         }
+      }
+
+      // Gender
+      if (genderResSettled.status === "fulfilled") {
+        const res = genderResSettled.value;
+        const processed = processLookup(res);
+        if (processed.length > 0) {
+          setGenders(processed);
+        } else {
+          setGenders([
+            { id: "Male", name: "Male" },
+            { id: "Female", name: "Female" },
+            { id: "Other", name: "Other" },
+          ]);
+        }
+      } else {
+        setGenders([
+          { id: "Male", name: "Male" },
+          { id: "Female", name: "Female" },
+          { id: "Other", name: "Other" },
+        ]);
+      }
+
+      // Accommodation
+      if (accResSettled.status === "fulfilled") {
+        const res = accResSettled.value;
+        if (res.status) setAccommodations(processLookup(res));
       }
     } catch (_err) {
       // Silently fail - filters will be empty
@@ -455,15 +502,21 @@ const SalaryCalculation: React.FC = () => {
    * promptly. Narrowing by branch / department / category / employee number is the intended
    * workflow, and a filtered query is fast.
    */
-  const fetchEmployees = async () => {
+  const fetchEmployees = async (page?: number, pageSize?: number) => {
+    const pageNum = typeof page === "number" ? page : pagination.current;
+    const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
     setLoadingEmployees(true);
     try {
       const request = {
-        gridProperties: { pageNumber: 1, pageSize: employeePageSize },
+        gridProperties: { pageNumber: pageNum, pageSize: sizeNum },
         search: { searchTerm: searchText.trim() || undefined },
         branchId: selectedBranch || undefined,
+        divisionId: selectedDivision || undefined,
         departmentId: selectedDept || undefined,
+        designationId: selectedDesignation || undefined,
         categoryId: selectedCategory || undefined,
+        gender: selectedGender || undefined,
+        accommodationId: selectedAccommodation || undefined,
       };
       const res = await superAdmin.getAllEmployees(request);
       if (res?.data?.content) {
@@ -480,14 +533,23 @@ const SalaryCalculation: React.FC = () => {
           netSalary: 0,
         }));
         setEmployees(formatted);
+        setPagination({
+          current: (res.data.page ?? (pageNum - 1)) + 1,
+          pageSize: res.data.size ?? sizeNum,
+          total: res.data.totalElements ?? formatted.length,
+        });
+        setEmployeePageSize(res.data.size ?? sizeNum);
       } else {
         setEmployees([]);
+        setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
       }
       setSelectedRowKeys([]);
       setCalculated(false);
       await fetchProcessedStatus();
     } catch (_error) {
-      message.error("Failed to load employees");
+      toastService.error("Failed to load employees");
+      setEmployees([]);
+      setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
     } finally {
       setLoadingEmployees(false);
     }
@@ -496,11 +558,16 @@ const SalaryCalculation: React.FC = () => {
   const handleReset = () => {
     setSearchText("");
     setSelectedBranch(null);
+    setSelectedDivision(null);
     setSelectedDept(null);
+    setSelectedDesignation(null);
     setSelectedCategory(null);
+    setSelectedGender(null);
+    setSelectedAccommodation(null);
     setEmployees([]);
     setCalculated(false);
     setSelectedRowKeys([]);
+    setPagination(prev => ({ ...prev, current: 1, total: 0 }));
   };
 
 
@@ -513,11 +580,24 @@ const SalaryCalculation: React.FC = () => {
    * wrong month or a stale filter is the easiest mistake to make and the hardest to notice
    * afterwards.
    */
-  const handleCalculateWithConfirm = () => {
+  const handleCalculateWithConfirm = async () => {
     const monthLabel = payrollMonth ? payrollMonth.format("MMMM YYYY") : "—";
     const branchLabel = branches.find((b) => b.id === selectedBranch)?.name ?? "All branches";
     const deptLabel = departments.find((d) => d.id === selectedDept)?.name ?? "All departments";
     const catLabel = categories.find((c) => c.id === selectedCategory)?.name ?? "All categories";
+
+    setCalculating(true);
+    let currentEligibility = eligibility;
+    try {
+      const monthStr = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
+      const res = await payrollCalculationService.checkEligibility(monthStr, selectedRowKeys as string[]);
+      currentEligibility = res?.data ?? null;
+      setEligibility(currentEligibility);
+    } catch {
+      currentEligibility = null;
+      setEligibility(null);
+    }
+    setCalculating(false);
 
     const row = (label: string, value: React.ReactNode) => (
       <tr>
@@ -552,7 +632,7 @@ const SalaryCalculation: React.FC = () => {
               {row("Salary category", catLabel)}
             </tbody>
           </table>
-          {eligibility && !eligibility.canRun && (
+          {currentEligibility && !currentEligibility.canRun && (
             <Alert
               type="warning"
               showIcon
@@ -602,53 +682,53 @@ const SalaryCalculation: React.FC = () => {
               netSalary: Number(calculatedData.netSalary) || 0,
               breakdown: calculatedData.breakdown
                 ? {
-                    // ── legacy named fields, kept for anything still reading them ──
-                    basic: Number(calculatedData.breakdown.basic) || 0,
-                    hra: Number(calculatedData.breakdown.hra) || 0,
-                    specialAllowance: Number(calculatedData.breakdown.specialAllowance) || 0,
-                    pfEmployee: Number(calculatedData.breakdown.pfEmployee) || 0,
-                    esiEmployee: Number(calculatedData.breakdown.esiEmployee) || 0,
-                    pfEmployer: Number(calculatedData.breakdown.pfEmployer) || 0,
-                    esiEmployer: Number(calculatedData.breakdown.esiEmployer) || 0,
-                    overtimePay: 0, // overtime is out of payroll scope — a separate cash flow
-                    lopDeduction: Number(calculatedData.breakdown.lopDeduction) || 0,
-                    customAllowances: Number(calculatedData.breakdown.customAllowances) || 0,
-                    customDeductions: Number(calculatedData.breakdown.customDeductions) || 0,
+                  // ── legacy named fields, kept for anything still reading them ──
+                  basic: Number(calculatedData.breakdown.basic) || 0,
+                  hra: Number(calculatedData.breakdown.hra) || 0,
+                  specialAllowance: Number(calculatedData.breakdown.specialAllowance) || 0,
+                  pfEmployee: Number(calculatedData.breakdown.pfEmployee) || 0,
+                  esiEmployee: Number(calculatedData.breakdown.esiEmployee) || 0,
+                  pfEmployer: Number(calculatedData.breakdown.pfEmployer) || 0,
+                  esiEmployer: Number(calculatedData.breakdown.esiEmployer) || 0,
+                  overtimePay: 0, // overtime is out of payroll scope — a separate cash flow
+                  lopDeduction: Number(calculatedData.breakdown.lopDeduction) || 0,
+                  customAllowances: Number(calculatedData.breakdown.customAllowances) || 0,
+                  customDeductions: Number(calculatedData.breakdown.customDeductions) || 0,
 
-                    // ── data-driven earnings: whatever components the structure actually has.
-                    //    The drawer iterates this instead of assuming Basic/HRA/Special, so DA, WA
-                    //    and SI are visible rather than silently paid but never shown.
-                    dynamicEarnings: calculatedData.breakdown.dynamicEarnings || {},
+                  // ── data-driven earnings: whatever components the structure actually has.
+                  //    The drawer iterates this instead of assuming Basic/HRA/Special, so DA, WA
+                  //    and SI are visible rather than silently paid but never shown.
+                  dynamicEarnings: calculatedData.breakdown.dynamicEarnings || {},
 
-                    // ── the day split the business formula is built on ──
-                    workedDays: numOrNull(calculatedData.breakdown.workedDays),
-                    weekOffDays: numOrNull(calculatedData.breakdown.weekOffDays),
-                    holidayDays: numOrNull(calculatedData.breakdown.holidayDays),
-                    holidayWorkedDays: numOrNull(calculatedData.breakdown.holidayWorkedDays),
-                    paidLeaveDays: numOrNull(calculatedData.breakdown.paidLeaveDays),
-                    absentDays: numOrNull(calculatedData.breakdown.absentDays),
+                  // ── the day split the business formula is built on ──
+                  workedDays: numOrNull(calculatedData.breakdown.workedDays),
+                  weekOffDays: numOrNull(calculatedData.breakdown.weekOffDays),
+                  holidayDays: numOrNull(calculatedData.breakdown.holidayDays),
+                  holidayWorkedDays: numOrNull(calculatedData.breakdown.holidayWorkedDays),
+                  paidLeaveDays: numOrNull(calculatedData.breakdown.paidLeaveDays),
+                  absentDays: numOrNull(calculatedData.breakdown.absentDays),
 
-                    // ── proration. denominatorDays is 0 for DAILY, which has no denominator, and
-                    //    prorationFactor may legitimately exceed 1.0 when a holiday was worked.
-                    denominatorDays: numOrNull(calculatedData.breakdown.denominatorDays),
-                    paidWeight: numOrNull(calculatedData.breakdown.paidWeight),
-                    prorationFactor: numOrNull(calculatedData.breakdown.prorationFactor),
+                  // ── proration. denominatorDays is 0 for DAILY, which has no denominator, and
+                  //    prorationFactor may legitimately exceed 1.0 when a holiday was worked.
+                  denominatorDays: numOrNull(calculatedData.breakdown.denominatorDays),
+                  paidWeight: numOrNull(calculatedData.breakdown.paidWeight),
+                  prorationFactor: numOrNull(calculatedData.breakdown.prorationFactor),
 
-                    // ── statutory bases: NOT the gross. Washing allowance is in the gross but in
-                    //    neither base, so the deductions cannot be reconciled without these.
-                    pfBase: numOrNull(calculatedData.breakdown.pfBase),
-                    esiBase: numOrNull(calculatedData.breakdown.esiBase),
+                  // ── statutory bases: NOT the gross. Washing allowance is in the gross but in
+                  //    neither base, so the deductions cannot be reconciled without these.
+                  pfBase: numOrNull(calculatedData.breakdown.pfBase),
+                  esiBase: numOrNull(calculatedData.breakdown.esiBase),
 
-                    // ── employer cost, split for challan reconciliation ──
-                    pfEps: numOrNull(calculatedData.breakdown.pfEps),
-                    pfEpf: numOrNull(calculatedData.breakdown.pfEpf),
-                    pfEdli: numOrNull(calculatedData.breakdown.pfEdli),
-                    pfAdmin: numOrNull(calculatedData.breakdown.pfAdmin),
+                  // ── employer cost, split for challan reconciliation ──
+                  pfEps: numOrNull(calculatedData.breakdown.pfEps),
+                  pfEpf: numOrNull(calculatedData.breakdown.pfEpf),
+                  pfEdli: numOrNull(calculatedData.breakdown.pfEdli),
+                  pfAdmin: numOrNull(calculatedData.breakdown.pfAdmin),
 
-                    salaryType: calculatedData.breakdown.salaryType,
-                    calculationType: calculatedData.breakdown.calculationType,
-                    computationNotes: calculatedData.breakdown.computationNotes,
-                  }
+                  salaryType: calculatedData.breakdown.salaryType,
+                  calculationType: calculatedData.breakdown.calculationType,
+                  computationNotes: calculatedData.breakdown.computationNotes,
+                }
                 : undefined,
               draftAttendance: calculatedData.draftAttendance === true,
               skipped: false,
@@ -659,10 +739,10 @@ const SalaryCalculation: React.FC = () => {
         });
         setEmployees(updatedEmployees);
         setCalculated(true);
-        message.success("Calculation preview updated for " + res.data.length + " employee(s)");
+        toastService.success("Calculation preview updated for " + res.data.length + " employee(s)");
       }
     } catch (err: any) {
-      message.error(err.toString() || "Calculation failed");
+      toastService.error(err.toString() || "Calculation failed");
     } finally {
       setCalculating(false);
     }
@@ -686,14 +766,14 @@ const SalaryCalculation: React.FC = () => {
 
         setSelectedRowKeys([]);
         setCalculated(false);
-        message.info(
+        toastService.info(
           `Payroll run #${run.id} started. You can leave this page — progress will be here when you return.`
         );
       } else {
-        message.error(res?.message || "Failed to create payroll run");
+        toastService.error(res?.message || "Failed to create payroll run");
       }
     } catch (err: any) {
-      message.error(err.toString() || "Processing failed");
+      toastService.error(err.toString() || "Processing failed");
     } finally {
       setSaving(false);
     }
@@ -748,7 +828,7 @@ const SalaryCalculation: React.FC = () => {
   };
 
   const columns = [
-    { title: "Employee", render: (record: PayrollEmployee) => (<div><Text strong>{record.empName}</Text> {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8 }}>Processed</Tag>}<br/><Text type="secondary" style={{ fontSize: 12 }}>{record.empNo}</Text></div>) },
+    { title: "Employee", render: (record: PayrollEmployee) => (<div><Text strong>{record.empName}</Text> {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8 }}>Processed</Tag>}<br /><Text type="secondary" style={{ fontSize: 12 }}>{record.empNo}</Text></div>) },
     { title: "Department", dataIndex: "department" },
     { title: "Days (Paid/LOP)", render: (record: PayrollEmployee) => (<Space><Tag color="blue">{record.paidDays} Paid</Tag>{record.lopDays > 0 && <Tag color="red">{record.lopDays} LOP</Tag>}</Space>) },
     { title: "Gross", render: (record: PayrollEmployee) => calculated && record.grossSalary ? `₹${record.grossSalary.toLocaleString()}` : "-" },
@@ -768,7 +848,13 @@ const SalaryCalculation: React.FC = () => {
         return (
           <Space size={0}>
             {calculated && record.grossSalary ? (
-              <Button type="text" icon={<EyeOutlined style={{ color: '#1890ff' }} />} onClick={() => showDetails(record)}>Details</Button>
+              <Tooltip title="View Details">
+                <Button
+                  type="text"
+                  icon={<EyeOutlined style={{ color: '#1890ff', fontSize: 16 }} />}
+                  onClick={() => showDetails(record)}
+                />
+              </Tooltip>
             ) : null}
             {isProcessed ? (
               <Tooltip title="Statutory wage slip (Form 25-B), rendered from the published payslip snapshot.">
@@ -789,88 +875,171 @@ const SalaryCalculation: React.FC = () => {
   ];
 
   const renderCardView = (data: PayrollEmployee[]) => {
+    if (data.length === 0) {
+      return (
+        <div style={{ textAlign: "center", padding: "40px 0" }}>
+          <Empty description="No employees found matching the selected filters" />
+        </div>
+      );
+    }
     return (
-      <Row gutter={[16, 16]}>
-        {data.map((record) => (
-          <Col xs={24} sm={12} md={8} lg={6} key={record.key}>
-            <Card
-              hoverable
+      <>
+        <Row gutter={[16, 16]}>
+          {data.map((record) => (
+            <Col xs={24} sm={12} md={8} lg={6} key={record.key}>
+              <Card
+                hoverable
+                size="small"
+                title={<span style={{ fontWeight: 600 }}>{record.empName} {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8, fontSize: 10 }}>Processed</Tag>}</span>}
+                extra={<Checkbox disabled={processedEmpIds.includes(record.empNo)} checked={selectedRowKeys.includes(record.key)} onChange={(e) => {
+                  if (e.target.checked) setSelectedRowKeys([...selectedRowKeys, record.key]);
+                  else setSelectedRowKeys(selectedRowKeys.filter(k => k !== record.key));
+                }} />}
+                style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
+                actions={(() => {
+                  // Same split as the table's Action column: Details needs a preview, Payslip needs a
+                  // published run. See the comment there for why they cannot share one condition.
+                  const acts = [];
+                  if (calculated) acts.push(
+                    <Tooltip key="details" title="View Details">
+                      <Button type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff', fontSize: 16 }} />} onClick={() => showDetails(record)} />
+                    </Tooltip>
+                  );
+                  if (processedEmpIds.includes(record.empNo)) acts.push(
+                    <Button key="payslip" type="text" size="small" icon={<DownloadOutlined style={{ color: '#1890ff' }} />}
+                      loading={downloadingSlip === record.empNo}
+                      onClick={() => handleDownloadPayslip(record.empNo)}>Payslip</Button>
+                  );
+                  return acts.length ? acts : undefined;
+                })()}
+              >
+                <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
+                  <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
+                  <div><span style={{ color: '#8c8c8c' }}>Dept:</span> {record.department}</div>
+                  <div><span style={{ color: '#8c8c8c' }}>Days:</span> <Tag color="blue" style={{ marginLeft: 4, marginRight: 0 }}>{record.paidDays} Paid</Tag>{record.lopDays > 0 && <Tag color="red" style={{ marginLeft: 4 }}>{record.lopDays} LOP</Tag>}</div>
+                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
+                    <span style={{ color: '#8c8c8c' }}>Gross:</span> <Typography.Text strong>{calculated && record.grossSalary ? `₹${record.grossSalary.toLocaleString()}` : "-"}</Typography.Text>
+                  </div>
+                  <div>
+                    <span style={{ color: '#8c8c8c' }}>Net Pay:</span> <Typography.Text strong style={calculated && record.netSalary ? { color: '#52c41a' } : {}}>{calculated && record.netSalary ? `₹${record.netSalary.toLocaleString()}` : "-"}</Typography.Text>
+                  </div>
+                </div>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+        {pagination.total > 0 && (
+          <div style={{ marginTop: 24, display: 'flex', justifyContent: 'flex-end' }}>
+            <Pagination
+              current={pagination.current}
+              pageSize={pagination.pageSize}
+              total={pagination.total}
+              showSizeChanger
+              pageSizeOptions={['10', '25', '50', '100']}
+              showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} employees`}
               size="small"
-              title={<span style={{ fontWeight: 600 }}>{record.empName} {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8, fontSize: 10 }}>Processed</Tag>}</span>}
-              extra={<Checkbox disabled={processedEmpIds.includes(record.empNo)} checked={selectedRowKeys.includes(record.key)} onChange={(e) => {
-                 if (e.target.checked) setSelectedRowKeys([...selectedRowKeys, record.key]);
-                 else setSelectedRowKeys(selectedRowKeys.filter(k => k !== record.key));
-              }} />}
-              style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
-              actions={(() => {
-                // Same split as the table's Action column: Details needs a preview, Payslip needs a
-                // published run. See the comment there for why they cannot share one condition.
-                const acts = [];
-                if (calculated) acts.push(
-                  <Button key="details" type="text" size="small" icon={<EyeOutlined style={{ color: '#1890ff' }}/>} onClick={() => showDetails(record)}>Details</Button>
-                );
-                if (processedEmpIds.includes(record.empNo)) acts.push(
-                  <Button key="payslip" type="text" size="small" icon={<DownloadOutlined style={{ color: '#1890ff' }}/>}
-                          loading={downloadingSlip === record.empNo}
-                          onClick={() => handleDownloadPayslip(record.empNo)}>Payslip</Button>
-                );
-                return acts.length ? acts : undefined;
-              })()}
-            >
-              <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
-                <div><span style={{ color: '#8c8c8c' }}>ID:</span> <span style={{ fontWeight: 500 }}>{record.empNo}</span></div>
-                <div><span style={{ color: '#8c8c8c' }}>Dept:</span> {record.department}</div>
-                <div><span style={{ color: '#8c8c8c' }}>Days:</span> <Tag color="blue" style={{marginLeft: 4, marginRight: 0}}>{record.paidDays} Paid</Tag>{record.lopDays > 0 && <Tag color="red" style={{marginLeft: 4}}>{record.lopDays} LOP</Tag>}</div>
-                <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
-                  <span style={{ color: '#8c8c8c' }}>Gross:</span> <Typography.Text strong>{calculated && record.grossSalary ? `₹${record.grossSalary.toLocaleString()}` : "-"}</Typography.Text>
-                </div>
-                <div>
-                  <span style={{ color: '#8c8c8c' }}>Net Pay:</span> <Typography.Text strong style={calculated && record.netSalary ? { color: '#52c41a' } : {}}>{calculated && record.netSalary ? `₹${record.netSalary.toLocaleString()}` : "-"}</Typography.Text>
-                </div>
-              </div>
-            </Card>
-          </Col>
-        ))}
-      </Row>
+              onChange={(page, pageSize) => {
+                fetchEmployees(page, pageSize);
+              }}
+              onShowSizeChange={(_current, size) => {
+                fetchEmployees(1, size);
+              }}
+            />
+          </div>
+        )}
+      </>
     );
   };
 
   return (
     <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 24 }}>
-        <Flex align="center" gap="large">
-          <span 
-            onClick={() => navigate("/salary")} 
-            style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-          >
-            <ArrowLeftOutlined /> Back
-          </span>
-          <div>
-            <Title level={2} style={{ margin: 0 }}>Run Payroll</Title>
-            <Breadcrumb style={{ marginTop: 4 }} items={[
-              { title: <HomeOutlined />, onClick: () => navigate("/") },
-              { title: "Salary", onClick: () => navigate("/salary") },
-              { title: "Salary Calculation" },
-            ]} />
-          </div>
-        </Flex>
-        <Space>
-          <Button
-            icon={<UnorderedListOutlined />}
-            onClick={() => navigate("/salary/payroll-runs")}
-          >
-            View Payroll Runs
-          </Button>
-          <TableOutlined />
-          <Switch
-            checked={viewMode === "table"}
-            onChange={(checked) => setViewMode(checked ? "table" : "card")}
-            checkedChildren="Table"
-            unCheckedChildren="Card"
-          />
-          <AppstoreOutlined />
-        </Space>
-      </Flex>
+      {/* Header */}
+      <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
+        <Col span={24}>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} style={{ margin: 0 }}>Run Payroll</Title>
+                    <Breadcrumb
+                      style={{ marginTop: 4 }}
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Salary Calculation" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Flex gap="small" align="center" wrap="wrap">
+                  <Button
+                    icon={<UnorderedListOutlined />}
+                    onClick={() => navigate("/salary/payroll-runs")}
+                    size="small"
+                  >
+                    Payroll Runs
+                  </Button>
+                  <Space>
+                    <TableOutlined />
+                    <Switch
+                      checked={viewMode === "table"}
+                      onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                      checkedChildren="Table"
+                      unCheckedChildren="Card"
+                    />
+                    <AppstoreOutlined />
+                  </Space>
+                </Flex>
+              </Flex>
+            </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>Run Payroll</Title>
+                  <Breadcrumb
+                    style={{ marginTop: 4 }}
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Salary Calculation" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <Button
+                  icon={<UnorderedListOutlined />}
+                  onClick={() => navigate("/salary/payroll-runs")}
+                >
+                  View Payroll Runs
+                </Button>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
+        </Col>
+      </Row>
 
       {/* Payroll Run status banner */}
       {/* PAYROLL RUN PROGRESS.
@@ -900,10 +1069,10 @@ const SalaryCalculation: React.FC = () => {
               <Tag
                 color={
                   runResult.status === "COMPUTED" ? "success" :
-                  runResult.status === "APPROVED" ? "blue" :
-                  runResult.status === "PUBLISHED" ? "green" :
-                  runResult.status === "REVERTED" || runResult.status === "DISCARDED" ? "warning" :
-                  runResult.status === "FAILED" ? "error" : "processing"
+                    runResult.status === "APPROVED" ? "blue" :
+                      runResult.status === "PUBLISHED" ? "green" :
+                        runResult.status === "REVERTED" || runResult.status === "DISCARDED" ? "warning" :
+                          runResult.status === "FAILED" ? "error" : "processing"
                 }
               >
                 {runResult.status === "COMPUTING" ? "PROCESSING" : runResult.status}
@@ -936,9 +1105,9 @@ const SalaryCalculation: React.FC = () => {
             current={
               runResult.status === "COMPUTING" ? 0
                 : runResult.status === "FAILED" ? 0
-                : runResult.status === "COMPUTED" ? 1
-                : runResult.status === "APPROVED" ? 2
-                : 3
+                  : runResult.status === "COMPUTED" ? 1
+                    : runResult.status === "APPROVED" ? 2
+                      : 3
             }
             items={[
               {
@@ -947,8 +1116,8 @@ const SalaryCalculation: React.FC = () => {
                   runResult.status === "COMPUTING"
                     ? "Computing salaries…"
                     : runResult.status === "FAILED"
-                    ? "Failed"
-                    : "Done",
+                      ? "Failed"
+                      : "Done",
               },
               { title: "Ready for approval", description: runResult.status === "COMPUTED" ? "Awaiting approver" : "" },
               { title: "Approved", description: runResult.status === "APPROVED" ? "Ready to publish" : "" },
@@ -993,7 +1162,7 @@ const SalaryCalculation: React.FC = () => {
 
       <Card style={{ marginBottom: 24 }} styles={{ body: { padding: "16px 24px" } }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Branch</div>
             <Select
               placeholder="Select Branch"
@@ -1006,7 +1175,20 @@ const SalaryCalculation: React.FC = () => {
               options={branches.map(b => ({ label: b.name, value: b.id }))}
             />
           </div>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Division</div>
+            <Select
+              placeholder="Select Division"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDivision}
+              onChange={(val) => setSelectedDivision(val ?? null)}
+              options={divisions.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Department</div>
             <Select
               placeholder="Select Department"
@@ -1019,7 +1201,20 @@ const SalaryCalculation: React.FC = () => {
               options={departments.map(d => ({ label: d.name, value: d.id }))}
             />
           </div>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Designation</div>
+            <Select
+              placeholder="Select Designation"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedDesignation}
+              onChange={(val) => setSelectedDesignation(val ?? null)}
+              options={designations.map(d => ({ label: d.name, value: d.id }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Salary Category</div>
             <Select
               placeholder="Select Category"
@@ -1032,16 +1227,30 @@ const SalaryCalculation: React.FC = () => {
               options={categories.map(c => ({ label: c.name, value: c.id }))}
             />
           </div>
-          <div style={{ flex: 1, minWidth: 180 }}>
-            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
-            <Input
-              placeholder="Emp No or Name..."
-              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={fetchEmployees}
+          <div style={{ width: 130 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Gender</div>
+            <Select
+              placeholder="Select Gender"
+              style={{ width: '100%' }}
               allowClear
-              style={{ height: '32px' }}
+              showSearch
+              optionFilterProp="label"
+              value={selectedGender}
+              onChange={(val) => setSelectedGender(val ?? null)}
+              options={genders.map(g => ({ label: g.name, value: g.name }))}
+            />
+          </div>
+          <div style={{ width: 170 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Accommodation</div>
+            <Select
+              placeholder="Select Accommodation"
+              style={{ width: '100%' }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={selectedAccommodation}
+              onChange={(val) => setSelectedAccommodation(val ?? null)}
+              options={accommodations.map(a => ({ label: a.name, value: a.id }))}
             />
           </div>
           <div style={{ width: 180 }}>
@@ -1061,9 +1270,14 @@ const SalaryCalculation: React.FC = () => {
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Records to load</div>
             <Select
               value={employeePageSize}
-              onChange={(v) => setEmployeePageSize(v)}
+              onChange={(v) => {
+                setEmployeePageSize(v);
+                setPagination(prev => ({ ...prev, current: 1, pageSize: v }));
+                fetchEmployees(1, v);
+              }}
               style={{ width: '100%' }}
               options={[
+                { value: 10, label: '10' },
                 { value: 25, label: '25' },
                 { value: 50, label: '50' },
                 { value: 100, label: '100' },
@@ -1072,8 +1286,35 @@ const SalaryCalculation: React.FC = () => {
               ]}
             />
           </div>
+          <div style={{ width: 180 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Search Employee</div>
+            <Input
+              placeholder="Emp No or Name..."
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={() => {
+                setPagination(prev => ({ ...prev, current: 1 }));
+                fetchEmployees(1, pagination.pageSize);
+              }}
+              allowClear
+              autoComplete="off"
+              style={{ width: "100%", height: "32px" }}
+            />
+          </div>
           <div>
-            <Button type="primary" icon={<SearchOutlined />} onClick={fetchEmployees} loading={loadingEmployees} style={{ height: '32px' }}>Apply</Button>
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={() => {
+                setPagination(prev => ({ ...prev, current: 1 }));
+                fetchEmployees(1, pagination.pageSize);
+              }}
+              loading={loadingEmployees}
+              style={{ height: '32px' }}
+            >
+              Apply
+            </Button>
           </div>
           <div>
             <Button icon={<ReloadOutlined />} onClick={handleReset} style={{ height: '32px' }}>Reset</Button>
@@ -1172,11 +1413,11 @@ const SalaryCalculation: React.FC = () => {
                 <div>{eligibility.warning}</div>
                 <Space size="small" wrap style={{ marginTop: 6 }}>
                   <Button type="link" size="small" style={{ padding: 0 }}
-                          onClick={() => navigate("/attendance/decide")}>
+                    onClick={() => navigate("/attendance/decide")}>
                     Attendance → Correction
                   </Button>
                   <Button type="link" size="small" style={{ padding: 0 }}
-                          onClick={() => navigate("/salary/assignment")}>
+                    onClick={() => navigate("/salary/assignment")}>
                     Salary Assignment
                   </Button>
                 </Space>
@@ -1253,8 +1494,8 @@ const SalaryCalculation: React.FC = () => {
       <Card>
         {viewMode === "table" ? (
           <Table
-            rowSelection={{ 
-              selectedRowKeys, 
+            rowSelection={{
+              selectedRowKeys,
               onChange: setSelectedRowKeys,
               getCheckboxProps: (record: PayrollEmployee) => ({
                 disabled: processedEmpIds.includes(record.empNo),
@@ -1266,11 +1507,19 @@ const SalaryCalculation: React.FC = () => {
             // enough to be unusable; the actions have also moved above this table so they no
             // longer depend on the page being short.
             pagination={{
-              pageSize: 25,
+              current: pagination.current,
+              pageSize: pagination.pageSize,
+              total: pagination.total,
               showSizeChanger: true,
               pageSizeOptions: ['10', '25', '50', '100'],
-              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`,
+              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
               size: 'small',
+              onChange: (page, pageSize) => {
+                fetchEmployees(page, pageSize);
+              },
+              onShowSizeChange: (_current, size) => {
+                fetchEmployees(1, size);
+              },
             }}
             loading={loadingEmployees}
             rowClassName={(record: PayrollEmployee) => (record.skipped ? 'row-skipped' : '')}
@@ -1294,6 +1543,7 @@ const SalaryCalculation: React.FC = () => {
                 <Tooltip title="Statutory wage slip (Form 25-B). Available once the payroll run for this month is published.">
                   <Button
                     icon={<DownloadOutlined />}
+                    disabled={!processedEmpIds.includes(selectedEmp.empNo)}
                     loading={downloadingSlip === selectedEmp.empNo}
                     onClick={() => handleDownloadPayslip(selectedEmp.empNo)}
                   >
@@ -1302,7 +1552,7 @@ const SalaryCalculation: React.FC = () => {
                 </Tooltip>
               </Flex>
             </div>
-            
+
             <Row gutter={16} align="stretch">
               <Col span={8}>
                 <Card title={<Space><FileTextOutlined /> Attendance</Space>} className="pillar-card" size="small" style={{ height: '100%', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}>
@@ -1430,12 +1680,12 @@ const SalaryCalculation: React.FC = () => {
                 EDLI and admin charges are pure company cost and are never deducted. */}
             <Card size="small" title="Employer Cost (not deducted from the employee)" style={{ marginTop: 16 }}>
               <Row gutter={[16, 8]}>
-                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPF 3.67%</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEpf?.toLocaleString() ?? '—'}</Text></Col>
-                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPS 8.33%</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEps?.toLocaleString() ?? '—'}</Text></Col>
-                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EDLI</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEdli?.toLocaleString() ?? '—'}</Text></Col>
-                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Admin</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfAdmin?.toLocaleString() ?? '—'}</Text></Col>
-                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>ESI 3.25%</Text><br/><Text strong>₹{selectedEmp.breakdown?.esiEmployer?.toLocaleString() ?? '—'}</Text></Col>
-                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Total PF Cost</Text><br/><Text strong>₹{selectedEmp.breakdown?.pfEmployer?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPF 3.67%</Text><br /><Text strong>₹{selectedEmp.breakdown?.pfEpf?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EPS 8.33%</Text><br /><Text strong>₹{selectedEmp.breakdown?.pfEps?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>EDLI</Text><br /><Text strong>₹{selectedEmp.breakdown?.pfEdli?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Admin</Text><br /><Text strong>₹{selectedEmp.breakdown?.pfAdmin?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>ESI 3.25%</Text><br /><Text strong>₹{selectedEmp.breakdown?.esiEmployer?.toLocaleString() ?? '—'}</Text></Col>
+                <Col span={4}><Text type="secondary" style={{ fontSize: 12 }}>Total PF Cost</Text><br /><Text strong>₹{selectedEmp.breakdown?.pfEmployer?.toLocaleString() ?? '—'}</Text></Col>
               </Row>
             </Card>
 
@@ -1459,9 +1709,9 @@ const SalaryCalculation: React.FC = () => {
 
             <div className="summary-banner">
               <Row>
-                <Col span={8}><Text type="secondary">Monthly Cost</Text><br/><Text className="summary-value">₹{((selectedEmp.grossSalary || 0) + (selectedEmp.breakdown?.pfEmployer || 0) + (selectedEmp.breakdown?.esiEmployer || 0)).toLocaleString()}</Text></Col>
-                <Col span={8}><Text type="secondary">Gross Payable</Text><br/><Text className="summary-value">₹{selectedEmp.grossSalary?.toLocaleString() || 0}</Text></Col>
-                <Col span={8}><Text type="secondary">Net Salary</Text><br/><Text className="net-pay-value">₹{selectedEmp.netSalary?.toLocaleString() || 0}</Text></Col>
+                <Col span={8}><Text type="secondary">Monthly Cost</Text><br /><Text className="summary-value">₹{((selectedEmp.grossSalary || 0) + (selectedEmp.breakdown?.pfEmployer || 0) + (selectedEmp.breakdown?.esiEmployer || 0)).toLocaleString()}</Text></Col>
+                <Col span={8}><Text type="secondary">Gross Payable</Text><br /><Text className="summary-value">₹{selectedEmp.grossSalary?.toLocaleString() || 0}</Text></Col>
+                <Col span={8}><Text type="secondary">Net Salary</Text><br /><Text className="net-pay-value">₹{selectedEmp.netSalary?.toLocaleString() || 0}</Text></Col>
               </Row>
             </div>
           </div>
@@ -1476,9 +1726,9 @@ const SalaryCalculation: React.FC = () => {
         width={400}
       >
         {selectedEmp?.lopDetails && (
-          <Table 
-            dataSource={selectedEmp.lopDetails} 
-            pagination={false} 
+          <Table
+            dataSource={selectedEmp.lopDetails}
+            pagination={false}
             size="small"
             rowKey={(record: { date: string; reason: string }, index?: number) => String(index)}
             columns={[

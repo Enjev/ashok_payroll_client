@@ -54,7 +54,7 @@ const AddEditDistrict: React.FC<AddEditDistrictProps> = ({
             setLoading(true);
 
             const payload = {
-                nodeName: values.name,
+                nodeName: values.name?.trim(),
                 nodeType: "DISTRICT" as const,
                 parentGeoId: stateId,
             };

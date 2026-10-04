@@ -1,18 +1,20 @@
 import React, { useState } from "react";
-import { Breadcrumb, Button, Card, Col, Flex, Form, Row, Table, Typography, Tag, Space, Select, Switch } from "antd";
-import { ArrowLeftOutlined, HomeOutlined, SearchOutlined, HistoryOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
+import { Breadcrumb, Button, Card, Col, Flex, Form, Grid, Row, Table, Typography, Tag, Space, Select, Switch } from "antd";
+import { ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, TableOutlined, AppstoreOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import dayjs from "dayjs";
 import { useEffect } from "react";
+import "../../../Shift/Shift.css";
 
 const { Title } = Typography;
+const { useBreakpoint } = Grid;
 
 interface AuditLogRecord {
   revType: string;
   assignmentId: number;
-  basicSalary: number;
+  totalSalary: number;
   incrementAmount: number;
   effectiveDate: string;
   effectiveTo: string | null;
@@ -24,6 +26,8 @@ interface AuditLogRecord {
 
 const SalaryAuditLogs: React.FC = () => {
   const navigate = useNavigate();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
@@ -74,6 +78,11 @@ const SalaryAuditLogs: React.FC = () => {
     }
   };
 
+  const handleReset = () => {
+    form.resetFields();
+    setAuditLogs([]);
+  };
+
   const columns = [
     {
       title: "Action",
@@ -93,7 +102,7 @@ const SalaryAuditLogs: React.FC = () => {
       dataIndex: "revisionDate",
       key: "revisionDate",
       width: 150,
-      render: (date: string) => (date ? dayjs(date).format("YYYY-MM-DD HH:mm:ss") : "-"),
+      render: (date: string) => (date ? dayjs(date).format("YYYY-MM-DD hh:mm:ss A") : "-"),
     },
     {
       title: "Effective From",
@@ -109,9 +118,9 @@ const SalaryAuditLogs: React.FC = () => {
       render: (date: string) => date || "Current",
     },
     {
-      title: "Base Salary",
-      dataIndex: "basicSalary",
-      key: "basicSalary",
+      title: "Total Salary",
+      dataIndex: "totalSalary",
+      key: "totalSalary",
       width: 120,
       render: (val: number) => `₹${(val || 0).toFixed(2)}`,
     },
@@ -153,7 +162,7 @@ const SalaryAuditLogs: React.FC = () => {
               style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
             >
               <div style={{ fontSize: "13px", lineHeight: "1.9" }}>
-                <div><span style={{ color: '#8c8c8c' }}>Basic Salary:</span> <span style={{ fontWeight: 500 }}>₹{record.basicSalary.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
+                <div><span style={{ color: '#8c8c8c' }}>Total Salary:</span> <span style={{ fontWeight: 500 }}>₹{record.totalSalary.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
                 {record.incrementAmount > 0 && (
                   <div><span style={{ color: '#8c8c8c' }}>Increment:</span> <span style={{ color: '#52c41a', fontWeight: 500 }}>+₹{record.incrementAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
                 )}
@@ -162,7 +171,7 @@ const SalaryAuditLogs: React.FC = () => {
                 {record.approvedBy && (
                   <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #f0f0f0' }}>
                     <div><span style={{ color: '#8c8c8c' }}>Approved By:</span> {record.approvedBy}</div>
-                    <div><span style={{ color: '#8c8c8c' }}>Approved At:</span> {record.approvedAt ? dayjs(record.approvedAt).format("YYYY-MM-DD HH:mm") : "-"}</div>
+                    <div><span style={{ color: '#8c8c8c' }}>Approved At:</span> {record.approvedAt ? dayjs(record.approvedAt).format("YYYY-MM-DD hh:mm A") : "-"}</div>
                   </div>
                 )}
               </div>
@@ -174,43 +183,82 @@ const SalaryAuditLogs: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Row style={{ marginBottom: 24 }}>
+    <div className={isMobile ? "shift-page-container-mobile" : "shift-page-container"}>
+      <Row gutter={[16, 16]} align="middle" className="shift-header-row">
         <Col span={24}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-            <Flex align="center" gap="large">
-              <span 
-                onClick={() => navigate("/salary/assignment")} 
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
-              <div>
-                <Title level={2} style={{ margin: 0 }}>
-                  <HistoryOutlined style={{ marginRight: 8 }} /> Salary Audit Logs
-                </Title>
-                <Breadcrumb
-                  style={{ marginTop: 4 }}
-                  items={[
-                    { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Salary", onClick: () => navigate("/salary") },
-                    { title: "Assignments", onClick: () => navigate("/salary/assignment") },
-                    { title: "Audit Logs" },
-                  ]}
-                />
-              </div>
+          {isMobile ? (
+            <Flex vertical gap="middle">
+              <Flex justify="space-between" align="center" wrap="wrap" gap="small">
+                <Flex align="center" gap="large">
+                  <span
+                    onClick={() => navigate(-1)}
+                    style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                  >
+                    <ArrowLeftOutlined /> Back
+                  </span>
+                  <div>
+                    <Title level={3} className="shift-title">
+                      Salary Audit Logs
+                    </Title>
+                    <Breadcrumb
+                      className="shift-breadcrumb-pointer"
+                      items={[
+                        { title: <HomeOutlined />, onClick: () => navigate("/") },
+                        { title: "Salary", onClick: () => navigate("/salary") },
+                        { title: "Assignments", onClick: () => navigate("/salary/assignment") },
+                        { title: "Audit Logs" },
+                      ]}
+                    />
+                  </div>
+                </Flex>
+                <Space>
+                  <TableOutlined />
+                  <Switch
+                    checked={viewMode === "table"}
+                    onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                    checkedChildren="Table"
+                    unCheckedChildren="Card"
+                  />
+                  <AppstoreOutlined />
+                </Space>
+              </Flex>
             </Flex>
-            <Space>
-              <TableOutlined />
-              <Switch
-                checked={viewMode === "table"}
-                onChange={(checked) => setViewMode(checked ? "table" : "card")}
-                checkedChildren="Table"
-                unCheckedChildren="Card"
-              />
-              <AppstoreOutlined />
-            </Space>
-          </Flex>
+          ) : (
+            <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+              <Flex align="center" gap="large">
+                <span
+                  onClick={() => navigate(-1)}
+                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                >
+                  <ArrowLeftOutlined /> Back
+                </span>
+                <div>
+                  <Title level={2} className="shift-title">
+                    Salary Audit Logs
+                  </Title>
+                  <Breadcrumb
+                    className="shift-breadcrumb-pointer"
+                    items={[
+                      { title: <HomeOutlined />, onClick: () => navigate("/") },
+                      { title: "Salary", onClick: () => navigate("/salary") },
+                      { title: "Assignments", onClick: () => navigate("/salary/assignment") },
+                      { title: "Audit Logs" },
+                    ]}
+                  />
+                </div>
+              </Flex>
+              <Space>
+                <TableOutlined />
+                <Switch
+                  checked={viewMode === "table"}
+                  onChange={(checked) => setViewMode(checked ? "table" : "card")}
+                  checkedChildren="Table"
+                  unCheckedChildren="Card"
+                />
+                <AppstoreOutlined />
+              </Space>
+            </Flex>
+          )}
         </Col>
       </Row>
 
@@ -245,10 +293,25 @@ const SalaryAuditLogs: React.FC = () => {
                   ))}
                 </Select>
               </Form.Item>
-              <Form.Item label={<span style={{ visibility: "hidden" }}>Apply</span>} style={{ marginBottom: 0 }}>
-                <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch} loading={loading} block>
-                  View Logs
-                </Button>
+              <Form.Item label={<span style={{ visibility: "hidden" }}>Actions</span>} style={{ marginBottom: 0 }}>
+                <Space wrap>
+                  <Button
+                    type="primary"
+                    icon={<SearchOutlined />}
+                    onClick={handleSearch}
+                    loading={loading}
+                    style={{ height: "32px" }}
+                  >
+                    Apply
+                  </Button>
+                  <Button
+                    icon={<ReloadOutlined />}
+                    onClick={handleReset}
+                    style={{ height: "32px" }}
+                  >
+                    Reset
+                  </Button>
+                </Space>
               </Form.Item>
           </div>
         </Form>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Form, Input, Modal, Button, Select } from "antd";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { toProperCase } from "../../../../../utils/stringUtils";
 
 export interface JobDetailData {
   id?: number;
@@ -80,6 +81,7 @@ const CreateJobDetail: React.FC<CreateJobDetailProps> = ({
           label="Job Description"
           name="jobDetailName"
           rules={[{ required: true, message: "Please enter Job Description name" }]}
+          normalize={toProperCase}
         >
           <Input placeholder="Enter Job Description name" />
         </Form.Item>

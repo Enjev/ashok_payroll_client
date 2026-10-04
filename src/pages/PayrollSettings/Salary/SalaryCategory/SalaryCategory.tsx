@@ -32,6 +32,7 @@ import EditSalaryCategoryModal from "./Dialogs/EditSalaryCategoryModal";
 import ViewSalaryCategoryModal from "./Dialogs/ViewSalaryCategoryModal";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
 import "./SalaryCategory.css";
 
 const { Title } = Typography;
@@ -52,6 +53,8 @@ export interface SalaryCategory {
   salaryTypeId: number;
   salaryTypeLabel: string;
   workingHours: number;
+  /** Whether employees in this category earn overtime on working days. */
+  otEligible: boolean;
   salaryStructures: SalaryStructureResponse[];
   createdDateTime: string;
   createdBy: number;
@@ -64,6 +67,10 @@ const CategoryPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   usePageTitle("Salary Category");
+
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+  const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [modalOpen, setModalOpen] = useState(false);
@@ -127,6 +134,7 @@ const CategoryPage: React.FC = () => {
             salaryTypeId: item.salaryTypeId,
             salaryTypeLabel: item.salaryTypeLabel || typeLabel || '-',
             workingHours: item.workingHours || 0,
+            otEligible: item.otEligible !== false,
             salaryStructures: item.salaryStructures || [],
             createdDateTime: item.createdDateTime,
             createdBy: item.createdBy || 0,
@@ -212,6 +220,16 @@ const CategoryPage: React.FC = () => {
     },
 
     {
+      title: "Overtime",
+      dataIndex: "otEligible",
+      key: "otEligible",
+      render: (otEligible: boolean) => (
+        <Tag color={otEligible ? "blue" : "default"}>
+          {otEligible ? "Applicable" : "Not applicable"}
+        </Tag>
+      ),
+    },
+    {
       title: "Status",
       dataIndex: "status",
       render: (status: number) => (
@@ -225,9 +243,11 @@ const CategoryPage: React.FC = () => {
       key: "action",
       render: (_, record) => (
         <Space key={record.id}>
-          <Button type="link" onClick={() => handleEdit(record)}>
-            <EditOutlined />
-          </Button>
+          {canUpdate && (
+            <Button type="link" onClick={() => handleEdit(record)}>
+              <EditOutlined />
+            </Button>
+          )}
           <Button type="link" onClick={() => handleView(record)}>
             <EyeOutlined />
           </Button>
@@ -244,11 +264,11 @@ const CategoryPage: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate("/payrollsettings")}
-                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-              >
-                <ArrowLeftOutlined /> Back
-              </span>
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
               <div>
                 <Title level={2}>Salary Category</Title>
                 <Breadcrumb
@@ -270,9 +290,11 @@ const CategoryPage: React.FC = () => {
               </div>
             </Flex>
 
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-              Add Category
-            </Button>
+            {canCreate && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                Add Category
+              </Button>
+            )}
           </Flex>
         </Col>
       </Row>
@@ -324,13 +346,13 @@ const CategoryPage: React.FC = () => {
               <Card
                 title={item.categoryName}
                 size={isMobile ? "default" : "small"}
-                extra={
+                extra={canUpdate ? (
                   <Button
                     type="text"
                     icon={<EditOutlined />}
                     onClick={() => handleEdit(item)}
                   />
-                }
+                ) : null}
               >
               </Card>
             </Col>

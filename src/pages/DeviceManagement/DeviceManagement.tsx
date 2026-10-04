@@ -34,6 +34,7 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import { usePermissions } from "../../hooks/usePermission";
 import AddEditDevice, { DeviceData } from "./Dialog/AddEditDevice";
 
 const { Title, Text } = Typography;
@@ -43,6 +44,9 @@ const DeviceManagement: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission("ATTENDANCE_DEVICE:CREATE");
+  const canUpdate = hasPermission("ATTENDANCE_DEVICE:UPDATE");
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -229,17 +233,22 @@ const DeviceManagement: React.FC = () => {
       key: "actions",
       render: (_, record) => (
         <Space>
-          <Button type="link" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
-          <Button
-            type="link"
-            icon={<LockOutlined />}
-            onClick={() => handleResetPassword(record)}
-            title="Reset Password"
-          />
+          {canUpdate && (
+            <Button type="link" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+          )}
+          {canUpdate && (
+            <Button
+              type="link"
+              icon={<LockOutlined />}
+              onClick={() => handleResetPassword(record)}
+              title="Reset Password"
+            />
+          )}
           <Switch
             size="small"
             checked={record.isActive}
             onChange={() => handleToggleStatus(record)}
+            disabled={!canUpdate}
           />
         </Space>
       ),
@@ -295,9 +304,11 @@ const DeviceManagement: React.FC = () => {
                   <AppstoreOutlined />
                 </Space>
               )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                Register Device
-              </Button>
+              {canCreate && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                  Register Device
+                </Button>
+              )}
             </Flex>
           </Flex>
         </Col>
@@ -347,11 +358,14 @@ const DeviceManagement: React.FC = () => {
                 size={isMobile ? "default" : "small"}
                 extra={
                   <Space>
-                    <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(device)} />
+                    {canUpdate && (
+                      <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(device)} />
+                    )}
                     <Switch
                       size="small"
                       checked={device.isActive}
                       onChange={() => handleToggleStatus(device)}
+                      disabled={!canUpdate}
                     />
                   </Space>
                 }
@@ -390,14 +404,16 @@ const DeviceManagement: React.FC = () => {
                     <Text type="secondary">Last Login</Text>
                     <Text>{device.lastLoginAt ? new Date(device.lastLoginAt).toLocaleDateString() : "Never"}</Text>
                   </Flex>
-                  <Button
-                    type="link"
-                    icon={<LockOutlined />}
-                    onClick={() => handleResetPassword(device)}
-                    style={{ padding: 0 }}
-                  >
-                    Reset Password
-                  </Button>
+                  {canUpdate && (
+                    <Button
+                      type="link"
+                      icon={<LockOutlined />}
+                      onClick={() => handleResetPassword(device)}
+                      style={{ padding: 0 }}
+                    >
+                      Reset Password
+                    </Button>
+                  )}
                 </Flex>
               </Card>
             </Col>

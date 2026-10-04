@@ -21,8 +21,8 @@ import {
     Tooltip,
     Radio,
     Alert,
-    AutoComplete,
     Checkbox,
+    Grid,
 } from "antd";
 import {
     ReloadOutlined,
@@ -55,6 +55,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
+import { formatWireTime } from "../../utils/timeFormat";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -62,6 +63,7 @@ dayjs.extend(advancedFormat);
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
+const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
 
@@ -112,6 +114,11 @@ const AttendanceRegister: React.FC = () => {
     ]);
     const [filteredStatus, setFilteredStatus] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
+    const [pagination, setPagination] = useState({
+        current: 1,
+        pageSize: 10,
+        total: 0,
+    });
     const [empNo, setEmpNo] = useState<string>("");
     const [searchTerm, setSearchTerm] = useState("");
 
@@ -135,7 +142,19 @@ const AttendanceRegister: React.FC = () => {
     const [exportFormat, setExportFormat] = useState<"pdf" | "excel">("pdf");
     const [importModalVisible, setImportModalVisible] = useState(false);
     const navigate = useNavigate();
-    const { hasPermission } = usePermissions();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
+    const { hasPermission, hasAnyPermission } = usePermissions();
+
+    // The page opens with ATTENDANCE_REGISTER:VIEW_ALL (everyone) or VIEW_TEAM (reporting hierarchy).
+    // Button-level gating: import needs ATTENDANCE:IMPORT; export/download needs an EXPORT op.
+    const seesEveryone = hasPermission("ATTENDANCE_REGISTER:VIEW_ALL");
+    const seesTeam = hasPermission("ATTENDANCE_REGISTER:VIEW_TEAM");
+    const canImportAttendance = hasPermission("ATTENDANCE:IMPORT");
+    const canExportAttendance = hasAnyPermission([
+        "ATTENDANCE_REGISTER:EXPORT",
+        "ATTENDANCE:EXPORT",
+    ]);
 
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -144,12 +163,12 @@ const AttendanceRegister: React.FC = () => {
             setEmpNo(user.empNo || user.username || "");
 
             // Manager: enable manager mode if permission
-            if (hasPermission("ATTENDANCE:ADMIN")) {
+            if (seesEveryone) {
                 setManagerMode(true);
             }
         }
         fetchLookups();
-    }, [hasPermission]);
+    }, [seesEveryone]);
 
     const fetchLookups = async () => {
         try {
@@ -230,7 +249,7 @@ const AttendanceRegister: React.FC = () => {
         }
     };
 
-    const fetchData = useCallback(async () => {
+    const fetchData = useCallback(async (page?: number, pageSize?: number) => {
         if (!empNo) return;
         setLoading(true);
         try {
@@ -238,11 +257,11 @@ const AttendanceRegister: React.FC = () => {
             let records: any[] = [];
 
             // Permission logic
-            if (hasPermission("ATTENDANCE:ADMIN")) {
-                // Admin view: fetch ALL attendances in the date range
+            if (seesEveryone) {
+                // Everyone view: fetch ALL attendances in the date range
                 const res: any = await attendanceService.getAllAttendanceRange(startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
-            } else if (hasPermission("ATTENDANCE:VIEW_ALL")) {
+            } else if (seesTeam) {
                 // Hierarchy/Manager view: fetch attendance for child employees + self
                 const res: any = await attendanceService.getReportingAttendanceRange(empNo, startDate, endDate, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift);
                 records = Array.isArray(res?.data) ? res.data : [];
@@ -252,19 +271,25 @@ const AttendanceRegister: React.FC = () => {
                 records = Array.isArray(res?.data) ? res.data : [];
             }
             setRawData(records);
+            setPagination(prev => ({
+                current: page ?? prev.current,
+                pageSize: pageSize ?? prev.pageSize,
+                total: records.length,
+            }));
         } catch {
             setRawData([]);
+            setPagination(prev => ({ ...prev, current: 1, total: 0 }));
         } finally {
             setLoading(false);
         }
-    }, [empNo, viewMode, selectedDate, dateRange, hasPermission, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift]);
+    }, [empNo, viewMode, selectedDate, dateRange, seesEveryone, seesTeam, selectedDept, selectedDesig, selectedCategory, selectedBranch, selectedDivision, selectedShift]);
 
     useEffect(() => {
         if (empNo) fetchData();
     }, [empNo, viewMode, selectedDate, fetchData]);
 
-    // Role verification: Admin or View All only
-    if (!hasPermission("ATTENDANCE:ADMIN") && !hasPermission("ATTENDANCE:VIEW_ALL")) {
+    // The route guard already requires one of these; this covers a permission removed mid-session.
+    if (!seesEveryone && !seesTeam) {
         return (
             <div style={{ padding: 40, textAlign: "center" }}>
                 <Card>
@@ -295,6 +320,7 @@ const AttendanceRegister: React.FC = () => {
         setSelectedDesig(null);
         setSelectedCategory(null);
         setSelectedShift(null);
+        setPagination(prev => ({ ...prev, current: 1 }));
     };
 
 
@@ -321,12 +347,8 @@ const AttendanceRegister: React.FC = () => {
         empId: item.empNo,
         empName: item.empName || item.empNo,
         shift: item.shiftName || "—",
-        inTime: item.firstInTime
-            ? dayjs(`2000-01-01T${item.firstInTime}`).format("hh:mm A")
-            : "—",
-        outTime: item.lastOutTime
-            ? dayjs(`2000-01-01T${item.lastOutTime}`).format("hh:mm A")
-            : "—",
+        inTime: formatWireTime(item.firstInTime),
+        outTime: formatWireTime(item.lastOutTime),
         totalHours:
             item.totalWorkHours != null ? `${item.totalWorkHours.toFixed(1)} h` : "0 h",
         status: item.isLateEntry && item.status === "PRESENT" ? "LATE" : item.status,
@@ -355,12 +377,93 @@ const AttendanceRegister: React.FC = () => {
         return (a.empName || "").localeCompare(b.empName || "");
     });
 
-    const presentCount = filteredData.filter((r) => r.status === "PRESENT").length;
-    const absentCount = filteredData.filter((r) => r.status === "ABSENT").length;
+    const presentCount = filteredData.filter((r) => r.status === "PRESENT" || r.status === "P").length;
+    const halfDayCount = filteredData.filter((r) => r.status === "HALF_DAY" || r.status === "HALF_DAY_LEAVE" || r.status === "HALF_DAY_ON_DUTY" || r.status === "HALF_DAY_PERMISSION" || r.status === "HD").length;
+    const absentCount = filteredData.filter((r) => r.status === "ABSENT" || r.status === "A" || r.status === "ANOMALY").length;
+    const weekOffCount = filteredData.filter((r) => r.status === "WEEK_OFF" || r.status === "WEEKOFF" || r.status === "WO").length;
+    const holidayCount = filteredData.filter((r) => r.status === "HOLIDAY" || r.status === "NATIONAL_HOLIDAY" || r.status === "NH").length;
+    const holidayWorkedCount = filteredData.filter((r) => r.status === "HOLIDAY_WORKED" || r.status === "HW").length;
+    const leaveCount = filteredData.filter((r) => r.status === "LEAVE" || r.status === "L" || r.status === "ON_LEAVE").length;
+    const onDutyCount = filteredData.filter((r) => r.status === "ON_DUTY" || r.status === "OD" || (r.onDutyMins && r.onDutyMins > 0)).length;
+    const lopCount = filteredData.filter((r) => r.status === "ABSENT" || r.status === "ANOMALY" || r.status === "LOP").length;
+
     const lateCount = filteredData.filter((r) => r.isLateEntry).length;
     const overtimeMins = filteredData.reduce((sum, r) => sum + (r.overtimeMins || 0), 0);
     const overtimeHrs = Math.floor(overtimeMins / 60);
     const needsAttentionCount = filteredData.filter((r) => r.requiresAction === true && r.isResolved !== true).length;
+
+    const statCards = [
+        {
+            key: "total",
+            code: "TOTAL",
+            label: "Total Records",
+            color: "blue",
+            count: filteredData.length,
+        },
+        {
+            key: "P",
+            code: "P",
+            label: "Present",
+            color: "green",
+            count: presentCount,
+        },
+        {
+            key: "HD",
+            code: "HD",
+            label: "Half day",
+            color: "gold",
+            count: halfDayCount,
+        },
+        {
+            key: "A",
+            code: "A",
+            label: "Absent",
+            color: "red",
+            count: absentCount,
+        },
+        {
+            key: "WO",
+            code: "WO",
+            label: "Week off",
+            color: "default",
+            count: weekOffCount,
+        },
+        {
+            key: "NH",
+            code: "NH",
+            label: "National / declared holiday",
+            color: "blue",
+            count: holidayCount,
+        },
+        {
+            key: "HW",
+            code: "HW",
+            label: "Holiday worked",
+            color: "purple",
+            count: holidayWorkedCount,
+        },
+        {
+            key: "L",
+            code: "L",
+            label: "Leave",
+            color: "orange",
+            count: leaveCount,
+        },
+        {
+            key: "OD",
+            code: "OD",
+            label: "On duty",
+            color: "cyan",
+            count: onDutyCount,
+        },
+        {
+            key: "LOP",
+            code: "LOP",
+            label: "Loss of pay",
+            color: "volcano",
+            count: lopCount,
+        },
+    ];
 
     const dailyColumns = [
         { title: "Emp ID", dataIndex: "empId", key: "empId", width: 100, align: "center" },
@@ -521,19 +624,12 @@ const AttendanceRegister: React.FC = () => {
         {
             title: "Actions",
             key: "action",
-            width: 120,
+            width: 80,
             align: "center",
             render: (_: any, record: any) => (
-                <Space>
-                    <Tooltip title="View Details">
-                        <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
-                    </Tooltip>
-                    {record.isResolved && (
-                        <Tooltip title="Resolved">
-                            <CheckCircleOutlined style={{ color: "#52c41a", fontSize: 16, padding: "4px 8px" }} />
-                        </Tooltip>
-                    )}
-                </Space>
+                <Tooltip title="View Details">
+                    <Button type="text" icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />} onClick={() => handleViewDetails(record)} />
+                </Tooltip>
             ),
         },
     ];
@@ -635,13 +731,15 @@ const AttendanceRegister: React.FC = () => {
         const metrics = [
             { label: 'Total Records', value: filteredData.length, color: [24, 144, 255] },
             { label: 'Present', value: presentCount, color: [56, 158, 13] },
-            { label: 'Late', value: lateCount, color: [250, 173, 20] },
+            { label: 'Half day', value: halfDayCount, color: [250, 173, 20] },
             { label: 'Absent', value: absentCount, color: [207, 19, 34] },
-            { label: 'Overtime Hrs', value: `${overtimeHrs}h`, color: [114, 46, 209] }
+            { label: 'Week off', value: weekOffCount, color: [100, 116, 139] },
+            { label: 'Holiday', value: holidayCount, color: [22, 119, 255] },
+            { label: 'Holiday worked', value: holidayWorkedCount, color: [114, 46, 209] },
+            { label: 'Leave', value: leaveCount, color: [250, 140, 22] },
+            { label: 'On duty', value: onDutyCount, color: [19, 194, 194] },
+            { label: 'Loss of pay', value: lopCount, color: [245, 34, 45] },
         ];
-        if (needsAttentionCount > 0) {
-            metrics.push({ label: 'Needs Attention', value: needsAttentionCount, color: [250, 140, 22] });
-        }
 
         const boxY = 40;
         const boxHeight = 16;
@@ -779,52 +877,126 @@ const AttendanceRegister: React.FC = () => {
             {/* Header */}
             <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
                 <Col span={24}>
-                    <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
-                        <Flex align="center" gap="large">
+                    {isMobile ? (
+                        <Flex vertical gap="middle">
+                            <Flex justify="space-between" align="center">
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                  <ArrowLeftOutlined /> Back
+                                </span>
+                                {canImportAttendance && (
+                                <Button
+                                    type="primary"
+                                    icon={<UploadOutlined />}
+                                    onClick={() => setImportModalVisible(true)}
+                                    size="small"
+                                    style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
+                                >
+                                    Import attendance
+                                </Button>
+                                )}
+                            </Flex>
                             <div>
-                                <Title level={2} style={{ margin: 0 }}>
+                                <Title level={3} style={{ margin: 0 }}>
                                     Attendance Register
                                 </Title>
                                 <Breadcrumb
                                     style={{ marginTop: "4px" }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                        { title: "Attendance", onClick: () => navigate("/attendance") },
                                         { title: "Attendance Register" },
                                     ]}
                                 />
                             </div>
+                            <Flex gap="middle" align="center" justify="center" wrap="wrap">
+                                <Space align="center">
+                                    <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
+                                    <Select
+                                        value={exportFormat}
+                                        onChange={(val) => setExportFormat(val)}
+                                        options={[
+                                            { value: "pdf", label: "PDF" },
+                                            { value: "excel", label: "Excel" }
+                                        ]}
+                                        style={{ width: 110 }}
+                                        size="small"
+                                    />
+                                    {canExportAttendance && (
+                                    <Button
+                                        type="primary"
+                                        icon={<DownloadOutlined />}
+                                        onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
+                                        disabled={dailyDataSource.length === 0}
+                                        size="small"
+                                    >
+                                        Download
+                                    </Button>
+                                    )}
+                                </Space>
+                            </Flex>
                         </Flex>
-                        <Flex gap="middle" align="center">
-                            <Button
-                                type="primary"
-                                icon={<UploadOutlined />}
-                                onClick={() => setImportModalVisible(true)}
-                                style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
-                            >
-                                Import attendance
-                            </Button>
-                            <Space align="center">
-                                <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
-                                <Select
-                                    value={exportFormat}
-                                    onChange={(val) => setExportFormat(val)}
-                                    options={[
-                                        { value: "pdf", label: "PDF" },
-                                        { value: "excel", label: "Excel" }
-                                    ]}
-                                    style={{ width: 130 }}
-                                />
+                    ) : (
+                        <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
+                            <Flex align="center" gap="large">
+                                <span
+                                  onClick={() => navigate(-1)}
+                                  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+                                >
+                                  <ArrowLeftOutlined /> Back
+                                </span>
+                                <div>
+                                    <Title level={2} style={{ margin: 0 }}>
+                                        Attendance Register
+                                    </Title>
+                                    <Breadcrumb
+                                        style={{ marginTop: "4px" }}
+                                        items={[
+                                            { title: <HomeOutlined />, onClick: () => navigate("/") },
+                                            { title: "Attendance", onClick: () => navigate("/attendance") },
+                                            { title: "Attendance Register" },
+                                        ]}
+                                    />
+                                </div>
+                            </Flex>
+                            <Flex gap="middle" align="center">
+                                {canImportAttendance && (
                                 <Button
                                     type="primary"
-                                    icon={<DownloadOutlined />}
-                                    onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
-                                    disabled={dailyDataSource.length === 0}
+                                    icon={<UploadOutlined />}
+                                    onClick={() => setImportModalVisible(true)}
+                                    style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
                                 >
-                                    Download
+                                    Import attendance
                                 </Button>
-                            </Space>
+                                )}
+                                <Space align="center">
+                                    <Text strong style={{ fontSize: 13, color: '#595959' }}>Format:</Text>
+                                    <Select
+                                        value={exportFormat}
+                                        onChange={(val) => setExportFormat(val)}
+                                        options={[
+                                            { value: "pdf", label: "PDF" },
+                                            { value: "excel", label: "Excel" }
+                                        ]}
+                                        style={{ width: 130 }}
+                                    />
+                                    {canExportAttendance && (
+                                    <Button
+                                        type="primary"
+                                        icon={<DownloadOutlined />}
+                                        onClick={() => exportFormat === "pdf" ? exportToPDF() : exportToExcel()}
+                                        disabled={dailyDataSource.length === 0}
+                                    >
+                                        Download
+                                    </Button>
+                                    )}
+                                </Space>
+                            </Flex>
                         </Flex>
-                    </Flex>
+                    )}
                 </Col>
             </Row>
 
@@ -939,22 +1111,23 @@ const AttendanceRegister: React.FC = () => {
                         />
                     </div>
 
-                    <div style={{ flex: 1 }}>
-                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search</div>
+                    <div style={{ width: 180 }}>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Search Employee</div>
                         <Input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            onPressEnter={fetchData}
+                            onPressEnter={() => fetchData(1, pagination.pageSize)}
                             prefix={<SearchOutlined />}
                             placeholder="Search employee name or ID..."
                             allowClear
+                            autoComplete="off"
                             style={{ width: "100%", height: "32px" }}
                         />
                     </div>
 
                     <div>
                         <Space>
-                            <Button type="primary" icon={<SearchOutlined />} onClick={fetchData} loading={loading}>
+                            <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchData(1, pagination.pageSize)} loading={loading}>
                                 Apply
                             </Button>
                             <Button icon={<ReloadOutlined />} onClick={handleReset}>
@@ -965,65 +1138,86 @@ const AttendanceRegister: React.FC = () => {
                 </div>
             </Card>
 
-            {/* Stats Cards */}
-            <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-                <Col xs={12} sm={6} md={4} lg={4}>
-                    <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Records</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: "#262626" }}>{filteredData.length}</div>
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
-                    <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Present</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
-                            <CheckCircleOutlined style={{ color: "#3f8600", fontSize: 20 }} />
-                            {presentCount}
-                        </div>
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
-                    <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Late</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
-                            <ClockCircleOutlined style={{ color: "#faad14", fontSize: 20 }} />
-                            {lateCount}
-                        </div>
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
-                    <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Absent</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
-                            <CloseCircleOutlined style={{ color: "#cf1322", fontSize: 20 }} />
-                            {absentCount}
-                        </div>
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6} md={4} lg={4}>
-                    <Card variant="borderless" styles={{ body: { padding: "16px 24px" } }}>
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Overtime Hrs</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: "#262626", display: "flex", alignItems: "center", gap: 8 }}>
-                            <ClockCircleOutlined style={{ color: "#722ed1", fontSize: 20 }} />
-                            {overtimeHrs > 0 ? `${overtimeHrs}h` : "0h"}
-                        </div>
-                    </Card>
-                </Col>
-
-                <Col xs={12} sm={6} md={4} lg={4}>
+            {/* Stats Cards - Single row matching Monthly Summary labels */}
+            <div
+                style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "stretch",
+                    gap: 8,
+                    marginBottom: 20,
+                    width: "100%",
+                    overflowX: "auto",
+                    paddingBottom: 4,
+                }}
+            >
+                {statCards.map((item) => (
                     <Card
+                        key={item.key}
                         variant="borderless"
-                        styles={{ body: { padding: "16px 24px" } }}
-                        style={{ borderColor: needsAttentionCount > 0 ? "#faad14" : undefined }}
+                        style={{
+                            flex: "1 1 0",
+                            minWidth: 0,
+                            borderRadius: 8,
+                            boxShadow: "0 1px 2px rgba(0, 0, 0, 0.04)",
+                            border: "1px solid #f0f0f0",
+                            backgroundColor: "#ffffff",
+                        }}
+                        styles={{
+                            body: {
+                                padding: "8px 10px 8px 10px",
+                                display: "flex",
+                                flexDirection: "column",
+                                justifyContent: "space-between",
+                                height: "100%",
+                            },
+                        }}
                     >
-                        <div style={{ color: "#595959", fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Needs Attention</div>
-                        <div style={{ fontSize: 24, fontWeight: 600, color: needsAttentionCount > 0 ? "#d46b08" : "#262626", display: "flex", alignItems: "center", gap: 8 }}>
-                            <ExclamationCircleOutlined style={{ color: needsAttentionCount > 0 ? "#faad14" : "#d9d9d9", fontSize: 20 }} />
-                            {needsAttentionCount}
+                        <Tooltip title={item.label}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 4, width: "100%", overflow: "hidden" }}>
+                                <Tag
+                                    color={item.color}
+                                    style={{
+                                        margin: 0,
+                                        padding: "0 4px",
+                                        fontSize: 10,
+                                        lineHeight: "16px",
+                                        fontWeight: 700,
+                                        borderRadius: 3,
+                                        flexShrink: 0,
+                                    }}
+                                >
+                                    {item.code}
+                                </Tag>
+                                <span
+                                    style={{
+                                        fontSize: 11,
+                                        color: "#595959",
+                                        fontWeight: 500,
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        flex: 1,
+                                    }}
+                                >
+                                    {item.label}
+                                </span>
+                            </div>
+                        </Tooltip>
+                        <div
+                            style={{
+                                fontSize: 18,
+                                fontWeight: 700,
+                                color: "#1f1f1f",
+                                lineHeight: "24px",
+                                paddingLeft: 2,
+                            }}
+                        >
+                            {item.count}
                         </div>
                     </Card>
-                </Col>
-            </Row>
+                ))}
+            </div>
 
             {/* Register Table */}
             <Card
@@ -1040,8 +1234,23 @@ const AttendanceRegister: React.FC = () => {
                     <Table
                         columns={dailyColumns as any}
                         dataSource={dailyDataSource}
-                        pagination={{ pageSize: 20 }}
-                        onChange={(pagination, filters) => {
+                        pagination={{
+                            current: pagination.current,
+                            pageSize: pagination.pageSize,
+                            total: dailyDataSource.length,
+                            showSizeChanger: true,
+                            pageSizeOptions: ["10", "20", "50", "100"],
+                            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
+                            onChange: (page, pageSize) => {
+                                setPagination(prev => ({ ...prev, current: page, pageSize }));
+                                fetchData(page, pageSize);
+                            },
+                            onShowSizeChange: (_current, size) => {
+                                setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
+                                fetchData(1, size);
+                            },
+                        }}
+                        onChange={(_pagination, filters) => {
                             if (filters.status) {
                                 const newStatus = filters.status.slice(0, 3);
                                 setFilteredStatus(newStatus as string[]);

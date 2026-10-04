@@ -30,6 +30,7 @@ import {
     TableOutlined,
     AppstoreOutlined,
     ExclamationCircleOutlined,
+    BankOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { superAdmin } from "../../../../services/api.services";
@@ -37,6 +38,7 @@ import toastService from "../../../../utils/toastService";
 import AddEditCompany from "./Dialog/AddEditCompany";
 import ViewCompanyModal from "./Dialog/ViewCompanyModal";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
+import { usePermissions } from "../../../../hooks/usePermission";
 import "./Company.css";
 
 const { Title } = Typography;
@@ -71,6 +73,9 @@ const CompanyPage: React.FC = () => {
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     usePageTitle("Company Management");
+    const { hasPermission } = usePermissions();
+    const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
+    const canUpdate = hasPermission("PAYROLL_SETTINGS:UPDATE");
 
     const [viewMode, setViewMode] = useState<"table" | "card">("table");
     const [addModalOpen, setAddModalOpen] = useState(false);
@@ -198,6 +203,16 @@ const CompanyPage: React.FC = () => {
         setViewModalOpen(true);
     };
 
+    const handleOpenBankAccounts = (record: CompanyData) => {
+        navigate(`/payrollsettings/company/${record.companyId}/bank-accounts`, {
+            state: {
+                companyId: record.companyId,
+                companyName: record.companyName,
+                companyCode: record.companyCode,
+            },
+        });
+    };
+
     const handleToggleStatus = async (record: CompanyData) => {
         const newStatus = !record.isActive;
         const action = newStatus ? "activate" : "deactivate";
@@ -314,10 +329,18 @@ const CompanyPage: React.FC = () => {
                     <Tooltip title="View">
                         <Button type="text" icon={<EyeOutlined />} onClick={() => handleView(record)} />
                     </Tooltip>
-                    <Tooltip title="Edit">
-                        <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+                    {canUpdate && (
+                        <Tooltip title="Edit">
+                            <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+                        </Tooltip>
+                    )}
+                    <Tooltip title="Bank Account Details">
+                        <Button
+                            type="text"
+                            icon={<BankOutlined />}
+                            onClick={() => handleOpenBankAccounts(record)}
+                        />
                     </Tooltip>
-
                 </Space>
             ),
         },
@@ -330,11 +353,11 @@ const CompanyPage: React.FC = () => {
                     <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
                         <Flex align="center" gap="large">
                             <span
-                                onClick={() => navigate("/payrollsettings")}
-                                style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-                            >
-                                <ArrowLeftOutlined /> Back
-                            </span>
+  onClick={() => navigate(-1)}
+  style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
+>
+  <ArrowLeftOutlined /> Back
+</span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
                                     Company Management
@@ -367,9 +390,11 @@ const CompanyPage: React.FC = () => {
                                     <AppstoreOutlined />
                                 </Space>
                             )}
-                            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                                Add Company
-                            </Button>
+                            {canCreate && (
+                                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                                    Add Company
+                                </Button>
+                            )}
                         </Flex>
                     </Flex>
                 </Col>
@@ -433,16 +458,29 @@ const CompanyPage: React.FC = () => {
                                 size={isMobile ? "default" : "small"}
                                 extra={
                                     <Space>
-                                        <Button
-                                            type="text"
-                                            icon={<EyeOutlined />}
-                                            onClick={() => handleView(item)}
-                                        />
-                                        <Button
-                                            type="text"
-                                            icon={<EditOutlined />}
-                                            onClick={() => handleEdit(item)}
-                                        />
+                                        <Tooltip title="View">
+                                            <Button
+                                                type="text"
+                                                icon={<EyeOutlined />}
+                                                onClick={() => handleView(item)}
+                                            />
+                                        </Tooltip>
+                                        {canUpdate && (
+                                            <Tooltip title="Edit">
+                                                <Button
+                                                    type="text"
+                                                    icon={<EditOutlined />}
+                                                    onClick={() => handleEdit(item)}
+                                                />
+                                            </Tooltip>
+                                        )}
+                                        <Tooltip title="Bank Account Details">
+                                            <Button
+                                                type="text"
+                                                icon={<BankOutlined />}
+                                                onClick={() => handleOpenBankAccounts(item)}
+                                            />
+                                        </Tooltip>
                                     </Space>
                                 }
                             >

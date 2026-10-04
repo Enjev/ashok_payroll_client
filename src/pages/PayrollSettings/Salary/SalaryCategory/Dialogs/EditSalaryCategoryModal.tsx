@@ -3,6 +3,7 @@ import { Modal, Steps, Form, Select, Input, Button, Space, Skeleton, Alert, Row,
 import { SaveOutlined, PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { toProperCase } from "../../../../../utils/stringUtils";
 import { SalaryCategory } from "../SalaryCategory";
 
 const { Step } = Steps;
@@ -69,7 +70,8 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                         categoryName: data.categoryName,
                         salaryType: data.salaryTypeId,
                         workingHours: data.workingHours,
-                        status: data.status
+                        status: data.status,
+                        otEligible: data.otEligible !== false
                     });
 
                     // Map structure for form
@@ -133,6 +135,7 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                 salaryTypeId: categoryValues.salaryType,
                 workingHours: categoryValues.workingHours,
                 status: categoryValues.status,
+                otEligible: categoryValues.otEligible !== false,
                 salaryStructures: salaryValues.salaryStructures?.map((item: any) => ({
                     variableId: item.variableId,
                     value: item.value
@@ -192,6 +195,7 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                                             { max: 100, message: 'Category name must not exceed 100 characters' },
                                             { whitespace: true, message: 'Category name cannot be empty' }
                                         ]}
+                                        normalize={toProperCase}
                                     >
                                         <Input
                                             placeholder="e.g. Service Department"
@@ -244,6 +248,19 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                                         <Select showSearch optionFilterProp="children">
                                             <Select.Option value={1}>Active</Select.Option>
                                             <Select.Option value={0}>Inactive</Select.Option>
+                                        </Select>
+                                    </Form.Item>
+                                </Col>
+                                <Col span={12}>
+                                    <Form.Item
+                                        name="otEligible"
+                                        label="Overtime"
+                                        rules={[{ required: true }]}
+                                        extra="Not applicable: no overtime on working days. Weekly-off and holiday work are unaffected."
+                                    >
+                                        <Select>
+                                            <Select.Option value={true}>Applicable</Select.Option>
+                                            <Select.Option value={false}>Not applicable</Select.Option>
                                         </Select>
                                     </Form.Item>
                                 </Col>

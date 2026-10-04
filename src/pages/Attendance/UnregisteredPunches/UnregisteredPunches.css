@@ -1,0 +1,82 @@
+.unregistered-punches-container {
+  padding: 24px;
+  background-color: #f8fafc;
+  min-height: 100vh;
+}
+
+.unregistered-stats-card {
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s ease;
+}
+
+.unregistered-stats-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.stat-icon-wrapper {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.stat-icon-warning {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.stat-icon-info {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.stat-icon-success {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+
+.table-card {
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  margin-top: 16px;
+}
+
+.unregistered-punches-container .ant-tabs-nav {
+  margin-bottom: 20px !important;
+}
+
+.unregistered-punches-container .ant-tabs-content-holder {
+  padding-top: 4px;
+}
+
+.punch-in-badge {
+  color: #16a34a;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.punch-out-badge {
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.code-badge {
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  background: #f1f5f9;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #0f172a;
+}

@@ -186,10 +186,10 @@ const PerformanceDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchData();
+    fetchReportData();
   }, [viewMode, selectedDate, dateRange]);
 
-  const fetchData = async () => {
+  const fetchReportData = async () => {
     setLoading(true);
     try {
       const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
@@ -200,6 +200,17 @@ const PerformanceDashboard: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleApply = () => {
+    setAppliedFilters({
+      division: selectedDivision,
+      dept: selectedDept,
+      machine: selectedMachine,
+      grade: selectedGrade,
+      searchTerm: searchTerm
+    });
+    fetchReportData();
   };
 
   const handleReset = () => {
@@ -214,7 +225,13 @@ const PerformanceDashboard: React.FC = () => {
         setSelectedBranch([]);
         setSelectedMachine([]);
         setSelectedGrade([]);
-        setSelectedGrade([]);
+        setAppliedFilters({
+          division: [],
+          dept: [],
+          machine: [],
+          grade: [],
+          searchTerm: ""
+        });
   };
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -274,32 +291,41 @@ const PerformanceDashboard: React.FC = () => {
         }
   };
 
-  const filteredData = data.filter(d => {
-    let match = true;
-    if (selectedDivision.length > 0 && !selectedDivision.some(v => (d.division || "").trim().toLowerCase() === v.trim().toLowerCase())) match = false;
-    if (selectedDept.length > 0 && !selectedDept.includes(d.department)) match = false;
-    if (selectedMachine.length > 0) {
-        const assignedMachines = (d.machineNo || "").split(",").map(m => m.trim());
-        const hasMachine = selectedMachine.some(m => assignedMachines.includes(m));
-        if (!hasMachine) match = false;
-    }
-    if (selectedGrade.length > 0) {
-        const gradeNames = selectedGrade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean);
-        if (!gradeNames.includes(d.grade)) match = false;
-    }
-    // Note: designation, category, branch are not present in PerformanceData yet, so we don't filter them locally for now
-    if (searchTerm) {
-        const q = searchTerm.toLowerCase();
-        if (
-            !(d.empNo || "").toLowerCase().includes(q) &&
-            !(d.empName || "").toLowerCase().includes(q) &&
-            !(d.machineNo || "").toLowerCase().includes(q)
-        ) {
-            match = false;
-        }
-    }
-    return match;
+  const [appliedFilters, setAppliedFilters] = useState({
+    division: [] as string[],
+    dept: [] as string[],
+    machine: [] as string[],
+    grade: [] as number[],
+    searchTerm: ""
   });
+
+  const filteredData = useMemo(() => {
+    return data.filter(d => {
+      let match = true;
+      if (appliedFilters.division.length > 0 && !appliedFilters.division.some(v => (d.division || "").trim().toLowerCase() === v.trim().toLowerCase())) match = false;
+      if (appliedFilters.dept.length > 0 && !appliedFilters.dept.includes(d.department)) match = false;
+      if (appliedFilters.machine.length > 0) {
+          const assignedMachines = (d.machineNo || "").split(",").map(m => m.trim());
+          const hasMachine = appliedFilters.machine.some(m => assignedMachines.includes(m));
+          if (!hasMachine) match = false;
+      }
+      if (appliedFilters.grade.length > 0) {
+          const gradeNames = appliedFilters.grade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean);
+          if (!gradeNames.includes(d.grade)) match = false;
+      }
+      if (appliedFilters.searchTerm) {
+          const q = appliedFilters.searchTerm.toLowerCase();
+          if (
+              !(d.empNo || "").toLowerCase().includes(q) &&
+              !(d.empName || "").toLowerCase().includes(q) &&
+              !(d.machineNo || "").toLowerCase().includes(q)
+          ) {
+              match = false;
+          }
+      }
+      return match;
+    });
+  }, [data, appliedFilters, grades]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -1148,7 +1174,7 @@ const PerformanceDashboard: React.FC = () => {
           <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
             <Flex align="center" gap="large">
               <span
-                onClick={() => navigate(-1)}
+                onClick={() => navigate("/reports")}
                 style={{
                   cursor: "pointer",
                   color: "black",
@@ -1342,10 +1368,11 @@ const PerformanceDashboard: React.FC = () => {
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              onPressEnter={fetchData}
+              onPressEnter={handleApply}
               prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
               placeholder="Search employee or machine..."
               allowClear
+              autoComplete="off"
               style={{ width: "100%", height: "32px" }}
             />
           </div>
@@ -1356,7 +1383,7 @@ const PerformanceDashboard: React.FC = () => {
                 type="primary"
                 className="apply-btn"
                 icon={<SearchOutlined />}
-                onClick={fetchData}
+                onClick={handleApply}
                 loading={loading}
                 style={{ minWidth: 'auto', whiteSpace: 'nowrap' }}
               >
@@ -1380,74 +1407,68 @@ const PerformanceDashboard: React.FC = () => {
 
       <Divider style={{ margin: "24px 0" }} />
 
-      <Row gutter={[12, 12]} style={{ marginBottom: '24px' }}>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-total">
-            <Statistic 
-              title="Total Logged" 
-              value={totalEmployees} 
-              prefix={<UserOutlined />} 
-            />
+      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Total Logged</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <UserOutlined style={{ color: '#1890ff', fontSize: 20 }} />
+              {totalEmployees}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-excellent">
-            <Statistic 
-              title="Better Performance" 
-              value={betterCount} 
-              prefix={<CheckCircleOutlined />} 
-              valueStyle={{ color: '#389e0d' }}
-            />
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Better Performance</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircleOutlined style={{ color: '#389e0d', fontSize: 20 }} />
+              {betterCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-good">
-            <Statistic 
-              title="Good Performance" 
-              value={goodCount} 
-              prefix={<InfoCircleOutlined />} 
-              valueStyle={{ color: '#0958d9' }}
-            />
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Good Performance</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <InfoCircleOutlined style={{ color: '#0958d9', fontSize: 20 }} />
+              {goodCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-bad">
-            <Statistic 
-              title="Bad Performance" 
-              value={badCount} 
-              prefix={<CloseCircleOutlined />} 
-              valueStyle={{ color: '#cf1322' }}
-            />
+        <Col xs={12} sm={8} md={3} lg={3}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Bad Performance</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CloseCircleOutlined style={{ color: '#cf1322', fontSize: 20 }} />
+              {badCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-high">
-            <Statistic 
-              title="High Capacity" 
-              value={highCapacityCount} 
-              prefix={<CheckCircleOutlined />} 
-              valueStyle={{ color: '#389e0d' }}
-            />
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>High Capacity</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircleOutlined style={{ color: '#389e0d', fontSize: 20 }} />
+              {highCapacityCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-equal">
-            <Statistic 
-              title="Equal Capacity" 
-              value={equalCapacityCount} 
-              prefix={<InfoCircleOutlined />} 
-              valueStyle={{ color: '#8c8c8c' }}
-            />
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Equal Capacity</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <InfoCircleOutlined style={{ color: '#8c8c8c', fontSize: 20 }} />
+              {equalCapacityCount}
+            </div>
           </Card>
         </Col>
-        <Col flex={1} style={{ minWidth: 130 }}>
-          <Card bordered={false} className="metric-card-low">
-            <Statistic 
-              title="Low Capacity" 
-              value={lowCapacityCount} 
-              prefix={<CloseCircleOutlined />} 
-              valueStyle={{ color: '#cf1322' }}
-            />
+        <Col xs={12} sm={8} md={4} lg={4}>
+          <Card variant="borderless" styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ color: '#595959', fontSize: 12, fontWeight: 500, marginBottom: 4 }}>Low Capacity</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CloseCircleOutlined style={{ color: '#cf1322', fontSize: 20 }} />
+              {lowCapacityCount}
+            </div>
           </Card>
         </Col>
       </Row>
