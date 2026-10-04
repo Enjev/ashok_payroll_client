@@ -142,7 +142,11 @@ const ShiftRoster: React.FC = () => {
     }, [departments, selectedDivision]);
 
 
+    // Only the most recent request may update state; a slow earlier response must not overwrite it.
+    const latestRequest = React.useRef(0);
+
     const fetchData = async (page = pagination.current, size = pagination.pageSize) => {
+        const requestId = ++latestRequest.current;
         setLoading(true);
         try {
             const response = await shiftRosterService.searchRosters({
@@ -161,6 +165,7 @@ const ShiftRoster: React.FC = () => {
                 sortDir: 'desc'
             });
 
+            if (requestId !== latestRequest.current) return;
             const result = response.data || response;
 
             if (result) {
@@ -177,10 +182,11 @@ const ShiftRoster: React.FC = () => {
             }
 
         } catch (error: any) {
+            if (requestId !== latestRequest.current) return;
             toastService.error(error.message || "Failed to fetch shift roster");
             setData([]);
         } finally {
-            setLoading(false);
+            if (requestId === latestRequest.current) setLoading(false);
         }
     };
 

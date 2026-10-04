@@ -211,10 +211,7 @@ const AddSalaryIncrement: React.FC = () => {
       if (baseSal && baseSal > 0) {
         const value = parseFloat(variable.value || 0);
         const valueType = variable.valueType || "PERCENTAGE";
-
-        if (valueType === "PERCENTAGE" || valueType === "FIXED" || !valueType) {
-          amount = (baseSal * value) / 100;
-        }
+        amount = valueType === "FIXED" ? value : (baseSal * value) / 100;
       }
 
       calculations[`calc_${variableId}`] = Math.round(amount * 100) / 100;

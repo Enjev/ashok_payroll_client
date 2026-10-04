@@ -279,6 +279,48 @@ const superAdmin = {
   },
 
 
+  // Task Master
+  searchTask: async (search: string = "", page: number = 0, size: number = 10) => {
+    try {
+      const response = await api.get("master/task/search", { params: { search, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch tasks";
+    }
+  },
+  getAllActiveTasks: async () => {
+    try {
+      const response = await api.get("master/task/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch active tasks";
+    }
+  },
+  createTask: async (data: any) => {
+    try {
+      const response = await api.post("master/task", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.error || error.message || "Failed to create task";
+    }
+  },
+  updateTask: async (id: number, data: any) => {
+    try {
+      const response = await api.put(`master/task/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.response?.data?.error || error.message || "Failed to update task";
+    }
+  },
+  deleteTask: async (id: number) => {
+    try {
+      const response = await api.delete(`master/task/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete task";
+    }
+  },
+
   // Job Description Master
   searchJobDetail: async (search: string = "", page: number = 0, size: number = 10) => {
     try {
@@ -365,6 +407,55 @@ const superAdmin = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch unassigned employees";
+    }
+  },
+  // Task assignment (Work Management > Task Work)
+  getAvailableEmployeesForTask: async (date: string, params?: any) => {
+    try {
+      const response = await api.get(`employee/task-assignment/available-employees`, { params: { date, ...params } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch available employees";
+    }
+  },
+  getTaskAssignments: async (date: string, params?: any) => {
+    try {
+      const response = await api.get(`employee/task-assignment`, { params: { date, ...params } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch task assignments";
+    }
+  },
+  createTaskAssignment: async (data: any) => {
+    try {
+      const response = await api.post(`employee/task-assignment`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to assign task";
+    }
+  },
+  updateTaskAssignment: async (id: number | string, data: any) => {
+    try {
+      const response = await api.put(`employee/task-assignment/${id}`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to update task assignment";
+    }
+  },
+  completeTaskAssignment: async (id: number | string, data: any) => {
+    try {
+      const response = await api.put(`employee/task-assignment/${id}/complete`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to complete task";
+    }
+  },
+  deleteTaskAssignment: async (id: number | string) => {
+    try {
+      const response = await api.delete(`employee/task-assignment/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to delete task assignment";
     }
   },
   getUnassignedEmployeeByEmpNoForMachine: async (empNo: string, date: string) => {

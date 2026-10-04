@@ -963,7 +963,8 @@ export default function ViewEmployee() {
           departmentId: fv.departmentId,
           designationId: fv.designationId,
           branchId: fv.branchId,
-          reportsNos: fv.reportsNos || [],
+          // Managers are edited in their own section; sending [] here would wipe them.
+          ...(fv.reportsNos !== undefined ? { reportsNos: fv.reportsNos } : {}),
           weekOffDayId: fv.weekOffDayId || null,
           salaryCategoryId: fv.salaryCategoryId,
           accommodationId: fv.accommodationId,

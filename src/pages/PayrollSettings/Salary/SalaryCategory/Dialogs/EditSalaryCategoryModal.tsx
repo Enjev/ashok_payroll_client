@@ -77,7 +77,9 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                     // Map structure for form
                     const structures = data.salaryStructures?.map((s: any) => ({
                         variableId: s.variableId,
-                        value: s.value
+                        value: s.value,
+                        // Legacy rows have no type: leave it empty so HR must choose before saving
+                        valueType: s.valueType || undefined
                     })) || [];
 
                     formStructure.setFieldsValue({
@@ -117,11 +119,10 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                 formStructure.validateFields(),
             ]);
 
-            // Validate total percentage
-            const totalPercentage = salaryValues.salaryStructures?.reduce(
-                (sum: number, item: any) => sum + (parseFloat(item.value) || 0),
-                0
-            ) || 0;
+            // Validate total percentage (fixed amounts do not count)
+            const totalPercentage = salaryValues.salaryStructures
+                ?.filter((item: any) => item.valueType === 'PERCENTAGE')
+                .reduce((sum: number, item: any) => sum + (parseFloat(item.value) || 0), 0) || 0;
 
             if (totalPercentage > 100) {
                 toastService.error(`Total percentage (${totalPercentage.toFixed(2)}%) exceeds 100%. Please adjust the values.`);
@@ -138,7 +139,8 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                 otEligible: categoryValues.otEligible !== false,
                 salaryStructures: salaryValues.salaryStructures?.map((item: any) => ({
                     variableId: item.variableId,
-                    value: item.value
+                    value: item.value,
+                    valueType: item.valueType
                 })) || []
             };
 
@@ -270,7 +272,7 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
 
                     <div style={{ display: current === 1 ? 'block' : 'none' }}>
                         <Alert
-                            message="Note: Total percentage must not exceed 100%"
+                            message="Note: Total of the percentage components must not exceed 100%"
                             type="warning"
                             showIcon
                             banner
@@ -298,22 +300,51 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                                                 </Form.Item>
                                                 <Form.Item
                                                     {...restField}
-                                                    name={[name, 'value']}
-                                                    rules={[
-                                                        { required: true, message: 'Missing percentage' },
-                                                        { pattern: /^\d+(\.\d{1,2})?$/, message: 'Must be numeric' },
-                                                        {
-                                                            validator: (_, value) => {
-                                                                if (value && (parseFloat(value) <= 0 || parseFloat(value) > 100)) {
-                                                                    return Promise.reject('Percentage must be between 0 and 100');
-                                                                }
-                                                                return Promise.resolve();
-                                                            }
-                                                        }
-                                                    ]}
-                                                    style={{ width: 200 }}
+                                                    name={[name, 'valueType']}
+                                                    rules={[{ required: true, message: 'Select type' }]}
+                                                    style={{ width: 160 }}
                                                 >
-                                                    <Input placeholder="Percentage (%)" type="number" min="0" max="100" step="0.01" suffix="%" />
+                                                    <Select placeholder="Value type">
+                                                        <Select.Option value="PERCENTAGE">Percentage (%)</Select.Option>
+                                                        <Select.Option value="FIXED">Fixed (₹)</Select.Option>
+                                                    </Select>
+                                                </Form.Item>
+                                                <Form.Item
+                                                    noStyle
+                                                    shouldUpdate={(prev, cur) =>
+                                                        prev.salaryStructures?.[name]?.valueType !== cur.salaryStructures?.[name]?.valueType}
+                                                >
+                                                    {({ getFieldValue }) => {
+                                                        const isPercent = getFieldValue(['salaryStructures', name, 'valueType']) !== 'FIXED';
+                                                        return (
+                                                            <Form.Item
+                                                                {...restField}
+                                                                name={[name, 'value']}
+                                                                rules={[
+                                                                    { required: true, message: 'Missing value' },
+                                                                    { pattern: /^\d+(\.\d{1,2})?$/, message: 'Must be numeric' },
+                                                                    {
+                                                                        validator: (_, value) => {
+                                                                            if (value && parseFloat(value) <= 0) {
+                                                                                return Promise.reject('Value must be greater than 0');
+                                                                            }
+                                                                            if (value && isPercent && parseFloat(value) > 100) {
+                                                                                return Promise.reject('Percentage must be between 0 and 100');
+                                                                            }
+                                                                            return Promise.resolve();
+                                                                        }
+                                                                    }
+                                                                ]}
+                                                                style={{ width: 200 }}
+                                                            >
+                                                                <Input
+                                                                    placeholder={isPercent ? 'Percentage (%)' : 'Amount (₹)'}
+                                                                    type="number" min="0" max={isPercent ? "100" : undefined} step="0.01"
+                                                                    suffix={isPercent ? '%' : '₹'}
+                                                                />
+                                                            </Form.Item>
+                                                        );
+                                                    }}
                                                 </Form.Item>
                                                 {fields.length > 1 && (
                                                     <Button
@@ -328,7 +359,7 @@ const EditSalaryCategoryModal: React.FC<EditCategoryModalProps> = ({
                                         <Form.Item>
                                             <Button
                                                 type="dashed"
-                                                onClick={() => add()}
+                                                onClick={() => add({ valueType: 'PERCENTAGE' })}
                                                 icon={<PlusOutlined />}
                                                 size="small"
                                                 style={{ width: '200px', margin: '0 auto', display: 'block' }}
