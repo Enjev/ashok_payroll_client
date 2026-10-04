@@ -281,11 +281,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
       if (Array.isArray(rawGender) && rawGender.length > 0) {
         setGenders(rawGender);
       } else {
-        setGenders([
-          { lookupId: "MALE", lookupValue: "Male" },
-          { lookupId: "FEMALE", lookupValue: "Female" },
-          { lookupId: "OTHER", lookupValue: "Other" },
-        ]);
+        setGenders([]); // lookup unavailable: show no gender filter rather than invented ids
       }
 
       setAccommodations(extractData(accomRes));

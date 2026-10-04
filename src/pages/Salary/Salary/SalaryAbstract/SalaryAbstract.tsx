@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { formatMoney } from "../../../../utils/formatMoney";
 import {
   Card, Table, Button, DatePicker, Select, Row, Col, Typography, Space, Flex,
   Breadcrumb, Alert, Statistic, Tooltip, Segmented, Form, Input, Empty, Grid,
@@ -50,6 +51,13 @@ const { useBreakpoint } = Grid;
  * are a breakdown of that figure rather than extra costs. Adding them was a real defect that
  * overstated the wage bill.
  */
+const GROUP_BY_OPTIONS = [
+  { value: "DEPARTMENT", label: "Department" },
+  { value: "DIVISION", label: "Division" },
+  { value: "BRANCH", label: "Branch" },
+  { value: "CATEGORY", label: "Salary Category" },
+];
+
 const SalaryAbstract: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
@@ -142,8 +150,8 @@ const SalaryAbstract: React.FC = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const filters = filterForm.getFieldsValue();
-      const res = await payrollCalculationService.getSalaryAbstract(monthStr(), "DEPARTMENT", filters);
+      const { groupBy, ...filters } = filterForm.getFieldsValue();
+      const res = await payrollCalculationService.getSalaryAbstract(monthStr(), groupBy || "DEPARTMENT", filters);
       setData(res?.data ?? res);
       setSearched(true);
     } catch (err: any) {
@@ -158,11 +166,12 @@ const SalaryAbstract: React.FC = () => {
   const download = async (format: "pdf" | "csv") => {
     setDownloading(format);
     try {
-      const filters = filterForm.getFieldsValue();
+      const { groupBy, ...filters } = filterForm.getFieldsValue();
+      const dim = groupBy || "DEPARTMENT";
       const response = await payrollCalculationService.downloadSalaryAbstract(
-        monthStr(), "DEPARTMENT", format, filters
+        monthStr(), dim, format, filters
       );
-      downloadBlobResponse(response, `Salary-Abstract_DEPARTMENT_${monthStr()}.${format}`);
+      downloadBlobResponse(response, `Salary-Abstract_${dim}_${monthStr()}.${format}`);
       toastService.success(`Salary abstract downloaded (${format.toUpperCase()})`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
@@ -172,7 +181,7 @@ const SalaryAbstract: React.FC = () => {
   };
 
   const money = (v: any) =>
-    v === null || v === undefined ? "-" : `₹${Number(v).toLocaleString("en-IN")}`;
+    v === null || v === undefined ? "-" : `₹${formatMoney(v)}`;
 
   /**
    * Columns are assembled from the server's component lists, then the fixed total columns.
@@ -183,7 +192,7 @@ const SalaryAbstract: React.FC = () => {
     if (!data) return [];
     const cols: any[] = [
       {
-        title: "Department",
+        title: GROUP_BY_OPTIONS.find((o) => o.value === data.groupBy)?.label ?? "Group",
         dataIndex: "groupName",
         fixed: "left" as const,
         width: 170,
@@ -373,7 +382,7 @@ const SalaryAbstract: React.FC = () => {
       </Row>
 
       <Card style={{ marginBottom: 16 }} styles={{ body: { padding: "16px" } }}>
-        <Form form={filterForm} layout="vertical">
+        <Form form={filterForm} layout="vertical" initialValues={{ groupBy: "DEPARTMENT" }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
             <Form.Item label="Pay Month" style={{ marginBottom: 0 }}>
               <DatePicker
@@ -384,6 +393,9 @@ const SalaryAbstract: React.FC = () => {
                 format="MMMM YYYY"
                 allowClear={false}
               />
+            </Form.Item>
+            <Form.Item name="groupBy" label="Group By" style={{ marginBottom: 0 }}>
+              <Select options={GROUP_BY_OPTIONS} style={{ width: "100%" }} />
             </Form.Item>
             <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
               <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
@@ -449,21 +461,21 @@ const SalaryAbstract: React.FC = () => {
           <Col xs={12} md={6}>
             <Card size="small">
               <Statistic title="Total Gross" value={Number(total.gross)} prefix="₹"
-                         formatter={(v) => Number(v).toLocaleString("en-IN")} />
+                         formatter={(v) => formatMoney(v)} />
             </Card>
           </Col>
           <Col xs={12} md={6}>
             <Card size="small">
               <Statistic title="Total Net Paid" value={Number(total.netPaid)} prefix="₹"
                          valueStyle={{ color: "#52c41a" }}
-                         formatter={(v) => Number(v).toLocaleString("en-IN")} />
+                         formatter={(v) => formatMoney(v)} />
             </Card>
           </Col>
           <Col xs={12} md={6}>
             <Card size="small">
               <Statistic title="Cost To Company" value={Number(total.costToCompany)} prefix="₹"
                          valueStyle={{ color: "#1890ff" }}
-                         formatter={(v) => Number(v).toLocaleString("en-IN")} />
+                         formatter={(v) => formatMoney(v)} />
             </Card>
           </Col>
         </Row>

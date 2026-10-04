@@ -31,6 +31,7 @@ import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import './WorkerGradePromotion.css';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -109,7 +110,7 @@ const InitiateWorkerPromotion: React.FC = () => {
         salaryCatRes
       ] = await Promise.allSettled([
         superAdmin.getAllCategories(),
-        superAdmin.searchWorkGrade('', 0, 1000),
+        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s)),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getCommonLookups('DESG'),

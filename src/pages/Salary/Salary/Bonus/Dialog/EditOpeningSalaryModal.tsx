@@ -105,7 +105,7 @@ const EditOpeningSalaryModal: React.FC<EditOpeningSalaryModalProps> = ({
           Save & Recalculate
         </Button>,
       ]}
-      destroyOnClose
+      destroyOnHidden
     >
       {record && (
         <div>

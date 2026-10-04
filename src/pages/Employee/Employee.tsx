@@ -393,13 +393,16 @@ const Employee: React.FC = () => {
 
     do {
       const request = {
-        gridProperties: { pageNumber: page, pageSize: 500 },
+        gridProperties: { pageNumber: page, pageSize: 200 },
         search: { searchTerm: trimmedSearch || undefined },
         departmentId: selectedDept || undefined,
         designationId: selectedDesig || undefined,
         branchId: selectedBranch || undefined,
         divisionId: selectedDivision || undefined,
         categoryId: selectedSalaryCategory || undefined,
+        // same filters as the table (fetchEmployees) so the export matches what the user sees
+        gender: selectedGender || undefined,
+        accommodationId: selectedAccommodation || undefined,
         status: effectiveStatus,
       };
 
@@ -1328,7 +1331,7 @@ const Employee: React.FC = () => {
         onCancel={() => setIsImportModalOpen(false)}
         footer={null}
         width={1000}
-        destroyOnClose
+        destroyOnHidden
         style={{ top: 20 }}
       >
         <ExcelImportTab />

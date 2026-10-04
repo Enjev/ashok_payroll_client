@@ -25,6 +25,7 @@ import { usePermissions } from "../../../../hooks/usePermission";
 import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import "../ViewSalaryAssignment/SalaryAssignment.css";
+import { fetchAllPages } from '../../../../utils/fetchAllPages';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -283,7 +284,7 @@ const AddSalaryAssignment: React.FC = () => {
 
   const fetchVariables = async () => {
     try {
-      const response = await superAdmin.searchVariables("", 0, 1000);
+      const response = await fetchAllPages((p, s) => superAdmin.searchVariables("", p, s));
       if (response.status && response.data) {
         const variables = response.data.content || [];
         setAllVariables(variables);
@@ -379,12 +380,9 @@ const AddSalaryAssignment: React.FC = () => {
       
       if (baseSal && baseSal > 0) {
         const value = parseFloat(variable.value || 0);
-        const valueType = variable.valueType || "PERCENTAGE"; // Default to PERCENTAGE for backward compatibility
-
-        if (valueType === "PERCENTAGE" || valueType === "FIXED" || !valueType) {
-          // Calculate as percentage of base salary because the Category configuration currently only supports percentages.
-          amount = (baseSal * value) / 100;
-        }
+        // Legacy categories have no type; they were entered as percentages, so keep that reading.
+        const valueType = variable.valueType || "PERCENTAGE";
+        amount = valueType === "FIXED" ? value : (baseSal * value) / 100;
       }
 
       calculations[`calc_${variableId}`] = Math.round(amount * 100) / 100; // Round to 2 decimals
@@ -559,17 +557,17 @@ const AddSalaryAssignment: React.FC = () => {
           categoryId: Number(salaryCategoryId),
           effectiveDate: effectiveDate.format("YYYY-MM-DD"),
           isPercentageMode: isWorkerCategory ? false : isPercentageMode,
-          // Include calculated amounts for each variable
-          ...(categoryVariables.length > 0 && {
-            variableAssignments: categoryVariables.map((variable: any) => {
+          // Always include variableAssignments array to satisfy backend @NotNull, and filter out zero values
+          variableAssignments: categoryVariables
+            .map((variable: any) => {
               const variableId = variable.variableId || variable.id;
               return {
                 variableId: variableId,
                 variableName: variable.variableName || variable.name,
                 calculatedAmount: employee[`calc_${variableId}`] || 0,
               };
-            }),
-          }),
+            })
+            .filter((v: any) => v.calculatedAmount > 0),
         };
         return Salary.createAssignment(payload);
       });
@@ -953,3 +951,4 @@ const AddSalaryAssignment: React.FC = () => {
 };
 
 export default AddSalaryAssignment;
+

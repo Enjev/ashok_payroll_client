@@ -198,18 +198,10 @@ const BonusCalculation: React.FC = () => {
         if (Array.isArray(rawGender) && rawGender.length > 0) {
           setGenders(rawGender);
         } else {
-          setGenders([
-            { lookupId: "MALE", lookupValue: "Male" },
-            { lookupId: "FEMALE", lookupValue: "Female" },
-            { lookupId: "OTHER", lookupValue: "Other" },
-          ]);
+          setGenders([]); // lookup unavailable: show no gender filter rather than invented ids
         }
       } else {
-        setGenders([
-          { lookupId: "MALE", lookupValue: "Male" },
-          { lookupId: "FEMALE", lookupValue: "Female" },
-          { lookupId: "OTHER", lookupValue: "Other" },
-        ]);
+        setGenders([]);
       }
 
       if (accomRes.status === "fulfilled") {
@@ -237,7 +229,7 @@ const BonusCalculation: React.FC = () => {
         designationId: values.designationId,
         salaryCategoryId: values.salaryCategoryId,
         gender: values.gender,
-        accommodation: values.accommodation,
+        accommodationId: values.accommodation,
         searchTerm: values.searchTerm?.trim() || undefined,
         page: page - 1,
         size,

@@ -233,7 +233,7 @@ const ViewCompanyModal: React.FC<ViewCompanyModalProps> = ({
                 </Button>,
             ]}
             width={850}
-            destroyOnClose
+            destroyOnHidden
         >
             <Tabs
                 activeKey={activeTab}

@@ -70,7 +70,7 @@ const CreateWorkCapacity: React.FC<CreateWorkCapacityProps> = ({
       open={open}
       onCancel={onCancel}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}

@@ -8,6 +8,7 @@ import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -71,7 +72,7 @@ const WorkGradeReport: React.FC = () => {
             setDepartments(extractData(deptRes).map((d: any) => ({ id: d.lookupId ?? d.id, name: d.lookupValue ?? d.name })));
 
             try {
-                const skillRes = await superAdmin.searchSkills("", 0, 1000);
+                const skillRes = await superAdmin.searchSkills("", 0, 200);
                 setSkills(extractData(skillRes).map((s: any) => ({ id: s.lookupId ?? s.id, name: s.lookupValue ?? s.name })));
             } catch (e) {
                 // searchSkills might not be accessible or fails
@@ -84,7 +85,7 @@ const WorkGradeReport: React.FC = () => {
     const fetchReportData = async () => {
         setLoading(true);
         try {
-            const response = await superAdmin.searchWorkGrade("", 0, 10000); // Fetch all for frontend filtering
+            const response = await fetchAllPages((p, s) => superAdmin.searchWorkGrade("", p, s)); // all pages (API caps a page at 200)
             if (response && response.data && response.data.content) {
                 const mappedWorkGrades = response.data.content.map((item: any) => ({
                     ...item,

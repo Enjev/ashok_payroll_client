@@ -978,7 +978,7 @@ const LogPerformance: React.FC = () => {
           ] : []),
         ]}
         width={650}
-        destroyOnClose
+        destroyOnHidden
       >
         {viewingLog && (
           <div style={{ marginTop: 16 }}>

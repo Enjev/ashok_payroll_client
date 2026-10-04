@@ -36,6 +36,7 @@ import { deviceService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { usePermissions } from "../../hooks/usePermission";
 import AddEditDevice, { DeviceData } from "./Dialog/AddEditDevice";
+import { getErrorMessage } from "../../utils/errorMessage";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -97,8 +98,9 @@ const DeviceManagement: React.FC = () => {
         }));
         setDevices(mappedDevices);
         setPagination({
-          current: (response.data.currentPage || 0) + 1,
-          pageSize: response.data.pageSize || size,
+          // Spring Page fields: number (0-based), size, totalElements
+          current: (response.data.number ?? 0) + 1,
+          pageSize: response.data.size || size,
           total: response.data.totalElements || 0,
         });
       } else {
@@ -106,7 +108,7 @@ const DeviceManagement: React.FC = () => {
         setDevices([]);
       }
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to fetch devices");
+      toastService.error(getErrorMessage(error, "Failed to fetch devices"));
       setDevices([]);
     } finally {
       setLoading(false);
@@ -146,7 +148,7 @@ const DeviceManagement: React.FC = () => {
       );
       fetchDevices(pagination.current, pagination.pageSize, searchText.trim());
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to update device status");
+      toastService.error(getErrorMessage(error, "Failed to update device status"));
     }
   };
 
@@ -169,7 +171,7 @@ const DeviceManagement: React.FC = () => {
       setResetModalOpen(false);
       setResetDevice(null);
     } catch (error: any) {
-      toastService.error(error?.message || "Failed to reset password");
+      toastService.error(getErrorMessage(error, "Failed to reset password"));
     } finally {
       setResetLoading(false);
     }

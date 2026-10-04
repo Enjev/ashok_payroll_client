@@ -8,6 +8,7 @@ import "./LeaveReport.css";
 import { leaveService, superAdmin } from "../../../services/api.services";
 import { useGridFiller } from "../../../hooks/useGridFiller";
 import toastService from "../../../utils/toastService";
+import { getErrorMessage } from "../../../utils/errorMessage";
 import { useAuth } from "../../../route/AppContext";
 import * as ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
@@ -102,7 +103,10 @@ const LeaveReport: React.FC = () => {
     pending: 0,
     approved: 0,
     rejected: 0,
-    onLeaveToday: 0
+    onLeaveToday: 0,
+    byStatus: {} as Record<string, number>,
+    byLeaveType: {} as Record<string, number>,
+    byDepartment: {} as Record<string, number>,
   });
   const [pagination, setPagination] = useState({
     current: 1,
@@ -163,27 +167,114 @@ const LeaveReport: React.FC = () => {
     }
   }, []);
 
-  const calculateSummary = useCallback((data: any[]) => {
-    const today = dayjs().startOf('day');
-    const stats = {
-      total: data.length,
-      pending: data.filter(i => i.status === 'PENDING').length,
-      approved: data.filter(i => i.status === 'APPROVED').length,
-      rejected: data.filter(i => i.status === 'REJECTED').length,
-      onLeaveToday: data.filter(i => {
-        if (i.status !== 'APPROVED') return false;
-        const from = dayjs(i.fromDate).startOf('day');
-        const to = dayjs(i.toDate).endOf('day');
-        return (today as any).isSameOrAfter(from) && (today as any).isSameOrBefore(to);
-      }).length
-    };
-    setSummary(stats);
-  }, []);
+  const mapLeaveRow = (row: any, idx: number) => ({
+    key: row.leaveRequestId || row.id || idx,
+    empId: row.empNo,
+    empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
+    department: row.deptName || (row.department ? row.department.deptName : "N/A"),
+    appliedDate: dayjs(row.createdDateTime).format('DD MMM YYYY'),
+    leaveType: row.leaveName || (row.leaveType ? row.leaveType.leaveName : "Unknown"),
+    fromDate: row.fromDate,
+    toDate: row.toDate,
+    duration: (row.numberOfDays || row.totalDays) + " Days",
+    status: row.status,
+    approver: row.approverName || "System",
+    departmentId: row.departmentId || row.department?.lookupId,
+    designationId: row.designationId || row.designation?.lookupId,
+    id: row.id || row.leaveRequestId,
+    leaveTypeId: row.leaveTypeId || row.leaveType?.id
+  });
 
-  const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: LeaveFilters) => {
+  const applyClientFiltersRef = useRef<(rows: any[], f?: LeaveFilters) => any[]>((rows) => rows);
+
+  // The period the user picked (view mode + date / custom range) as yyyy-MM-dd bounds. A request is
+  // included when its leave period overlaps this range. Sent to the list, summary and export alike.
+  const periodRange = useMemo(() => {
+    const fmt = (d: Dayjs | null | undefined) => (d ? d.format('YYYY-MM-DD') : undefined);
+    switch (viewMode) {
+      case 'daily':
+        return { fromDate: fmt(selectedDate), toDate: fmt(selectedDate) };
+      case 'weekly':
+        return { fromDate: fmt(selectedDate.startOf('week')), toDate: fmt(selectedDate.endOf('week')) };
+      case 'monthly':
+        return { fromDate: fmt(selectedDate.startOf('month')), toDate: fmt(selectedDate.endOf('month')) };
+      case 'quarterly':
+        return { fromDate: fmt(selectedDate.startOf('quarter')), toDate: fmt(selectedDate.endOf('quarter')) };
+      case 'custom':
+        return { fromDate: fmt(dateRange?.[0]), toDate: fmt(dateRange?.[1]) };
+      default:
+        return { fromDate: undefined, toDate: undefined };
+    }
+  }, [viewMode, selectedDate, dateRange]);
+  const periodRangeRef = useRef(periodRange);
+  periodRangeRef.current = periodRange;
+
+  const serverFilterParams = (f: LeaveFilters, range: { fromDate?: string; toDate?: string } = periodRangeRef.current) => ({
+    branchId: f.branchId,
+    search: f.search || undefined,
+    status: f.status,
+    departmentId: f.departmentId,
+    fromDate: range.fromDate,
+    toDate: range.toDate,
+  });
+
+  const countBy = (rows: any[], pick: (r: any) => string | undefined) =>
+    rows.reduce((acc: Record<string, number>, r: any) => {
+      const k = pick(r);
+      if (k && k !== 'undefined') acc[k] = (acc[k] || 0) + 1;
+      return acc;
+    }, {});
+
+  const summarize = (rows: any[]) => {
+    const today = dayjs().startOf('day');
+    return {
+      byStatus: countBy(rows, r => r.status),
+      byLeaveType: countBy(rows, r => r.leaveType),
+      byDepartment: countBy(rows, r => (r.department && r.department !== 'N/A' ? r.department : undefined)),
+      total: rows.length,
+      pending: rows.filter(i => i.status === 'PENDING').length,
+      approved: rows.filter(i => i.status === 'APPROVED').length,
+      rejected: rows.filter(i => i.status === 'REJECTED').length,
+      onLeaveToday: rows.filter(i => i.status === 'APPROVED' && today.isSameOrAfter(dayjs(i.fromDate).startOf('day')) && today.isSameOrBefore(dayjs(i.toDate).endOf('day'))).length,
+    };
+  };
+
+  // Every row matching the applied filters (server export, chunked on the server) with the same
+  // client-side narrowing the table applies. Used by the exports and the tiles.
+  const loadAllMatchingRows = async (f: LeaveFilters, range?: { fromDate?: string; toDate?: string }): Promise<{ rows: any[]; truncated: boolean }> => {
+    const resp = await leaveService.getLeaveReportExport(serverFilterParams(f, range));
+    const body = resp?.data ?? {};
+    const rows = (body.rows || []).map(mapLeaveRow);
+    return { rows: applyClientFiltersRef.current(rows, f), truncated: !!body.truncated };
+  };
+
+  // Tiles cover ALL matching rows, not the loaded page. When the table narrows rows client-side
+  // (name regex, leave type, designation) the tiles are computed from the same full row set.
+  const loadSummary = async (f: LeaveFilters, range?: { fromDate?: string; toDate?: string }) => {
+    try {
+      const needsClientNarrowing = !!(f.search || f.leaveTypeId || f.designationId);
+      if (needsClientNarrowing) {
+        const { rows } = await loadAllMatchingRows(f, range);
+        setSummary(summarize(rows));
+      } else {
+        const resp = await leaveService.getLeaveReportSummary(serverFilterParams(f, range));
+        const d = resp?.data;
+        if (d) setSummary({
+          total: d.total ?? 0, pending: d.pending ?? 0, approved: d.approved ?? 0, rejected: d.rejected ?? 0, onLeaveToday: d.onLeaveToday ?? 0,
+          byStatus: d.byStatus ?? {}, byLeaveType: d.byLeaveType ?? {}, byDepartment: d.byDepartment ?? {},
+        });
+      }
+    } catch (e: any) {
+      toastService.error(getErrorMessage(e, "Failed to load report totals"));
+    }
+  };
+
+
+  const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: LeaveFilters, rangeToUse?: { fromDate?: string; toDate?: string }) => {
     const pageNum = typeof page === "number" ? page : pagination.current;
     const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
     const activeFilters = filtersToUse || appliedFilters;
+    const range = rangeToUse || periodRange;
     setLoading(true);
     try {
       const resp = await leaveService.getLeaveReport({ 
@@ -191,6 +282,8 @@ const LeaveReport: React.FC = () => {
         search: activeFilters.search,
         status: activeFilters.status,
         departmentId: activeFilters.departmentId,
+        fromDate: range.fromDate,
+        toDate: range.toDate,
         page: pageNum - 1,
         size: sizeNum,
       });
@@ -217,23 +310,7 @@ const LeaveReport: React.FC = () => {
         totalCount = data.length;
       }
 
-      const mapped = data.map((row: any, idx: number) => ({
-        key: row.leaveRequestId || row.id || idx,
-        empId: row.empNo,
-        empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
-        department: row.deptName || (row.department ? row.department.deptName : "N/A"),
-        appliedDate: dayjs(row.createdDateTime).format('DD MMM YYYY'),
-        leaveType: row.leaveName || (row.leaveType ? row.leaveType.leaveName : "Unknown"),
-        fromDate: row.fromDate,
-        toDate: row.toDate,
-        duration: (row.numberOfDays || row.totalDays) + " Days",
-        status: row.status,
-        approver: row.approverName || "System",
-        departmentId: row.departmentId || row.department?.lookupId,
-        designationId: row.designationId || row.designation?.lookupId,
-        id: row.id || row.leaveRequestId,
-        leaveTypeId: row.leaveTypeId || row.leaveType?.id
-      }));
+      const mapped = data.map(mapLeaveRow);
 
       setLeaveHistory(mapped);
       setPagination({
@@ -241,18 +318,18 @@ const LeaveReport: React.FC = () => {
         pageSize: sizeNum,
         total: totalCount,
       });
-      calculateSummary(mapped);
+      void loadSummary(activeFilters, range);
 
       // Auto-scroll to results if searching
       if ((activeFilters.search || activeFilters.branchId || activeFilters.departmentId) && reportTableRef.current) {
         reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     } catch (e: any) {
-      toastService.error(e.message || "Failed to fetch report data");
+      toastService.error(getErrorMessage(e, "Failed to fetch report data"));
     } finally {
       setLoading(false);
     }
-  }, [appliedFilters, calculateSummary]);
+  }, [appliedFilters, periodRange]);
 
   const handleApplyFilters = useCallback(() => {
     setAppliedFilters(selectedFilters);
@@ -295,29 +372,21 @@ const LeaveReport: React.FC = () => {
 
 
 
-  const handleResetFilters = () => {
-    setSelectedFilters(initialFilters);
-    setAppliedFilters(initialFilters);
-    setViewMode('monthly');
-    setSelectedDate(dayjs());
-    setDateRange([dayjs().startOf('month'), dayjs()]);
-    setPagination(prev => ({ ...prev, current: 1 }));
-    fetchData(1, pagination.pageSize, initialFilters);
-  };
-
-  React.useEffect(() => {
-    let filtered = [...leaveHistory];
+  // Client-side narrowing the table applies on top of the server filters (name regex, leave type, designation).
+  // Exports use the same function so they match the table.
+  const applyClientFilters = (rows: any[], f: LeaveFilters = appliedFilters): any[] => {
+    let filtered = [...rows];
 
     // Branch Search Enhancement (Regex-based on Employee Name only)
-    if (appliedFilters.search) {
+    if (f.search) {
       try {
-        const regex = new RegExp(appliedFilters.search, 'i');
+        const regex = new RegExp(f.search, 'i');
         filtered = filtered.filter(f => 
           regex.test(f.empName)
         );
       } catch (e) {
         // Fallback to simpler search if regex is invalid
-        const lowerSearch = appliedFilters.search.toLowerCase();
+        const lowerSearch = f.search.toLowerCase();
         filtered = filtered.filter(f => 
           f.empName.toLowerCase().includes(lowerSearch)
         );
@@ -325,16 +394,16 @@ const LeaveReport: React.FC = () => {
     }
 
     // 2. Status Filter (Case-insensitive)
-    if (appliedFilters.status) {
-      const statusToMatch = appliedFilters.status.toUpperCase();
+    if (f.status) {
+      const statusToMatch = f.status.toUpperCase();
       filtered = filtered.filter(f => 
         (f.status && f.status.toUpperCase() === statusToMatch)
       );
     }
 
     // 3. Department Filter (Robust ID and Name matching)
-    if (appliedFilters.departmentId) {
-      const targetDeptId = appliedFilters.departmentId;
+    if (f.departmentId) {
+      const targetDeptId = f.departmentId;
       const targetDept = departments.find(d => d.value == targetDeptId);
       
       filtered = filtered.filter(f => {
@@ -345,8 +414,8 @@ const LeaveReport: React.FC = () => {
     }
 
     // 4. Leave Type Filter
-    if (appliedFilters.leaveTypeId) {
-      const targetLeaveTypeId = appliedFilters.leaveTypeId;
+    if (f.leaveTypeId) {
+      const targetLeaveTypeId = f.leaveTypeId;
       const targetLeaveType = leaveTypes.find(t => t.value == targetLeaveTypeId);
 
       filtered = filtered.filter(f => {
@@ -357,22 +426,49 @@ const LeaveReport: React.FC = () => {
     }
 
     // 5. Designation Filter
-    if (appliedFilters.designationId) {
-      filtered = filtered.filter(f => f.designationId == appliedFilters.designationId);
+    if (f.designationId) {
+      filtered = filtered.filter(f => f.designationId == f.designationId);
     }
 
-    setFilteredReport(filtered);
-  }, [appliedFilters, leaveHistory, departments]);
+    return filtered;
+  };
+
+  applyClientFiltersRef.current = applyClientFilters;
+
+  const handleResetFilters = () => {
+    setSelectedFilters(initialFilters);
+    setAppliedFilters(initialFilters);
+    setViewMode('monthly');
+    setSelectedDate(dayjs());
+    setDateRange([dayjs().startOf('month'), dayjs()]);
+    setPagination(prev => ({ ...prev, current: 1 }));
+    fetchData(1, pagination.pageSize, initialFilters, {
+      fromDate: dayjs().startOf('month').format('YYYY-MM-DD'),
+      toDate: dayjs().endOf('month').format('YYYY-MM-DD'),
+    });
+  };
+
+  React.useEffect(() => {
+    setFilteredReport(applyClientFilters(leaveHistory));
+  }, [appliedFilters, leaveHistory, departments, leaveTypes]);
 
   const handleExportExcel = async () => {
-    if (filteredReport.length === 0) {
+    let exportRows: any[] = [];
+    let truncated = false;
+    try {
+      ({ rows: exportRows, truncated } = await loadAllMatchingRows(appliedFilters));
+    } catch (e: any) {
+      toastService.error(getErrorMessage(e, "Failed to load leave records for export"));
+      return;
+    }
+    if (exportRows.length === 0) {
       toastService.info("No data available to export");
       return;
     }
 
     Modal.confirm({
       title: 'Confirm Excel Export',
-      content: `You are about to export ${filteredReport.length} leave records to an Excel file. Do you want to proceed?`,
+      content: `You are about to export ${exportRows.length} leave records (all pages matching the applied filters) to an Excel file.${truncated ? ' The export limit was reached, so some records are not included.' : ''} Do you want to proceed?`,
       okText: 'Export Now',
       cancelText: 'Cancel',
       width: 450,
@@ -395,7 +491,7 @@ const LeaveReport: React.FC = () => {
           ];
 
           // Add data
-          filteredReport.forEach(item => {
+          exportRows.forEach(item => {
             worksheet.addRow({
               empId: item.empId,
               empName: item.empName,
@@ -429,8 +525,15 @@ const LeaveReport: React.FC = () => {
     });
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     try {
+      const { rows: exportRows, truncated: exportTruncated } = await loadAllMatchingRows(appliedFilters);
+      if (exportRows.length === 0) {
+        toastService.info("No data available to export");
+        return;
+      }
+      if (exportTruncated) toastService.warning("Export limit reached; some records are not included.");
+      const exportSummary = summarize(exportRows);
       const doc = new jsPDF({ orientation: "landscape" });
       const pageWidth = doc.internal.pageSize.getWidth();
       
@@ -455,11 +558,11 @@ const LeaveReport: React.FC = () => {
       const gap = 4;
 
       const summaries = [
-        { label: "Total", value: summary.total, color: [24, 144, 255] },
-        { label: "Approved", value: summary.approved, color: [82, 196, 26] },
-        { label: "Pending", value: summary.pending, color: [250, 173, 20] },
-        { label: "Rejected", value: summary.rejected, color: [245, 34, 45] },
-        { label: "On Leave", value: summary.onLeaveToday, color: [114, 46, 209] }
+        { label: "Total", value: exportSummary.total, color: [24, 144, 255] },
+        { label: "Approved", value: exportSummary.approved, color: [82, 196, 26] },
+        { label: "Pending", value: exportSummary.pending, color: [250, 173, 20] },
+        { label: "Rejected", value: exportSummary.rejected, color: [245, 34, 45] },
+        { label: "On Leave", value: exportSummary.onLeaveToday, color: [114, 46, 209] }
       ];
 
       const totalGaps = (summaries.length - 1) * gap;
@@ -487,7 +590,7 @@ const LeaveReport: React.FC = () => {
       doc.setTextColor(40);
       doc.text("Comprehensive Leave Transaction Records", 14, currentY);
 
-      const tableData = filteredReport.map(item => [
+      const tableData = exportRows.map(item => [
         item.empId,
         item.empName,
         item.department,
@@ -564,43 +667,28 @@ const LeaveReport: React.FC = () => {
       toastService.success("Full PDF report exported successfully");
     } catch (error) {
       console.error("Full PDF Export failed:", error);
-      toastService.error("Failed to export full PDF report");
+      toastService.error(getErrorMessage(error, "Failed to export full PDF report"));
     }
   };
 
 
 
-  const leaveTypeChartData = useMemo(() => {
-    const dist = filteredReport.reduce((acc: any, curr: any) => {
-      acc[curr.leaveType] = (acc[curr.leaveType] || 0) + 1;
-      return acc;
-    }, {});
-    return Object.keys(dist)
-      .filter(key => key !== 'undefined')
-      .map(key => ({ type: key, value: dist[key] }));
-  }, [filteredReport]);
+  // Charts use the server summary (all rows in the selected period), not just the loaded page.
+  const leaveTypeChartData = useMemo(
+    () => Object.entries(summary.byLeaveType).map(([type, value]) => ({ type, value })),
+    [summary.byLeaveType]
+  );
 
-  const branchChartData = useMemo(() => {
-    const dist = filteredReport.reduce((acc: any, curr: any) => {
-      // Find branch name from branches list if needed, but assuming it's in the data or we use the 'branchId' 
-      // Actually, if we don't have branchName in row, we might need it.
-      // For now, let's group by department as a proxy for org-based if branch name isn't in rows yet.
-      // Wait, let's use the 'department' field for now as 'Departmental Distribution'
-      acc[curr.department] = (acc[curr.department] || 0) + 1;
-      return acc;
-    }, {});
-    return Object.keys(dist)
-      .filter(key => key !== 'undefined' && key !== 'N/A')
-      .map(key => ({ org: key, count: dist[key] }));
-  }, [filteredReport]);
+  // Departmental distribution (department is the organisational grouping the rows carry).
+  const branchChartData = useMemo(
+    () => Object.entries(summary.byDepartment).map(([org, count]) => ({ org, count })),
+    [summary.byDepartment]
+  );
 
-  const statusChartData = useMemo(() => {
-    const dist = filteredReport.reduce((acc: any, curr: any) => {
-      acc[curr.status] = (acc[curr.status] || 0) + 1;
-      return acc;
-    }, {});
-    return Object.keys(dist).map(key => ({ status: key, value: dist[key] }));
-  }, [filteredReport]);
+  const statusChartData = useMemo(
+    () => Object.entries(summary.byStatus).map(([status, value]) => ({ status, value })),
+    [summary.byStatus]
+  );
 
   const getDatePicker = () => {
     switch (viewMode) {

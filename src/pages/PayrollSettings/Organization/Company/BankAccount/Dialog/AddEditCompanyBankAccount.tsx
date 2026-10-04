@@ -180,7 +180,7 @@ const AddEditCompanyBankAccount: React.FC<AddEditCompanyBankAccountProps> = ({
             open={open}
             onCancel={onCancel}
             width={700}
-            destroyOnClose
+            destroyOnHidden
             footer={[
                 <Button key="cancel" onClick={onCancel} disabled={loading}>
                     Cancel

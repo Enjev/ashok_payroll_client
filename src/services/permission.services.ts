@@ -20,10 +20,18 @@ export const permissionService = {
         return permissions.map((p) => p.permCode).filter(Boolean);
       }
 
-      return [];
-    } catch (_error: unknown) {
-      // Return empty array instead of throwing to prevent app crash on login
-      return [];
+      // A reply we cannot read is a failure, not "no permissions".
+      throw new Error("Unexpected permissions response");
+    } catch (error: unknown) {
+      const status = (error as any)?.response?.status;
+      if (status === 403) {
+        // A real "no access" answer: the empty list is correct.
+        return [];
+      }
+      // 401 (session ended, handled by the interceptor / AppContext), network errors
+      // and 5xx: rethrow so callers keep the previously stored permissions instead
+      // of overwriting them with [] and bouncing the user to /unauthorized.
+      throw error;
     }
   },
 };

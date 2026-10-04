@@ -19,10 +19,9 @@ const ViewSalaryCategoryModal: React.FC<ViewCategoryModalProps> = ({
     // Calculate total percentage from all structures
     const totalPercentage = React.useMemo(() => {
         if (!salaryCategoryData?.salaryStructures) return 0;
-        return salaryCategoryData.salaryStructures.reduce(
-            (sum, structure) => sum + (structure.value || 0),
-            0
-        );
+        return salaryCategoryData.salaryStructures
+            .filter(structure => structure.valueType === 'PERCENTAGE')
+            .reduce((sum, structure) => sum + (structure.value || 0), 0);
     }, [salaryCategoryData]);
 
     // Hook must be called unconditionally - before any early returns
@@ -49,10 +48,13 @@ const ViewSalaryCategoryModal: React.FC<ViewCategoryModalProps> = ({
             }
         },
         {
-            title: 'Percentage',
+            title: 'Value',
             dataIndex: 'value',
             key: 'value',
-            render: (val: number) => `${val.toFixed(2)}%`,
+            render: (val: number, record: any) =>
+                record.valueType === 'FIXED' ? `₹${val.toFixed(2)}`
+                    : record.valueType === 'PERCENTAGE' ? `${val.toFixed(2)}%`
+                    : `${val.toFixed(2)} (type not set)`,
             align: 'right' as const
         }
     ];
@@ -108,7 +110,7 @@ const ViewSalaryCategoryModal: React.FC<ViewCategoryModalProps> = ({
                             <Table.Summary fixed>
                                 <Table.Summary.Row style={{ backgroundColor: '#f0f5ff' }}>
                                     <Table.Summary.Cell index={0} colSpan={2}>
-                                        <Text strong>Total Percentage</Text>
+                                        <Text strong>Total Percentage (percentage components only)</Text>
                                     </Table.Summary.Cell>
                                     <Table.Summary.Cell index={1} align="right">
                                         <Text strong style={{ fontSize: '16px', color: totalPercentage > 100 ? '#ff4d4f' : '#1890ff' }}>

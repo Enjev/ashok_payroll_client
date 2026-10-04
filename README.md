@@ -5,7 +5,7 @@ A comprehensive Payroll system built with React and TypeScript. This application
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 16+ 
+- Node.js 22 (the Docker build uses node:22.16.0-alpine)
 - npm or yarn
 
 ### Installation & Development
@@ -47,7 +47,7 @@ Builds the app for production to the `build` folder with optimized bundles.
 ## 🏗️ Architecture
 
 ### Tech Stack
-- **React 19.1.1** with TypeScript 4.9.5
+- **React 19.1.1** with TypeScript 5.9 (^5.9.3)
 - **Material-UI v6.5.0** + Ant Design v5.26.7
 - **React Router DOM v7.8.0** for navigation
 - **React Hook Form v7.62.0** for form management

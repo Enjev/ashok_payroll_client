@@ -343,6 +343,9 @@ export interface AllowanceDeductionReportResponse {
   totalDeductions: number;
   netAmount: number;
   records: AllowanceDeductionReportItem[];
+  /** True when rule-calculated rows were cut short and the totals under-count */
+  truncated?: boolean;
+  warning?: string | null;
 }
 
 /** Query params for Allowance & Deduction Periodical Report */

@@ -4,8 +4,8 @@
 
 This guide covers the staging deployment setup for the Payroll Client React application.
 
-- **Staging URL**: https://stagingpayroll.techverseindia.com
-- **API URL**: https://stagingpayrollapi.techverseindia.com
+- **Staging URL**: https://stagingaskpr.enjev.com
+- **API URL**: https://stagingaskprapi.enjev.com
 - **Node Version**: 22.16.0
 - **Branch**: `staging`
 - **Port**: 6110
@@ -22,7 +22,7 @@ This guide covers the staging deployment setup for the Payroll Client React appl
 - Minimum 2GB RAM, 20GB disk space
 
 ### Domain Configuration
-- DNS A record: `stagingpayroll.techverseindia.com` → Server IP
+- DNS A record: `stagingaskpr.enjev.com` → Server IP
 - SSL certificate (Let's Encrypt)
 
 ### GitHub Secrets
@@ -33,8 +33,8 @@ Configure these secrets in **GitHub Repository → Settings → Secrets and vari
 DOCKER_USERNAME=your_dockerhub_username
 DOCKER_PASSWORD=your_dockerhub_password_or_token
 
-STAGING_URL=https://stagingpayroll.techverseindia.com
-STAGING_API_URL=https://stagingpayrollapi.techverseindia.com
+STAGING_URL=https://stagingaskpr.enjev.com
+STAGING_API_URL=https://stagingaskprapi.enjev.com
 ```
 
 **See [GITHUB-SECRETS.md](GITHUB-SECRETS.md) for detailed instructions.**
@@ -69,7 +69,7 @@ Create `/etc/nginx/sites-available/payroll-staging`:
 ```nginx
 server {
     listen 80;
-    server_name stagingpayroll.techverseindia.com;
+    server_name stagingaskpr.enjev.com;
 
     location / {
         proxy_pass http://localhost:6110;
@@ -96,7 +96,7 @@ sudo systemctl reload nginx
 ### 3. Setup SSL
 
 ```bash
-sudo certbot --nginx -d stagingpayroll.techverseindia.com
+sudo certbot --nginx -d stagingaskpr.enjev.com
 ```
 
 ### 4. Deploy
@@ -150,7 +150,7 @@ GitHub Actions will automatically build and deploy!
 ### Environment Variables
 
 Set in workflow build args:
-- `REACT_APP_API_BASE_URL`: https://stagingpayrollapi.techverseindia.com
+- `REACT_APP_API_BASE_URL`: https://stagingaskprapi.enjev.com/api/v1/
 - `REACT_APP_VERSION`: Git commit SHA
 
 ### Resource Limits
@@ -196,7 +196,7 @@ curl http://localhost:4200/health
 ### Health Check Endpoint
 
 ```bash
-curl https://stagingpayroll.techverseindia.com/health
+curl https://stagingaskpr.enjev.com/health
 # Response: healthy
 ```
 
@@ -350,7 +350,7 @@ After deployment:
 - [ ] Container is running: `docker ps | grep payroll_react_staging`
 - [ ] Health check passes: `curl http://localhost:4200/health`
 - [ ] App loads locally: `curl http://localhost:4200/`
-- [ ] App loads via domain: `https://stagingpayroll.techverseindia.com`
+- [ ] App loads via domain: `https://stagingaskpr.enjev.com`
 - [ ] SSL certificate is valid
 - [ ] Logs are rotating properly
 - [ ] Resource limits are applied: `docker stats`

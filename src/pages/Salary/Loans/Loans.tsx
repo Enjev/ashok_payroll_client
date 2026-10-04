@@ -613,3 +613,4 @@ const Statistic: React.FC<{ title: React.ReactNode; value: number; prefix?: stri
 };
 
 export default Loans;
+

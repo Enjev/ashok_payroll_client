@@ -43,6 +43,7 @@ import toastService from "../../../utils/toastService";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./UnregisteredPunches.css";
 import { useNavigate } from "react-router-dom";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title, Text, Paragraph } = Typography;
 const { useBreakpoint } = Grid;
@@ -117,7 +118,7 @@ const UnregisteredPunches: React.FC = () => {
         setSummaryList(res.data);
       }
     } catch (err: any) {
-      toastService.error(err?.message || "Failed to load unregistered employees summary");
+      toastService.error(getErrorMessage(err, "Failed to load unregistered employees summary"));
     } finally {
       setSummaryLoading(false);
     }
@@ -143,7 +144,7 @@ const UnregisteredPunches: React.FC = () => {
           });
         }
       } catch (err: any) {
-        toastService.error(err?.message || "Failed to load staged punches");
+        toastService.error(getErrorMessage(err, "Failed to load staged punches"));
       } finally {
         setPunchLoading(false);
       }
@@ -171,11 +172,11 @@ const UnregisteredPunches: React.FC = () => {
       setEmployeeOptions(
         items.map((emp: any) => ({
           value: emp.empNo,
-          label: `${emp.empNo} - ${emp.firstName} ${emp.lastName || ""}`.trim(),
+          label: `${emp.empNo} - ${emp.empName || ""}`.trim(),
         }))
       );
     } catch (e: any) {
-      toastService.error(e?.message || "Failed to search employees");
+      toastService.error(getErrorMessage(e, "Failed to search employees"));
     } finally {
       setSearchEmpLoading(false);
     }
@@ -190,7 +191,7 @@ const UnregisteredPunches: React.FC = () => {
       fetchSummary();
       if (activeTab === "ledger") fetchPunches(1, pagination.pageSize);
     } catch (err: any) {
-      toastService.error(err?.message || "Reconciliation failed");
+      toastService.error(getErrorMessage(err, "Reconciliation failed"));
     } finally {
       setReconcilingAll(false);
     }
@@ -205,7 +206,7 @@ const UnregisteredPunches: React.FC = () => {
       fetchSummary();
       if (activeTab === "ledger") fetchPunches(pagination.current, pagination.pageSize);
     } catch (err: any) {
-      toastService.error(err?.message || "Failed to reconcile employee punches");
+      toastService.error(getErrorMessage(err, "Failed to reconcile employee punches"));
     } finally {
       setActionLoading((prev) => ({ ...prev, [empNo]: false }));
     }
@@ -235,7 +236,7 @@ const UnregisteredPunches: React.FC = () => {
       if (activeTab === "ledger") fetchPunches(pagination.current, pagination.pageSize);
     } catch (err: any) {
       if (err?.errorFields) return;
-      toastService.error(err?.message || "Failed to map punch");
+      toastService.error(getErrorMessage(err, "Failed to map punch"));
     }
   };
 
@@ -253,7 +254,7 @@ const UnregisteredPunches: React.FC = () => {
           toastService.success("Punch marked as ignored");
           fetchPunches(pagination.current, pagination.pageSize);
         } catch (err: any) {
-          toastService.error(err?.message || "Failed to ignore punch");
+          toastService.error(getErrorMessage(err, "Failed to ignore punch"));
         }
       },
     });
@@ -701,7 +702,7 @@ const UnregisteredPunches: React.FC = () => {
         onCancel={() => setMapModalVisible(false)}
         onOk={handleSaveMapping}
         okText="Map & Reconcile"
-        destroyOnClose
+        destroyOnHidden
       >
         <Paragraph type="secondary">
           Select an active payroll employee to link to biometric machine code <strong>{mappingSourceCode}</strong>. All historical pending punches for this code will be transferred and calculated.

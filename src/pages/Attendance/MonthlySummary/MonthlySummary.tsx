@@ -17,6 +17,7 @@ import {
   Tooltip,
   Statistic,
   Grid,
+  Alert,
 } from "antd";
 import {
   SyncOutlined,
@@ -43,6 +44,7 @@ import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./MonthlySummary.css";
 import "../../Shift/Shift.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -134,6 +136,7 @@ export const MonthlySummary: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<MonthlySummaryData[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'month'));
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   // PDF is the only export this screen offers. The register's CSV endpoint still exists and is
@@ -246,7 +249,7 @@ export const MonthlySummary: React.FC = () => {
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 5000 } }),
+        superAdmin.getAllEmployeesAllPages({}),
       ]);
 
       if (branchRes.status === "fulfilled" && branchRes.value) {
@@ -287,7 +290,7 @@ export const MonthlySummary: React.FC = () => {
         setEmployeeMap(mapping);
       }
 
-      fetchSummaries(selectedMonth, 1, 10, mapping);
+      fetchSummaries(selectedMonth, mapping);
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -305,25 +308,21 @@ export const MonthlySummary: React.FC = () => {
 
   const fetchSummaries = async (
     month: dayjs.Dayjs,
-    page: number = pagination.current,
-    pageSize: number = pagination.pageSize,
     activeEmpMap?: Map<string, any>
   ) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const year = month.year();
       const monthNum = month.month() + 1;
-      const res = await attendanceService.getMonthlyAttendanceSummaries(year, monthNum, page - 1, pageSize);
+      const res = await attendanceService.getMonthlyAttendanceSummaries(year, monthNum, null, null);
       let rawList: MonthlySummaryData[] = [];
-      let totalElements = 0;
 
       if (res && res.data) {
         if (Array.isArray(res.data)) {
           rawList = res.data;
-          totalElements = res.data.length;
         } else if (res.data.content && Array.isArray(res.data.content)) {
           rawList = res.data.content;
-          totalElements = res.data.totalElements ?? 0;
         }
       }
 
@@ -344,13 +343,15 @@ export const MonthlySummary: React.FC = () => {
       });
 
       setData(enriched);
-      setPagination({
-        current: page,
-        pageSize: pageSize,
-        total: totalElements,
-      });
+      setPagination((prev) => ({
+        ...prev,
+        current: 1,
+        total: enriched.length,
+      }));
     } catch (err: any) {
-      toastService.error(err || "Failed to fetch summaries");
+      const msg = getErrorMessage(err, "Failed to fetch summaries");
+      setLoadError(msg);
+      toastService.error(msg);
       setData([]);
       setPagination((prev) => ({ ...prev, current: 1, total: 0 }));
     } finally {
@@ -360,7 +361,7 @@ export const MonthlySummary: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchSummaries(selectedMonth, 1, pagination.pageSize);
+    fetchSummaries(selectedMonth);
   }, [selectedMonth]);
 
   const handleApplyFilters = () => {
@@ -448,10 +449,10 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.consolidateMonthlySummariesAll(year, monthNum);
       if (res && res.status) {
         toastService.success(res.message || "Consolidation successful");
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to consolidate attendance");
+      toastService.error(getErrorMessage(err, "Failed to consolidate attendance"));
       setLoading(false);
     }
   };
@@ -464,10 +465,10 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.consolidateMonthlySummaryOne(empNo, year, monthNum);
       if (res && res.status) {
         toastService.success(res.message || `Consolidated for ${empNo}`);
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to consolidate employee");
+      toastService.error(getErrorMessage(err, "Failed to consolidate employee"));
       setLoading(false);
     }
   };
@@ -484,10 +485,10 @@ export const MonthlySummary: React.FC = () => {
         } else {
           toastService.success(res.message || "All DRAFT records finalized");
         }
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to finalize attendance");
+      toastService.error(getErrorMessage(err, "Failed to finalize attendance"));
       setLoading(false);
     }
   };
@@ -498,10 +499,10 @@ export const MonthlySummary: React.FC = () => {
       const res = await attendanceService.finalizeMonthlySummary(id);
       if (res && res.status) {
         toastService.success("Record finalized successfully");
-        fetchSummaries(selectedMonth, pagination.current, pagination.pageSize);
+        fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to finalize record");
+      toastService.error(getErrorMessage(err, "Failed to finalize record"));
       setLoading(false);
     }
   };
@@ -568,9 +569,7 @@ export const MonthlySummary: React.FC = () => {
           : "Muster grid downloaded",
       );
     } catch (err: any) {
-      toastService.error(
-        typeof err === "string" ? err : "Failed to download the register PDF",
-      );
+      toastService.error(getErrorMessage(err, "Failed to download the register PDF"));
     } finally {
       setExporting(null);
       setIsDownloadModalOpen(false);
@@ -617,7 +616,7 @@ export const MonthlySummary: React.FC = () => {
         fetchSummaries(selectedMonth);
       }
     } catch (err: any) {
-      toastService.error(err || "Failed to revert the record to draft");
+      toastService.error(getErrorMessage(err, "Failed to revert the record to draft"));
       setLoading(false);
     }
   };
@@ -1156,6 +1155,20 @@ export const MonthlySummary: React.FC = () => {
             </Tooltip>
           </Space>
         </Flex>
+        {loadError && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="Could not load the monthly summary"
+            description={loadError}
+            action={
+              <Button size="small" danger onClick={() => fetchSummaries(selectedMonth)}>
+                Retry
+              </Button>
+            }
+          />
+        )}
         <Table
           columns={columns}
           dataSource={displayedData}
@@ -1164,15 +1177,15 @@ export const MonthlySummary: React.FC = () => {
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,
-            total: pagination.total || displayedData.length,
+            total: displayedData.length,
             showSizeChanger: true,
             pageSizeOptions: ["10", "20", "50", "100"],
             showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
             onChange: (page, pageSize) => {
-              fetchSummaries(selectedMonth, page, pageSize);
+              setPagination(prev => ({ ...prev, current: page, pageSize: pageSize }));
             },
             onShowSizeChange: (_current, size) => {
-              fetchSummaries(selectedMonth, 1, size);
+              setPagination(prev => ({ ...prev, current: 1, pageSize: size }));
             },
           }}
           size="middle"

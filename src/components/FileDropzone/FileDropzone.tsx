@@ -17,7 +17,7 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({ onDrop, fileName, label, ex
     const uploadProps = {
         name: "file",
         multiple: false,
-        accept: ".pdf,image/*",
+        accept: ".pdf,.jpg,.jpeg,.png,.webp",
         showUploadList: false,
         customRequest: (options: any) => {
             onDrop([options.file as File]);
