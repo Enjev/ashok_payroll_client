@@ -1,9 +1,15 @@
 name: Build & Deploy to Coolify
 
+# DEPLOYMENT FLOW
+#   deploy/staging  -> staging     (test here first)
+#   main            -> production  (merge by pull request only; the "production"
+#                                   GitHub Environment holds the manual approval)
+# The old deploy/production branch is no longer used.
+
 on:
   push:
     branches:
-      - deploy/production
+      - main
       - deploy/staging
     paths:
       - 'src/**'
@@ -52,16 +58,27 @@ jobs:
       environment: ${{ steps.resolve.outputs.environment }}
       env_tag: ${{ steps.resolve.outputs.env_tag }}
     steps:
+      # main is production; deploy/staging is staging. Any other ref (a manual run from a
+      # feature branch, for instance) is refused rather than quietly treated as staging.
       - name: Resolve target environment
         id: resolve
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [[ "${{ github.ref_name }}" == "deploy/production" ]]; then
-            echo "environment=production" >> "$GITHUB_OUTPUT"
-            echo "env_tag=production" >> "$GITHUB_OUTPUT"
-          else
-            echo "environment=staging" >> "$GITHUB_OUTPUT"
-            echo "env_tag=staging" >> "$GITHUB_OUTPUT"
-          fi
+          case "$REF_NAME" in
+            main)
+              echo "environment=production" >> "$GITHUB_OUTPUT"
+              echo "env_tag=production" >> "$GITHUB_OUTPUT"
+              ;;
+            deploy/staging)
+              echo "environment=staging" >> "$GITHUB_OUTPUT"
+              echo "env_tag=staging" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Refusing to deploy from '$REF_NAME'. Production deploys from main, staging from deploy/staging."
+              exit 1
+              ;;
+          esac
 
   # ─────────────────────────────────────────────────────────────
   # Build Docker image and push to Docker Hub
