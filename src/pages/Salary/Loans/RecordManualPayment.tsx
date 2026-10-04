@@ -52,9 +52,9 @@ const RecordManualPayment: React.FC = () => {
     setFetchingLoan(true);
     try {
       // Re-use listLoans to fetch specific loan details
-      const res = await Salary.listLoans({ page: 0, size: 50 });
-      const data = res?.data?.content || res?.result?.content || res?.content || [];
-      const found = data.find((l: any) => String(l.id) === loanId);
+      const res = await Salary.getLoan(loanId);
+      
+      const found = res?.data || res;
       if (found) {
         setLoanDetails(found);
         form.setFieldValue("amount", found.emiAmount);

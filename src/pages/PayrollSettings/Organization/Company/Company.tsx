@@ -100,20 +100,15 @@ const CompanyPage: React.FC = () => {
     }, []);
 
     const fetchCompanies = async (
-        page: number = 1,
-        size: number = 10,
         search: string = searchText,
         status: string = statusFilter
     ) => {
         setLoading(true);
         try {
-            const response = await superAdmin.searchCompanies(search, page - 1, size);
+            const response = await superAdmin.searchCompanies(search, 0, 1000);
 
             if (response?.status && response.data) {
                 const resultData = response.data.content || [];
-                const total = response.data.totalElements || 0;
-                const currentPage = (response.data.currentPage || 0) + 1;
-                const pageSize = response.data.pageSize || size;
 
                 const mappedCompanies: CompanyData[] = resultData.map((item: any) => ({
                     companyId: item.companyId,
@@ -146,11 +141,10 @@ const CompanyPage: React.FC = () => {
                 }
 
                 setCompanies(filtered);
-                setPagination({
-                    current: currentPage,
-                    pageSize: pageSize,
-                    total: total,
-                });
+                setPagination(prev => ({
+                    ...prev,
+                    total: filtered.length,
+                }));
             } else {
                 toastService.error(response?.message || "Failed to fetch companies");
                 setCompanies([]);
@@ -165,27 +159,30 @@ const CompanyPage: React.FC = () => {
     };
 
     const applyFilters = () => {
-        fetchCompanies(1, pagination.pageSize, searchText.trim(), statusFilter);
+        setPagination(prev => ({ ...prev, current: 1 }));
+        fetchCompanies(searchText.trim(), statusFilter);
     };
 
     const handleSearch = () => {
-        fetchCompanies(1, pagination.pageSize, searchText.trim());
+        setPagination(prev => ({ ...prev, current: 1 }));
+        fetchCompanies(searchText.trim(), statusFilter);
     };
 
     const handleReset = () => {
         setSearchText("");
         setStatusFilter("all");
-        fetchCompanies(1, pagination.pageSize, "", "all");
+        setPagination(prev => ({ ...prev, current: 1 }));
+        fetchCompanies("", "all");
     };
 
     const handleStatusFilterChange = (value: string) => {
         setStatusFilter(value);
-        fetchCompanies(1, pagination.pageSize, searchText.trim(), value);
+        setPagination(prev => ({ ...prev, current: 1 }));
+        fetchCompanies(searchText.trim(), value);
     };
 
     const handleTableChange = (page: number, pageSize?: number) => {
-        const size = pageSize ?? pagination.pageSize;
-        fetchCompanies(page, size);
+        setPagination(prev => ({ ...prev, current: page, pageSize: pageSize ?? prev.pageSize }));
     };
 
     const handleAdd = () => {

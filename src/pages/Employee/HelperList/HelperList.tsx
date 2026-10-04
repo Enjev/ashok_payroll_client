@@ -469,7 +469,7 @@ export const HelperList: React.FC = () => {
             <Tooltip title="Edit Certificate">
               <Button
                 type="text"
-                icon={<EditOutlined style={{ color: "#fa8c16", fontSize: 16 }} />}
+                icon={<EditOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
                 onClick={() => handleOpenEdit(record)}
               />
             </Tooltip>

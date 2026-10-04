@@ -79,7 +79,7 @@ const ManageLoanTypes: React.FC = () => {
       form.resetFields();
       fetchLoanTypes();
     } catch (err: any) {
-      toastService.error(err?.message || "Failed to save loan type");
+      toastService.error(err?.response?.data?.message || err?.message || "Failed to save loan type");
     }
   };
 
@@ -106,7 +106,7 @@ const ManageLoanTypes: React.FC = () => {
     } catch (err: any) {
       Modal.warning({
         title: "Cannot Delete Loan Type",
-        content: err?.message || "This loan type might be currently assigned to one or more employee loans.",
+        content: err?.response?.data?.message || err?.message || "This loan type might be currently assigned to one or more employee loans.",
       });
     }
   };

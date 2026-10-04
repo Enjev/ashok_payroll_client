@@ -211,7 +211,7 @@ export const EditCertificateModal: React.FC<EditCertificateModalProps> = ({
       onCancel={onCancel}
       width={680}
       centered
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button key="cancel" onClick={onCancel} disabled={saving}>
           Cancel

@@ -183,7 +183,7 @@ const AddEditMachine: React.FC<AddEditMachineProps> = ({
                     rules={[
                         { required: true, message: "Please enter machine name" },
                         { min: 2, message: "Machine name must be at least 2 characters" },
-                        { max: 200, message: "Machine name must not exceed 200 characters" },
+                        { max: 100, message: "Machine name must not exceed 100 characters" },
                     ]}
                 
                     normalize={toProperCase}>

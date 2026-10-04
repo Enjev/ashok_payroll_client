@@ -15,7 +15,8 @@ import {
     Breadcrumb,
     Flex,
     Grid,
-    Tooltip
+    Tooltip,
+    Alert
 } from 'antd';
 import {
     ReloadOutlined,
@@ -42,6 +43,7 @@ import toastService from '../../../utils/toastService';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './AllowanceDeductionReport.css';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -86,6 +88,7 @@ const AllowanceDeductionReport: React.FC = () => {
     // Data state
     const [loading, setLoading] = useState<boolean>(false);
     const [data, setData] = useState<AllowanceDeductionReportItem[]>([]);
+    const [truncationWarning, setTruncationWarning] = useState<string | null>(null);
     const [summary, setSummary] = useState({
         totalRecords: 0,
         totalEmployees: 0,
@@ -186,7 +189,7 @@ const AllowanceDeductionReport: React.FC = () => {
 
     const fetchMasterVariables = async () => {
         try {
-            const res = await superAdmin.searchVariables('', 0, 1000);
+            const res = await fetchAllPages((p, s) => superAdmin.searchVariables('', p, s));
             const vars = res?.data?.content || res?.content || res?.data || [];
             // Filter only Incentives (type 1) and Deductions (type 2)
             const filtered = vars.filter((v: any) => v.type === 1 || v.type === 2);
@@ -235,6 +238,11 @@ const AllowanceDeductionReport: React.FC = () => {
             });
 
             const apiData: AllowanceDeductionReportResponse = extractApiData(response);
+            setTruncationWarning(
+                apiData?.truncated
+                    ? apiData.warning || 'The report is incomplete: too many employees were scanned. Narrow the filters and run it again.'
+                    : null
+            );
             if (apiData && apiData.records) {
                 setData(apiData.records);
                 setSummary({
@@ -909,6 +917,9 @@ const AllowanceDeductionReport: React.FC = () => {
             </Row>
 
             {/* Table */}
+            {truncationWarning && (
+                <Alert type="warning" showIcon message="Report may be incomplete" description={truncationWarning} style={{ marginBottom: 16 }} />
+            )}
             <Card variant="borderless" style={{ borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                 <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text strong style={{ fontSize: 14 }}>

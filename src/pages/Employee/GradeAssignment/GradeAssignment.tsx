@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, DatePicker, Breadcrumb, Tabs, Statistic, Grid, Alert } from 'antd';
 import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, HomeOutlined, ArrowLeftOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { superAdmin } from '../../../services/api.services';
 import dayjs from 'dayjs';
@@ -7,6 +7,8 @@ import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
 import './GradeAssignment.css';
 import { usePermissions } from '../../../hooks/usePermission';
+import { fetchAllPages } from '../../../utils/fetchAllPages';
+import PagedSelect from '../../../components/PagedSelect';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -47,6 +49,7 @@ const GradeAssignment: React.FC = () => {
   const [pendingCount, setPendingCount] = useState(0);
   const [activeTab, setActiveTab] = useState("assigned");
   const [workerCategoryId, setWorkerCategoryId] = useState<number | null>(null);
+  const [workerCategoryError, setWorkerCategoryError] = useState<string | null>(null);
   const [unassignedWorkersCount, setUnassignedWorkersCount] = useState<number | null>(null);
 
   // Dialog state
@@ -167,7 +170,11 @@ const GradeAssignment: React.FC = () => {
     return res;
   };
 
-  const getWorkerCategoryId = async (): Promise<number> => {
+  const WORKER_CATEGORY_MISSING =
+    'The "Worker" salary category was not found, so workers cannot be listed. Please create or rename the category in Payroll Settings.';
+
+  // Null when the Worker category cannot be found: the screen says so instead of guessing an id.
+  const getWorkerCategoryId = async (): Promise<number | null> => {
     if (workerCategoryId) return workerCategoryId;
     try {
       const catRes = await superAdmin.getAllCategories();
@@ -175,11 +182,17 @@ const GradeAssignment: React.FC = () => {
       const workerCat = rawCats.find((c: any) => 
         (c.categoryName || c.name || "").trim().toLowerCase() === "worker"
       );
-      const resolvedId = workerCat?.id ?? workerCat?.lookupId ?? 2;
+      const resolvedId = workerCat?.id ?? workerCat?.lookupId;
+      if (resolvedId === undefined || resolvedId === null) {
+        setWorkerCategoryError(WORKER_CATEGORY_MISSING);
+        return null;
+      }
+      setWorkerCategoryError(null);
       setWorkerCategoryId(resolvedId);
       return resolvedId;
     } catch {
-      return 2;
+      setWorkerCategoryError('Could not load salary categories, so workers cannot be listed. Please refresh and try again.');
+      return null;
     }
   };
 
@@ -196,6 +209,10 @@ const GradeAssignment: React.FC = () => {
       const divisionId = filtersOverride && 'divisionId' in filtersOverride ? filtersOverride.divisionId : selectedDiv;
 
       const catId = await getWorkerCategoryId();
+      if (catId === null) {
+        setUnassignedEmployees([]);
+        return;
+      }
 
       const queryParams: any = { 
         search: { searchTerm: search }, 
@@ -237,8 +254,10 @@ const GradeAssignment: React.FC = () => {
       const resolvedWorkerCatId = await getWorkerCategoryId();
 
       const [empRes, gradeRes, branchRes, deptRes, divRes, assignmentsRes, pendingRes, catRes, genderRes, accomRes] = await Promise.allSettled([
-        superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, categoryId: resolvedWorkerCatId }), // Total Worker Employees count
-        superAdmin.searchWorkGrade("", 0, 1000),
+        resolvedWorkerCatId === null
+          ? Promise.resolve(null)
+          : superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 }, categoryId: resolvedWorkerCatId }), // Total Worker Employees count
+        fetchAllPages((p, s) => superAdmin.searchWorkGrade("", p, s)),
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DEPT"),
         superAdmin.getDivisions(),
@@ -414,7 +433,11 @@ const GradeAssignment: React.FC = () => {
     setLoadingDropdownEmployees(true);
     try {
       const catId = await getWorkerCategoryId();
-      const res = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1000 }, categoryId: catId, unassignedGradeOnly: true });
+      if (catId === null) {
+        setEmployees([]);
+        return;
+      }
+      const res = await superAdmin.getAllEmployeesAllPages({ categoryId: catId, unassignedGradeOnly: true });
       const content = res?.data?.content ?? res?.content ?? [];
       setEmployees(content);
     } catch (e) {
@@ -740,6 +763,9 @@ const GradeAssignment: React.FC = () => {
 
   return (
     <div className="grade-assignment-container">
+      {workerCategoryError && (
+        <Alert type="error" showIcon style={{ marginBottom: 12 }} message={workerCategoryError} />
+      )}
       <Row className="header-row">
         <Col span={24}>
           {isMobile ? (
@@ -797,7 +823,7 @@ const GradeAssignment: React.FC = () => {
       {/* Metrics Section */}
       <Row gutter={[16, 16]} className="metrics-section">
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="metric-card-total">
+          <Card variant="borderless" className="metric-card-total">
             <Statistic 
               title={<span className="metric-title-total">Total Employees (Worker)</span>} 
               value={totalCount} 
@@ -807,7 +833,7 @@ const GradeAssignment: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="metric-card-assigned">
+          <Card variant="borderless" className="metric-card-assigned">
             <Statistic 
               title={<span className="metric-title-assigned">Assigned Grades</span>} 
               value={assignedCount} 
@@ -817,7 +843,7 @@ const GradeAssignment: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} className="metric-card-unassigned">
+          <Card variant="borderless" className="metric-card-unassigned">
             <Statistic 
               title={<span className="metric-title-unassigned">Unassigned Grades</span>} 
               value={unassignedCount} 
@@ -876,18 +902,18 @@ const GradeAssignment: React.FC = () => {
 
           <div className="filter-item-200">
             <div className="filter-label">Grade</div>
-            <Select
+            <PagedSelect
               placeholder="Select Grade"
               className="w-100"
               allowClear
-              showSearch
-              optionFilterProp="label"
               value={selectedGrade}
               onChange={handleGradeChange}
-              options={workGrades.map((g: any) => ({
-                label: g.grade || g.gradeName,
-                value: g.workGradeId || g.id,
-              }))}
+              fetchPage={async (search, page, size) => {
+                const r = await superAdmin.searchWorkGrade(search, page, size);
+                return { items: r?.data?.content ?? [], total: r?.data?.totalElements ?? 0 };
+              }}
+              mapOption={(g: any) => ({ label: g.grade || g.gradeName, value: g.workGradeId || g.id })}
+              fetchById={async (id: number) => (await superAdmin.getWorkGradeById(id))?.data}
             />
           </div>
 
@@ -1080,7 +1106,7 @@ const GradeAssignment: React.FC = () => {
         open={isModalOpen}
         onCancel={() => setIsModalOpen(false)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={handleModalSubmit}>
           <Form.Item

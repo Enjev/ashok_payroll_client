@@ -41,6 +41,7 @@ import toastService from "../../../utils/toastService";
 import { leaveService } from "../../../services/api.services";
 import { useNavigate } from "react-router-dom";
 import "./LeaveCalendar.css";
+import { getErrorMessage } from '../../../utils/errorMessage';
 
 const { Search } = Input;
 
@@ -134,7 +135,7 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
 
             // Fetch both personal and team leave history with params
             const [personalResp, teamResp] = await Promise.all([
-                leaveService.getLeaveHistory(empNo, params),
+                leaveService.getEmployeeLeaveHistoryAll(empNo, params),
                 leaveService.getTeamLeaveHistory(empNo, params).catch(err => {
                     console.error("Error fetching team leaves:", err);
                     return [];
@@ -195,7 +196,7 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
             }
         } catch (e: any) {
             console.error("Error fetching leave calendar:", e);
-            toastService.error(e.message || "Failed to fetch leave calendar");
+            toastService.error(getErrorMessage(e, "Failed to fetch leave calendar"));
             setHistory([]);
         } finally {
             setLoading(false);
@@ -244,7 +245,7 @@ const LeaveCalendar: React.FC<LeaveCalendarProps> = ({ empNo: propEmpNo }) => {
                     }
                 } catch (error: any) {
                     console.error("Error withdrawing leave:", error);
-                    toastService.error(error.message || error || "Failed to withdraw request");
+                    toastService.error(getErrorMessage(error, "Failed to withdraw request"));
                 } finally {
                     setLoading(false);
                 }

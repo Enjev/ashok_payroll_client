@@ -12,7 +12,9 @@ import {
   Empty,
   DatePicker,
   Segmented,
+  Radio,
 } from "antd";
+import { MachineIcon, LabourerIcon } from "../../Employee/MachineAssignment/workModeIcons";
 import {
   CaretLeftOutlined,
   CaretRightOutlined,
@@ -53,6 +55,15 @@ export interface DepartmentAnalyticsItem {
   equalCount: number;
   highCount: number;
   totalGradeAnalyzed: number;
+  // Task work: Bad/Good/Better per rated person, Low/Equal/High per team
+  taskBadCount?: number;
+  taskGoodCount?: number;
+  taskBetterCount?: number;
+  taskTotalPerformanceLogged?: number;
+  taskLowCount?: number;
+  taskEqualCount?: number;
+  taskHighCount?: number;
+  taskTeamsAnalyzed?: number;
 }
 
 export interface DivisionWorkAnalyticsData {
@@ -77,15 +88,33 @@ export const VIEW_MODE_OPTIONS = [
   { label: "Custom", value: "custom" },
 ];
 
+type WorkMode = "machine" | "task";
+
+// Task work reads through the same charts: its counts are mapped onto the machine fields.
+const asTaskItem = (d: DepartmentAnalyticsItem): DepartmentAnalyticsItem => ({
+  ...d,
+  badCount: d.taskBadCount ?? 0,
+  goodCount: d.taskGoodCount ?? 0,
+  betterCount: d.taskBetterCount ?? 0,
+  totalPerformanceLogged: d.taskTotalPerformanceLogged ?? 0,
+  lowCount: d.taskLowCount ?? 0,
+  equalCount: d.taskEqualCount ?? 0,
+  highCount: d.taskHighCount ?? 0,
+  totalGradeAnalyzed: d.taskTeamsAnalyzed ?? 0,
+});
+
 interface SingleDivisionCardProps {
   division: DivisionInfo;
   departmentList: DepartmentAnalyticsItem[];
+  mode?: WorkMode;
 }
 
 const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
   division,
   departmentList,
+  mode = "machine",
 }) => {
+  const isTask = mode === "task";
   const [activeTab, setActiveTab] = useState<"performance" | "grade">("performance");
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -165,7 +194,9 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
               Department-Wise Work Performance – Bad, Good & Better
             </h4>
             <p className="chart-subtitle-text">
-              Work Management → Work Performance → Shift Ending entry (Worker)
+              {isTask
+                ? "Work Management → Task Work → Complete task (efficiency from the supervisor ratings and time taken: under 50% Bad, 50–79% Good, 80%+ Better)"
+                : "Work Management → Work Performance → Shift Ending entry (Worker)"}
             </p>
             <div className="chart-legend-row">
               <span className="legend-chip">
@@ -216,7 +247,7 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
                               <span className="bar-val-label">{dept.badCount}</span>
                             )}
                             <Tooltip
-                              title={`${dept.departmentName} - Bad: ${dept.badCount} workers`}
+                              title={`${dept.departmentName} - Bad: ${dept.badCount} ${isTask ? "people" : "workers"}`}
                             >
                               <div
                                 className="bar-stem"
@@ -234,7 +265,7 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
                               <span className="bar-val-label">{dept.goodCount}</span>
                             )}
                             <Tooltip
-                              title={`${dept.departmentName} - Good: ${dept.goodCount} workers`}
+                              title={`${dept.departmentName} - Good: ${dept.goodCount} ${isTask ? "people" : "workers"}`}
                             >
                               <div
                                 className="bar-stem"
@@ -252,7 +283,7 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
                               <span className="bar-val-label">{dept.betterCount}</span>
                             )}
                             <Tooltip
-                              title={`${dept.departmentName} - Better: ${dept.betterCount} workers`}
+                              title={`${dept.departmentName} - Better: ${dept.betterCount} ${isTask ? "people" : "workers"}`}
                             >
                               <div
                                 className="bar-stem"
@@ -374,7 +405,7 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
                               <span className="bar-val-label">{dept.lowCount}</span>
                             )}
                             <Tooltip
-                              title={`${dept.departmentName} - Low (Below expected): ${dept.lowCount} workers`}
+                              title={`${dept.departmentName} - Low (Below expected): ${dept.lowCount} ${isTask ? "teams" : "workers"}`}
                             >
                               <div
                                 className="bar-stem"
@@ -392,7 +423,7 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
                               <span className="bar-val-label">{dept.equalCount}</span>
                             )}
                             <Tooltip
-                              title={`${dept.departmentName} - Equal (Standard level): ${dept.equalCount} workers`}
+                              title={`${dept.departmentName} - Equal (Standard level): ${dept.equalCount} ${isTask ? "teams" : "workers"}`}
                             >
                               <div
                                 className="bar-stem"
@@ -410,7 +441,7 @@ const SingleDivisionCard: React.FC<SingleDivisionCardProps> = ({
                               <span className="bar-val-label">{dept.highCount}</span>
                             )}
                             <Tooltip
-                              title={`${dept.departmentName} - High (Exceeded expected): ${dept.highCount} workers`}
+                              title={`${dept.departmentName} - High (Exceeded expected): ${dept.highCount} ${isTask ? "teams" : "workers"}`}
                             >
                               <div
                                 className="bar-stem"
@@ -486,6 +517,7 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
     dayjs().subtract(1, "day"),
   ]);
 
+  const [workMode, setWorkMode] = useState<WorkMode>("machine");
   const [loading, setLoading] = useState<boolean>(true);
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<DivisionWorkAnalyticsData | null>(null);
@@ -617,7 +649,9 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
 
   // Dynamic divisions list from Division Master
   const divisions = data?.divisions || [];
-  const allDepartmentAnalytics = data?.departmentAnalytics || [];
+  const allDepartmentAnalytics = (data?.departmentAnalytics || []).map((d) =>
+    workMode === "task" ? asTaskItem(d) : d
+  );
 
   // Apply limit to divisions when in compact mode
   const visibleDivisions = limit !== undefined ? divisions.slice(0, limit) : divisions;
@@ -638,6 +672,16 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
 
         {/* Global Controls: View Mode + DatePicker */}
         <div className="division-analytics-controls">
+          <Radio.Group
+            value={workMode}
+            onChange={(e) => setWorkMode(e.target.value)}
+            optionType="button"
+            buttonStyle="solid"
+          >
+            <Radio.Button value="machine"><MachineIcon /> Machine</Radio.Button>
+            <Radio.Button value="task"><LabourerIcon /> Task</Radio.Button>
+          </Radio.Group>
+
           <Select
             value={viewMode}
             onChange={(val) => setViewMode(val)}
@@ -675,6 +719,7 @@ const DivisionWorkAnalyticsSection: React.FC<DivisionWorkAnalyticsSectionProps> 
                     <SingleDivisionCard
                       division={div}
                       departmentList={deptsForDivision}
+                      mode={workMode}
                     />
                   </Col>
                 );

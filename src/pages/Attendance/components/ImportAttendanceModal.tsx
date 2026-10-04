@@ -1,3 +1,4 @@
+import { MAX_IMPORT_MB, isWithinMb } from "../../../utils/uploadPolicy";
 import React, { useState } from "react";
 import {
     Modal, Upload, Button, Typography, Space, Alert, Table, Tag,
@@ -45,6 +46,19 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
     };
 
     const handleFileSelect = (f: File) => {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.xls')) {
+            toastService.error('Old Excel (.xls) files are not supported. Please save the file as .xlsx and upload it again.');
+            return;
+        }
+        if (!['.txt', '.csv', '.xlsx'].some((ext) => lower.endsWith(ext))) {
+            toastService.error('Please upload a .txt, .csv or .xlsx file.');
+            return;
+        }
+        if (!isWithinMb(f, MAX_IMPORT_MB)) {
+            toastService.error(`File must be smaller than ${MAX_IMPORT_MB}MB.`);
+            return;
+        }
         setFile(f);
         setResult(null);
     };
@@ -123,7 +137,7 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
             onCancel={handleClose}
             width={640}
             footer={null}
-            destroyOnClose
+            destroyOnHidden
         >
             {importing ? (
                 <div style={{ textAlign: "center", padding: 40 }}>
@@ -157,7 +171,7 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
                     />
 
                     <Dragger
-                        accept=".txt,.csv,.xlsx,.xls"
+                        accept=".txt,.csv,.xlsx"
                         maxCount={1}
                         beforeUpload={(f) => { handleFileSelect(f); return false; }}
                         onRemove={() => setFile(null)}
@@ -169,7 +183,7 @@ const ImportAttendanceModal: React.FC<Props> = ({ open, onClose, onImportComplet
                         </p>
                         <p className="ant-upload-text">Click or drag a file to this area</p>
                         <p className="ant-upload-hint">
-                            Supports .txt, .csv, .xlsx, .xls files
+                            Supports .txt, .csv, .xlsx files
                         </p>
                     </Dragger>
 

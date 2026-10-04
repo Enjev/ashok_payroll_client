@@ -234,7 +234,14 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
   }, [earningPeriod]);
 
   // Split records into Company Bank vs Employee Other Banks (NEFT)
-  const { companyBankRecords, otherBankRecords, companyBankTotal, otherBankTotal } = useMemo(() => {
+  const {
+    companyBankRecords,
+    otherBankRecords,
+    excludedRecords,
+    companyBankTotal,
+    otherBankTotal,
+    excludedTotal,
+  } = useMemo(() => {
     const companyBankNameNormalized = (
       selectedCompanyBank?.bankName ||
       selectedRows[0]?.companyBankName ||
@@ -245,12 +252,23 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
 
     const companyBankList: PaymentDistributionRow[] = [];
     const otherBankList: PaymentDistributionRow[] = [];
+    const excludedList: PaymentDistributionRow[] = [];
     let cTotal = 0;
     let oTotal = 0;
+    let xTotal = 0;
 
     activeRecords.forEach((r) => {
+      // Employees with no bank account cannot be paid by transfer. They are not dropped silently:
+      // they are listed on screen and on a separate "Excluded" page of the PDF so HR can fix them.
+      if (!r.bankAcNo || r.bankAcNo.trim() === "") {
+        excludedList.push(r);
+        xTotal += Math.round(Number(r.paidAmount || 0));
+        return;
+      }
+
       const empBankNormalized = (r.bankName || "").trim().toUpperCase();
-      const amount = Number(r.paidAmount || 0);
+      // Round the amount for each row so the total exactly matches the sum of the rows
+      const amount = Math.round(Number(r.paidAmount || 0));
 
       if (empBankNormalized && empBankNormalized === companyBankNameNormalized) {
         companyBankList.push(r);
@@ -264,8 +282,10 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
     return {
       companyBankRecords: companyBankList,
       otherBankRecords: otherBankList,
+      excludedRecords: excludedList,
       companyBankTotal: cTotal,
       otherBankTotal: oTotal,
+      excludedTotal: xTotal,
     };
   }, [activeRecords, selectedCompanyBank, selectedRows]);
 
@@ -517,6 +537,42 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
         });
       }
 
+      // -----------------------------------------------------------------------
+      // SECTION 3: EXCLUDED - employees with no bank details (always printed when there are any)
+      // -----------------------------------------------------------------------
+      if (excludedRecords.length > 0) {
+        if (hasRenderedFirstSection || shouldRenderEmployeeBank) {
+          doc.addPage();
+        }
+        const tableStartY = renderExactHeader(
+          companyName,
+          `Excluded - no bank details (not included in the transfer files) for ${formattedPeriodTitle}`,
+          34
+        );
+        autoTable(doc, {
+          head: [["E.No", "S_No", "Employee", "Amount"]],
+          body: excludedRecords.map((emp, index) => [
+            emp.empNo || "",
+            (index + 1).toString(),
+            (emp.empName || "").toUpperCase(),
+            Math.round(Number(emp.paidAmount || 0)).toString(),
+          ]),
+          foot: [["Total", excludedRecords.length.toString(), "", Math.round(excludedTotal).toString()]],
+          startY: tableStartY,
+          margin: { left: leftMargin, right: leftMargin, top: 30, bottom: 25 },
+          theme: "grid",
+          styles: { fontSize: 9, cellPadding: 4, lineColor: [0, 0, 0], lineWidth: 0.5, textColor: [0, 0, 0] },
+          headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold", halign: "left" },
+          footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold" },
+          columnStyles: {
+            0: { halign: "center", cellWidth: 60 },
+            1: { halign: "center", cellWidth: 40 },
+            2: { halign: "left" },
+            3: { halign: "right", cellWidth: 90 },
+          },
+        });
+      }
+
       // Add page numbers on each page
       const totalPages = (doc as any).internal.getNumberOfPages();
       const pageWidth = doc.internal.pageSize.getWidth();
@@ -578,7 +634,7 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
       open={open}
       onCancel={onClose}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
       width={620}
       centered
     >
@@ -642,6 +698,31 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
             </Col>
           </Row>
         </Card>
+
+        {excludedRecords.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16, fontSize: 12 }}
+            message={`${excludedRecords.length} employee(s) have no bank details and are NOT in the transfer files (₹${excludedTotal.toLocaleString("en-IN")} in total)`}
+            description={
+              <div>
+                <div style={{ maxHeight: 140, overflowY: "auto", marginTop: 4 }}>
+                  {excludedRecords.map((r, i) => (
+                    <div key={`${r.empNo}_${i}`}>
+                      {r.empNo} - {r.empName || "-"} - ₹
+                      {Math.round(Number(r.paidAmount || 0)).toLocaleString("en-IN")}
+                    </div>
+                  ))}
+                </div>
+                <div style={{ marginTop: 6 }}>
+                  The PDF is still generated and ends with an "Excluded - no bank details" page listing them. Add their
+                  bank accounts and download again to include them.
+                </div>
+              </div>
+            }
+          />
+        )}
 
         <Alert
           type="info"

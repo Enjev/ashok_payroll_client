@@ -38,6 +38,8 @@ import {
   InfoCircleOutlined,
   DownloadOutlined,
   SearchOutlined,
+  DeleteOutlined,
+  StopOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -47,6 +49,7 @@ import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
+import { useAuth } from "../../../../route/AppContext";
 import "./PayrollRuns.css";
 
 const { Title, Text } = Typography;
@@ -112,6 +115,8 @@ const STATUS_COLOR: Record<string, string> = {
   APPROVED: "blue",
   PUBLISHED: "success",
   REVERTED: "warning",
+  FAILED: "error",
+  DISCARDED: "error",
 };
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -126,6 +131,7 @@ const PayrollRuns: React.FC = () => {
 
   // The page opens with PAYROLL_RUN:VIEW_ALL; these gate the buttons and match the API, which
   // requires PAYROLL_RUN:CREATE for every run action.
+  const { user } = useAuth();
   const canApprove = hasPermission("PAYROLL_RUN:CREATE");
   const canProcess = hasPermission("PAYROLL_RUN:CREATE");
 
@@ -591,7 +597,7 @@ const PayrollRuns: React.FC = () => {
               />
             </Tooltip>
 
-            {run.status === "COMPUTED" && canApprove && (
+            {run.status === "COMPUTED" && canApprove && run.triggeredBy !== user?.empNo && (
               <Tooltip title="Approve this payroll run">
                 <Button
                   size="small"
@@ -620,8 +626,36 @@ const PayrollRuns: React.FC = () => {
               </Tooltip>
             )}
 
+            {run.status === "APPROVED" && canApprove && (
+              <Tooltip title="Withdraw approval and return to COMPUTED status">
+                <Button
+                  size="small"
+                  danger
+                  icon={<StopOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "unapprove", run })}
+                >
+                  Unapprove
+                </Button>
+              </Tooltip>
+            )}
+
+            {(run.status === "COMPUTED" || run.status === "DRAFT") && canApprove && (
+              <Tooltip title="Discard this run to allow a new attempt for this month">
+                <Button
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={busy}
+                  onClick={() => setConfirmAction({ type: "discard", run })}
+                >
+                  Discard
+                </Button>
+              </Tooltip>
+            )}
+
             {run.status === "PUBLISHED" && canProcess && (
-              <Tooltip title="Revert — deletes payslips (only within 24 hours)">
+              <Tooltip title="Revert — deactivates payslips and retains them for audit (only within 24 hours)">
                 <Button
                   size="small"
                   danger
@@ -991,6 +1025,8 @@ const PayrollRuns: React.FC = () => {
                 { label: "APPROVED", value: "APPROVED" },
                 { label: "PUBLISHED", value: "PUBLISHED" },
                 { label: "REVERTED", value: "REVERTED" },
+                { label: "FAILED", value: "FAILED" },
+                { label: "DISCARDED", value: "DISCARDED" },
               ]}
             />
           </div>
@@ -1137,7 +1173,7 @@ const PayrollRuns: React.FC = () => {
         extra={
           selectedRun && (
             <Space>
-              {selectedRun.status === "COMPUTED" && canApprove && (
+              {selectedRun.status === "COMPUTED" && canApprove && selectedRun.triggeredBy !== user?.empNo && (
                 <Button
                   type="primary"
                   icon={<CheckCircleOutlined />}
@@ -1156,6 +1192,26 @@ const PayrollRuns: React.FC = () => {
                   onClick={() => setConfirmAction({ type: "publish", run: selectedRun })}
                 >
                   Publish
+                </Button>
+              )}
+              {selectedRun.status === "APPROVED" && canApprove && (
+                <Button
+                  danger
+                  icon={<StopOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "unapprove", run: selectedRun })}
+                >
+                  Unapprove
+                </Button>
+              )}
+              {(selectedRun.status === "COMPUTED" || selectedRun.status === "DRAFT") && canApprove && (
+                <Button
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={actionLoading === selectedRun.id}
+                  onClick={() => setConfirmAction({ type: "discard", run: selectedRun })}
+                >
+                  Discard
                 </Button>
               )}
               {selectedRun.status === "PUBLISHED" && canProcess && (
@@ -1317,7 +1373,7 @@ const PayrollRuns: React.FC = () => {
             </Text>
             <Divider style={{ margin: "6px 0 10px" }} />
             {selectedEntry.lines
-              .filter((l) => l.lineType === "EARNING")
+              .filter((l) => l.lineType === "EARNING" || l.lineType === "ALLOWANCE")
               .map((l, i) => (
                 <Flex key={i} justify="space-between" style={{ marginBottom: 6 }}>
                   <Text type="secondary">{l.variableName}</Text>
@@ -1338,7 +1394,7 @@ const PayrollRuns: React.FC = () => {
             </Text>
             <Divider style={{ margin: "6px 0 10px" }} />
             {selectedEntry.lines
-              .filter((l) => l.lineType === "DEDUCTION" || l.lineType === "ALLOWANCE")
+              .filter((l) => l.lineType === "DEDUCTION")
               .map((l, i) => (
                 <Flex key={i} justify="space-between" style={{ marginBottom: 6 }}>
                   <Text type="secondary">{l.variableName}</Text>
@@ -1418,10 +1474,14 @@ const PayrollRuns: React.FC = () => {
             ? "Yes, Approve"
             : confirmAction?.type === "publish"
             ? "Yes, Publish"
+            : confirmAction?.type === "discard"
+            ? "Yes, Discard"
+            : confirmAction?.type === "unapprove"
+            ? "Yes, Unapprove"
             : "Yes, Revert"
         }
         okButtonProps={{
-          danger: confirmAction?.type === "revert",
+          danger: confirmAction?.type === "revert" || confirmAction?.type === "discard" || confirmAction?.type === "unapprove",
           style:
             confirmAction?.type === "publish"
               ? { background: "#52c41a", borderColor: "#52c41a" }

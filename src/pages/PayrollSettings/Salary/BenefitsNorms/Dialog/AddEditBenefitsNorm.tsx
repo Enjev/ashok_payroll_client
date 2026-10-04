@@ -8,12 +8,14 @@ import {
     DatePicker,
     Button,
     Space,
+    Alert,
 } from "antd";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
 import { BenefitsNorm } from "../BenefitsNorms";
 import "./AddEditBenefitsNorm.css";
 import dayjs from "dayjs";
+import { getErrorMessage } from '../../../../../utils/errorMessage';
 
 interface AddEditBenefitsNormProps {
     open: boolean;
@@ -31,11 +33,6 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
     const isEdit = !!data?.id;
-
-    const disabledDate = (current: dayjs.Dayjs) => {
-        // Must be today or in the future
-        return current && current < dayjs().startOf('day');
-    };
 
     useEffect(() => {
         if (open) {
@@ -99,14 +96,8 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
             if (error.errorFields) {
                 return;
             }
-            const responseData = error?.response?.data;
-            if (responseData?.errors && Array.isArray(responseData.errors) && responseData.errors.length > 0) {
-                // Show multiple toast warnings if backend sends a list of validation errors
-                responseData.errors.forEach((err: string) => toastService.warning(err));
-            } else {
-                const errorMessage = responseData?.message || error?.message || "Save failed";
-                toastService.error(errorMessage);
-            }
+            // errors[] entries can be objects ({field, message}); getErrorMessage renders them as text
+            toastService.error(getErrorMessage(error, "Save failed"));
         } finally {
             setLoading(false);
         }
@@ -278,6 +269,13 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
                     />
                 </Form.Item>
 
+                <Alert
+                    type="info"
+                    showIcon
+                    style={{ marginBottom: 16 }}
+                    message="Each rate change is a new version with its own start date. Add a new version instead of editing the old one: payroll uses the previous version for the days before this date and this version from this date onward, even when the date falls in the middle of a month."
+                />
+
                 <Form.Item
                     name="effectiveFrom"
                     label="Effective From"
@@ -287,7 +285,6 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
                         style={{ width: "100%" }}
                         format="YYYY-MM-DD"
                         placeholder="Select effective from date"
-                        disabledDate={disabledDate}
                     />
                 </Form.Item>
 

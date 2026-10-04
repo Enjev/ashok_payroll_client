@@ -81,6 +81,14 @@ const ReportsOverview: React.FC = () => {
             path: '/reports/work-validation',
         },
         {
+            title: 'Task Work Report',
+            description: 'Cleaning, gardening and maintenance teams: tasks, hours, individual ratings and efficiency.',
+            icon: <DashboardOutlined />,
+            color: '#fa8c16',
+            bgColor: '#fff7e6',
+            path: '/reports/task-work',
+        },
+        {
             title: 'Custom Reports',
             description: 'Generate, view, and export custom HR overviews and analytics.',
             icon: <LineChartOutlined />,

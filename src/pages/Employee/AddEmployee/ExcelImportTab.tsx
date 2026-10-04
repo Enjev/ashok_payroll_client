@@ -1,3 +1,4 @@
+import { MAX_IMPORT_MB, isWithinMb } from "../../../utils/uploadPolicy";
 import React, { useState, useRef } from "react";
 import {
   Button,
@@ -38,7 +39,7 @@ const { Dragger } = Upload;
 
 interface ImportRow {
   rowNumber: number;
-  status: "VALID" | "FAILED";
+  status: "VALID" | "FAILED" | "SKIPPED_EXISTING" | "CREATED";
   empNo?: string;
   firstName?: string;
   lastName?: string;
@@ -56,6 +57,8 @@ interface ImportResult {
   totalRows: number;
   validRows: number;
   failedRows: number;
+  skippedRows?: number;
+  createdRows?: number;
   confirmationToken?: string;
   rows: ImportRow[];
   message: string;
@@ -71,6 +74,7 @@ const ExcelImportTab: React.FC = () => {
   const [confirming, setConfirming] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [importSuccess, setImportSuccess] = useState(false);
+  const [confirmResult, setConfirmResult] = useState<ImportResult | null>(null);
 
   // ─── Download Template ────────────────────────────────────────────────────
   const handleDownloadTemplate = async () => {
@@ -136,11 +140,25 @@ const ExcelImportTab: React.FC = () => {
     setConfirmModalOpen(false);
     try {
       const result = await employeeImportService.confirmImport(importResult.confirmationToken);
-      setImportSuccess(true);
+      setConfirmResult(result);
+      setImportSuccess((result.createdRows ?? 0) > 0);
       setCurrentStep(3);
-      toastService.success(`${result.validRows} employees imported successfully!`);
+      const created = result.createdRows ?? 0;
+      const skipped = result.skippedRows ?? 0;
+      const failed = result.failedRows ?? 0;
+      const summary = `${created} created, ${skipped} skipped (already exist), ${failed} failed.`;
+      if (created > 0 && failed === 0) toastService.success(summary);
+      else if (created > 0) toastService.warning(summary);
+      else toastService.error(summary);
     } catch (err: any) {
-      toastService.error(err?.toString() || "Import failed. Please try again.");
+      // e.g. "Import session expired, please re-upload the file." - send the user back to upload
+      const msg = err?.toString() || "Import failed. Please try again.";
+      toastService.error(msg);
+      if (/expired|re-upload/i.test(msg)) {
+        setImportResult(null);
+        setUploadedFile(null);
+        setCurrentStep(1);
+      }
     } finally {
       setConfirming(false);
     }
@@ -152,6 +170,7 @@ const ExcelImportTab: React.FC = () => {
     setUploadedFile(null);
     setImportResult(null);
     setImportSuccess(false);
+    setConfirmResult(null);
   };
 
   // ─── Table Columns ────────────────────────────────────────────────────────
@@ -171,11 +190,15 @@ const ExcelImportTab: React.FC = () => {
       filters: [
         { text: "Valid", value: "VALID" },
         { text: "Failed", value: "FAILED" },
+        { text: "Already exists (skipped)", value: "SKIPPED_EXISTING" },
+        { text: "Created", value: "CREATED" },
       ],
       onFilter: (value: any, record: ImportRow) => record.status === value,
       render: (status: string) =>
-        status === "VALID" ? (
-          <Tag icon={<CheckCircleOutlined />} color="success">VALID</Tag>
+        status === "VALID" || status === "CREATED" ? (
+          <Tag icon={<CheckCircleOutlined />} color="success">{status}</Tag>
+        ) : status === "SKIPPED_EXISTING" ? (
+          <Tag icon={<WarningOutlined />} color="warning">SKIPPED</Tag>
         ) : (
           <Tag icon={<CloseCircleOutlined />} color="error">FAILED</Tag>
         ),
@@ -214,19 +237,21 @@ const ExcelImportTab: React.FC = () => {
       title: "Errors",
       dataIndex: "errors",
       key: "errors",
-      render: (errors: string[]) =>
+      render: (errors: string[], record: ImportRow) =>
         errors && errors.length > 0 ? (
-          <ul style={{ margin: 0, paddingLeft: 16, color: "#d32f2f" }}>
+          <ul style={{ margin: 0, paddingLeft: 16, color: record.status === "SKIPPED_EXISTING" ? "#ed6c02" : "#d32f2f" }}>
             {errors.map((e, i) => <li key={i} style={{ fontSize: 12 }}>{e}</li>)}
           </ul>
         ) : (
-          <Text type="success" style={{ fontSize: 12 }}>✅ All checks passed</Text>
+          <Text type="success" style={{ fontSize: 12 }}>
+            {record.status === "CREATED" ? "✅ Created as Draft" : "✅ All checks passed"}
+          </Text>
         ),
     },
   ];
 
   const successPercent = importResult
-    ? Math.round((importResult.validRows / importResult.totalRows) * 100)
+    ? Math.round((importResult.validRows / Math.max(importResult.totalRows, 1)) * 100)
     : 0;
 
   return (
@@ -243,7 +268,7 @@ const ExcelImportTab: React.FC = () => {
       {/* ── Step 0: Download Template ──────────────────────────────────── */}
       {currentStep === 0 && (
         <Card
-          bordered={false}
+          variant="borderless"
           style={{ background: "#f8f9fa", borderRadius: 12 }}
         >
           <Row gutter={[24, 24]} align="middle">
@@ -300,7 +325,7 @@ const ExcelImportTab: React.FC = () => {
 
       {/* ── Step 1: Upload File ────────────────────────────────────────── */}
       {currentStep === 1 && (
-        <Card bordered={false} style={{ background: "#f8f9fa", borderRadius: 12 }}>
+        <Card variant="borderless" style={{ background: "#f8f9fa", borderRadius: 12 }}>
           <Title level={4} style={{ color: "#1a237e" }}>
             <UploadOutlined style={{ marginRight: 8 }} />
             Step 2: Upload Your Filled Excel File
@@ -312,9 +337,22 @@ const ExcelImportTab: React.FC = () => {
             style={{ marginBottom: 20 }}
           />
           <Dragger
-            accept=".xlsx,.xls"
+            accept=".xlsx"
             multiple={false}
             beforeUpload={(file) => {
+              const lowerName = file.name.toLowerCase();
+              if (lowerName.endsWith(".xls")) {
+                toastService.error("Old Excel (.xls) files are not supported. Please save the file as .xlsx and upload it again.");
+                return Upload.LIST_IGNORE;
+              }
+              if (!lowerName.endsWith(".xlsx")) {
+                toastService.error("Please upload an Excel (.xlsx) file.");
+                return Upload.LIST_IGNORE;
+              }
+              if (!isWithinMb(file, MAX_IMPORT_MB)) {
+                toastService.error(`File must be smaller than ${MAX_IMPORT_MB}MB.`);
+                return Upload.LIST_IGNORE;
+              }
               setUploadedFile(file);
               return false; // Prevent auto-upload
             }}
@@ -332,7 +370,7 @@ const ExcelImportTab: React.FC = () => {
               Click or drag your Excel file here
             </p>
             <p className="ant-upload-hint" style={{ color: "#888" }}>
-              Supports .xlsx and .xls formats only · Use the template downloaded in Step 1
+              Supports .xlsx format only · Use the template downloaded in Step 1
             </p>
           </Dragger>
 
@@ -359,13 +397,13 @@ const ExcelImportTab: React.FC = () => {
         <div>
           {/* Summary Cards */}
           <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-            <Col xs={24} sm={8}>
-              <Card bordered={false} style={{ borderRadius: 10, background: "#e3f2fd", textAlign: "center" }}>
+            <Col xs={24} sm={6}>
+              <Card variant="borderless" style={{ borderRadius: 10, background: "#e3f2fd", textAlign: "center" }}>
                 <Statistic title="Total Rows" value={importResult.totalRows} valueStyle={{ color: "#1565c0", fontWeight: 700 }} />
               </Card>
             </Col>
-            <Col xs={24} sm={8}>
-              <Card bordered={false} style={{ borderRadius: 10, background: "#e8f5e9", textAlign: "center" }}>
+            <Col xs={24} sm={6}>
+              <Card variant="borderless" style={{ borderRadius: 10, background: "#e8f5e9", textAlign: "center" }}>
                 <Statistic
                   title="✅ Valid Rows"
                   value={importResult.validRows}
@@ -374,8 +412,18 @@ const ExcelImportTab: React.FC = () => {
                 />
               </Card>
             </Col>
-            <Col xs={24} sm={8}>
-              <Card bordered={false} style={{ borderRadius: 10, background: "#ffebee", textAlign: "center" }}>
+            <Col xs={24} sm={6}>
+              <Card variant="borderless" style={{ borderRadius: 10, background: "#fff8e1", textAlign: "center" }}>
+                <Statistic
+                  title="Already Exist (skipped)"
+                  value={importResult.skippedRows ?? 0}
+                  valueStyle={{ color: "#ed6c02", fontWeight: 700 }}
+                  prefix={<WarningOutlined />}
+                />
+              </Card>
+            </Col>
+            <Col xs={24} sm={6}>
+              <Card variant="borderless" style={{ borderRadius: 10, background: "#ffebee", textAlign: "center" }}>
                 <Statistic
                   title="❌ Failed Rows"
                   value={importResult.failedRows}
@@ -387,7 +435,7 @@ const ExcelImportTab: React.FC = () => {
           </Row>
 
           {/* Progress Bar */}
-          <Card bordered={false} style={{ borderRadius: 10, marginBottom: 20 }}>
+          <Card variant="borderless" style={{ borderRadius: 10, marginBottom: 20 }}>
             <Text strong style={{ fontSize: 14 }}>Validation Score</Text>
             <Progress
               percent={successPercent}
@@ -438,7 +486,7 @@ const ExcelImportTab: React.FC = () => {
           </Row>
 
           {/* Row-by-Row Table */}
-          <Card bordered={false} style={{ borderRadius: 10 }}>
+          <Card variant="borderless" style={{ borderRadius: 10 }}>
             <Title level={5} style={{ marginBottom: 12 }}>
               Row-by-Row Validation Report
             </Title>
@@ -449,7 +497,7 @@ const ExcelImportTab: React.FC = () => {
               size="small"
               pagination={{ pageSize: 20, showSizeChanger: true }}
               rowClassName={(record) =>
-                record.status === "VALID" ? "import-row-valid" : "import-row-failed"
+                record.status === "VALID" || record.status === "CREATED" ? "import-row-valid" : "import-row-failed"
               }
               scroll={{ x: 900 }}
             />
@@ -458,12 +506,16 @@ const ExcelImportTab: React.FC = () => {
       )}
 
       {/* ── Step 3: Import Done ────────────────────────────────────────── */}
-      {currentStep === 3 && (
-        <Card bordered={false} style={{ borderRadius: 12, textAlign: "center", padding: "40px 0" }}>
+      {currentStep === 3 && confirmResult && (
+        <Card variant="borderless" style={{ borderRadius: 12, padding: "24px 0" }}>
           <Result
-            status="success"
-            title={`🎉 ${importResult?.validRows ?? 0} Employees Imported Successfully!`}
-            subTitle="All valid employee records have been saved to the database. You can now view them in the Employee List."
+            status={importSuccess ? ((confirmResult.failedRows ?? 0) > 0 ? "warning" : "success") : "error"}
+            title={`${confirmResult.createdRows ?? 0} created, ${confirmResult.skippedRows ?? 0} skipped (already exist), ${confirmResult.failedRows ?? 0} failed`}
+            subTitle={
+              (confirmResult.createdRows ?? 0) > 0
+                ? "New employees were saved as Draft. Open each one from the Employee List to complete and activate it."
+                : "No employees were created."
+            }
             extra={[
               <Button type="primary" key="view" onClick={() => window.location.href = "/employee"}>
                 View Employee List
@@ -473,6 +525,19 @@ const ExcelImportTab: React.FC = () => {
               </Button>,
             ]}
           />
+          {confirmResult.rows.some((r) => r.status !== "CREATED") && (
+            <>
+              <Title level={5} style={{ marginBottom: 12 }}>Rows not imported</Title>
+              <Table
+                dataSource={confirmResult.rows.filter((r) => r.status !== "CREATED")}
+                columns={resultColumns}
+                rowKey="rowNumber"
+                size="small"
+                pagination={{ pageSize: 20 }}
+                scroll={{ x: 900 }}
+              />
+            </>
+          )}
         </Card>
       )}
 
@@ -502,18 +567,18 @@ const ExcelImportTab: React.FC = () => {
         ]}
       >
         <p>
-          You are about to permanently save <strong>{importResult?.validRows} employee records</strong> to the database.
+          You are about to create <strong>{importResult?.validRows} employee records</strong> as Draft. Employee IDs that already exist are skipped, and each row is saved on its own, so a failure on one row does not stop the others.
         </p>
         {importResult && importResult.failedRows > 0 && (
           <Alert
-            message={`Note: ${importResult.failedRows} failed rows will be skipped and NOT imported.`}
+            message={`Note: ${importResult.failedRows} failed row(s) will NOT be imported.`}
             type="warning"
             showIcon
             style={{ marginTop: 12 }}
           />
         )}
         <p style={{ marginTop: 12, color: "#888", fontSize: 13 }}>
-          This action cannot be undone. Are you sure?
+          Created employees can be removed individually from the Employee List. Are you sure?
         </p>
       </Modal>
 

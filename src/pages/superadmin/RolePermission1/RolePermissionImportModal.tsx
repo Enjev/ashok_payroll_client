@@ -209,7 +209,7 @@ const RolePermissionImportModal: React.FC<Props> = ({ open, onClose, onImported 
       onCancel={close}
       title="Import roles and permissions"
       width={860}
-      destroyOnClose
+      destroyOnHidden
       footer={
         result ? (
           <Button type="primary" onClick={close}>

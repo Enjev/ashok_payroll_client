@@ -107,6 +107,54 @@ export interface OvertimeReportRecord {
   createdDateTime: string;
 }
 
+const mapReportRow = (row: any, sno: number): OvertimeReportRecord => {
+    const rawDate = row.overtimeDate || row.date || "";
+    const formattedDate = rawDate ? dayjs(rawDate).format('DD/MM/YYYY') : "N/A";
+
+    let otHours = "0.00";
+    if (row.otHoursFormatted && !row.otHoursFormatted.includes(':')) {
+      otHours = Number(row.otHoursFormatted).toFixed(2);
+    } else if (row.otMinutes != null) {
+      otHours = (Number(row.otMinutes) / 60).toFixed(2);
+    } else if (row.otHours != null) {
+      otHours = Number(row.otHours).toFixed(2);
+    } else if (row.otHoursFormatted && row.otHoursFormatted.includes(':')) {
+      const parts = row.otHoursFormatted.split(':');
+      const hours = parseInt(parts[0], 10) || 0;
+      const mins = parseInt(parts[1], 10) || 0;
+      otHours = (hours + mins / 60).toFixed(2);
+    }
+
+    const division = row.division || (row.employee?.jobDetail?.division?.lookupValue) || "-";
+    const department = row.deptName || (row.department ? row.department.deptName || row.department.lookupValue : (row.employee?.jobDetail?.department?.lookupValue || "-"));
+    const shift = row.shift || row.shiftName || (row.dailySummary?.shift?.shiftName || "-");
+
+    return {
+      key: row.overtimeId || row.id || sno,
+      sno,
+      empId: row.empNo || row.employeeId || "-",
+      empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
+      division: division,
+      department: department,
+      rawDate: rawDate,
+      overtimeDate: formattedDate,
+      shift: shift,
+      otHours: otHours,
+      otStartTime: row.otStartTime || "N/A",
+      otEndTime: row.otEndTime || "N/A",
+      otRateMultiplier: row.otRateMultiplier ? `${row.otRateMultiplier}x` : "1x",
+      status: row.status || "PENDING",
+      approver: row.approverName || "Pending",
+      departmentId: row.departmentId || row.department?.lookupId,
+      divisionId: row.divisionId || row.employee?.jobDetail?.division?.lookupId,
+      id: row.id || row.overtimeId,
+      branchName: row.branchName || "N/A",
+      reason: row.reason || "N/A",
+      approverRemarks: row.approverRemarks || row.comments || "N/A",
+      createdDateTime: row.createdDateTime || "N/A"
+    };
+};
+
 const OvertimeReport: React.FC = () => {
   const filterBarRef = useRef<HTMLDivElement>(null);
   useGridFiller(filterBarRef, '.field, .actions');
@@ -129,6 +177,7 @@ const OvertimeReport: React.FC = () => {
 
   const { isLoadingPermissions, hasPermission } = useAuth();
   const isFetchingRef = useRef(false);
+  const lastFilterParamsRef = useRef<any>({});
 
   const [selectedRecord, setSelectedRecord] = useState<OvertimeReportRecord | null>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
@@ -198,17 +247,6 @@ const OvertimeReport: React.FC = () => {
     }
   }, []);
 
-  const calculateSummary = useCallback((data: OvertimeReportRecord[]) => {
-    const stats = {
-      total: data.length,
-      pending: data.filter(i => i.status === 'PENDING').length,
-      approved: data.filter(i => i.status === 'APPROVED').length,
-      rejected: data.filter(i => i.status === 'REJECTED').length,
-      pendingHours: data.filter(i => i.status === 'PENDING').reduce((sum, i) => sum + (parseFloat(i.otHours) || 0), 0)
-    };
-    setSummary(stats);
-  }, []);
-
   const fetchData = useCallback(async (page?: number, pageSize?: number, filtersToUse?: typeof appliedFilters) => {
     const pageNum = typeof page === "number" ? page : pagination.current;
     const sizeNum = typeof pageSize === "number" ? pageSize : pagination.pageSize;
@@ -234,7 +272,7 @@ const OvertimeReport: React.FC = () => {
         endDate = dateRange[1].format('YYYY-MM-DD');
       }
 
-      const resp = await overtimeService.getOvertimeReport({
+      const filterParams = {
         branchId: activeFilters.branchId,
         divisionId: activeFilters.divisionId,
         departmentId: activeFilters.departmentId,
@@ -243,9 +281,22 @@ const OvertimeReport: React.FC = () => {
         status: activeFilters.status,
         startDate,
         endDate,
-        page: pageNum - 1,
-        size: sizeNum
-      } as any);
+      };
+      lastFilterParamsRef.current = filterParams;
+      const [resp, summaryResp] = await Promise.all([
+        overtimeService.getOvertimeReport({ ...filterParams, page: pageNum - 1, size: sizeNum } as any),
+        overtimeService.getOvertimeReportSummary(filterParams).catch(() => null),
+      ]);
+      const sm = summaryResp?.data ?? summaryResp;
+      if (sm && typeof sm.total === 'number') {
+        setSummary({
+          total: sm.total,
+          pending: sm.pending,
+          approved: sm.approved,
+          rejected: sm.rejected,
+          pendingHours: Number(sm.pendingHours) || 0,
+        });
+      }
 
       let data: any[] = [];
       let totalCount = 0;
@@ -266,53 +317,9 @@ const OvertimeReport: React.FC = () => {
         totalCount = data.length;
       }
 
-      const mapped: OvertimeReportRecord[] = data.map((row: any, idx: number) => {
-        const rawDate = row.overtimeDate || row.date || "";
-        const formattedDate = rawDate ? dayjs(rawDate).format('DD/MM/YYYY') : "N/A";
-
-        let otHours = "0.00";
-        if (row.otHoursFormatted && !row.otHoursFormatted.includes(':')) {
-          otHours = Number(row.otHoursFormatted).toFixed(2);
-        } else if (row.otMinutes != null) {
-          otHours = (Number(row.otMinutes) / 60).toFixed(2);
-        } else if (row.otHours != null) {
-          otHours = Number(row.otHours).toFixed(2);
-        } else if (row.otHoursFormatted && row.otHoursFormatted.includes(':')) {
-          const parts = row.otHoursFormatted.split(':');
-          const hours = parseInt(parts[0], 10) || 0;
-          const mins = parseInt(parts[1], 10) || 0;
-          otHours = (hours + mins / 60).toFixed(2);
-        }
-
-        const division = row.division || (row.employee?.jobDetail?.division?.lookupValue) || "-";
-        const department = row.deptName || (row.department ? row.department.deptName || row.department.lookupValue : (row.employee?.jobDetail?.department?.lookupValue || "-"));
-        const shift = row.shift || row.shiftName || (row.dailySummary?.shift?.shiftName || "-");
-
-        return {
-          key: row.overtimeId || row.id || idx,
-          sno: (pageNum - 1) * sizeNum + idx + 1,
-          empId: row.empNo || row.employeeId || "-",
-          empName: row.empName || (row.employee ? row.employee.empName : "Unknown"),
-          division: division,
-          department: department,
-          rawDate: rawDate,
-          overtimeDate: formattedDate,
-          shift: shift,
-          otHours: otHours,
-          otStartTime: row.otStartTime || "N/A",
-          otEndTime: row.otEndTime || "N/A",
-          otRateMultiplier: row.otRateMultiplier ? `${row.otRateMultiplier}x` : "1x",
-          status: row.status || "PENDING",
-          approver: row.approverName || "Pending",
-          departmentId: row.departmentId || row.department?.lookupId,
-          divisionId: row.divisionId || row.employee?.jobDetail?.division?.lookupId,
-          id: row.id || row.overtimeId,
-          branchName: row.branchName || "N/A",
-          reason: row.reason || "N/A",
-          approverRemarks: row.approverRemarks || row.comments || "N/A",
-          createdDateTime: row.createdDateTime || "N/A"
-        };
-      });
+      const mapped: OvertimeReportRecord[] = data.map((row: any, idx: number) =>
+        mapReportRow(row, (pageNum - 1) * sizeNum + idx + 1)
+      );
 
       setOvertimeHistory(mapped);
       setPagination({
@@ -320,8 +327,6 @@ const OvertimeReport: React.FC = () => {
         pageSize: sizeNum,
         total: totalCount,
       });
-      calculateSummary(mapped);
-
       if ((activeFilters.search || activeFilters.branchId || activeFilters.departmentId) && reportTableRef.current) {
         reportTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
@@ -330,7 +335,7 @@ const OvertimeReport: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [appliedFilters, calculateSummary, viewMode, selectedDate, dateRange]);
+  }, [appliedFilters, viewMode, selectedDate, dateRange]);
 
   useEffect(() => {
     if (isLoadingPermissions || !canViewReport) {
@@ -376,103 +381,49 @@ const OvertimeReport: React.FC = () => {
     fetchData(1, pagination.pageSize, initialFilters);
   };
 
-  // Synchronize client-side filtering and strict ordering by Date, Division, and Department
+  // The server filters, orders (Date, Division, Department, Employee) and pages the report, and
+  // numbers rows continuously across pages, so the loaded page is shown as received.
   useEffect(() => {
-    let filtered = [...overtimeHistory];
+    setFilteredReport(overtimeHistory);
+  }, [overtimeHistory]);
 
-    if (appliedFilters.search) {
-      try {
-        const regex = new RegExp(appliedFilters.search, 'i');
-        filtered = filtered.filter(f =>
-          regex.test(f.empName) || regex.test(f.empId)
+  // Exports must contain every row that matches the filters, not only the loaded page, so they
+  // ask the server for the full set (read in chunks on the server) instead of paging in the browser.
+  const fetchAllRowsForExport = async (): Promise<OvertimeReportRecord[] | null> => {
+    try {
+      const resp = await overtimeService.getOvertimeReportExport(lastFilterParamsRef.current);
+      const payload = resp?.data ?? resp;
+      const rows: any[] = Array.isArray(payload?.rows) ? payload.rows : [];
+      if (payload?.truncated) {
+        toastService.warning(
+          `The export is limited to ${payload.limit} of ${payload.totalElements} matching records. Narrow the filters or period to export the rest.`
         );
-      } catch (e) {
-        const lowerSearch = appliedFilters.search.toLowerCase();
-        filtered = filtered.filter(f =>
-          f.empName.toLowerCase().includes(lowerSearch) ||
-          f.empId.toLowerCase().includes(lowerSearch)
-        );
       }
+      return rows.map((row, idx) => mapReportRow(row, idx + 1));
+    } catch (e: any) {
+      toastService.error(typeof e === 'string' ? e : e?.message || "Failed to load the full report for export");
+      return null;
     }
-
-    if (appliedFilters.status) {
-      const statusToMatch = appliedFilters.status.toUpperCase();
-      filtered = filtered.filter(f =>
-        (f.status && f.status.toUpperCase() === statusToMatch)
-      );
-    }
-
-    if (appliedFilters.divisionId) {
-      const deptIds = departments.filter(d => d.parentId === appliedFilters.divisionId).map(d => d.value);
-      filtered = filtered.filter(f =>
-        f.divisionId === appliedFilters.divisionId ||
-        (f.departmentId && deptIds.includes(f.departmentId))
-      );
-    }
-
-    if (appliedFilters.departmentId) {
-      const targetDeptId = appliedFilters.departmentId;
-      const targetDept = departments.find(d => d.value === targetDeptId);
-
-      filtered = filtered.filter(f => {
-        const idMatch = f.departmentId === targetDeptId;
-        const nameMatch = targetDept ? (f.department === targetDept.label) : false;
-        return idMatch || nameMatch;
-      });
-    }
-
-    // Required Ordering: Date, Division, Department
-    filtered.sort((a, b) => {
-      // 1. Date
-      const dateA = a.rawDate ? dayjs(a.rawDate).valueOf() : (a.overtimeDate ? dayjs(a.overtimeDate, 'DD/MM/YYYY').valueOf() : 0);
-      const dateB = b.rawDate ? dayjs(b.rawDate).valueOf() : (b.overtimeDate ? dayjs(b.overtimeDate, 'DD/MM/YYYY').valueOf() : 0);
-      if (dateA !== dateB) {
-        return dateA - dateB;
-      }
-      // 2. Division
-      const divA = (a.division || '').toLowerCase();
-      const divB = (b.division || '').toLowerCase();
-      const divComp = divA.localeCompare(divB);
-      if (divComp !== 0) {
-        return divComp;
-      }
-      // 3. Department
-      const deptA = (a.department || '').toLowerCase();
-      const deptB = (b.department || '').toLowerCase();
-      const deptComp = deptA.localeCompare(deptB);
-      if (deptComp !== 0) {
-        return deptComp;
-      }
-      // 4. Employee ID
-      return String(a.empId || '').localeCompare(String(b.empId || ''));
-    });
-
-    // Re-index S.No based on order
-    const ordered = filtered.map((item, index) => ({
-      ...item,
-      sno: index + 1
-    }));
-
-    setFilteredReport(ordered);
-    calculateSummary(ordered);
-  }, [appliedFilters, overtimeHistory, departments, calculateSummary]);
+  };
 
   // Excel Export matching report structure & order
   const handleExportExcel = async () => {
-    if (filteredReport.length === 0) {
+    if (pagination.total === 0) {
       toastService.info("No data available to export");
       return;
     }
 
     Modal.confirm({
       title: 'Confirm Excel Export',
-      content: `You are about to export ${filteredReport.length} overtime records to an Excel file. Do you want to proceed?`,
+      content: `You are about to export ${pagination.total} overtime records to an Excel file. Do you want to proceed?`,
       okText: 'Export Now',
       cancelText: 'Cancel',
       width: 450,
       icon: <FileExcelOutlined style={{ color: '#107c41' }} />,
       onOk: async () => {
         try {
+          const exportRows = await fetchAllRowsForExport();
+          if (!exportRows) return;
           const workbook = new ExcelJS.Workbook();
           const worksheet = workbook.addWorksheet('Overtime Report');
 
@@ -488,7 +439,7 @@ const OvertimeReport: React.FC = () => {
           ];
 
           let totalHours = 0;
-          filteredReport.forEach((item, index) => {
+          exportRows.forEach((item, index) => {
             const hrs = parseFloat(item.otHours) || 0;
             totalHours += hrs;
             worksheet.addRow({
@@ -565,8 +516,14 @@ const OvertimeReport: React.FC = () => {
   // - Metric cards row REMOVED as requested in Image 3
   // - Clean tabular layout ordered by Date, Division, and Department
   // - Signatures block preserved at bottom: Supervisor, Manager, General Manager
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     try {
+      if (pagination.total === 0) {
+        toastService.info("No data available to export");
+        return;
+      }
+      const exportRows = await fetchAllRowsForExport();
+      if (!exportRows) return;
       const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -610,7 +567,7 @@ const OvertimeReport: React.FC = () => {
         ["S.No", "Employee ID", "Employee Name", "Division", "Department", "Date", "Shift", "OT Hours"]
       ];
 
-      const tableData = filteredReport.map((item, index) => [
+      const tableData = exportRows.map((item, index) => [
         index + 1,
         item.empId,
         item.empName,
@@ -621,7 +578,7 @@ const OvertimeReport: React.FC = () => {
         Number(item.otHours || 0).toFixed(2)
       ]);
 
-      const totalOtHours = filteredReport.reduce((acc, curr) => acc + (parseFloat(curr.otHours) || 0), 0);
+      const totalOtHours = exportRows.reduce((acc, curr) => acc + (parseFloat(curr.otHours) || 0), 0);
 
       // Summary Total Row
       tableData.push([

@@ -3,7 +3,7 @@
 **Review Date:** February 2, 2026  
 **Projects Reviewed:**
 - `advocate_react` (srskannan.com)
-- `techrevse` (techverseindia.com)
+- `techrevse` (legacy WordPress site)
 
 ---
 
@@ -101,10 +101,10 @@ volumes:
 #### Techverse (Host Path Volumes)
 ```yaml
 volumes:
-  - /var/www/prod/techverseindiaprod/wp-content/uploads:/var/www/html/wp-content/uploads
-  - /var/www/prod/techverseindiaprod/wp-content/plugins:/var/www/html/wp-content/plugins
-  - /var/www/prod/techverseindiaprod/wp-content/themes:/var/www/html/wp-content/themes
-  - /var/www/prod/techverseindiaprod/wp-config.php:/var/www/html/wp-config.php
+  - /var/www/prod/wpsiteprod/wp-content/uploads:/var/www/html/wp-content/uploads
+  - /var/www/prod/wpsiteprod/wp-content/plugins:/var/www/html/wp-content/plugins
+  - /var/www/prod/wpsiteprod/wp-content/themes:/var/www/html/wp-content/themes
+  - /var/www/prod/wpsiteprod/wp-config.php:/var/www/html/wp-config.php
 ```
 
 **Benefits:**

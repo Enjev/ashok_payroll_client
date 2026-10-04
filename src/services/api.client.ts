@@ -3,7 +3,8 @@ import toastService from "../utils/toastService";
 
 // Base URL - Uses environment variable for deployment flexibility
 // Local development: http://localhost:8080/api/v1/
-// Staging: https://stagingaskpr.enjev.com/api/v1
+// Staging: https://stagingaskprapi.enjev.com/api/v1 (the UI is served from stagingaskpr.enjev.com;
+// the API is a separate host)
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8080/api/v1/";
 
 // ===== Employee Search Debouncing Utility =====
@@ -98,6 +99,11 @@ const api = axios.create({
 // Industry standard: Add Bearer prefix to token
 api.interceptors.request.use(
   (config: any) => {
+    // SECURITY NOTE: the JWT is currently kept in localStorage, which any script running on the page can read.
+    // Risk: an XSS flaw could steal the token (the CSP in security-headers.conf reduces this risk but does not remove it).
+    // Planned fix: move the token to an httpOnly + Secure + SameSite cookie set by the API, with the API reading
+    // the cookie in JwtAuthenticationFilter and a CSRF token required on state-changing calls.
+    // Tracked as a follow-up; do not add new token reads/writes elsewhere in the meantime.
     const token = localStorage.getItem("token");
     if (token) {
       // Add Bearer prefix following JWT industry standard
@@ -138,7 +144,8 @@ api.interceptors.response.use(
 
     if (error.response && error.response.status === 401) {
       // Skip global 401 handler for login requests to prevent page reload
-      if (error.config?.url?.includes("/auth/login") || error.config?.url?.includes("/auth/verify-2fa")) {
+      const url = error.config?.url || "";
+      if (url.match(/(^|\/)auth\/(login|verify-2fa|resend-2fa|forgot-password|reset-password|validate-reset-token)/)) {
         return Promise.reject(error);
       }
 
@@ -171,3 +178,4 @@ api.interceptors.response.use(
 );
 
 export { api, API_BASE_URL, debounceEmployeeSearch };
+

@@ -370,7 +370,7 @@ const ManualPunchApproval: React.FC = () => {
             render: (_: any, r) => (
                 <Space>
                     <Tooltip title="View details">
-                        <Button size="small" icon={<EyeOutlined />} onClick={() => setViewing(r)} />
+                        <Button size="small" icon={<EyeOutlined style={{ color: "#1890ff" }} />} onClick={() => setViewing(r)} />
                     </Tooltip>
                     {r.status === "PENDING" && canApprove && (
                         <>

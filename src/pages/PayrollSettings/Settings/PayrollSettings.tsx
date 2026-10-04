@@ -53,6 +53,7 @@ const categories = [
     color: "#fa8c16", // Orange
     links: [
       { name: "Machine", path: "/payrollsettings/machine" },
+      { name: "Task", path: "/payrollsettings/task", permission: "TASK_MASTER:VIEW_ALL" },
       { name: "Work Capacity", path: "/payrollsettings/work-capacity" },
       { name: "Job Description", path: "/payrollsettings/job-detail" },
       { name: "Required Man Power", path: "/payrollsettings/required-man-power" },
@@ -128,7 +129,9 @@ const PayrollSettings: React.FC = () => {
               <h3 className="setup-card-title" style={{ color: category.color }}>{category.title}</h3>
             </div>
             <div className="setup-card-links">
-              {category.links.map((link) => (
+              {category.links
+                .filter((link: { permission?: string }) => !link.permission || hasPermission(link.permission))
+                .map((link) => (
                 <div
                   key={link.name}
                   className="setup-link-item"

@@ -1221,7 +1221,7 @@ const AttendanceRegister: React.FC = () => {
 
             {/* Register Table */}
             <Card
-                bordered={false}
+                variant="borderless"
                 title={getTitle()}
             >
                 {loading ? (

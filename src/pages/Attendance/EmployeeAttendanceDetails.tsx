@@ -25,6 +25,7 @@ import {
     Modal,
     List,
     Form,
+    Input,
     TimePicker,
     Checkbox,
     Grid,
@@ -361,39 +362,20 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
 
     const handleOverwriteSubmit = async (values: any) => {
         if (!actionModalData) return;
-        const { dateStr, data } = actionModalData;
-        const { inTime, outTime } = values;
-
-        const branchId = data?.branchId || currentRoster?.branchId || 1;
+        const { dateStr } = actionModalData;
+        const { inTime, outTime, remarks, reason } = values;
 
         try {
             setAttendLoading(true);
 
-            if (data?.punches && data.punches.length > 0) {
-                for (const punch of data.punches) {
-                    await attendanceService.deletePunch(punch.punchId);
-                }
-            }
-
-            if (inTime) {
-                await attendanceService.recordPunch({
-                    empNo: currentEmpNo,
-                    branchId,
-                    punchDirection: "IN",
-                    punchTime: `${dateStr}T${inTime.format('HH:mm:ss')}`,
-                    punchLocation: "HR Override"
-                });
-            }
-
-            if (outTime) {
-                await attendanceService.recordPunch({
-                    empNo: currentEmpNo,
-                    branchId,
-                    punchDirection: "OUT",
-                    punchTime: `${dateStr}T${outTime.format('HH:mm:ss')}`,
-                    punchLocation: "HR Override"
-                });
-            }
+            await attendanceService.overwritePunches({
+                empNo: currentEmpNo,
+                attendDate: dateStr,
+                inTime: inTime ? inTime.format('HH:mm:ss') : undefined,
+                outTime: outTime ? outTime.format('HH:mm:ss') : undefined,
+                remarks: remarks || "HR Override",
+                reason: (reason || "").trim()
+            });
 
             toast.success("Punches overwritten successfully");
             setActionModalVisible(false);
@@ -432,7 +414,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasPermission('ATTENDANCE:UPDATE')) {
+        if (hasPermission('ATTENDANCE:UPDATE') || hasPermission('ATTENDANCE:APPLY')) {
             menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
         }
         
@@ -897,7 +879,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                 open={actionModalVisible}
                 onCancel={() => setActionModalVisible(false)}
                 footer={null}
-                destroyOnClose
+                destroyOnHidden
             >
                 {actionModalData?.type === 'overwrite' ? (
                     <Form
@@ -914,6 +896,16 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                         </Form.Item>
                         <Form.Item label="OUT Time" name="outTime">
                             <TimePicker format="hh:mm A" use12Hours style={{ width: '100%' }} />
+                        </Form.Item>
+                        <Form.Item
+                            label="Reason (recorded in the audit trail)"
+                            name="reason"
+                            rules={[
+                                { required: true, whitespace: true, message: 'Please give a reason for the overwrite' },
+                                { max: 500, message: 'Reason must be at most 500 characters' },
+                            ]}
+                        >
+                            <Input.TextArea rows={3} maxLength={500} showCount placeholder="e.g. Device missed the punch; confirmed with supervisor" />
                         </Form.Item>
                         <Form.Item>
                             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>

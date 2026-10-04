@@ -57,6 +57,9 @@ const LoginScreen: React.FC = () => {
       );
       // Clean the URL so refreshing doesn't re-trigger the toast
       window.history.replaceState({}, document.title, "/login");
+    } else if (params.get("reason") === "password_changed") {
+      toastService.success("Password changed. Please sign in again.");
+      window.history.replaceState({}, document.title, "/login");
     }
   }, [location.search]);
 
@@ -125,11 +128,15 @@ const LoginScreen: React.FC = () => {
       } else if (accessToken) {
         triggerSuccessAnimation();
         // Store the access token without Bearer prefix (industry standard)
+        // SECURITY NOTE: the JWT is currently kept in localStorage, which any script running on the page can read.
+        // Risk: an XSS flaw could steal the token (the CSP in security-headers.conf reduces this risk but does not remove it).
+        // Planned fix: move the token to an httpOnly + Secure + SameSite cookie set by the API, with the API reading
+        // the cookie in JwtAuthenticationFilter and a CSRF token required on state-changing calls.
+        // Tracked as a follow-up; do not add new token reads/writes elsewhere in the meantime.
         localStorage.setItem("token", accessToken);
 
         // Use userInfo from login response directly
         const userInfo = response?.data?.user;
-        console.log('User info from login:', userInfo);
 
         if (userInfo?.username || userInfo?.empNo) {
           const userDetails = {
@@ -166,7 +173,14 @@ const LoginScreen: React.FC = () => {
             setPermissions(permissions);
           } catch (err) {
             console.error("Failed to load permissions:", err);
-            setPermissions([]);
+            // Transient failure (network / 5xx): do not store an empty list.
+            toastService.warning("Could not load your permissions. Some menus may be missing; please refresh.");
+            try {
+              permissions = JSON.parse(localStorage.getItem("permissions") || "[]");
+            } catch {
+              permissions = [];
+            }
+            setPermissions(permissions);
           }
         } else {
           setPermissions([]);
@@ -229,6 +243,11 @@ const LoginScreen: React.FC = () => {
         setIsOtpStep(false);
         triggerSuccessAnimation();
         // Store the access token without Bearer prefix (industry standard)
+        // SECURITY NOTE: the JWT is currently kept in localStorage, which any script running on the page can read.
+        // Risk: an XSS flaw could steal the token (the CSP in security-headers.conf reduces this risk but does not remove it).
+        // Planned fix: move the token to an httpOnly + Secure + SameSite cookie set by the API, with the API reading
+        // the cookie in JwtAuthenticationFilter and a CSRF token required on state-changing calls.
+        // Tracked as a follow-up; do not add new token reads/writes elsewhere in the meantime.
         localStorage.setItem("token", accessToken);
 
         // Use userInfo from login response directly
@@ -257,7 +276,14 @@ const LoginScreen: React.FC = () => {
             setPermissions(permissions);
           } catch (err) {
             console.error("Failed to load permissions:", err);
-            setPermissions([]);
+            // Transient failure (network / 5xx): do not store an empty list.
+            toastService.warning("Could not load your permissions. Some menus may be missing; please refresh.");
+            try {
+              permissions = JSON.parse(localStorage.getItem("permissions") || "[]");
+            } catch {
+              permissions = [];
+            }
+            setPermissions(permissions);
           }
         } else {
           setPermissions([]);

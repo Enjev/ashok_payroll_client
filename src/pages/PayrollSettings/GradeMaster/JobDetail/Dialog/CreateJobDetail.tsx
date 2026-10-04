@@ -69,7 +69,7 @@ const CreateJobDetail: React.FC<CreateJobDetailProps> = ({
       open={open}
       onCancel={onCancel}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}

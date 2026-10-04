@@ -1,3 +1,4 @@
+import { IMAGE_PDF_ACCEPT, MAX_IMAGE_DOC_MB, isAllowedImageOrPdf, isWithinMb } from "../../../../../utils/uploadPolicy";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   Modal,
@@ -131,15 +132,12 @@ export function KycModal({
   };
 
   const handleIdProofPhotoUpload = (file: File, fieldIndex: number, side: 'front' | 'back') => {
-    const isImage = file.type.startsWith('image/');
-    const isLt5M = file.size / 1024 / 1024 < 5;
-
-    if (!isImage) {
-      toastService.error('You can only upload image files!');
+    if (!isAllowedImageOrPdf(file)) {
+      toastService.error('You can only upload JPG, JPEG, PNG, WEBP or PDF files!');
       return false;
     }
-    if (!isLt5M) {
-      toastService.error('Image must be smaller than 5MB!');
+    if (!isWithinMb(file, MAX_IMAGE_DOC_MB)) {
+      toastService.error(`File must be smaller than ${MAX_IMAGE_DOC_MB}MB!`);
       return false;
     }
 
@@ -349,6 +347,7 @@ export function KycModal({
                             name="documentPhoto"
                             listType="picture-card"
                             maxCount={1}
+                            accept={IMAGE_PDF_ACCEPT}
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'front')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'front')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'front')}
@@ -385,6 +384,7 @@ export function KycModal({
                             name="documentPhotoBack"
                             listType="picture-card"
                             maxCount={1}
+                            accept={IMAGE_PDF_ACCEPT}
                             beforeUpload={(file) => handleIdProofPhotoUpload(file, name, 'back')}
                             onChange={(info) => handleIdProofPhotoChange(info, name, 'back')}
                             onRemove={() => handleIdProofPhotoRemove(name, 'back')}

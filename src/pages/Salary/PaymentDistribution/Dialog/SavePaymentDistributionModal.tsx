@@ -198,7 +198,7 @@ const SavePaymentDistributionModal: React.FC<SavePaymentDistributionModalProps> 
       open={open}
       onCancel={onClose}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
       width={560}
       centered
     >

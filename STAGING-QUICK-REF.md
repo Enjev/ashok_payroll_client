@@ -20,8 +20,8 @@ Go to: **Repository → Settings → Secrets and variables → Actions**
 DOCKER_USERNAME = your_dockerhub_username
 DOCKER_PASSWORD = your_dockerhub_token
 
-STAGING_URL = https://stagingpayroll.techverseindia.com
-STAGING_API_URL = https://stagingpayrollapi.techverseindia.com
+STAGING_URL = https://stagingaskpr.enjev.com
+STAGING_API_URL = https://stagingaskprapi.enjev.com
 ```
 
 **See [GITHUB-SECRETS.md](GITHUB-SECRETS.md) for details.**
@@ -47,7 +47,7 @@ sudo mkdir -p /opt/backups/payroll/staging
 sudo tee /etc/nginx/sites-available/payroll-staging > /dev/null <<'EOF'
 server {
     listen 80;
-    server_name stagingpayroll.techverseindia.com;
+    server_name stagingaskpr.enjev.com;
     location / {
         proxy_pass http://localhost:6110;
         proxy_set_header Host $host;
@@ -62,7 +62,7 @@ sudo ln -s /etc/nginx/sites-available/payroll-staging /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 
 # 5. Setup SSL
-sudo certbot --nginx -d stagingpayroll.techverseindia.com
+sudo certbot --nginx -d stagingaskpr.enjev.com
 
 # 6. Install GitHub Actions Runner
 # Go to: Repository → Settings → Actions → Runners → New self-hosted runner
@@ -84,7 +84,7 @@ curl http://localhost:6110/health
 docker logs payroll_react_staging --tail 50
 
 # Test app
-curl https://stagingpayroll.techverseindia.com
+curl https://stagingaskpr.enjev.com
 ```
 
 ---
@@ -124,8 +124,8 @@ docker compose -p payroll-staging up -d --force-recreate
 
 ## 📊 Key Information
 
-- **URL**: https://stagingpayroll.techverseindia.com
-- **API**: https://stagingpayrollapi.techverseindia.com
+- **URL**: https://stagingaskpr.enjev.com
+- **API**: https://stagingaskprapi.enjev.com
 - **Port**: 6110
 - **Node**: 22.16.0
 - **Branch**: staging

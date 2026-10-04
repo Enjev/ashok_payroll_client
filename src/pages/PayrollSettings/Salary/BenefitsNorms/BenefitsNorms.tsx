@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import dayjs from "dayjs";
 import {
   Card,
   Button,
@@ -47,6 +48,8 @@ export interface BenefitsNorm {
   edli: number;
   edliAdmin: number;
   effectiveFrom: string;
+  /** Last day this version applies; empty while it is the latest version. */
+  effectiveTo?: string | null;
   createdDateTime?: string;
   createdBy?: string;
   updatedDateTime?: string;
@@ -185,7 +188,13 @@ const BenefitsNormsPage: React.FC = () => {
       title: "Effective From",
       dataIndex: "effectiveFrom",
       key: "effectiveFrom",
-      render: (val: string) => (val ? new Date(val).toLocaleDateString() : "-"),
+      render: (val: string) => (val ? dayjs(val).format("DD MMM YYYY") : "-"),
+    },
+    {
+      title: "Effective To",
+      dataIndex: "effectiveTo",
+      key: "effectiveTo",
+      render: (val?: string | null) => (val ? dayjs(val).format("DD MMM YYYY") : "Current"),
     },
     {
       title: "Action",
@@ -353,7 +362,13 @@ const BenefitsNormsPage: React.FC = () => {
                     <Flex justify="space-between">
                       <span style={{ color: "gray" }}>Effective From</span>
                       <span style={{ fontWeight: 500 }}>
-                        {item.effectiveFrom ? new Date(item.effectiveFrom).toLocaleDateString() : "-"}
+                        {item.effectiveFrom ? dayjs(item.effectiveFrom).format("DD MMM YYYY") : "-"}
+                      </span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Effective To</span>
+                      <span style={{ fontWeight: 500 }}>
+                        {item.effectiveTo ? dayjs(item.effectiveTo).format("DD MMM YYYY") : "Current"}
                       </span>
                     </Flex>
                     {item.updatedDateTime && (
