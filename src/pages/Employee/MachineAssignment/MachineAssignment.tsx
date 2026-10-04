@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
-import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
+import { Button, Card, Col, Flex, Input, Row, Segmented, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
+import { TeamOutlined, SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
 import { useNavigate } from "react-router-dom";
 import toastService from '../../../utils/toastService';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import { usePermissions } from '../../../hooks/usePermission';
+import TaskWorkPanel from './TaskWork/TaskWorkPanel';
 import './MachineAssignment.css';
 
 const { Title } = Typography;
@@ -68,6 +69,12 @@ const MachineAssignment: React.FC = () => {
   const canAssign = hasAnyPermission(['MACHINE_ASSIGNMENT:CREATE', 'MACHINE_ASSIGNMENT:UPDATE']);
   const canUpdate = hasPermission('MACHINE_ASSIGNMENT:UPDATE');
   const canDelete = hasPermission('MACHINE_ASSIGNMENT:DELETE');
+  // Task Work (cleaning / gardening / maintenance teams) shares this page's filters and employee pool.
+  const canViewTask = hasAnyPermission(['TASK_MANAGEMENT:VIEW_ALL', 'TASK_MANAGEMENT:VIEW_OWN']);
+  const [workMode, setWorkMode] = useState<'machine' | 'task'>('machine');
+  const [applyTick, setApplyTick] = useState(0);
+  // Counts reported by the (always mounted) Task Work panel, for the summary cards.
+  const [taskStats, setTaskStats] = useState({ available: 0, started: 0, completed: 0, persons: 0 });
   const [activeTab, setActiveTab] = useState("allotment");
   const [unassignedEmployees, setUnassignedEmployees] = useState<MachineAssignmentData[]>(INITIAL_EMPLOYEES);
   const [pendingAssignedEmployees, setPendingAssignedEmployees] = useState<MachineAssignmentData[]>([]);
@@ -113,7 +120,6 @@ const MachineAssignment: React.FC = () => {
   // Data is only loaded on mount (initial load with today's date)
   useEffect(() => {
     fetchInitialData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchFilterData = async () => {
@@ -634,7 +640,30 @@ const MachineAssignment: React.FC = () => {
         </Col>
       </Row>
 
+      {canViewTask && (
+        <Segmented
+          style={{ marginBottom: 16 }}
+          value={workMode}
+          options={[
+            { label: 'Machine Work', value: 'machine' },
+            { label: 'Task Work', value: 'task' },
+          ]}
+          onChange={(value) => {
+            const mode = value as 'machine' | 'task';
+            setWorkMode(mode);
+            setApplyTick(t => t + 1);
+            if (mode === 'machine') {
+              // Task teams change who is free for machine work, so reload the machine lists.
+              fetchUnassigned(allotmentPagination.current, allotmentPagination.pageSize);
+              fetchPendingPerformance(performancePagination.current, performancePagination.pageSize);
+              fetchCompletedAssignments(completedPagination.current, completedPagination.pageSize);
+            }
+          }}
+        />
+      )}
+
       {/* Metrics Section */}
+      {workMode === 'machine' && (
       <Row gutter={[16, 16]} className="metrics-section">
         <Col xs={24} sm={12} md={4}>
           <Card bordered={false} className="metric-card-total">
@@ -650,7 +679,7 @@ const MachineAssignment: React.FC = () => {
           <Card bordered={false} className="metric-card-total" style={{ background: 'linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%)' }}>
             <Statistic 
               title={<span className="metric-title-total">Punched In</span>} 
-              value={filteredUnassigned.length + pendingPerformance.length + completedPerformance.length} 
+              value={filteredUnassigned.length + pendingPerformance.length + completedPerformance.length + taskStats.persons} 
               prefix={<CheckOutlined />} 
               valueStyle={{ color: '#0958d9', fontWeight: 600 }}
             />
@@ -687,6 +716,62 @@ const MachineAssignment: React.FC = () => {
           </Card>
         </Col>
       </Row>
+      )}
+
+      {workMode === 'task' && (
+      <Row gutter={[16, 16]} className="metrics-section">
+        <Col xs={24} sm={12} md={6}>
+          <Card variant="borderless" className="metric-card-total">
+            <Statistic
+              title={<span className="metric-title-total">Total Employees</span>}
+              value={totalCompanyEmployees}
+              prefix={<UserOutlined />}
+              valueStyle={{ color: '#1d39c4', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={6}>
+          <Card variant="borderless" className="metric-card-total" style={{ background: 'linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%)' }}>
+            <Statistic
+              title={<span className="metric-title-total">Punched In</span>}
+              value={filteredUnassigned.length + pendingPerformance.length + completedPerformance.length + taskStats.persons}
+              prefix={<CheckOutlined />}
+              valueStyle={{ color: '#0958d9', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={4}>
+          <Card variant="borderless" className="metric-card-unassigned">
+            <Statistic
+              title={<span className="metric-title-unassigned">Unassigned</span>}
+              value={taskStats.available}
+              prefix={<ExclamationCircleOutlined />}
+              valueStyle={{ color: '#d4380d', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={4}>
+          <Card variant="borderless" className="metric-card-assigned">
+            <Statistic
+              title={<span className="metric-title-assigned">Task In Progress</span>}
+              value={taskStats.started}
+              prefix={<TeamOutlined style={{ color: '#faad14' }} />}
+              valueStyle={{ color: '#d48806', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={4}>
+          <Card variant="borderless" className="metric-card-assigned" style={{ background: 'linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%)' }}>
+            <Statistic
+              title={<span className="metric-title-assigned">Task Completed</span>}
+              value={taskStats.completed}
+              prefix={<CheckCircleOutlined />}
+              valueStyle={{ color: '#389e0d', fontWeight: 600 }}
+            />
+          </Card>
+        </Col>
+      </Row>
+      )}
 
       {/* Search bar section */}
       <Card variant="borderless" className="filter-card">
@@ -801,6 +886,7 @@ const MachineAssignment: React.FC = () => {
                 setAppliedShift(selectedShift);
                 setAppliedSearchText(searchText);
                 setAppliedStatus(selectedStatus);
+                setApplyTick(t => t + 1);
 
                 setAllotmentPagination(prev => ({ ...prev, current: 1 }));
                 setPerformancePagination(prev => ({ ...prev, current: 1 }));
@@ -834,6 +920,7 @@ const MachineAssignment: React.FC = () => {
                 setAppliedShift(null);
                 setAppliedSearchText("");
                 setAppliedStatus(null);
+                setApplyTick(t => t + 1);
 
                 setAllotmentPagination(prev => ({ ...prev, current: 1 }));
                 setPerformancePagination(prev => ({ ...prev, current: 1 }));
@@ -850,6 +937,21 @@ const MachineAssignment: React.FC = () => {
         </div>
       </Card>
 
+      {canViewTask && (
+        <div style={{ display: workMode === 'task' ? 'block' : 'none' }}>
+        <TaskWorkPanel
+          date={appliedDate}
+          branchId={appliedBranch}
+          divisionId={appliedDiv}
+          departmentId={appliedDept}
+          searchText={appliedSearchText}
+          refreshKey={applyTick}
+          onStats={setTaskStats}
+        />
+        </div>
+      )}
+
+      {workMode === 'machine' && (
       <Card variant="borderless" className="tabs-card">
         <Tabs 
           activeKey={activeTab} 
@@ -954,6 +1056,7 @@ const MachineAssignment: React.FC = () => {
           ]}
         />
       </Card>
+      )}
 
 
       {/* Performance Modal */}

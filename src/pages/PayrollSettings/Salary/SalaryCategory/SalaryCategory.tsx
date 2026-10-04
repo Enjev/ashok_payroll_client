@@ -44,6 +44,7 @@ interface SalaryStructureResponse {
   variableName: string;
   variableType: number;
   value: number;
+  valueType?: 'PERCENTAGE' | 'FIXED' | null;
 }
 
 export interface SalaryCategory {

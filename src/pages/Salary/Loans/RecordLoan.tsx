@@ -268,7 +268,22 @@ const RecordLoan: React.FC = () => {
               <Form.Item
                 name="instalmentAmount"
                 label="Monthly Instalment Amount (₹)"
-                rules={[{ required: true, message: "Please enter instalment amount" }]}
+                dependencies={["loanAmount"]}
+                rules={[
+                  { required: true, message: "Please enter instalment amount" },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      const amount = getFieldValue("loanAmount");
+                      if (value && amount && Number(value) > Number(amount)) {
+                        return Promise.reject(new Error("Instalment cannot exceed the loan amount"));
+                      }
+                      if (value !== undefined && value !== null && Number(value) <= 0) {
+                        return Promise.reject(new Error("Instalment must be greater than zero"));
+                      }
+                      return Promise.resolve();
+                    },
+                  }),
+                ]}
               >
                 <InputNumber min={1} precision={2} style={{ width: "100%" }} placeholder="e.g., 5000.00" />
               </Form.Item>

@@ -54,14 +54,14 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                     workingHours: salaryCategoryData.workingHours,
                     status: salaryCategoryData.status,
                     otEligible: salaryCategoryData.otEligible !== false,
-                    salaryStructures: salaryCategoryData.salaryStructures || [{ variableId: undefined, value: undefined }]
+                    salaryStructures: salaryCategoryData.salaryStructures || [{ variableId: undefined, value: undefined, valueType: 'PERCENTAGE' }]
                 });
             } else {
                 form.resetFields();
                 form.setFieldsValue({
                     status: 1,
                     otEligible: true,
-                    salaryStructures: [{ variableId: undefined, value: undefined }]
+                    salaryStructures: [{ variableId: undefined, value: undefined, valueType: 'PERCENTAGE' }]
                 });
             }
             setCurrent(0);
@@ -124,20 +124,23 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
             errors.push("Duplicate variables are not allowed in salary structures");
         }
 
-        // Validate each structure has both variable and value
-        const incompleteStructures = structures.filter(s => !s.variableId || !s.value);
+        // Validate each structure has variable, type and value
+        const incompleteStructures = structures.filter(s => !s.variableId || !s.value || !s.valueType);
         if (incompleteStructures.length > 0) {
-            errors.push("All salary structures must have both variable and percentage");
+            errors.push("All salary structures must have a variable, a value type and a value");
         }
 
-        // Validate percentages are valid (0-100)
-        const invalidPercentages = structures.filter(s => s.value && (parseFloat(s.value) <= 0 || parseFloat(s.value) > 100));
-        if (invalidPercentages.length > 0) {
-            errors.push("All percentages must be between 0 and 100");
+        // Percentages must be 0-100, fixed amounts must be positive
+        const invalidValues = structures.filter(s => s.value && (
+            parseFloat(s.value) <= 0 || (s.valueType === 'PERCENTAGE' && parseFloat(s.value) > 100)));
+        if (invalidValues.length > 0) {
+            errors.push("Percentages must be between 0 and 100 and fixed amounts must be greater than 0");
         }
 
-        // Validate total percentage doesn't exceed 100
-        const totalPercentage = structures.reduce((sum, s) => sum + (parseFloat(s.value) || 0), 0);
+        // Only percentage rows count towards the 100% limit
+        const totalPercentage = structures
+            .filter(s => s.valueType === 'PERCENTAGE')
+            .reduce((sum, s) => sum + (parseFloat(s.value) || 0), 0);
         if (totalPercentage > 100) {
             errors.push(`Total percentage (${totalPercentage.toFixed(2)}%) exceeds 100%. Please adjust the values.`);
         }
@@ -204,7 +207,8 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                 otEligible: values.otEligible !== false,
                 salaryStructures: values.salaryStructures.map((s: any) => ({
                     variableId: s.variableId,
-                    value: parseFloat(s.value)
+                    value: parseFloat(s.value),
+                    valueType: s.valueType
                 }))
             };
 
@@ -351,7 +355,7 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
 
                 <div style={{ display: current === 1 ? 'block' : 'none' }}>
                     <Alert
-                        message="Note: Total percentage must not exceed 100%"
+                        message="Note: Total of the percentage components must not exceed 100%"
                         type="warning"
                         showIcon
                         banner
@@ -399,26 +403,54 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                                                 </Select>
                                             </Form.Item>
                                         </Col>
-                                        <Col flex="auto" style={{ minWidth: 180 }}>
+                                        <Col flex="auto" style={{ minWidth: 150 }}>
                                             <Form.Item
                                                 {...restField}
-                                                name={[name, 'value']}
-                                                label="Percentage (%)"
-                                                rules={[
-                                                    { required: true, message: 'Missing percentage' },
-                                                    { pattern: /^\d+(\.\d{1,2})?$/, message: 'Must be numeric' },
-                                                    {
-                                                        validator: (_, value) => {
-                                                            if (value && (parseFloat(value) <= 0 || parseFloat(value) > 100)) {
-                                                                return Promise.reject('Percentage must be between 0 and 100');
-                                                            }
-                                                            return Promise.resolve();
-                                                        }
-                                                    }
-                                                ]}
+                                                name={[name, 'valueType']}
+                                                label="Value Type"
+                                                rules={[{ required: true, message: 'Select type' }]}
                                                 style={{ marginBottom: 0 }}
                                             >
-                                                <Input placeholder="0.00" type="number" min="0" max="100" step="0.01" />
+                                                <Select placeholder="Select Type" getPopupContainer={(trigger) => trigger.parentElement}>
+                                                    <Select.Option value="PERCENTAGE">Percentage (%)</Select.Option>
+                                                    <Select.Option value="FIXED">Fixed (₹)</Select.Option>
+                                                </Select>
+                                            </Form.Item>
+                                        </Col>
+                                        <Col flex="auto" style={{ minWidth: 180 }}>
+                                            <Form.Item
+                                                noStyle
+                                                shouldUpdate={(prev, cur) =>
+                                                    prev.salaryStructures?.[name]?.valueType !== cur.salaryStructures?.[name]?.valueType}
+                                            >
+                                                {({ getFieldValue }) => {
+                                                    const isPercent = getFieldValue(['salaryStructures', name, 'valueType']) !== 'FIXED';
+                                                    return (
+                                                        <Form.Item
+                                                            {...restField}
+                                                            name={[name, 'value']}
+                                                            label={isPercent ? 'Percentage (%)' : 'Amount (₹)'}
+                                                            rules={[
+                                                                { required: true, message: 'Missing value' },
+                                                                { pattern: /^\d+(\.\d{1,2})?$/, message: 'Must be numeric' },
+                                                                {
+                                                                    validator: (_, value) => {
+                                                                        if (value && parseFloat(value) <= 0) {
+                                                                            return Promise.reject('Value must be greater than 0');
+                                                                        }
+                                                                        if (value && isPercent && parseFloat(value) > 100) {
+                                                                            return Promise.reject('Percentage must be between 0 and 100');
+                                                                        }
+                                                                        return Promise.resolve();
+                                                                    }
+                                                                }
+                                                            ]}
+                                                            style={{ marginBottom: 0 }}
+                                                        >
+                                                            <Input placeholder="0.00" type="number" min="0" max={isPercent ? "100" : undefined} step="0.01" />
+                                                        </Form.Item>
+                                                    );
+                                                }}
                                             </Form.Item>
                                         </Col>
                                         <Col style={{ display: 'flex', alignItems: 'center', paddingTop: 4 }}>
@@ -436,7 +468,7 @@ const AddCategoryModal: React.FC<CategoryModalProps> = ({
                                 <Form.Item>
                                     <Button
                                         type="dashed"
-                                        onClick={() => add()}
+                                        onClick={() => add({ valueType: 'PERCENTAGE' })}
                                         icon={<PlusOutlined />}
                                         size="small"
                                         style={{ width: '200px', margin: '0 auto', display: 'block' }}

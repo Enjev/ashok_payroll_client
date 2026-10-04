@@ -379,12 +379,9 @@ const AddSalaryAssignment: React.FC = () => {
       
       if (baseSal && baseSal > 0) {
         const value = parseFloat(variable.value || 0);
-        const valueType = variable.valueType || "PERCENTAGE"; // Default to PERCENTAGE for backward compatibility
-
-        if (valueType === "PERCENTAGE" || valueType === "FIXED" || !valueType) {
-          // Calculate as percentage of base salary because the Category configuration currently only supports percentages.
-          amount = (baseSal * value) / 100;
-        }
+        // Legacy categories have no type; they were entered as percentages, so keep that reading.
+        const valueType = variable.valueType || "PERCENTAGE";
+        amount = valueType === "FIXED" ? value : (baseSal * value) / 100;
       }
 
       calculations[`calc_${variableId}`] = Math.round(amount * 100) / 100; // Round to 2 decimals

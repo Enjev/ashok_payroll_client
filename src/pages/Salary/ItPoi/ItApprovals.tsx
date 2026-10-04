@@ -267,7 +267,7 @@ const ItApprovals: React.FC = () => {
               </div>
               {type === "dec" ? (
                 <>
-                  <div style={{ marginBottom: 4 }}>Total: ₹{((record.section80c || 0) + (record.section80d || 0) + (record.hraRentMonthly || 0) + (record.homeLoanInterest || 0) + (record.nps80ccd || 0) + (record.otherDeductions || 0)).toLocaleString()}</div>
+                  <div style={{ marginBottom: 4 }}>Total: ₹{(record.totalDeclared || 0).toLocaleString()}</div>
                   <div style={{ marginBottom: 12 }}>
                     Status: <Tag color={record.status === "APPROVED" ? "success" : record.status === "REJECTED" ? "error" : record.status === "SUBMITTED" ? "processing" : "default"}>{record.status}</Tag>
                   </div>

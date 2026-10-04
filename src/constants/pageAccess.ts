@@ -129,6 +129,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "payrollsettings/universities/:universityId/institutions": MASTER,
   "payrollsettings/kyc-category": MASTER,
   "payrollsettings/machine": MASTER,
+  "payrollsettings/task": [["TASK_MASTER:VIEW_ALL"]],
   "payrollsettings/banklisting": MASTER,
   "payrollsettings/banks/:bankId/branches": MASTER,
   "payrollsettings/company": MASTER,

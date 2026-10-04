@@ -136,7 +136,7 @@ const ApplyLeaveForm: React.FC = () => {
       
       const formattedEmps = data.map((emp: any) => ({
         empNo: emp.empNo || emp.employeeNo,
-        firstName: emp.firstName || emp.name,
+        firstName: emp.firstName || emp.name || emp.empName,
         lastName: emp.lastName || "",
       }));
       
@@ -480,9 +480,11 @@ const ApplyLeaveForm: React.FC = () => {
               <Form.Item
                 name="contactDuringLeave"
                 label="Contact Number During Leave"
+                rules={[{ pattern: /^[0-9+\-\s()]{7,20}$/, message: "Enter a valid contact number" }]}
               >
                 <Input
                   placeholder="Enter contact number"
+                  maxLength={20}
                 />
               </Form.Item>
             </Col>

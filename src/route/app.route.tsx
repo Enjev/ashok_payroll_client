@@ -73,6 +73,7 @@ import EducationalInstitutionPage from "../pages/PayrollSettings/General/Univers
 import UniversitiesPage from "../pages/PayrollSettings/General/Universities/University/Universities";
 import KycCategoryPage from "../pages/PayrollSettings/General/KycCategory/KycCategory";
 import MachinePage from "../pages/PayrollSettings/GradeMaster/Machine/Machine";
+import TaskPage from "../pages/PayrollSettings/GradeMaster/Task/Task";
 import BankListingPage from "../pages/PayrollSettings/General/Bank/BankListing";
 import BankBranchPage from "../pages/PayrollSettings/General/Bank/BankBranch/BankBranch";
 import CompanyPage from "../pages/PayrollSettings/Organization/Company/Company";
@@ -624,6 +625,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="payrollsettings/machine">
                   <MachinePage />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "payrollsettings/task",
+              element: (
+                <PermissionRoute page="payrollsettings/task">
+                  <TaskPage />
                 </PermissionRoute>
               ),
             },
