@@ -5,14 +5,18 @@ import {
   DeleteOutlined,
   EditOutlined,
   FormOutlined,
+  SwapOutlined,
+  UserAddOutlined,
   UsergroupAddOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import toastService from "../../../../utils/toastService";
 import { superAdmin } from "../../../../services/api.services";
 import { usePermissions } from "../../../../hooks/usePermission";
-import TaskAssignmentModal, { TaskAssignmentRecord, TaskEmployeeOption } from "./TaskAssignmentModal";
+import TaskAssignmentModal, { TaskAssignmentRecord, TaskEmployeeOption, TaskMemberStint } from "./TaskAssignmentModal";
 import TaskCompleteModal from "./TaskCompleteModal";
+import AddMembersModal from "./AddMembersModal";
+import ReleaseMembersModal from "./ReleaseMembersModal";
 
 const { Text } = Typography;
 
@@ -59,6 +63,10 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
   const [startOpen, setStartOpen] = useState(false);
   const [editing, setEditing] = useState<TaskAssignmentRecord | null>(null);
   const [completing, setCompleting] = useState<TaskAssignmentRecord | null>(null);
+  const [addingTo, setAddingTo] = useState<TaskAssignmentRecord | null>(null);
+  const [releasing, setReleasing] = useState<{ record: TaskAssignmentRecord; members: TaskMemberStint[] } | null>(null);
+  /** Ticked running stints per task, keyed by task id. */
+  const [memberSel, setMemberSel] = useState<Record<number, React.Key[]>>({});
 
   const dateStr = date.format("YYYY-MM-DD");
 
@@ -143,8 +151,13 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
-          await superAdmin.deleteTaskAssignment(record.id);
-          toastService.success(isCompleted ? "Task reopened" : "Task deleted");
+          const res = await superAdmin.deleteTaskAssignment(record.id);
+          // The API says when some people could not be put back (they started another task meanwhile).
+          if (isCompleted && res?.message && res.message.startsWith("Task reopened, but")) {
+            toastService.warning(res.message);
+          } else {
+            toastService.success(isCompleted ? "Task reopened" : "Task deleted");
+          }
           reload();
         } catch (e: any) {
           toastService.error(typeof e === "string" ? e : "Failed to update task");
@@ -162,10 +175,22 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
     { title: "Shift", dataIndex: "shiftName", key: "shiftName" },
     { title: "Punch In", dataIndex: "punchInTime", key: "punchInTime" },
     {
-      title: "Shift Working Hours",
+      title: "Shift Hours",
       dataIndex: "shiftWorkingHours",
       key: "shiftWorkingHours",
-      render: (v: number | null) => (v != null ? v : "-"),
+      render: (v: number | null) => (v != null ? `${v} h` : "-"),
+    },
+    {
+      title: "Task Hours Today",
+      dataIndex: "taskHoursToday",
+      key: "taskHoursToday",
+      render: (v: number | null) => `${v ?? 0} h`,
+    },
+    {
+      title: "Shift Left",
+      dataIndex: "remainingShiftHours",
+      key: "remainingShiftHours",
+      render: (v: number | null) => (v != null ? `${v} h` : "-"),
     },
   ];
 
@@ -181,7 +206,13 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
   const startedColumns = [
     ...baseColumns,
     { title: "Started At", dataIndex: "startTime", key: "startTime" },
-    { title: "Status", key: "status", render: () => <Tag color="warning">In Progress</Tag> },
+    {
+      title: "Status",
+      key: "status",
+      render: (_: any, r: TaskAssignmentRecord) => (
+        <Tag color="warning">In Progress ({r.activeMemberCount} on task)</Tag>
+      ),
+    },
     {
       title: "Action",
       key: "action",
@@ -250,22 +281,104 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
     },
   ];
 
-  const memberColumns = [
+  const hours = (v?: number | null) => (v != null ? `${v} h` : "-");
+
+  // Time on the task so far for someone still on it. The server records hours only when a stint ends
+  // (it keeps no clock or time zone of its own), so the running part is added here from the join time.
+  // A join time later on the clock than now means the stint began before midnight.
+  const runningHours = (r: TaskAssignmentRecord, m: TaskMemberStint): number => {
+    if (!m.active) return 0;
+    const today = dayjs().startOf("day");
+    const taskDay = dayjs(r.date);
+    if (!taskDay.isSame(today, "day") && !taskDay.isSame(today.subtract(1, "day"), "day")) return 0;
+    let mins = dayjs().diff(dayjs(m.joinedAt, "HH:mm"), "minute");
+    if (mins < 0) mins += 24 * 60;
+    return Math.round((mins / 60) * 100) / 100;
+  };
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+
+  // One row per stint: a person who left and came back (or was moved) has more than one.
+  const memberColumnsFor = (r: TaskAssignmentRecord) => [
     { title: "Emp. No.", dataIndex: "empNo", key: "empNo" },
     { title: "Name", dataIndex: "empName", key: "empName" },
-    { title: "Rating", dataIndex: "rating", key: "rating", render: (v: number | null) => (v != null ? `${v}/10` : "-") },
+    { title: "Joined", dataIndex: "joinedAt", key: "joinedAt" },
     {
-      title: "Shift Working Hours",
-      dataIndex: "shiftWorkingHours",
-      key: "shiftWorkingHours",
-      render: (v: number | null) => (v != null ? v : "-"),
+      title: "Left",
+      dataIndex: "leftAt",
+      key: "leftAt",
+      render: (v: string | null, m: TaskMemberStint) => (m.active ? <Tag color="processing">On task</Tag> : v ?? "-"),
     },
+    {
+      title: "Task Hours",
+      dataIndex: "taskHours",
+      key: "taskHours",
+      render: (v: number | null, m: TaskMemberStint) => (m.active ? `${runningHours(r, m)} h so far` : hours(v)),
+    },
+    { title: "Shift Hours", dataIndex: "shiftWorkingHours", key: "shiftWorkingHours", render: hours },
+    {
+      title: "Task Hours Today",
+      dataIndex: "totalTaskHoursToday",
+      key: "totalTaskHoursToday",
+      render: (v: number | null, m: TaskMemberStint) => hours(round2((v ?? 0) + runningHours(r, m))),
+    },
+    {
+      title: "Shift Left",
+      dataIndex: "remainingShiftHours",
+      key: "remainingShiftHours",
+      render: (v: number | null, m: TaskMemberStint) =>
+        v != null ? hours(Math.max(0, round2(v - runningHours(r, m)))) : "-",
+    },
+    { title: "Rating", dataIndex: "rating", key: "rating", render: (v: number | null) => (v != null ? `${v}/10` : "-") },
   ];
 
+  const stintKey = (m: TaskMemberStint) => `${m.empNo}@${m.joinedAt}`;
+
+  const openRelease = (r: TaskAssignmentRecord, keys: React.Key[]) => {
+    const people = r.members.filter((m) => m.active && keys.includes(stintKey(m)));
+    if (people.length) setReleasing({ record: r, members: people });
+  };
+
   const expandable = {
-    expandedRowRender: (r: TaskAssignmentRecord) => (
-      <Table size="small" rowKey="empNo" columns={memberColumns} dataSource={r.members} pagination={false} />
-    ),
+    expandedRowRender: (r: TaskAssignmentRecord) => {
+      const running = r.status === "STARTED" && canUpdate;
+      const selected = memberSel[r.id] || [];
+      return (
+        <>
+          {running && (
+            <Space style={{ marginBottom: 8 }}>
+              <Button size="small" icon={<UserAddOutlined />} onClick={() => setAddingTo(r)}>
+                Add members
+              </Button>
+              <Button
+                size="small"
+                icon={<SwapOutlined />}
+                disabled={selected.length === 0}
+                onClick={() => openRelease(r, selected)}
+              >
+                Release / Switch selected{selected.length ? ` (${selected.length})` : ""}
+              </Button>
+            </Space>
+          )}
+          <Table
+            size="small"
+            rowKey={stintKey}
+            columns={memberColumnsFor(r)}
+            dataSource={r.members}
+            pagination={false}
+            rowSelection={
+              running
+                ? {
+                    selectedRowKeys: selected,
+                    onChange: (keys) => setMemberSel((prev) => ({ ...prev, [r.id]: keys })),
+                    getCheckboxProps: (m: TaskMemberStint) => ({ disabled: !m.active }),
+                  }
+                : undefined
+            }
+            scroll={{ x: "max-content" }}
+          />
+        </>
+      );
+    },
   };
 
   const pagination = (label: string) => ({
@@ -302,8 +415,8 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
             children: (
               <>
                 <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>
-                  Employees who punched in and have neither a machine job nor a task team on this date.
-                  Tick one or more and press Start Task.
+                  Employees who punched in and are not on a machine job or a running task, and still have shift
+                  hours left. People released from a task show up here again. Tick one or more and press Start Task.
                 </Text>
                 <Table
                   rowKey="empNo"
@@ -375,11 +488,35 @@ const TaskWorkPanel: React.FC<Props> = ({ date, branchId, divisionId, department
         }}
       />
 
+      <AddMembersModal
+        open={addingTo !== null}
+        record={addingTo}
+        availableEmployees={available}
+        onClose={() => setAddingTo(null)}
+        onSaved={() => {
+          setMemberSel({});
+          reload();
+        }}
+      />
+
+      <ReleaseMembersModal
+        open={releasing !== null}
+        record={releasing?.record ?? null}
+        members={releasing?.members ?? []}
+        otherRunning={started.filter((t) => t.id !== releasing?.record.id)}
+        onClose={() => setReleasing(null)}
+        onSaved={() => {
+          setMemberSel({});
+          reload();
+        }}
+      />
+
       <TaskCompleteModal
         open={completing !== null}
         record={completing}
         onClose={() => setCompleting(null)}
         onSaved={() => {
+          setMemberSel({});
           reload();
           setActiveTab("completed");
         }}

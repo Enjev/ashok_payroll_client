@@ -1002,10 +1002,11 @@ export default function ViewEmployee() {
           uanNo: fv.uanNo,
           isEsi: !!fv.isEsi,
           // Dates only matter while the matching benefit is on; an empty date means "no limit".
-          pfEffectiveFrom: fv.isPf && fv.pfEffectiveFrom ? fv.pfEffectiveFrom.format("YYYY-MM-DD") : null,
-          pfEffectiveTo: fv.isPf && fv.pfEffectiveTo ? fv.pfEffectiveTo.format("YYYY-MM-DD") : null,
-          esiEffectiveFrom: fv.isEsi && fv.esiEffectiveFrom ? fv.esiEffectiveFrom.format("YYYY-MM-DD") : null,
-          esiEffectiveTo: fv.isEsi && fv.esiEffectiveTo ? fv.esiEffectiveTo.format("YYYY-MM-DD") : null,
+          // formatPayload has already turned the dayjs values into "YYYY-MM-DD" strings.
+          pfEffectiveFrom: fv.isPf && fv.pfEffectiveFrom ? fv.pfEffectiveFrom : null,
+          pfEffectiveTo: fv.isPf && fv.pfEffectiveTo ? fv.pfEffectiveTo : null,
+          esiEffectiveFrom: fv.isEsi && fv.esiEffectiveFrom ? fv.esiEffectiveFrom : null,
+          esiEffectiveTo: fv.isEsi && fv.esiEffectiveTo ? fv.esiEffectiveTo : null,
           esiNo: fv.esiNo,
           uhIdNo: fv.uhIdNo,
           volPfPct: fv.volPfPct,
