@@ -12,6 +12,10 @@ interface MemberRating {
   empName?: string;
   shiftWorkingHours?: number | null;
   rating: number | null;
+  /** Hours already recorded for people who left earlier (people still on the task end at the end time). */
+  taskHours?: number;
+  stillActive?: boolean;
+  endsWithTask?: boolean;
 }
 
 interface Props {
@@ -22,9 +26,11 @@ interface Props {
   onSaved: () => void;
 }
 
+/** Hours from start to end; an end earlier on the clock than the start is the next day (night work). */
 const hoursBetween = (start?: dayjs.Dayjs | null, end?: dayjs.Dayjs | null): number | null => {
   if (!start || !end) return null;
-  const mins = end.diff(start, "minute");
+  let mins = end.diff(start, "minute");
+  if (mins < 0) mins += 24 * 60;
   return mins > 0 ? Math.round((mins / 60) * 100) / 100 : null;
 };
 
@@ -52,14 +58,22 @@ const TaskCompleteModal: React.FC<Props> = ({ open, record, onClose, onSaved }) 
       teamRating: record.teamRating ?? undefined,
       remarks: record.remarks ?? undefined,
     });
-    setMembers(
-      record.members.map((m) => ({
+    // One row per person; someone who left and rejoined shows their combined time and latest rating.
+    const people = new Map<string, MemberRating>();
+    record.members.forEach((m) => {
+      const prev = people.get(m.empNo);
+      people.set(m.empNo, {
         empNo: m.empNo,
         empName: m.empName,
         shiftWorkingHours: m.shiftWorkingHours ?? null,
-        rating: m.rating ?? null,
-      }))
-    );
+        rating: m.rating ?? prev?.rating ?? null,
+        taskHours: (prev?.taskHours ?? 0) + (m.taskHours ?? 0),
+        stillActive: !!prev?.stillActive || m.active,
+        // Their stint ends with the task, so the team rating is the starting point for them.
+        endsWithTask: !!prev?.endsWithTask || m.active || (!!record.endTime && m.leftAt === record.endTime),
+      });
+    });
+    setMembers(Array.from(people.values()));
     // eslint-disable-next-line
   }, [open, record]);
 
@@ -113,10 +127,16 @@ const TaskCompleteModal: React.FC<Props> = ({ open, record, onClose, onSaved }) 
       ),
     },
     {
-      title: "Shift Working Hours",
+      title: "Task Hours",
+      key: "taskHours",
+      render: (_: any, row: MemberRating) =>
+        row.stillActive ? "Until end time" : row.taskHours != null ? `${row.taskHours.toFixed(2)} h` : "-",
+    },
+    {
+      title: "Shift Hours",
       dataIndex: "shiftWorkingHours",
       key: "shiftWorkingHours",
-      render: (v: number | null) => (v != null ? v : "-"),
+      render: (v: number | null) => (v != null ? `${v} h` : "-"),
     },
   ];
 
@@ -155,11 +175,16 @@ const TaskCompleteModal: React.FC<Props> = ({ open, record, onClose, onSaved }) 
                 { required: true, message: "Select end time" },
                 () => ({
                   validator(_, value) {
-                    if (!value || !start || value.isAfter(start)) return Promise.resolve();
-                    return Promise.reject(new Error(`End time must be after ${record?.startTime}`));
+                    if (!value || !start || value.format("HH:mm") !== record?.startTime) return Promise.resolve();
+                    return Promise.reject(new Error(`End time must differ from the start (${record?.startTime})`));
                   },
                 }),
               ]}
+              extra={
+                endTime && record && endTime.format("HH:mm") < record.startTime
+                  ? "Earlier than the start, so counted as the next day."
+                  : undefined
+              }
             >
               <TimePicker format="HH:mm" minuteStep={5} style={{ width: "100%" }} needConfirm={false} />
             </Form.Item>
@@ -179,7 +204,8 @@ const TaskCompleteModal: React.FC<Props> = ({ open, record, onClose, onSaved }) 
                 style={{ width: "100%" }}
                 onChange={(v) => {
                   // The team rating is the starting point for everyone; individual ratings can still be changed.
-                  setMembers((prev) => prev.map((m) => ({ ...m, rating: v ?? null })));
+                  // People rated when they left keep that rating; the rest take the team rating.
+                  setMembers((prev) => prev.map((m) => (m.endsWithTask ? { ...m, rating: v ?? null } : m)));
                 }}
               />
             </Form.Item>
