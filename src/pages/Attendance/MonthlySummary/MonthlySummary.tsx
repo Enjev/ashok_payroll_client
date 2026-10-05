@@ -245,7 +245,7 @@ export const MonthlySummary: React.FC = () => {
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
-        superAdmin.getCommonLookups("DESIG"),
+        superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
@@ -300,11 +300,7 @@ export const MonthlySummary: React.FC = () => {
     loadLookups();
   }, []);
 
-  // Filter departments by selected division
-  const filteredDepartments = useMemo(() => {
-    if (!selectedDivision) return departments;
-    return departments.filter((d) => d.parentId === selectedDivision);
-  }, [departments, selectedDivision]);
+
 
   const fetchSummaries = async (
     month: dayjs.Dayjs,
@@ -932,7 +928,7 @@ export const MonthlySummary: React.FC = () => {
               className="w-100"
               value={selectedDept}
               onChange={(v) => setSelectedDept(v ?? null)}
-              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
 

@@ -173,7 +173,7 @@ const AttendanceRegister: React.FC = () => {
     const fetchLookups = async () => {
         try {
             const results = await Promise.allSettled([
-                superAdmin.getCommonLookups("DEPT"),
+                superAdmin.getDepartments(),
                 superAdmin.getCommonLookups("DESG"),
                 superAdmin.getAllCategories(),
                 superAdmin.getActiveBranches(),
@@ -200,10 +200,10 @@ const AttendanceRegister: React.FC = () => {
                 })).filter((item: any) => item.id != null && item.name != null);
             };
 
-            if (deptRes.status === "fulfilled" && deptRes.value?.status) {
+            if (deptRes.status === "fulfilled") {
                 setDepartments(processLookup(deptRes.value));
             }
-            if (desigRes.status === "fulfilled" && desigRes.value?.status) {
+            if (desigRes.status === "fulfilled") {
                 setDesignations(processLookup(desigRes.value));
             }
             if (catRes.status === "fulfilled") {
@@ -229,10 +229,7 @@ const AttendanceRegister: React.FC = () => {
         }
     };
 
-    const filteredDepartments = useMemo(() => {
-        if (!selectedDivision) return departments;
-        return departments.filter((d) => d.parentId === selectedDivision);
-    }, [departments, selectedDivision]);
+
 
     const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
 
@@ -1079,7 +1076,7 @@ const AttendanceRegister: React.FC = () => {
                             style={{ width: 160 }}
                             value={selectedDept}
                             onChange={(v) => setSelectedDept(v ?? null)}
-                            options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+                            options={departments.map((d) => ({ label: d.name, value: d.id }))}
                         />
                     </div>
 
