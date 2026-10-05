@@ -28,6 +28,27 @@ export interface TaskEmployeeOption {
   shiftName?: string;
   punchInTime?: string;
   shiftWorkingHours?: number | null;
+  /** Hours already spent on tasks today. */
+  taskHoursToday?: number | null;
+  /** Shift hours not yet used by tasks. */
+  remainingShiftHours?: number | null;
+}
+
+/** One person's stint on a task: a person who left and rejoined has several. */
+export interface TaskMemberStint {
+  empNo: string;
+  empName?: string;
+  rating?: number | null;
+  shiftWorkingHours?: number | null;
+  joinedAt: string;
+  /** Null while the person is still on the task. */
+  leftAt?: string | null;
+  active: boolean;
+  /** Hours of this stint (so far, for an active one). */
+  taskHours?: number | null;
+  /** The person's task hours across all tasks that day. */
+  totalTaskHoursToday?: number | null;
+  remainingShiftHours?: number | null;
 }
 
 export interface TaskAssignmentRecord {
@@ -47,11 +68,18 @@ export interface TaskAssignmentRecord {
   startTime: string;
   endTime?: string | null;
   workedHours?: number | null;
+  /** Distinct people who have worked on the task. */
   noOfPersons: number;
+  /** People on the task right now. */
+  activeMemberCount: number;
   teamRating?: number | null;
   remarks?: string | null;
-  members: { empNo: string; empName?: string; rating?: number | null; shiftWorkingHours?: number | null }[];
+  members: TaskMemberStint[];
 }
+
+/** Once anyone has joined late or left, the member list is managed with Add / Release, not the edit form. */
+export const hasMemberHistory = (r: TaskAssignmentRecord): boolean =>
+  r.members.some((m) => !m.active || m.joinedAt !== r.startTime);
 
 interface MemberRow {
   empNo: string;
@@ -143,12 +171,15 @@ const TaskAssignmentModal: React.FC<Props> = ({
         estimatedHours: editing.estimatedHours ?? undefined,
         startTime: dayjs(editing.startTime, "HH:mm"),
       });
+      // A person who left and rejoined has several stints; list each person once.
       setMembers(
-        editing.members.map((m) => ({
-          empNo: m.empNo,
-          empName: m.empName,
-          shiftWorkingHours: m.shiftWorkingHours ?? null,
-        }))
+        editing.members
+          .filter((m, i, all) => all.findIndex((x) => x.empNo === m.empNo) === i)
+          .map((m) => ({
+            empNo: m.empNo,
+            empName: m.empName,
+            shiftWorkingHours: m.shiftWorkingHours ?? null,
+          }))
       );
     } else {
       form.setFieldsValue({
@@ -173,8 +204,12 @@ const TaskAssignmentModal: React.FC<Props> = ({
   );
   const minPersons = selectedTasks.length ? Math.max(...selectedTasks.map((t) => t.minPersons)) : null;
   const maxPersons = selectedTasks.length ? Math.min(...selectedTasks.map((t) => t.maxPersons)) : null;
+  // With member history the team is changed through Add / Release, so this form leaves it alone.
+  const membersLocked = editing ? hasMemberHistory(editing) : false;
   const sizeProblem =
-    minPersons != null && maxPersons != null
+    membersLocked
+      ? null
+      : minPersons != null && maxPersons != null
       ? minPersons > maxPersons
         ? `The selected tasks need incompatible team sizes (at least ${minPersons} for one, at most ${maxPersons} for another).`
         : members.length < minPersons || members.length > maxPersons
@@ -236,24 +271,28 @@ const TaskAssignmentModal: React.FC<Props> = ({
     { title: "Emp. No.", dataIndex: "empNo", key: "empNo" },
     { title: "Name", dataIndex: "empName", key: "empName" },
     {
-      title: "Shift Working Hours",
+      title: "Shift Hours",
       dataIndex: "shiftWorkingHours",
       key: "shiftWorkingHours",
-      render: (v: number | null) => (v != null ? v : "-"),
+      render: (v: number | null) => (v != null ? `${v} h` : "-"),
     },
-    {
-      title: "",
-      key: "remove",
-      width: 48,
-      render: (_: any, row: MemberRow) => (
-        <Button
-          type="text"
-          danger
-          icon={<DeleteOutlined />}
-          onClick={() => setMembers((prev) => prev.filter((m) => m.empNo !== row.empNo))}
-        />
-      ),
-    },
+    ...(membersLocked
+      ? []
+      : [
+          {
+            title: "",
+            key: "remove",
+            width: 48,
+            render: (_: any, row: MemberRow) => (
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => setMembers((prev) => prev.filter((m) => m.empNo !== row.empNo))}
+              />
+            ),
+          },
+        ]),
   ];
 
   return (
@@ -363,11 +402,21 @@ const TaskAssignmentModal: React.FC<Props> = ({
         />
       )}
 
+      {membersLocked && (
+        <Alert
+          style={{ marginBottom: 12 }}
+          type="info"
+          showIcon
+          message="People have joined or left this task, so the team is changed with Add members / Release on the task row."
+        />
+      )}
+
       <Row justify="space-between" align="middle" style={{ marginBottom: 8 }}>
         <Col>
-          <Text strong>Selected Employee List ({members.length})</Text>
+          <Text strong>{membersLocked ? "Team" : "Selected Employee List"} ({members.length})</Text>
         </Col>
         <Col>
+          {!membersLocked && (
           <Select
             key={pickerKey}
             style={{ width: 280 }}
@@ -386,6 +435,7 @@ const TaskAssignmentModal: React.FC<Props> = ({
               }
             }}
           />
+          )}
         </Col>
       </Row>
       <Table
