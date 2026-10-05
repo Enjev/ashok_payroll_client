@@ -488,6 +488,27 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to update task assignment";
     }
   },
+  addTaskMembers: async (id: number | string, data: any) => {
+    try {
+      const response = await api.post(`employee/task-assignment/${id}/members`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to add members";
+    }
+  },
+  // Releasing the last active member closes the task; the API answers 409 with code
+  // LAST_MEMBER_CONFIRM_REQUIRED until the call is repeated with confirmClose=true. That one error is
+  // thrown as { code, message } so the caller can ask the user; every other error is a plain message.
+  releaseTaskMembers: async (id: number | string, data: any) => {
+    try {
+      const response = await api.post(`employee/task-assignment/${id}/members/release`, data);
+      return response.data;
+    } catch (error: any) {
+      const body = error.response?.data;
+      if (body?.code) throw { code: body.code, message: body.message };
+      throw body?.message || "Failed to release members";
+    }
+  },
   completeTaskAssignment: async (id: number | string, data: any) => {
     try {
       const response = await api.put(`employee/task-assignment/${id}/complete`, data);
