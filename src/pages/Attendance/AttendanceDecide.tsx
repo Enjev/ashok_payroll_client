@@ -210,21 +210,21 @@ export const AttendanceDecide: React.FC = () => {
           return raw.map((item: any) => ({
             id: item.lookupId ?? item.id ?? item.value,
             name: item.lookupValue ?? item.name ?? item.label ?? item.value,
-            parentId: item.parentId || item.parentLookupId || item.divId || item.divisionId || item.parentLookup?.lookupId,
+            parentId: item.parentLookupId ?? item.parentId ?? item.divisionId ?? item.divId ?? item.parentLookup?.lookupId,
           })).filter((item: any) => item.id != null && item.name != null);
         };
 
-        if (branchesRes.status === "fulfilled" && branchesRes.value?.status) {
+        if (branchesRes.status === "fulfilled") {
           const rawBranches = extractApiData(branchesRes.value);
           setBranches(rawBranches.map((b: any) => ({ id: b.branchId || b.id, name: b.branchName || b.name })));
         }
-        if (deptsRes.status === "fulfilled" && deptsRes.value?.status) {
+        if (deptsRes.status === "fulfilled") {
           setDepartments(processLookup(deptsRes.value));
         }
-        if (divsRes.status === "fulfilled" && divsRes.value?.status) {
+        if (divsRes.status === "fulfilled") {
           setDivisions(processLookup(divsRes.value));
         }
-        if (catsRes.status === "fulfilled" && catsRes.value?.status) {
+        if (catsRes.status === "fulfilled") {
           const rawCats = extractApiData(catsRes.value);
           setCategories(rawCats.map((c: any) => ({ id: c.id, name: c.categoryName })));
         }
@@ -243,10 +243,7 @@ export const AttendanceDecide: React.FC = () => {
     fetchLookups();
   }, []);
 
-  const filteredDepartments = useMemo(() => {
-    if (!selectedDivision) return departments;
-    return departments.filter((d) => d.parentId === selectedDivision);
-  }, [departments, selectedDivision]);
+
 
   const shiftOptions = useMemo(() => {
     const shiftSet = new Set<string>();
@@ -1110,7 +1107,7 @@ export const AttendanceDecide: React.FC = () => {
               className="w-100"
               value={selectedDepartment}
               onChange={(v) => setSelectedDepartment(v ?? null)}
-              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
           <div className="filter-item-140">

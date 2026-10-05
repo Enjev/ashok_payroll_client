@@ -164,7 +164,7 @@ const EarnedLeave: React.FC = () => {
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
-        superAdmin.getCommonLookups("DESIG"),
+        superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
@@ -201,11 +201,7 @@ const EarnedLeave: React.FC = () => {
     }
   };
 
-  // Filter departments by selected division
-  const filteredDepartments = React.useMemo(() => {
-    if (!selectedDivision) return departments;
-    return departments.filter((d) => d.parentId === selectedDivision);
-  }, [departments, selectedDivision]);
+
 
   const fetchEarnedLeaves = async (page: number = 1, size: number = 10) => {
     setLoading(true);
@@ -815,7 +811,7 @@ const EarnedLeave: React.FC = () => {
               className="w-100"
               value={selectedDept}
               onChange={(v) => setSelectedDept(v ?? null)}
-              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
 
