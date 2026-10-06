@@ -26,14 +26,18 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
     entities: [],
     operations: [],
   });
+  const [existingMappings, setExistingMappings] = useState<any[]>([]);
   const { user } = useAuth();
-  //  Fetch entities & operations for dropdowns
+  const selectedEntityId = Form.useWatch("entityId", form);
+
+  // Fetch entities, operations & existing mappings for duplicate prevention
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [entityRes, operationRes] = await Promise.all([
+        const [entityRes, operationRes, mappingRes] = await Promise.all([
           superAdmin.getAllEntities(),
           superAdmin.getAllOperationsList(),
+          superAdmin.getAllEntityOperationsList(),
         ]);
 
         setDropdownData({
@@ -44,6 +48,11 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
             ? (operationRes.data?.result || operationRes.data || [])
             : [],
         });
+
+        const mappings = (mappingRes && mappingRes.status && Array.isArray(mappingRes.data))
+          ? mappingRes.data
+          : (Array.isArray(mappingRes) ? mappingRes : []);
+        setExistingMappings(mappings);
       } catch (err) {
         console.error("Failed to fetch dropdown data", err);
         toastService.error("Failed to load dropdown options");
@@ -59,6 +68,15 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
       const values = await form.validateFields();
 
       if (mode === "add") {
+        const isDuplicate = existingMappings.some(
+          (m: any) => m.entityId === values.entityId && m.operationId === values.operationId
+        );
+        if (isDuplicate) {
+          toastService.error("This entity and operation mapping already exists");
+          setLoading(false);
+          return;
+        }
+
         const response = await superAdmin.insertEntityOperation({
           entityId: values.entityId,
           operationId: values.operationId,
@@ -77,7 +95,10 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
       }
     } catch (error: any) {
       console.error("Save failed:", error);
-      toastService.error("Failed to save entity operation");
+      const msg = typeof error === 'string'
+        ? error
+        : (error.response?.data?.message || error.message || "Failed to save entity operation");
+      toastService.error(msg);
     } finally {
       setLoading(false);
     }
@@ -125,7 +146,17 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
             name="entityId"
             rules={[{ required: true, message: "Please select entity" }]}
           >
-            <Select placeholder="Select entity" size="large" showSearch optionFilterProp="children">
+            <Select
+              placeholder="Select entity"
+              size="large"
+              showSearch
+              optionFilterProp="children"
+              onChange={() => {
+                if (form.getFieldValue("operationId")) {
+                  form.validateFields(["operationId"]);
+                }
+              }}
+            >
               {dropdownData.entities.map((e) => (
                 <Select.Option key={e.entityId} value={e.entityId}>
                   {e.entityName}
@@ -137,14 +168,37 @@ const AddEditEntityOperationModal: React.FC<EntityOperationModalProps> = ({
           <Form.Item
             label="Operation"
             name="operationId"
-            rules={[{ required: true, message: "Please select operation" }]}
+            dependencies={["entityId"]}
+            validateTrigger={["onChange", "onBlur"]}
+            rules={[
+              { required: true, message: "Please select operation" },
+              {
+                validator: (_, value) => {
+                  const entId = form.getFieldValue("entityId");
+                  if (entId && value) {
+                    const isDup = existingMappings.some(
+                      (m: any) => m.entityId === entId && m.operationId === value
+                    );
+                    if (isDup) {
+                      return Promise.reject(new Error("This entity and operation combination is already mapped"));
+                    }
+                  }
+                  return Promise.resolve();
+                }
+              }
+            ]}
           >
             <Select placeholder="Select operation" size="large" showSearch optionFilterProp="children">
-              {dropdownData.operations.map((o) => (
-                <Select.Option key={o.operationId} value={o.operationId}>
-                  {o.operationName}
-                </Select.Option>
-              ))}
+              {dropdownData.operations.map((o) => {
+                const isMapped = selectedEntityId && existingMappings.some(
+                  (m: any) => m.entityId === selectedEntityId && m.operationId === o.operationId
+                );
+                return (
+                  <Select.Option key={o.operationId} value={o.operationId} disabled={isMapped}>
+                    {o.operationName} {isMapped ? "(Already Mapped)" : ""}
+                  </Select.Option>
+                );
+              })}
             </Select>
           </Form.Item>
 

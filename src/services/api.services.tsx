@@ -3108,6 +3108,15 @@ const superAdmin = {
     }
   },
 
+  getAllEntityOperationsList: async () => {
+    try {
+      const response = await api.get("entity-operations");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch entity-operations";
+    }
+  },
+
   insertEntityOperation: async (entityOperationData: any) => {
     try {
       // Backend endpoint: POST /api/v1/entity-operations
