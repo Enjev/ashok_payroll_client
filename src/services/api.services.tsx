@@ -5787,6 +5787,14 @@ const attendanceService = {
       throw error.response?.data?.message || "Failed to consolidate attendance";
     }
   },
+  getConsolidationStatus: async (year: number, month: number) => {
+    try {
+      const response = await api.get(`attendance/monthly-summary/consolidate/status/${year}/${month}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch consolidation status";
+    }
+  },
   consolidateMonthlySummaryOne: async (empNo: string, year: number, month: number) => {
     try {
       const response = await api.post(`attendance/monthly-summary/consolidate/${empNo}/${year}/${month}`);
