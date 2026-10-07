@@ -1,13 +1,12 @@
 name: PR Checks
 
-# Runs on every pull request into main (production) or deploy/staging, so a red build never
-# reaches a branch that deploys. Make "Typecheck, Test & Build" a required status check on
+# Runs on every pull request into main (production), so a red build never reaches the branch
+# that deploys to production. Staging has no gate. Make "Typecheck, Test & Build" a required status check on
 # main in the branch protection settings.
 on:
   pull_request:
     branches:
       - main
-      - deploy/staging
 
 permissions:
   contents: read

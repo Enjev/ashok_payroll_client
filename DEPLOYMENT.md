@@ -5,13 +5,11 @@
 | `deploy/staging` | staging     | push / merge                                               |
 | `main`           | production  | merge a pull request; the deploy then waits for approval   |
 
-The old `deploy/production` branch is retired.
-
 ## Release flow
 1. Work lands on `development`.
 2. Merge `development` into `deploy/staging` and test on staging.
 3. Open a pull request from `deploy/staging` (or the tested commit) into `main`.
-4. The **PR Checks** workflow must pass and a reviewer must approve the pull request.
+4. The **PR Checks** workflow must pass and a reviewer must approve the pull request. Checks run only for pull requests into `main`; staging has no gate.
 5. After the merge, **Build & Deploy** runs. The `production` GitHub Environment asks its required
    reviewers to approve before the deploy job starts, then the pipeline waits for `/actuator/health`.
 

@@ -219,9 +219,6 @@ export const MonthlySummary: React.FC = () => {
     search: "",
   });
 
-  // Cache of employee metadata keyed by empNo
-  const [employeeMap, setEmployeeMap] = useState<Map<string, any>>(new Map());
-
   const processLookup = (res: any) => {
     const raw = (() => {
       if (!res) return [];
@@ -241,15 +238,14 @@ export const MonthlySummary: React.FC = () => {
 
   const loadLookups = async () => {
     try {
-      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accomRes, empRes] = await Promise.allSettled([
+      const [branchRes, divRes, deptRes, desigRes, catRes, genderRes, accomRes] = await Promise.allSettled([
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups("DIV"),
         superAdmin.getCommonLookups("DEPT"),
-        superAdmin.getCommonLookups("DESIG"),
+        superAdmin.getCommonLookups("DESG"),
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups("GENDER"),
         superAdmin.getCommonLookups("ACCOMMODATION"),
-        superAdmin.getAllEmployeesAllPages({}),
       ]);
 
       if (branchRes.status === "fulfilled" && branchRes.value) {
@@ -278,19 +274,6 @@ export const MonthlySummary: React.FC = () => {
 
       if (genderRes.status === "fulfilled") setGenders(processLookup(genderRes.value));
       if (accomRes.status === "fulfilled") setAccommodations(processLookup(accomRes.value));
-
-      const mapping = new Map<string, any>();
-      if (empRes.status === "fulfilled" && empRes.value) {
-        const list = empRes.value.content || empRes.value.data?.content || [];
-        list.forEach((e: any) => {
-          if (e.empNo) {
-            mapping.set(e.empNo.trim().toUpperCase(), e);
-          }
-        });
-        setEmployeeMap(mapping);
-      }
-
-      fetchSummaries(selectedMonth, mapping);
     } catch (err) {
       console.error("Error loading lookups:", err);
     }
@@ -300,16 +283,13 @@ export const MonthlySummary: React.FC = () => {
     loadLookups();
   }, []);
 
-  // Filter departments by selected division
-  const filteredDepartments = useMemo(() => {
-    if (!selectedDivision) return departments;
-    return departments.filter((d) => d.parentId === selectedDivision);
-  }, [departments, selectedDivision]);
 
-  const fetchSummaries = async (
-    month: dayjs.Dayjs,
-    activeEmpMap?: Map<string, any>
-  ) => {
+
+  // The summary rows already carry each employee's branch, division, department, designation,
+  // salary category, gender and accommodation (read from the job details on the server), so the
+  // filters work on the response as-is. This page used to download the whole employee master to
+  // fill those in again, and refetched the summary once that finished.
+  const fetchSummaries = async (month: dayjs.Dayjs) => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -326,27 +306,11 @@ export const MonthlySummary: React.FC = () => {
         }
       }
 
-      const mapToUse = activeEmpMap || employeeMap;
-
-      const enriched = rawList.map((rec: MonthlySummaryData) => {
-        const emp = mapToUse.get(rec.empNo?.trim().toUpperCase());
-        return {
-          ...rec,
-          branchId: rec.branchId || emp?.branchId,
-          divisionId: emp?.divisionId,
-          departmentId: emp?.departmentId,
-          designationId: emp?.designationId,
-          salaryCategoryId: emp?.categoryId,
-          gender: emp?.gender,
-          accommodationId: emp?.accommodationId,
-        };
-      });
-
-      setData(enriched);
+      setData(rawList);
       setPagination((prev) => ({
         ...prev,
         current: 1,
-        total: enriched.length,
+        total: rawList.length,
       }));
     } catch (err: any) {
       const msg = getErrorMessage(err, "Failed to fetch summaries");
@@ -400,32 +364,20 @@ export const MonthlySummary: React.FC = () => {
     });
   };
 
-  // Client-side filtering ensures instant accuracy if backend hasn't reloaded yet
+  // Client-side filtering ensures instant accuracy if backend hasn't reloaded yet.
+  // A row with no value for a filtered field is excluded: it does not belong to the branch,
+  // division, etc. that was picked.
   const displayedData = useMemo(() => {
     return data.filter((item) => {
-      if (appliedFilters.branch && item.branchId && item.branchId !== appliedFilters.branch) {
+      if (appliedFilters.branch && item.branchId !== appliedFilters.branch) return false;
+      if (appliedFilters.division && item.divisionId !== appliedFilters.division) return false;
+      if (appliedFilters.dept && item.departmentId !== appliedFilters.dept) return false;
+      if (appliedFilters.designation && item.designationId !== appliedFilters.designation) return false;
+      if (appliedFilters.category && item.salaryCategoryId !== appliedFilters.category) return false;
+      if (appliedFilters.gender && item.gender?.toLowerCase() !== appliedFilters.gender.toLowerCase()) {
         return false;
       }
-      if (appliedFilters.division && item.divisionId && item.divisionId !== appliedFilters.division) {
-        return false;
-      }
-      if (appliedFilters.dept && item.departmentId && item.departmentId !== appliedFilters.dept) {
-        return false;
-      }
-      if (appliedFilters.designation && item.designationId && item.designationId !== appliedFilters.designation) {
-        return false;
-      }
-      if (appliedFilters.category && item.salaryCategoryId && item.salaryCategoryId !== appliedFilters.category) {
-        return false;
-      }
-      if (appliedFilters.gender && item.gender) {
-        if (item.gender.toLowerCase() !== appliedFilters.gender.toLowerCase()) {
-          return false;
-        }
-      }
-      if (appliedFilters.accommodation && item.accommodationId && item.accommodationId !== appliedFilters.accommodation) {
-        return false;
-      }
+      if (appliedFilters.accommodation && item.accommodationId !== appliedFilters.accommodation) return false;
       if (appliedFilters.search) {
         const q = appliedFilters.search.toLowerCase().trim();
         const matchEmpNo = item.empNo?.toLowerCase().includes(q);
@@ -932,7 +884,7 @@ export const MonthlySummary: React.FC = () => {
               className="w-100"
               value={selectedDept}
               onChange={(v) => setSelectedDept(v ?? null)}
-              options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
             />
           </div>
 

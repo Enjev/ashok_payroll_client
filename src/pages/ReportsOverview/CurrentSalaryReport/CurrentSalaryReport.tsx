@@ -148,10 +148,7 @@ const CurrentSalaryReport: React.FC = () => {
         }
     };
 
-    const filteredDepartments = useMemo(() => {
-        if (!selectedDivision) return departments;
-        return departments.filter(d => d.parentId === selectedDivision);
-    }, [departments, selectedDivision]);
+
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -290,7 +287,8 @@ const CurrentSalaryReport: React.FC = () => {
                 'Basic',
                 'D.A.',
                 'H.R.A.',
-                'W.A. & Other',
+                'Allowance',
+                'Other Allowance',
                 'Total'
             ];
 
@@ -329,7 +327,8 @@ const CurrentSalaryReport: React.FC = () => {
                         formatAmount(r.basic),
                         formatAmount(r.da),
                         formatAmount(r.hra),
-                        formatAmount(r.waAndOther),
+                        formatAmount(r.variables?.['WA'] || 0),
+                        formatAmount((Number(r.waAndOther) || 0) - (r.variables?.['WA'] || 0)),
                         formatAmount(r.total)
                     ]),
                     styles: {
@@ -346,17 +345,18 @@ const CurrentSalaryReport: React.FC = () => {
                     },
                     columnStyles: {
                         0: { halign: 'center', cellWidth: 10 },
-                        1: { halign: 'center', cellWidth: 22 },
-                        2: { halign: 'left', cellWidth: 42 },
-                        3: { halign: 'left', cellWidth: 32 },
-                        4: { halign: 'center', cellWidth: 22 },
-                        5: { halign: 'center', cellWidth: 20 },
-                        6: { halign: 'center', cellWidth: 20 },
-                        7: { halign: 'right', cellWidth: 24 },
-                        8: { halign: 'right', cellWidth: 22 },
-                        9: { halign: 'right', cellWidth: 22 },
-                        10: { halign: 'right', cellWidth: 26 },
-                        11: { halign: 'right', cellWidth: 26 },
+                        1: { halign: 'center', cellWidth: 20 },
+                        2: { halign: 'left', cellWidth: 38 },
+                        3: { halign: 'left', cellWidth: 28 },
+                        4: { halign: 'center', cellWidth: 18 },
+                        5: { halign: 'center', cellWidth: 18 },
+                        6: { halign: 'center', cellWidth: 18 },
+                        7: { halign: 'right', cellWidth: 20 },
+                        8: { halign: 'right', cellWidth: 18 },
+                        9: { halign: 'right', cellWidth: 18 },
+                        10: { halign: 'right', cellWidth: 20 },
+                        11: { halign: 'right', cellWidth: 20 },
+                        12: { halign: 'right', cellWidth: 24 },
                     },
                     alternateRowStyles: { fillColor: [248, 250, 252] },
                     margin: { left: 12, right: 12 },
@@ -401,7 +401,8 @@ const CurrentSalaryReport: React.FC = () => {
                 { header: 'Basic', key: 'basic', width: 16 },
                 { header: 'D.A.', key: 'da', width: 16 },
                 { header: 'H.R.A.', key: 'hra', width: 16 },
-                { header: 'W.A. & Other Allowances', key: 'waAndOther', width: 24 },
+                { header: 'Allowance', key: 'allowance', width: 16 },
+                { header: 'Other Allowance', key: 'otherAllowance', width: 20 },
                 { header: 'Total', key: 'total', width: 18 },
             ];
 
@@ -420,7 +421,8 @@ const CurrentSalaryReport: React.FC = () => {
                     basic: Number(r.basic) || 0,
                     da: Number(r.da) || 0,
                     hra: Number(r.hra) || 0,
-                    waAndOther: Number(r.waAndOther) || 0,
+                    allowance: Number(r.variables?.['WA']) || 0,
+                    otherAllowance: (Number(r.waAndOther) || 0) - (Number(r.variables?.['WA']) || 0),
                     total: Number(r.total) || 0,
                 });
             });
@@ -554,16 +556,33 @@ const CurrentSalaryReport: React.FC = () => {
             ),
         },
         {
-            title: 'W.A. & Other Allowances',
-            dataIndex: 'waAndOther',
-            key: 'waAndOther',
-            width: 170,
+            title: 'Allowance',
+            key: 'allowance',
+            width: 120,
             align: 'right' as const,
-            render: (val: number) => (
-                <span style={{ fontWeight: 500, color: '#334155' }}>
-                    {formatAmount(val)}
-                </span>
-            ),
+            render: (_: any, record: CurrentSalaryDetailItem) => {
+                const allowance = record.variables?.['WA'] || 0;
+                return (
+                    <span style={{ fontWeight: 500, color: '#334155' }}>
+                        {formatAmount(allowance)}
+                    </span>
+                );
+            },
+        },
+        {
+            title: 'Other Allowance',
+            key: 'otherAllowance',
+            width: 140,
+            align: 'right' as const,
+            render: (_: any, record: CurrentSalaryDetailItem) => {
+                const allowance = record.variables?.['WA'] || 0;
+                const otherAllowance = (Number(record.waAndOther) || 0) - allowance;
+                return (
+                    <span style={{ fontWeight: 500, color: '#334155' }}>
+                        {formatAmount(otherAllowance)}
+                    </span>
+                );
+            },
         },
         {
             title: 'Total',
@@ -748,7 +767,7 @@ const CurrentSalaryReport: React.FC = () => {
                             style={{ width: 160 }}
                             value={selectedDepartment}
                             onChange={(v) => setSelectedDepartment(v ?? undefined)}
-                            options={filteredDepartments.map((d) => ({ label: d.name, value: d.id }))}
+                            options={departments.map((d) => ({ label: d.name, value: d.id }))}
                         />
                     </div>
 
