@@ -48,6 +48,7 @@ import customParseFormat from "dayjs/plugin/customParseFormat";
 import { formatWireTime } from "../../utils/timeFormat";
 import WorkSessionsPanel from "./components/WorkSessionsPanel";
 import IrregularityRanking from "./components/IrregularityRanking";
+import MissingCorrectionsCheck from "./components/MissingCorrectionsCheck";
 import { formatMins } from "../../utils/workSessions";
 
 dayjs.extend(customParseFormat);
@@ -978,6 +979,9 @@ export const AttendanceDecide: React.FC = () => {
                 <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading} size="small">
                   Refresh
                 </Button>
+                {canApprove && (
+                  <MissingCorrectionsCheck size="small" getRange={() => getDateRange(viewMode, selectedDate, dateRange)} onFixed={fetchRecords} />
+                )}
               </Flex>
               <div>
                 <Title level={3} style={{ margin: 0 }}>Attendance Correction</Title>
@@ -1013,6 +1017,9 @@ export const AttendanceDecide: React.FC = () => {
                 </div>
               </Flex>
               <Space>
+                {canApprove && (
+                  <MissingCorrectionsCheck getRange={() => getDateRange(viewMode, selectedDate, dateRange)} onFixed={fetchRecords} />
+                )}
                 <Button icon={<SyncOutlined />} onClick={fetchRecords} loading={loading}>
                   Refresh
                 </Button>
