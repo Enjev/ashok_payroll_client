@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Row,
   Col,
@@ -18,6 +18,7 @@ import {
   Statistic,
   Grid,
   Alert,
+  Progress,
 } from "antd";
 import {
   SyncOutlined,
@@ -393,19 +394,75 @@ export const MonthlySummary: React.FC = () => {
   const finalizedCount = displayedData.filter((d) => d.status === "FINALIZED").length;
   const draftCount = displayedData.filter((d) => d.status !== "FINALIZED").length;
 
+  // Bulk consolidation runs as a background job (minutes for the whole mill): the POST returns the
+  // job immediately and this page polls it. Checking once per month on load also lets a refresh or
+  // a return to the page pick up a run that is still going.
+  const [consolidationJob, setConsolidationJob] = useState<any>(null);
+  const consolidationWatched = useRef(false); // true once we have seen this month's job RUNNING
+  const consolidationRunning = consolidationJob?.status === "RUNNING";
+
+  const applyConsolidationJob = (job: any) => {
+    setConsolidationJob(job);
+    if (job?.status === "RUNNING") {
+      consolidationWatched.current = true;
+      return;
+    }
+    if (consolidationWatched.current && job) {
+      consolidationWatched.current = false;
+      if (job.status === "COMPLETED") {
+        const failed = job.employeesFailed || 0;
+        const msg = `Consolidated ${job.employeesOk ?? 0} of ${job.employeesTotal ?? 0} employees`;
+        if (failed > 0) toastService.warning(`${msg}; ${failed} failed — see logs`);
+        else toastService.success(msg);
+      } else {
+        toastService.error(job.remarks || "Consolidation failed");
+      }
+      fetchSummaries(selectedMonth);
+    }
+  };
+
+  useEffect(() => {
+    consolidationWatched.current = false;
+    setConsolidationJob(null);
+    let cancelled = false;
+    attendanceService
+      .getConsolidationStatus(selectedMonth.year(), selectedMonth.month() + 1)
+      .then((res: any) => {
+        if (!cancelled && res?.data?.status === "RUNNING") applyConsolidationJob(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    if (!consolidationRunning) return;
+    const year = selectedMonth.year();
+    const monthNum = selectedMonth.month() + 1;
+    const timer = setInterval(async () => {
+      try {
+        const res = await attendanceService.getConsolidationStatus(year, monthNum);
+        if (res?.data) applyConsolidationJob(res.data);
+      } catch {
+        // transient network error — keep polling
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [consolidationRunning, selectedMonth]);
+
   const handleConsolidateAll = async () => {
-    setLoading(true);
     try {
-      const year = selectedMonth.year();
-      const monthNum = selectedMonth.month() + 1;
-      const res = await attendanceService.consolidateMonthlySummariesAll(year, monthNum);
+      const res = await attendanceService.consolidateMonthlySummariesAll(
+        selectedMonth.year(),
+        selectedMonth.month() + 1,
+      );
       if (res && res.status) {
-        toastService.success(res.message || "Consolidation successful");
-        fetchSummaries(selectedMonth);
+        toastService.info("Consolidation started — you can keep working while it runs");
+        applyConsolidationJob(res.data);
       }
     } catch (err: any) {
-      toastService.error(getErrorMessage(err, "Failed to consolidate attendance"));
-      setLoading(false);
+      toastService.error(getErrorMessage(err, "Failed to start consolidation"));
     }
   };
 
@@ -1072,14 +1129,36 @@ export const MonthlySummary: React.FC = () => {
               : `PDF will export the full register for ${selectedMonth.format("MMMM YYYY")} — every active employee, one row each. Filter first to export a subset.`}
           </Text>
           <Space wrap>
+            {consolidationRunning && (
+              <Flex vertical gap={2} style={{ minWidth: 220 }}>
+                <Progress
+                  percent={
+                    consolidationJob?.employeesTotal
+                      ? Math.floor(
+                          (((consolidationJob.employeesOk || 0) + (consolidationJob.employeesFailed || 0)) /
+                            consolidationJob.employeesTotal) *
+                            100,
+                        )
+                      : 0
+                  }
+                  size="small"
+                  status="active"
+                />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Consolidating {(consolidationJob?.employeesOk || 0) + (consolidationJob?.employeesFailed || 0)} /{" "}
+                  {consolidationJob?.employeesTotal || "…"} employees
+                </Text>
+              </Flex>
+            )}
             <Tooltip title="Aggregate daily records into this month's summary for the selected employees">
               <Button
                 icon={<CalculatorOutlined />}
-                loading={loading}
+                loading={loading || consolidationRunning}
+                disabled={consolidationRunning}
                 onClick={() =>
                   confirmBulkAction(
                     "Consolidate all employees?",
-                    "This aggregates daily records for all active employees. Takes a few seconds.",
+                    "This aggregates daily records for all active employees. It runs in the background and can take a few minutes; progress is shown here.",
                     "Consolidate",
                     handleConsolidateAll,
                   )
@@ -1093,6 +1172,7 @@ export const MonthlySummary: React.FC = () => {
                 type="primary"
                 icon={<CheckCircleOutlined />}
                 loading={loading}
+                disabled={consolidationRunning}
                 onClick={() =>
                   confirmBulkAction(
                     "Finalize all DRAFT records?",
