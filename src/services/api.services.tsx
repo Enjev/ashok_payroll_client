@@ -5629,6 +5629,16 @@ const attendanceService = {
     }
   },
 
+  // Lists (apply=false) or repairs days flagged for action that have no correction to act on.
+  repairMissingCorrections: async (params: { startDate: string; endDate: string; apply: boolean }) => {
+    try {
+      const response = await api.post("attendance/decide/repair-orphans", null, { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to check for missing corrections";
+    }
+  },
+
   approveDecideRecord: async (decideId: number, adminRemarks?: string) => {
     try {
       const response = await api.put(`attendance/decide/${decideId}/approve`, null, {
