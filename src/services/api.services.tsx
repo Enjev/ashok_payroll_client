@@ -1,6 +1,7 @@
 // Shared API client and utilities are in api.client.ts
 // This file contains domain-specific service objects only
 import { api, API_BASE_URL, debounceEmployeeSearch } from "./api.client";
+import { cachedLookup, clearLookupCache } from "./lookupCache";
 import type { ManualAttendanceRequest, ManualPunchAction, WorkValidationParams } from "../types";
 
 /**
@@ -86,6 +87,7 @@ const authService = {
       // the cookie in JwtAuthenticationFilter and a CSRF token required on state-changing calls.
       // Tracked as a follow-up; do not add new token reads/writes elsewhere in the meantime.
       localStorage.removeItem("token");
+      clearLookupCache();
     }
   },
 
@@ -1479,37 +1481,39 @@ const superAdmin = {
   },
 
   // Master (REST) – use these instead of legacy masterData posts
-  getCommonLookups: async (categoryCode?: string) => {
-    try {
-      const query = categoryCode ? `?categoryCode=${encodeURIComponent(categoryCode)}` : "";
-      const response = await api.get(`master/common-lookup${query}`);
+  // Cached briefly — see lookupCache.ts. Every filter screen asks for the same lists on mount.
+  getCommonLookups: (categoryCode?: string) =>
+    cachedLookup(`common-lookup:${categoryCode ?? ""}`, async () => {
+      try {
+        const query = categoryCode ? `?categoryCode=${encodeURIComponent(categoryCode)}` : "";
+        const response = await api.get(`master/common-lookup${query}`);
 
-      // Remove "Prefer not to say" from GENDER lookups project-wide
-      if (categoryCode?.toUpperCase() === "GENDER") {
-        const filterGender = (items: any[]): any[] =>
-          items.filter((item: any) => {
-            const val = (item.lookupValue || item.name || item.label || "").toLowerCase();
-            return val !== "prefer not to say";
-          });
+        // Remove "Prefer not to say" from GENDER lookups project-wide
+        if (categoryCode?.toUpperCase() === "GENDER") {
+          const filterGender = (items: any[]): any[] =>
+            items.filter((item: any) => {
+              const val = (item.lookupValue || item.name || item.label || "").toLowerCase();
+              return val !== "prefer not to say";
+            });
 
-        const data = response.data;
-        if (data?.data && Array.isArray(data.data)) {
-          data.data = filterGender(data.data);
-        } else if (data?.result && Array.isArray(data.result)) {
-          data.result = filterGender(data.result);
-        } else if (data?.data?.content && Array.isArray(data.data.content)) {
-          data.data.content = filterGender(data.data.content);
-        } else if (Array.isArray(data)) {
-          return filterGender(data) as any;
+          const data = response.data;
+          if (data?.data && Array.isArray(data.data)) {
+            data.data = filterGender(data.data);
+          } else if (data?.result && Array.isArray(data.result)) {
+            data.result = filterGender(data.result);
+          } else if (data?.data?.content && Array.isArray(data.data.content)) {
+            data.data.content = filterGender(data.data.content);
+          } else if (Array.isArray(data)) {
+            return filterGender(data) as any;
+          }
+          return data;
         }
-        return data;
-      }
 
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || `Failed to fetch ${categoryCode || "21"} data`;
-    }
-  },
+        return response.data;
+      } catch (error: any) {
+        throw error.response?.data?.message || `Failed to fetch ${categoryCode || "21"} data`;
+      }
+    }),
 
   searchDivisions: async (searchTerm: string = "", page: number = 0, size: number = 20) => {
     try {
@@ -1858,14 +1862,16 @@ const superAdmin = {
     }
   },
 
-  getActiveBranches: async () => {
-    try {
-      const response = await api.get("master/branch/active-list");
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || "Failed to fetch active branches";
-    }
-  },
+  // Cached briefly — see lookupCache.ts.
+  getActiveBranches: () =>
+    cachedLookup("branch:active-list", async () => {
+      try {
+        const response = await api.get("master/branch/active-list");
+        return response.data;
+      } catch (error: any) {
+        throw error.response?.data?.message || "Failed to fetch active branches";
+      }
+    }),
 
   getBranchById: async (branchId: number) => {
     try {
@@ -2273,14 +2279,16 @@ const superAdmin = {
     }
   },
   // Master Salary Category APIs
-  getAllCategories: async () => {
-    try {
-      const response = await api.get("master/salary-category");
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || "Failed to fetch Salary Categories";
-    }
-  },
+  // Cached briefly — see lookupCache.ts.
+  getAllCategories: () =>
+    cachedLookup("salary-category:all", async () => {
+      try {
+        const response = await api.get("master/salary-category");
+        return response.data;
+      } catch (error: any) {
+        throw error.response?.data?.message || "Failed to fetch Salary Categories";
+      }
+    }),
 
   getCategoryById: async (id: number) => {
     try {

@@ -1,5 +1,6 @@
 import axios from "axios";
 import toastService from "../utils/toastService";
+import { clearLookupCache } from "./lookupCache";
 
 // Base URL - Uses environment variable for deployment flexibility
 // Local development: http://localhost:8080/api/v1/
@@ -128,6 +129,11 @@ api.interceptors.request.use(
 // Response interceptor to handle 401 Unauthorized and inject Correlation ID
 api.interceptors.response.use(
   (response: any) => {
+    // A successful write to master data may have changed a cached dropdown list.
+    const method = (response.config?.method || "get").toLowerCase();
+    if (method !== "get" && /(^|\/)master\//.test(response.config?.url || "")) {
+      clearLookupCache();
+    }
     return response;
   },
   (error: any) => {
