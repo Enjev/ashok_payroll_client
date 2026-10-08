@@ -313,6 +313,9 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
         accommodation: values.accommodation,
         accommodationId: values.accommodation,
         effectiveFromDate,
+        // An employee holds one assignment per variable per pay month — hide those already assigned.
+        excludeAssignedVariableId: Number(selectedVar?.id ?? values.variableName),
+        excludeAssignedPayMonth: payMonthStr,
       });
 
       if (response.status && response.data) {
