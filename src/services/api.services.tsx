@@ -819,7 +819,8 @@ const superAdmin = {
       const {
         gridProperties, search, departmentId, designationId, branchId,
         divisionId, categoryId, gender, status,
-        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedShiftOnly, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly
+        countryId, stateId, districtId, accommodationId, accommodation, shiftId, unassignedShiftOnly, unassignedSalaryOnly, assignedSalaryOnly, unassignedGradeOnly, unassignedTravelDeductionRuleId, unassignedTravelDeductionOnly,
+        excludeAssignedVariableId, excludeAssignedPayMonth
       } = request;
       const effectiveAccommodationId = accommodationId || accommodation;
       const params = new URLSearchParams({
@@ -846,6 +847,10 @@ const superAdmin = {
         ...(unassignedGradeOnly && { unassignedGradeOnly: 'true' }),
         ...(unassignedTravelDeductionRuleId && { unassignedTravelDeductionRuleId: String(unassignedTravelDeductionRuleId) }),
         ...(unassignedTravelDeductionOnly && { unassignedTravelDeductionOnly: 'true' }),
+        ...(excludeAssignedVariableId && excludeAssignedPayMonth && {
+          excludeAssignedVariableId: String(excludeAssignedVariableId),
+          excludeAssignedPayMonth: String(excludeAssignedPayMonth),
+        }),
       });
       const response = await api.get(`employees?${params.toString()}`);
       return response.data;
