@@ -680,9 +680,10 @@ const PayrollRuns: React.FC = () => {
     {
       title: "Employee",
       key: "emp",
+      width: 190,
       render: (_, e) => (
-        <div>
-          <Text strong style={{ fontSize: 13 }}>
+        <div style={{ minWidth: 0 }}>
+          <Text strong ellipsis style={{ fontSize: 13, display: "block" }}>
             {e.empName}
           </Text>
           <br />
@@ -692,12 +693,13 @@ const PayrollRuns: React.FC = () => {
         </div>
       ),
     },
-    { title: "Department", dataIndex: "department", key: "department", ellipsis: true },
+    { title: "Department", dataIndex: "department", key: "department", width: 140, ellipsis: true },
     {
       title: "Working Days",
       key: "days",
+      width: 150,
       render: (_, e) => (
-        <Space>
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
           <Tag color="blue">{Number(e.paidDays)} Paid</Tag>
           {Number(e.lopDays) > 0 && <Tag color="red">{Number(e.lopDays)} LOP</Tag>}
         </Space>
@@ -707,18 +709,24 @@ const PayrollRuns: React.FC = () => {
       title: "Gross",
       dataIndex: "grossEarnings",
       key: "grossEarnings",
+      width: 110,
+      align: "right",
       render: (v) => <Text strong>{fmt(v)}</Text>,
     },
     {
       title: "Deductions",
       dataIndex: "totalDeductions",
       key: "totalDeductions",
+      width: 105,
+      align: "right",
       render: (v) => <Text type="danger">{fmt(v)}</Text>,
     },
     {
       title: "Net Pay",
       dataIndex: "netPay",
       key: "netPay",
+      width: 105,
+      align: "right",
       render: (v) => (
         <Text strong style={{ color: "#52c41a" }}>
           {fmt(v)}
@@ -728,7 +736,7 @@ const PayrollRuns: React.FC = () => {
     {
       title: "",
       key: "action",
-      width: 80,
+      width: 85,
       render: (_, e) => (
         <Button
           size="small"
@@ -1167,7 +1175,7 @@ const PayrollRuns: React.FC = () => {
             "Run Detail"
           )
         }
-        width={isMobile ? "100%" : 900}
+        width={isMobile ? "100%" : 1060}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         extra={
@@ -1333,7 +1341,8 @@ const PayrollRuns: React.FC = () => {
                 dataSource={entries}
                 pagination={{ pageSize: 8, showSizeChanger: false }}
                 size="small"
-                scroll={{ x: 700 }}
+                tableLayout="fixed"
+                scroll={{ x: 995 }}
                 locale={{
                   emptyText:
                     selectedRun.status === "DRAFT"
