@@ -25,6 +25,16 @@ const error = (message: string) => {
     });
 };
 
+/**
+ * Error from a failed API call. Stays up long enough to read — server messages (e.g. which employees
+ * clash with an existing payroll run) are too long for the 3 second default.
+ */
+const apiError = (err: unknown, fallback: string) => {
+    const message =
+        typeof err === "string" ? err : (err as any)?.message || fallback;
+    toast.error(message || fallback, { ...toastConfig, autoClose: 10000 });
+};
+
 // Info message
 const info = (message: string) => {
     toast.info(message, toastConfig);
@@ -86,6 +96,7 @@ const dismiss = (id?: Id) => {
 const toastService = {
     success,
     error,
+    apiError,
     info,
     warning,
     loading,
