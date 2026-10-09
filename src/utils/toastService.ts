@@ -17,9 +17,12 @@ const success = (message: string) => {
     toast.success(message, toastConfig);
 };
 
-// Error message
+// Error message (uses toastId: message to deduplicate identical toasts)
 const error = (message: string) => {
-    toast.error(message, toastConfig);
+    toast.error(message, {
+        ...toastConfig,
+        toastId: message,
+    });
 };
 
 // Info message
