@@ -148,6 +148,18 @@ api.interceptors.response.use(
       }
     }
 
+    // Automatically surface backend validation / error messages (e.g. 400 Bad Request, 409 Conflict)
+    // Allows callers to opt out via request config: { skipGlobalErrorToast: true }
+    const backendMessage = error.response?.data?.message;
+    if (
+      !error.config?.skipGlobalErrorToast &&
+      (error.response?.status === 400 || error.response?.status === 409) &&
+      backendMessage &&
+      typeof backendMessage === "string"
+    ) {
+      toastService.error(backendMessage);
+    }
+
     if (error.response && error.response.status === 401) {
       // Skip global 401 handler for login requests to prevent page reload
       const url = error.config?.url || "";

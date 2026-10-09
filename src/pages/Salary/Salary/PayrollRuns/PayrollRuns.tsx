@@ -437,8 +437,8 @@ const PayrollRuns: React.FC = () => {
     try {
       const res = await payrollCalculationService.getRunEntries(run.id);
       if (res?.data) setEntries(res.data);
-    } catch {
-      toastService.error("Failed to load run entries");
+    } catch (err) {
+      toastService.apiError(err, "Failed to load run entries");
     } finally {
       setEntriesLoading(false);
     }
