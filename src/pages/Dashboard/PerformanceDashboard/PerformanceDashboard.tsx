@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber } from 'antd';
 import TaskPerformanceView from './TaskPerformanceView';
 import { MachineIcon, LabourerIcon } from '../../Employee/MachineAssignment/workModeIcons';
 import { Pie, Column, Line } from '@ant-design/plots';
@@ -79,6 +79,7 @@ interface PerformanceData {
   efficiencyText: string;
   workHours: string;
   performance: string;
+  remarks?: string;
   machineDivision?: string;
   machineDepartment?: string;
   grade?: string;
@@ -113,6 +114,8 @@ const PerformanceDashboard: React.FC = () => {
   const [selectedBranch, setSelectedBranch] = useState<number[]>([]);
   const [selectedMachine, setSelectedMachine] = useState<string[]>([]);
   const [selectedGrade, setSelectedGrade] = useState<number[]>([]);
+  const [effMin, setEffMin] = useState<number | null>(null);
+  const [effMax, setEffMax] = useState<number | null>(null);
 
   useEffect(() => {
     fetchLookups();
@@ -212,6 +215,8 @@ const PerformanceDashboard: React.FC = () => {
       dept: selectedDept,
       machine: selectedMachine,
       grade: selectedGrade,
+      effMin,
+      effMax,
       searchTerm: searchTerm
     });
     setTaskReloadKey((k) => k + 1);
@@ -230,11 +235,15 @@ const PerformanceDashboard: React.FC = () => {
         setSelectedBranch([]);
         setSelectedMachine([]);
         setSelectedGrade([]);
+        setEffMin(null);
+        setEffMax(null);
         setAppliedFilters({
           division: [],
           dept: [],
           machine: [],
           grade: [],
+          effMin: null,
+          effMax: null,
           searchTerm: ""
         });
   };
@@ -301,6 +310,8 @@ const PerformanceDashboard: React.FC = () => {
     dept: [] as string[],
     machine: [] as string[],
     grade: [] as number[],
+    effMin: null as number | null,
+    effMax: null as number | null,
     searchTerm: ""
   });
 
@@ -317,6 +328,15 @@ const PerformanceDashboard: React.FC = () => {
       if (appliedFilters.grade.length > 0) {
           const gradeNames = appliedFilters.grade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean);
           if (!gradeNames.includes(d.grade)) match = false;
+      }
+      if (appliedFilters.effMin != null || appliedFilters.effMax != null) {
+          // Efficiency is logged as free text ("90", "88.00", "92%"); rows without a number can't match a range.
+          const eff = parseFloat(d.efficiencyText);
+          if (Number.isNaN(eff)) match = false;
+          else {
+              if (appliedFilters.effMin != null && eff < appliedFilters.effMin) match = false;
+              if (appliedFilters.effMax != null && eff > appliedFilters.effMax) match = false;
+          }
       }
       if (appliedFilters.searchTerm) {
           const q = appliedFilters.searchTerm.toLowerCase();
@@ -602,6 +622,7 @@ const PerformanceDashboard: React.FC = () => {
     { title: 'Machines', dataIndex: 'machineNo', key: 'machineNo' },
     { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
     { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
+    { title: 'Remarks', dataIndex: 'remarks', key: 'remarks', width: 220, ellipsis: true, render: (val: string) => val || '-' },
     { 
       title: 'Performance', 
       dataIndex: 'performance', 
@@ -1369,6 +1390,28 @@ const PerformanceDashboard: React.FC = () => {
               value={selectedGrade}
               onChange={(v) => setSelectedGrade(v || [])}
               options={grades.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Efficiency ≥</div>
+            <InputNumber
+              value={effMin}
+              onChange={(v) => setEffMin(v)}
+              onPressEnter={handleApply}
+              placeholder="Min"
+              style={{ width: "100%", height: 32 }}
+            />
+          </div>
+
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Efficiency ≤</div>
+            <InputNumber
+              value={effMax}
+              onChange={(v) => setEffMax(v)}
+              onPressEnter={handleApply}
+              placeholder="Max"
+              style={{ width: "100%", height: 32 }}
             />
           </div>
 

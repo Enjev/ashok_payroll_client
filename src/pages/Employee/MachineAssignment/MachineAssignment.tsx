@@ -42,6 +42,7 @@ interface MachineAssignmentData {
   efficiencyText?: string;
   workHours?: string;
   performance?: string;
+  remarks?: string;
 
   // Grade Tracking
   workGradeId?: number;
@@ -354,7 +355,8 @@ const MachineAssignment: React.FC = () => {
       performanceForm.setFieldsValue({
         efficiencyText: record.efficiencyText,
         workHours: record.workHours,
-        performance: record.performance
+        performance: record.performance,
+        remarks: record.remarks
       });
     }
     setIsPerformanceModalOpen(true);
@@ -419,7 +421,8 @@ const MachineAssignment: React.FC = () => {
         await superAdmin.updateMachinePerformance(selectedEmp.id, {
           efficiencyText: values.efficiencyText,
           workHours: values.workHours,
-          performance: values.performance
+          performance: values.performance,
+          remarks: values.remarks
         });
         toastService.success("Performance recorded successfully");
         setIsPerformanceModalOpen(false);
@@ -465,7 +468,8 @@ const MachineAssignment: React.FC = () => {
           await superAdmin.updateMachinePerformance(record.id, {
             efficiencyText: null,
             workHours: null,
-            performance: null
+            performance: null,
+            remarks: null
           });
           toastService.success("Performance log deleted successfully");
           fetchInitialData();
@@ -564,6 +568,7 @@ const MachineAssignment: React.FC = () => {
     },
     { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
     { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
+    { title: 'Remarks', dataIndex: 'remarks', key: 'remarks', width: 220, ellipsis: true, render: (val: string) => val || '-' },
     { 
         title: 'Performance', 
         key: 'performance',
@@ -1096,6 +1101,9 @@ const MachineAssignment: React.FC = () => {
                     <Option value="Good">Good</Option>
                     <Option value="Better">Better</Option>
                 </Select>
+            </Form.Item>
+            <Form.Item name="remarks" label="Remarks" rules={[{ max: 500, message: 'Remarks must be at most 500 characters' }]}>
+                <Input.TextArea placeholder="Enter remarks (optional)" rows={3} maxLength={500} showCount />
             </Form.Item>
         </Form>
       </Modal>
