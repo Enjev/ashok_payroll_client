@@ -742,7 +742,7 @@ const SalaryCalculation: React.FC = () => {
         toastService.success("Calculation preview updated for " + res.data.length + " employee(s)");
       }
     } catch (err: any) {
-      toastService.error(err.toString() || "Calculation failed");
+      toastService.apiError(err, "Calculation failed");
     } finally {
       setCalculating(false);
     }
@@ -773,7 +773,9 @@ const SalaryCalculation: React.FC = () => {
         toastService.error(res?.message || "Failed to create payroll run");
       }
     } catch (err: any) {
-      toastService.error(err.toString() || "Processing failed");
+      toastService.apiError(err, "Processing failed");
+      // The employee list may be stale (someone already in a run) — refresh what is locked.
+      fetchProcessedStatus();
     } finally {
       setSaving(false);
     }
