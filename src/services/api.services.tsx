@@ -5870,6 +5870,14 @@ const payrollCalculationService = {
       throw error.response?.data?.message || "Failed to fetch processed status";
     }
   },
+  getEmployeesInOpenRuns: async (payMonth: string) => {
+    try {
+      const response = await api.get("payroll/salary-calculation/in-run-status", { params: { payMonth } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch run status";
+    }
+  },
   getRuns: async () => {
     try {
       const response = await api.get("payroll/runs");
