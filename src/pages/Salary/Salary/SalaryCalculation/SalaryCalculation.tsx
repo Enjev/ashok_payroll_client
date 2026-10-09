@@ -143,6 +143,18 @@ const SalaryCalculation: React.FC = () => {
   const [payrollMonth, setPayrollMonth] = useState<any>(dayjs());
   const [lopModalVisible, setLopModalVisible] = useState(false);
   const [processedEmpIds, setProcessedEmpIds] = useState<string[]>([]);
+  // Employees in a run that is not published yet (no payslip): empNo -> run id and status.
+  const [openRunByEmp, setOpenRunByEmp] = useState<Record<string, { runId: number; status: string }>>({});
+  const isLocked = (empNo: string) => processedEmpIds.includes(empNo) || !!openRunByEmp[empNo];
+  const runTag = (empNo: string, small = false) => {
+    const r = openRunByEmp[empNo];
+    if (!r || processedEmpIds.includes(empNo)) return null;
+    return (
+      <Tag color={r.status === "APPROVED" ? "processing" : "warning"} style={{ marginLeft: 8, ...(small ? { fontSize: 10 } : {}) }}>
+        Run #{r.runId} · {r.status === "APPROVED" ? "Awaiting publish" : r.status === "COMPUTED" ? "Awaiting approval" : r.status}
+      </Tag>
+    );
+  };
   /**
    * Whether payroll may be run for the selected month, and if not, exactly what needs fixing.
    *
@@ -476,14 +488,15 @@ const SalaryCalculation: React.FC = () => {
   const fetchProcessedStatus = async () => {
     try {
       const monthStr = payrollMonth ? payrollMonth.format("YYYY-MM") : dayjs().format("YYYY-MM");
-      const res = await payrollCalculationService.getProcessedEmployees(monthStr);
-      if (res?.data) {
-        setProcessedEmpIds(res.data);
-      } else {
-        setProcessedEmpIds([]);
-      }
+      const [res, inRun] = await Promise.all([
+        payrollCalculationService.getProcessedEmployees(monthStr),
+        payrollCalculationService.getEmployeesInOpenRuns(monthStr).catch(() => null),
+      ]);
+      setProcessedEmpIds(res?.data ?? []);
+      setOpenRunByEmp(inRun?.data ?? {});
     } catch (_err) {
       setProcessedEmpIds([]);
+      setOpenRunByEmp({});
     }
   };
 
@@ -830,7 +843,7 @@ const SalaryCalculation: React.FC = () => {
   };
 
   const columns = [
-    { title: "Employee", render: (record: PayrollEmployee) => (<div><Text strong>{record.empName}</Text> {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8 }}>Processed</Tag>}<br /><Text type="secondary" style={{ fontSize: 12 }}>{record.empNo}</Text></div>) },
+    { title: "Employee", render: (record: PayrollEmployee) => (<div><Text strong>{record.empName}</Text> {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8 }}>Processed</Tag>}{runTag(record.empNo)}<br /><Text type="secondary" style={{ fontSize: 12 }}>{record.empNo}</Text></div>) },
     { title: "Department", dataIndex: "department" },
     { title: "Days (Paid/LOP)", render: (record: PayrollEmployee) => (<Space><Tag color="blue">{record.paidDays} Paid</Tag>{record.lopDays > 0 && <Tag color="red">{record.lopDays} LOP</Tag>}</Space>) },
     { title: "Gross", render: (record: PayrollEmployee) => calculated && record.grossSalary ? `₹${record.grossSalary.toLocaleString()}` : "-" },
@@ -892,8 +905,8 @@ const SalaryCalculation: React.FC = () => {
               <Card
                 hoverable
                 size="small"
-                title={<span style={{ fontWeight: 600 }}>{record.empName} {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8, fontSize: 10 }}>Processed</Tag>}</span>}
-                extra={<Checkbox disabled={processedEmpIds.includes(record.empNo)} checked={selectedRowKeys.includes(record.key)} onChange={(e) => {
+                title={<span style={{ fontWeight: 600 }}>{record.empName} {processedEmpIds.includes(record.empNo) && <Tag color="success" style={{ marginLeft: 8, fontSize: 10 }}>Processed</Tag>}{runTag(record.empNo, true)}</span>}
+                extra={<Checkbox disabled={isLocked(record.empNo)} checked={selectedRowKeys.includes(record.key)} onChange={(e) => {
                   if (e.target.checked) setSelectedRowKeys([...selectedRowKeys, record.key]);
                   else setSelectedRowKeys(selectedRowKeys.filter(k => k !== record.key));
                 }} />}
@@ -1500,7 +1513,7 @@ const SalaryCalculation: React.FC = () => {
               selectedRowKeys,
               onChange: setSelectedRowKeys,
               getCheckboxProps: (record: PayrollEmployee) => ({
-                disabled: processedEmpIds.includes(record.empNo),
+                disabled: isLocked(record.empNo),
               })
             }}
             columns={columns}
