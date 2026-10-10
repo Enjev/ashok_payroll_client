@@ -281,7 +281,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       align: "center" as const,
       render: (val: number, record: DepartmentRecruitmentItem) => (
         <Tooltip
-          title={`Attendance-based: ${record.presentCount || 0} employees worked (${record.presentHours || 0} hrs)`}
+          title={`${record.presentCount || 0} employees present`}
         >
           <span className="recruitment-val-bold present-col-val">{val > 0 ? val : "0"}</span>
         </Tooltip>
@@ -312,7 +312,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       align: "center" as const,
       render: (val: number, record: DepartmentRecruitmentItem) => (
         <Tooltip
-          title={`Total actual manpower = Present (${record.present}) + OT (${record.ot} emp-days / ${record.otHours || 0} hrs)`}
+          title={`Total actual manpower = Present (${record.present}) + Week Off (${record.weekOff}) + Leave (${record.leave})`}
         >
           <span className="recruitment-val-bold total-col-val">{val > 0 ? val : "0"}</span>
         </Tooltip>
