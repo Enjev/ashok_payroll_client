@@ -25,6 +25,7 @@ const CHART_BLUE = "#2a78d6";
 const ABBREVIATIONS: { short: string; full: string }[] = [
   { short: "HW", full: "Holiday Worked" },
   { short: "LOP", full: "Loss of Pay days" },
+  { short: "Holiday", full: "Holidays in the month" },
   { short: "DA", full: "Dearness Allowance" },
   { short: "HRA", full: "House Rent Allowance" },
   { short: "SI", full: "Special Incentive" },
@@ -172,6 +173,7 @@ const SalaryReport: React.FC = () => {
     { title: "Days", dataIndex: "days", width: 70, align: "right" as const, render: (v: any) => num(v, 1) },
     { title: abbr("HW", "Holiday Worked"), dataIndex: "holidayWorked", width: 70, align: "right" as const, render: (v: any) => num(v, 1) },
     { title: abbr("LOP", "Loss of Pay days"), dataIndex: "lop", width: 70, align: "right" as const, render: (v: any) => num(v, 1) },
+    { title: abbr("Holiday", "Holidays in the month"), dataIndex: "holiday", width: 80, align: "right" as const, render: (v: any) => num(v, 1) },
     { title: "Basic", dataIndex: "basic", width: 110, align: "right" as const, render: money },
     { title: abbr("DA", "Dearness Allowance"), dataIndex: "da", width: 100, align: "right" as const, render: money },
     { title: abbr("HRA", "House Rent Allowance"), dataIndex: "hra", width: 100, align: "right" as const, render: money },
@@ -188,9 +190,9 @@ const SalaryReport: React.FC = () => {
     },
   ];
   const total = data?.total;
-  const sumKeys = ["days", "holidayWorked", "lop", "basic", "da", "hra", "specialInc", "wa",
+  const sumKeys = ["days", "holidayWorked", "lop", "holiday", "basic", "da", "hra", "specialInc", "wa",
     "grossPay", "otherInc", "dedn", "pf", "esi", "netPay"];
-  const dayKeys = ["days", "holidayWorked", "lop"];
+  const dayKeys = ["days", "holidayWorked", "lop", "holiday"];
 
   /** Headline numbers and chart data, all derived from the rows the server returned. */
   const insights = React.useMemo(() => {

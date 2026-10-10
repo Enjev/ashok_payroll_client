@@ -11,6 +11,7 @@ import {
   Row,
   Col,
   Empty,
+  Dropdown,
 } from "antd";
 import {
   TeamOutlined,
@@ -26,6 +27,9 @@ import {
   FallOutlined,
   RightOutlined,
   DownOutlined,
+  DownloadOutlined,
+  FilePdfOutlined,
+  FileExcelOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -35,6 +39,7 @@ import { dashboardService } from "../../../services/api.services";
 import { useNavigate } from "react-router-dom";
 import "./ShiftManpowerSection.css";
 import toastService from "../../../utils/toastService";
+import { downloadCsv, downloadPdfTable } from "../../../utils/tableExport";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -275,7 +280,9 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
 
   // Construct table rows: Grouped by department with department heading row
   // Only display shifts and departments where values are available
-  const { tableRows, hiddenCount } = useMemo(() => {
+  // Builds the grouped table rows. `limitValue` caps the departments shown on the dashboard card;
+  // the download calls it with no limit so the file always has every department.
+  const buildRows = (limitValue: number | undefined) => {
     // 1. If backend returns departmentGroups:
     if (data?.departmentGroups && data.departmentGroups.length > 0) {
       const allGroups = data.departmentGroups.filter((group) => {
@@ -292,7 +299,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       });
 
       const totalCount = allGroups.length;
-      const visibleGroups = limit ? allGroups.slice(0, limit) : allGroups;
+      const visibleGroups = limitValue ? allGroups.slice(0, limitValue) : allGroups;
       const hidden = totalCount - visibleGroups.length;
 
       const rows: ShiftTableRow[] = [];
@@ -366,7 +373,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
 
       const allEntries = Array.from(groupedMap.entries());
       const totalCount = allEntries.length;
-      const visibleEntries = limit ? allEntries.slice(0, limit) : allEntries;
+      const visibleEntries = limitValue ? allEntries.slice(0, limitValue) : allEntries;
       const hidden = totalCount - visibleEntries.length;
 
       const rows: ShiftTableRow[] = [];
@@ -414,7 +421,8 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
     }
 
     return { tableRows: [], hiddenCount: 0 };
-  }, [data, limit]);
+  };
+  const { tableRows, hiddenCount } = useMemo(() => buildRows(limit), [data, limit]);
 
   const totalSummary = data?.total;
 
@@ -428,6 +436,51 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
     setExpandedDepts(allExpanded
       ? new Set()
       : new Set(tableRows.filter((r) => r.isDepartmentHeader).map((r) => r.rowKey)));
+
+  /** Downloads every department and shift (ignoring the card's row limit and the expanded state). */
+  const exportReport = (format: "pdf" | "csv") => {
+    const rows = buildRows(undefined).tableRows;
+    if (rows.length === 0) {
+      toastService.warning("No manpower data to download");
+      return;
+    }
+    const range = getDateRange();
+    const fmt = (d: string) => dayjs(d).format("DD MMM YYYY");
+    const period = viewMode === "daily" ? fmt(range.date) : `${fmt(range.startDate)} to ${fmt(range.endDate)}`;
+    const title = `Man Power Engaged ${viewMode === "daily" ? `on ${period}` : `(${period})`}`;
+    const scope = `${data?.selectedBranchName || "All Branches"} / ${data?.selectedDivisionName || "All Divisions"}`;
+    const diffText = (status: string, val: number) =>
+      status === "SHORTAGE" ? `${val} Shortage` : status === "EXCESS" ? `+${val} Excess` : "0 Met";
+
+    const head = ["Division", "Department", "Shift", "Timing", "Required", "Present", "OT", "Total", "Difference"];
+    const emphasisRows: number[] = [];
+    const body = rows.map((r, i) => {
+      if (r.isDepartmentHeader) emphasisRows.push(i);
+      return [
+        r.isDepartmentHeader ? (r.divisionName || "") : "",
+        r.departmentName || "",
+        r.isDepartmentHeader ? "Department total" : r.shiftName,
+        r.isDepartmentHeader ? "" : (r.timing || ""),
+        r.required, r.present, r.ot, r.total, diffText(r.status, r.difference),
+      ];
+    });
+    const foot = totalSummary
+      ? ["Total", "", "", "", totalSummary.required, totalSummary.present, totalSummary.ot,
+         totalSummary.total, diffText(totalSummary.status, totalSummary.difference)]
+      : undefined;
+    const file = `Man-Power-Engaged_${range.startDate}${
+      range.endDate !== range.startDate ? `_to_${range.endDate}` : ""}`;
+
+    if (format === "csv") {
+      downloadCsv(`${file}.csv`, [[title], [scope], [], head, ...body, ...(foot ? [foot] : [])]);
+    } else {
+      downloadPdfTable({
+        filename: `${file}.pdf`, title, subtitle: scope, head, body, foot,
+        orientation: "landscape", emphasisRows, centerFromColumn: 4,
+      });
+    }
+    toastService.success(`Manpower report downloaded (${format.toUpperCase()})`);
+  };
 
   // Table columns with row-spanning department heading support
   const columns = [
@@ -627,6 +680,21 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
               })),
             ]}
           />
+
+          {/* Download (CSV / PDF) */}
+          <Dropdown
+            menu={{
+              items: [
+                { key: "pdf", label: "Download PDF", icon: <FilePdfOutlined /> },
+                { key: "csv", label: "Download CSV", icon: <FileExcelOutlined /> },
+              ],
+              onClick: ({ key }) => exportReport(key as "pdf" | "csv"),
+            }}
+          >
+            <Button icon={<DownloadOutlined />} disabled={!hasLoaded || loading}>
+              Download
+            </Button>
+          </Dropdown>
 
           {/* Refresh button */}
           <Tooltip title="Refresh Manpower Data">
