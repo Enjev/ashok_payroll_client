@@ -130,6 +130,7 @@ import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceRep
 import CurrentSalaryReport from "../pages/ReportsOverview/CurrentSalaryReport/CurrentSalaryReport";
 import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductionReport/AllowanceDeductionReport";
 import WorkGradeReport from "../pages/ReportsOverview/WorkGradeReport/WorkGradeReport";
+import SalaryReport from "../pages/ReportsOverview/SalaryReport/SalaryReport";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -266,6 +267,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="reports/work-grade-report">
                   <WorkGradeReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/salary-report",
+              element: (
+                <PermissionRoute page="reports/salary-report">
+                  <SalaryReport />
                 </PermissionRoute>
               ),
             },

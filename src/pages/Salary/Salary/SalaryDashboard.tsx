@@ -70,7 +70,7 @@ const SalaryDashboard: React.FC = () => {
     {
       key: "abstract",
       title: "Salary Abstract",
-      description: "View monthly wage bill summaries grouped by department, division, or branch.",
+      description: "View monthly wage bill summaries grouped by division, designation, or category.",
       path: "/salary/abstract",
       icon: <BarChartOutlined />,
       color: "#2f54eb",

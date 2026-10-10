@@ -6010,7 +6010,7 @@ const payrollCalculationService = {
   // this, because curl sends no Accept header at all.
 
   /**
-   * The month's wage bill, grouped. `groupBy` is one of DEPARTMENT | DIVISION | BRANCH | CATEGORY.
+   * The month's wage bill, grouped. `groupBy` is one of DIVISION | DESIGNATION | CATEGORY.
    */
   getSalaryAbstract: async (payMonth: string, groupBy: string, filters?: any) => {
     try {
@@ -6031,6 +6031,29 @@ const payrollCalculationService = {
       });
     } catch (error: any) {
       throw error.response?.data?.message || `Failed to download the salary abstract (${format})`;
+    }
+  },
+
+  /** Per-employee salary report for a month (published payslips, plus draft rows from unpublished runs). */
+  getSalaryReport: async (payMonth: string, filters?: any) => {
+    try {
+      const response = await api.get("reports/salary-report", { params: { payMonth, ...filters } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load the salary report";
+    }
+  },
+
+  /** Salary report as a file. `format` is "pdf" or "csv". */
+  downloadSalaryReport: async (payMonth: string, format: "pdf" | "csv", filters?: any) => {
+    try {
+      return await api.get(`reports/salary-report/${format}`, {
+        params: { payMonth, ...filters },
+        responseType: "blob",
+        headers: { Accept: format === "pdf" ? "application/pdf" : "text/csv" },
+      });
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to download the salary report (${format})`;
     }
   },
 
