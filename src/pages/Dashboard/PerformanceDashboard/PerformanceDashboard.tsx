@@ -114,6 +114,7 @@ const PerformanceDashboard: React.FC = () => {
   const [selectedBranch, setSelectedBranch] = useState<number[]>([]);
   const [selectedMachine, setSelectedMachine] = useState<string[]>([]);
   const [selectedGrade, setSelectedGrade] = useState<number[]>([]);
+  const [selectedWorkLoad, setSelectedWorkLoad] = useState<string[]>([]);
   const [effMin, setEffMin] = useState<number | null>(null);
   const [effMax, setEffMax] = useState<number | null>(null);
 
@@ -215,6 +216,7 @@ const PerformanceDashboard: React.FC = () => {
       dept: selectedDept,
       machine: selectedMachine,
       grade: selectedGrade,
+      workLoad: selectedWorkLoad,
       effMin,
       effMax,
       searchTerm: searchTerm
@@ -235,6 +237,7 @@ const PerformanceDashboard: React.FC = () => {
         setSelectedBranch([]);
         setSelectedMachine([]);
         setSelectedGrade([]);
+        setSelectedWorkLoad([]);
         setEffMin(null);
         setEffMax(null);
         setAppliedFilters({
@@ -242,6 +245,7 @@ const PerformanceDashboard: React.FC = () => {
           dept: [],
           machine: [],
           grade: [],
+          workLoad: [],
           effMin: null,
           effMax: null,
           searchTerm: ""
@@ -310,6 +314,7 @@ const PerformanceDashboard: React.FC = () => {
     dept: [] as string[],
     machine: [] as string[],
     grade: [] as number[],
+    workLoad: [] as string[],
     effMin: null as number | null,
     effMax: null as number | null,
     searchTerm: ""
@@ -329,6 +334,8 @@ const PerformanceDashboard: React.FC = () => {
           const gradeNames = appliedFilters.grade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean);
           if (!gradeNames.includes(d.grade)) match = false;
       }
+      // Work Load is the machine-capacity status shown in the table: High, Equal or Low.
+      if (appliedFilters.workLoad.length > 0 && !appliedFilters.workLoad.includes(d.machineCompareStatus)) match = false;
       if (appliedFilters.effMin != null || appliedFilters.effMax != null) {
           // Efficiency is logged as free text ("90", "88.00", "92%"); rows without a number can't match a range.
           const eff = parseFloat(d.efficiencyText);
@@ -681,6 +688,7 @@ const PerformanceDashboard: React.FC = () => {
         const grNames = selectedGrade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean).join(", ");
         if (grNames) activeFilterList.push(`Grade: ${grNames}`);
       }
+      if (selectedWorkLoad.length > 0) activeFilterList.push(`Work Load: ${selectedWorkLoad.join(", ")}`);
       if (searchTerm) activeFilterList.push(`Search: "${searchTerm}"`);
 
       if (activeFilterList.length > 0) {
@@ -1390,6 +1398,24 @@ const PerformanceDashboard: React.FC = () => {
               value={selectedGrade}
               onChange={(v) => setSelectedGrade(v || [])}
               options={grades.map((g) => ({ label: g.name, value: g.id }))}
+            />
+          </div>
+
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Work Load</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Loads"
+              allowClear
+              style={{ width: "100%", height: 32 }}
+              value={selectedWorkLoad}
+              onChange={(v) => setSelectedWorkLoad(v || [])}
+              options={[
+                { label: "High", value: "High" },
+                { label: "Equal", value: "Equal" },
+                { label: "Low", value: "Low" },
+              ]}
             />
           </div>
 
