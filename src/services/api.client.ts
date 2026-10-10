@@ -161,9 +161,17 @@ api.interceptors.response.use(
     }
 
     if (error.response && error.response.status === 401) {
-      // Skip global 401 handler for login requests to prevent page reload
+      // Skip global 401 force-logout handler for login requests to prevent page reload,
+      // but automatically display the backend's error message (e.g. "Invalid username or password")
       const url = error.config?.url || "";
       if (url.match(/(^|\/)auth\/(login|verify-2fa|resend-2fa|forgot-password|reset-password|validate-reset-token)/)) {
+        if (
+          !error.config?.skipGlobalErrorToast &&
+          backendMessage &&
+          typeof backendMessage === "string"
+        ) {
+          toastService.error(backendMessage);
+        }
         return Promise.reject(error);
       }
 
