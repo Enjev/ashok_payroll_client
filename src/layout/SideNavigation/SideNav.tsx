@@ -32,6 +32,50 @@ interface SideNavProps {
   isMobile?: boolean;
   onNavigate?: () => void;
 }
+/**
+ * Menu order. Items are added to the menu by permission checks, so the order they are DISCOVERED in
+ * is an accident of the code; these lists are the order people see. Keys missing from a list sort
+ * last, in the order they were added, so a new page still appears (just at the end) until it is
+ * placed here.
+ */
+const orderBy = <T extends { key: string }>(items: T[], order: string[]): T[] => {
+  const rank = (key: string) => {
+    const i = order.indexOf(key);
+    return i === -1 ? order.length : i;
+  };
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => rank(a.item.key) - rank(b.item.key) || a.index - b.index)
+    .map(({ item }) => item);
+};
+
+/** Top level: identity and people first, then the working day, then money, then reports and setup. */
+const TOP_ORDER = [
+  "/", "/employee", "/employee-module", "/employee/worker-promotion",
+  "/attendance-module", "/shift", "/attendance/work-management", "/overtime-module",
+  "/leave", "/permission-module", "/permission", "/permission/approvals",
+  "/salary-module", "/reports", "/payrollsettings", "/superadmin/website-settings",
+];
+
+/** Employee: the list, then records about people, then approvals. */
+const EMPLOYEE_ORDER = [
+  "/employee", "/employee/helper-list", "/employee/grade-assignment", "/employee/log-performance",
+  "/employee/promotion-approvals", "/employee/exitprocess/resignation-approvals",
+];
+
+/** Attendance: my own, the register and summary, manual entry, then corrections. */
+const ATTENDANCE_ORDER = [
+  "/attendance", "/attendance/register", "/attendance/monthly-summary",
+  "/attendance/manual-punch", "/attendance/manual-punch/approvals", "/attendance/decide",
+];
+
+/** Salary: set up pay, run it, then what comes out of a run (payslips, payment, bonus). */
+const SALARY_ORDER = [
+  "/salary", "/salary/assignment", "/salary/assignment/approvals", "/salary/allowance-deduction",
+  "/salary/calculation", "/salary/payroll-runs", "/salary/payslips",
+  "/salary/payment-distribution", "/salary/bonus",
+];
+
 const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavigate }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -116,7 +160,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
           key: "/employee-module",
           icon: <UserOutlined />,
           label: "Employee",
-          children: employeeChildren,
+          children: orderBy(employeeChildren, EMPLOYEE_ORDER),
         });
       }
     }
@@ -157,7 +201,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         key: "/attendance-module",
         icon: <ScheduleOutlined />,
         label: "Attendance",
-        children: attendanceChildren,
+        children: orderBy(attendanceChildren, ATTENDANCE_ORDER),
       });
     }
 
@@ -294,7 +338,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
 
     // Salary Module
-    // Salary menu, ordered by what people actually come here to do.
+    // Order is applied by SALARY_ORDER when the menu is assembled.
     const salaryChildren = [];
     if (can("salary")) {
       salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
@@ -327,7 +371,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         key: "/salary-module",
         icon: <DollarOutlined />,
         label: "Salary",
-        children: salaryChildren,
+        children: orderBy(salaryChildren, SALARY_ORDER),
       });
     }
 
@@ -361,7 +405,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       });
     }
 
-    return baseItems;
+    return orderBy(baseItems, TOP_ORDER);
   };
 
   const menuItems = getMenuItems();
