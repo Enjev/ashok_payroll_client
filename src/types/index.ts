@@ -117,7 +117,14 @@ export interface BenefitsNorm {
   epfAdmin: number;
   edli: number;
   edliAdmin: number;
+  belowMinEmployee: number;
+  belowMinEmployer: number;
+  aboveCeilingEmployee: number;
+  aboveCeilingEmployer: number;
+  aboveCeilingBase: "CEILING" | "ACTUAL";
   effectiveFrom: string;
+  /** Last day this version applies; empty while it is the latest version. */
+  effectiveTo?: string | null;
   createdDateTime?: string;
   createdBy?: string;
   updatedDateTime?: string;
