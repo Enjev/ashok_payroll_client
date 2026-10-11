@@ -47,6 +47,13 @@ export interface BenefitsNorm {
   epfAdmin: number;
   edli: number;
   edliAdmin: number;
+  /** Employee % / total Employer % below the minimum limit. */
+  belowMinEmployee: number;
+  belowMinEmployer: number;
+  /** Employee % / total Employer % above the ceiling limit, and the wage they apply to. */
+  aboveCeilingEmployee: number;
+  aboveCeilingEmployer: number;
+  aboveCeilingBase: "CEILING" | "ACTUAL";
   effectiveFrom: string;
   /** Last day this version applies; empty while it is the latest version. */
   effectiveTo?: string | null;
@@ -55,6 +62,14 @@ export interface BenefitsNorm {
   updatedDateTime?: string;
   updatedBy?: string;
 }
+
+const BASE_LABELS: Record<BenefitsNorm["aboveCeilingBase"], string> = {
+  CEILING: "Ceiling amount",
+  ACTUAL: "Actual wage",
+};
+
+const tierText = (employee?: number, employer?: number) =>
+  `${employee ?? 0}% / ${employer ?? 0}%`;
 
 const BenefitsNormsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -183,6 +198,22 @@ const BenefitsNormsPage: React.FC = () => {
       dataIndex: "edliAdmin",
       key: "edliAdmin",
       render: (val: number) => `${val}%`,
+    },
+    {
+      title: "Below Min. (Emp / Empr)",
+      key: "belowMin",
+      render: (_, r) => tierText(r.belowMinEmployee, r.belowMinEmployer),
+    },
+    {
+      title: "Above Ceiling (Emp / Empr)",
+      key: "aboveCeiling",
+      render: (_, r) => tierText(r.aboveCeilingEmployee, r.aboveCeilingEmployer),
+    },
+    {
+      title: "Above Ceiling On",
+      dataIndex: "aboveCeilingBase",
+      key: "aboveCeilingBase",
+      render: (val: BenefitsNorm["aboveCeilingBase"]) => BASE_LABELS[val] ?? "-",
     },
     {
       title: "Effective From",
@@ -358,6 +389,18 @@ const BenefitsNormsPage: React.FC = () => {
                     <Flex justify="space-between">
                       <span style={{ color: "gray" }}>EDLI Admin</span>
                       <span style={{ fontWeight: 500 }}>{item.edliAdmin}%</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Below Min. (Emp / Empr)</span>
+                      <span style={{ fontWeight: 500 }}>{tierText(item.belowMinEmployee, item.belowMinEmployer)}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Above Ceiling (Emp / Empr)</span>
+                      <span style={{ fontWeight: 500 }}>{tierText(item.aboveCeilingEmployee, item.aboveCeilingEmployer)}</span>
+                    </Flex>
+                    <Flex justify="space-between">
+                      <span style={{ color: "gray" }}>Above Ceiling On</span>
+                      <span style={{ fontWeight: 500 }}>{BASE_LABELS[item.aboveCeilingBase] ?? "-"}</span>
                     </Flex>
                     <Flex justify="space-between">
                       <span style={{ color: "gray" }}>Effective From</span>
