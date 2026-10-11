@@ -170,6 +170,17 @@ const SalaryReport: React.FC = () => {
       ),
     },
     { title: "Category", dataIndex: "category", width: 100 },
+    {
+      title: abbr("Wages", "Daily rate for workers, monthly salary for staff (from the salary assignment)"),
+      dataIndex: "wages", width: 130, align: "right" as const,
+      render: (v: any, r: any) =>
+        v === null || v === undefined ? "-" : (
+          <span>
+            {money(v)}
+            {r.wageBasis && <Text type="secondary" style={{ fontSize: 11 }}> /{r.wageBasis}</Text>}
+          </span>
+        ),
+    },
     { title: "Days", dataIndex: "days", width: 70, align: "right" as const, render: (v: any) => num(v, 1) },
     { title: abbr("HW", "Holiday Worked"), dataIndex: "holidayWorked", width: 70, align: "right" as const, render: (v: any) => num(v, 1) },
     { title: abbr("LOP", "Loss of Pay days"), dataIndex: "lop", width: 70, align: "right" as const, render: (v: any) => num(v, 1) },
@@ -402,9 +413,9 @@ const SalaryReport: React.FC = () => {
             total && data?.rows?.length ? (
               <Table.Summary>
                 <Table.Summary.Row className="sr-total-row">
-                  <Table.Summary.Cell index={0} colSpan={3}><Text strong>Total</Text></Table.Summary.Cell>
+                  <Table.Summary.Cell index={0} colSpan={4}><Text strong>Total</Text></Table.Summary.Cell>
                   {sumKeys.map((k, i) => (
-                    <Table.Summary.Cell key={k} index={3 + i} align="right">
+                    <Table.Summary.Cell key={k} index={4 + i} align="right">
                       <Text strong>{dayKeys.includes(k) ? num(total[k], 1) : money(total[k])}</Text>
                     </Table.Summary.Cell>
                   ))}
