@@ -182,7 +182,7 @@ jobs:
           while [ $ATTEMPT -le $MAX_RETRIES ]; do
             echo "--- Attempt $ATTEMPT of $MAX_RETRIES ---"
             HTTP_STATUS=$(curl --silent --show-error --output /tmp/coolify_response.txt --write-out "%{http_code}" \
-              --request GET \
+              --request POST \
               --url "${{ secrets.COOLIFY_WEBHOOK }}" \
               --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
               --header "Content-Type: application/json" \
