@@ -62,11 +62,14 @@ interface PayrollRun {
   id: number;
   payMonth: string;
   runType: string;
-  status: "DRAFT" | "COMPUTED" | "APPROVED" | "PUBLISHED" | "REVERTED";
+  status: "DRAFT" | "COMPUTED" | "APPROVED" | "PUBLISHING" | "PUBLISHED" | "REVERTED";
   remarks?: string;
   triggeredBy?: string;
   triggeredAt?: string;
   approvedBy?: string;
+  approvedByName?: string;
+  triggeredByName?: string;
+  publishedByName?: string;
   approvedAt?: string;
   publishedBy?: string;
   publishedAt?: string;
@@ -113,6 +116,7 @@ const STATUS_COLOR: Record<string, string> = {
   DRAFT: "default",
   COMPUTED: "processing",
   APPROVED: "blue",
+  PUBLISHING: "processing",
   PUBLISHED: "success",
   REVERTED: "warning",
   FAILED: "error",
@@ -143,7 +147,11 @@ const PayrollRuns: React.FC = () => {
     pageSize: 10,
     total: 0,
   });
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
+  // A set, not a single id: several runs can be publishing at once, and one finishing must not
+  // clear the loading state of the others.
+  const [actionLoading, setActionLoading] = useState<Set<number>>(new Set());
+  const isBusy = (r: { id: number; status?: string }) =>
+    actionLoading.has(r.id) || r.status === "PUBLISHING";
 
   // ── filter states (matching Payslips.tsx) ──
   const [searchText, setSearchText] = useState("");
@@ -437,8 +445,8 @@ const PayrollRuns: React.FC = () => {
     try {
       const res = await payrollCalculationService.getRunEntries(run.id);
       if (res?.data) setEntries(res.data);
-    } catch {
-      toastService.error("Failed to load run entries");
+    } catch (err) {
+      toastService.apiError(err, "Failed to load run entries");
     } finally {
       setEntriesLoading(false);
     }
@@ -456,15 +464,33 @@ const PayrollRuns: React.FC = () => {
     }
 
     const reason = actionReason.trim();
-    setActionLoading(run.id);
+    setActionLoading((prev) => new Set(prev).add(run.id));
     setConfirmAction(null);
     try {
       if (type === "approve") {
         await payrollCalculationService.approveRun(run.id);
         toastService.success(`Run #${run.id} approved successfully`);
       } else if (type === "publish") {
+        // The server publishes in the background (202). Poll until the run leaves PUBLISHING.
         await payrollCalculationService.publishRun(run.id);
-        toastService.success(`Run #${run.id} published — payslips generated`);
+        toastService.info(`Publishing run #${run.id} — generating payslips, this can take a few minutes`);
+        fetchRuns(); // show the PUBLISHING status in the table while it runs
+        let final: PayrollRun | undefined;
+        for (let i = 0; i < 200; i++) {
+          await new Promise((r) => setTimeout(r, 3000));
+          const res = await payrollCalculationService.getRunById(run.id);
+          if (res?.data && res.data.status !== "PUBLISHING") {
+            final = res.data;
+            break;
+          }
+        }
+        if (final?.status === "PUBLISHED") {
+          toastService.success(`Run #${run.id} published — payslips generated`);
+        } else if (final) {
+          throw `Publishing run #${run.id} failed — it is back to ${final.status}. See the run remarks for the reason.`;
+        } else {
+          toastService.info(`Run #${run.id} is still publishing. Refresh in a moment to see the result.`);
+        }
       } else if (type === "revert") {
         await payrollCalculationService.revertRun(run.id, reason, overrideWindow);
         toastService.success(
@@ -488,7 +514,11 @@ const PayrollRuns: React.FC = () => {
     } catch (err: any) {
       toastService.error(err?.toString() || `Failed to ${type} run`);
     } finally {
-      setActionLoading(null);
+      setActionLoading((prev) => {
+        const next = new Set(prev);
+        next.delete(run.id);
+        return next;
+      });
     }
   };
 
@@ -545,8 +575,14 @@ const PayrollRuns: React.FC = () => {
       width: 170,
       render: (_, r) => (
         <div>
-          <Text style={{ fontSize: 12 }}>{r.triggeredBy ?? "—"}</Text>
+          <Text style={{ fontSize: 12 }}>{r.triggeredByName ?? r.triggeredBy ?? "—"}</Text>
           <br />
+          {r.triggeredByName && (
+            <>
+              <Text type="secondary" style={{ fontSize: 11 }}>{r.triggeredBy}</Text>
+              <br />
+            </>
+          )}
           <Text type="secondary" style={{ fontSize: 11 }}>
             {r.triggeredAt ? dayjs(r.triggeredAt).format("DD MMM YYYY hh:mm A") : "—"}
           </Text>
@@ -560,8 +596,14 @@ const PayrollRuns: React.FC = () => {
       render: (_, r) =>
         r.approvedBy ? (
           <div>
-            <Text style={{ fontSize: 12 }}>{r.approvedBy}</Text>
+            <Text style={{ fontSize: 12 }}>{r.approvedByName ?? r.approvedBy}</Text>
             <br />
+            {r.approvedByName && (
+              <>
+                <Text type="secondary" style={{ fontSize: 11 }}>{r.approvedBy}</Text>
+                <br />
+              </>
+            )}
             <Text type="secondary" style={{ fontSize: 11 }}>
               {dayjs(r.approvedAt).format("DD MMM YYYY hh:mm A")}
             </Text>
@@ -584,7 +626,7 @@ const PayrollRuns: React.FC = () => {
       fixed: "right" as const,
       width: 250,
       render: (_, run) => {
-        const busy = actionLoading === run.id;
+        const busy = isBusy(run);
         return (
           <Space wrap>
             <Tooltip title="View run entries">
@@ -680,9 +722,10 @@ const PayrollRuns: React.FC = () => {
     {
       title: "Employee",
       key: "emp",
+      width: 190,
       render: (_, e) => (
-        <div>
-          <Text strong style={{ fontSize: 13 }}>
+        <div style={{ minWidth: 0 }}>
+          <Text strong ellipsis style={{ fontSize: 13, display: "block" }}>
             {e.empName}
           </Text>
           <br />
@@ -692,12 +735,13 @@ const PayrollRuns: React.FC = () => {
         </div>
       ),
     },
-    { title: "Department", dataIndex: "department", key: "department", ellipsis: true },
+    { title: "Department", dataIndex: "department", key: "department", width: 140, ellipsis: true },
     {
       title: "Working Days",
       key: "days",
+      width: 150,
       render: (_, e) => (
-        <Space>
+        <Space size={4} style={{ whiteSpace: "nowrap" }}>
           <Tag color="blue">{Number(e.paidDays)} Paid</Tag>
           {Number(e.lopDays) > 0 && <Tag color="red">{Number(e.lopDays)} LOP</Tag>}
         </Space>
@@ -707,18 +751,24 @@ const PayrollRuns: React.FC = () => {
       title: "Gross",
       dataIndex: "grossEarnings",
       key: "grossEarnings",
+      width: 110,
+      align: "right",
       render: (v) => <Text strong>{fmt(v)}</Text>,
     },
     {
       title: "Deductions",
       dataIndex: "totalDeductions",
       key: "totalDeductions",
+      width: 105,
+      align: "right",
       render: (v) => <Text type="danger">{fmt(v)}</Text>,
     },
     {
       title: "Net Pay",
       dataIndex: "netPay",
       key: "netPay",
+      width: 105,
+      align: "right",
       render: (v) => (
         <Text strong style={{ color: "#52c41a" }}>
           {fmt(v)}
@@ -728,7 +778,7 @@ const PayrollRuns: React.FC = () => {
     {
       title: "",
       key: "action",
-      width: 80,
+      width: 85,
       render: (_, e) => (
         <Button
           size="small"
@@ -1167,7 +1217,7 @@ const PayrollRuns: React.FC = () => {
             "Run Detail"
           )
         }
-        width={isMobile ? "100%" : 900}
+        width={isMobile ? "100%" : 1060}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         extra={
@@ -1177,7 +1227,7 @@ const PayrollRuns: React.FC = () => {
                 <Button
                   type="primary"
                   icon={<CheckCircleOutlined />}
-                  loading={actionLoading === selectedRun.id}
+                  loading={isBusy(selectedRun)}
                   onClick={() => setConfirmAction({ type: "approve", run: selectedRun })}
                 >
                   Approve
@@ -1188,7 +1238,7 @@ const PayrollRuns: React.FC = () => {
                   type="primary"
                   style={{ background: "#52c41a", borderColor: "#52c41a" }}
                   icon={<CloudUploadOutlined />}
-                  loading={actionLoading === selectedRun.id}
+                  loading={isBusy(selectedRun)}
                   onClick={() => setConfirmAction({ type: "publish", run: selectedRun })}
                 >
                   Publish
@@ -1198,7 +1248,7 @@ const PayrollRuns: React.FC = () => {
                 <Button
                   danger
                   icon={<StopOutlined />}
-                  loading={actionLoading === selectedRun.id}
+                  loading={isBusy(selectedRun)}
                   onClick={() => setConfirmAction({ type: "unapprove", run: selectedRun })}
                 >
                   Unapprove
@@ -1208,7 +1258,7 @@ const PayrollRuns: React.FC = () => {
                 <Button
                   danger
                   icon={<DeleteOutlined />}
-                  loading={actionLoading === selectedRun.id}
+                  loading={isBusy(selectedRun)}
                   onClick={() => setConfirmAction({ type: "discard", run: selectedRun })}
                 >
                   Discard
@@ -1218,7 +1268,7 @@ const PayrollRuns: React.FC = () => {
                 <Button
                   danger
                   icon={<RollbackOutlined />}
-                  loading={actionLoading === selectedRun.id}
+                  loading={isBusy(selectedRun)}
                   onClick={() => setConfirmAction({ type: "revert", run: selectedRun })}
                 >
                   Revert
@@ -1240,7 +1290,9 @@ const PayrollRuns: React.FC = () => {
                   {selectedRun.status}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Triggered By">{selectedRun.triggeredBy ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Triggered By">
+                {selectedRun.triggeredByName ? `${selectedRun.triggeredByName} (${selectedRun.triggeredBy})` : selectedRun.triggeredBy ?? "—"}
+              </Descriptions.Item>
               <Descriptions.Item label="Triggered At">
                 {selectedRun.triggeredAt
                   ? dayjs(selectedRun.triggeredAt).format("DD MMM YYYY, hh:mm A")
@@ -1248,7 +1300,9 @@ const PayrollRuns: React.FC = () => {
               </Descriptions.Item>
               {selectedRun.approvedBy && (
                 <>
-                  <Descriptions.Item label="Approved By">{selectedRun.approvedBy}</Descriptions.Item>
+                  <Descriptions.Item label="Approved By">
+                    {selectedRun.approvedByName ? `${selectedRun.approvedByName} (${selectedRun.approvedBy})` : selectedRun.approvedBy}
+                  </Descriptions.Item>
                   <Descriptions.Item label="Approved At">
                     {dayjs(selectedRun.approvedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
@@ -1256,7 +1310,9 @@ const PayrollRuns: React.FC = () => {
               )}
               {selectedRun.publishedBy && (
                 <>
-                  <Descriptions.Item label="Published By">{selectedRun.publishedBy}</Descriptions.Item>
+                  <Descriptions.Item label="Published By">
+                    {selectedRun.publishedByName ? `${selectedRun.publishedByName} (${selectedRun.publishedBy})` : selectedRun.publishedBy}
+                  </Descriptions.Item>
                   <Descriptions.Item label="Published At">
                     {dayjs(selectedRun.publishedAt).format("DD MMM YYYY, hh:mm A")}
                   </Descriptions.Item>
@@ -1333,7 +1389,8 @@ const PayrollRuns: React.FC = () => {
                 dataSource={entries}
                 pagination={{ pageSize: 8, showSizeChanger: false }}
                 size="small"
-                scroll={{ x: 700 }}
+                tableLayout="fixed"
+                scroll={{ x: 995 }}
                 locale={{
                   emptyText:
                     selectedRun.status === "DRAFT"

@@ -11,6 +11,7 @@ import {
   Row,
   Col,
   Empty,
+  Dropdown,
 } from "antd";
 import {
   TeamOutlined,
@@ -25,6 +26,10 @@ import {
   RiseOutlined,
   FallOutlined,
   RightOutlined,
+  DownOutlined,
+  DownloadOutlined,
+  FilePdfOutlined,
+  FileExcelOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -34,6 +39,7 @@ import { dashboardService } from "../../../services/api.services";
 import { useNavigate } from "react-router-dom";
 import "./ShiftManpowerSection.css";
 import toastService from "../../../utils/toastService";
+import { downloadCsv, downloadPdfTable } from "../../../utils/tableExport";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -112,6 +118,7 @@ export interface ShiftTableRow extends ShiftManpowerItem {
   divisionName?: string | null;
   deptTotal?: ShiftManpowerItem | null;
   shiftCount?: number;
+  parentKey?: string;
 }
 
 interface ShiftManpowerSectionProps {
@@ -134,6 +141,15 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
   const [loading, setLoading] = useState<boolean>(true);
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [data, setData] = useState<ShiftManpowerData | null>(null);
+  // Departments start collapsed; expanding one reveals its shift rows.
+  const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set());
+  const toggleDept = useCallback((key: string) => {
+    setExpandedDepts((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }, []);
 
   // Compute startDate & endDate strings based on viewMode
   const getDateRange = useCallback(() => {
@@ -264,7 +280,9 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
 
   // Construct table rows: Grouped by department with department heading row
   // Only display shifts and departments where values are available
-  const { tableRows, hiddenCount } = useMemo(() => {
+  // Builds the grouped table rows. `limitValue` caps the departments shown on the dashboard card;
+  // the download calls it with no limit so the file always has every department.
+  const buildRows = (limitValue: number | undefined) => {
     // 1. If backend returns departmentGroups:
     if (data?.departmentGroups && data.departmentGroups.length > 0) {
       const allGroups = data.departmentGroups.filter((group) => {
@@ -281,7 +299,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       });
 
       const totalCount = allGroups.length;
-      const visibleGroups = limit ? allGroups.slice(0, limit) : allGroups;
+      const visibleGroups = limitValue ? allGroups.slice(0, limitValue) : allGroups;
       const hidden = totalCount - visibleGroups.length;
 
       const rows: ShiftTableRow[] = [];
@@ -324,6 +342,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           rows.push({
             ...s,
             rowKey: `dept-${group.departmentId}-shift-${s.shiftId || idx}`,
+            parentKey: `dept-header-${group.departmentId}`,
             isDepartmentHeader: false,
             departmentId: group.departmentId,
             departmentName: group.departmentName,
@@ -354,7 +373,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
 
       const allEntries = Array.from(groupedMap.entries());
       const totalCount = allEntries.length;
-      const visibleEntries = limit ? allEntries.slice(0, limit) : allEntries;
+      const visibleEntries = limitValue ? allEntries.slice(0, limitValue) : allEntries;
       const hidden = totalCount - visibleEntries.length;
 
       const rows: ShiftTableRow[] = [];
@@ -393,6 +412,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           rows.push({
             ...s,
             rowKey: `dept-${deptName}-shift-${s.shiftId || idx}`,
+            parentKey: `dept-header-${deptName}`,
             isDepartmentHeader: false,
           });
         });
@@ -401,19 +421,81 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
     }
 
     return { tableRows: [], hiddenCount: 0 };
-  }, [data, limit]);
+  };
+  const { tableRows, hiddenCount } = useMemo(() => buildRows(limit), [data, limit]);
 
   const totalSummary = data?.total;
+
+  const visibleRows = useMemo(
+    () => tableRows.filter((r) => r.isDepartmentHeader || !r.parentKey || expandedDepts.has(r.parentKey)),
+    [tableRows, expandedDepts]
+  );
+  const allExpanded = tableRows.length > 0 &&
+    tableRows.filter((r) => r.isDepartmentHeader).every((r) => expandedDepts.has(r.rowKey));
+  const toggleAll = () =>
+    setExpandedDepts(allExpanded
+      ? new Set()
+      : new Set(tableRows.filter((r) => r.isDepartmentHeader).map((r) => r.rowKey)));
+
+  /** Downloads every department and shift (ignoring the card's row limit and the expanded state). */
+  const exportReport = (format: "pdf" | "csv") => {
+    const rows = buildRows(undefined).tableRows;
+    if (rows.length === 0) {
+      toastService.warning("No manpower data to download");
+      return;
+    }
+    const range = getDateRange();
+    const fmt = (d: string) => dayjs(d).format("DD MMM YYYY");
+    const period = viewMode === "daily" ? fmt(range.date) : `${fmt(range.startDate)} to ${fmt(range.endDate)}`;
+    const title = `Man Power Engaged ${viewMode === "daily" ? `on ${period}` : `(${period})`}`;
+    const scope = `${data?.selectedBranchName || "All Branches"} / ${data?.selectedDivisionName || "All Divisions"}`;
+    const diffText = (status: string, val: number) =>
+      status === "SHORTAGE" ? `${val} Shortage` : status === "EXCESS" ? `+${val} Excess` : "0 Met";
+
+    const head = ["Division", "Department", "Shift", "Timing", "Required", "Present", "OT", "Total", "Difference"];
+    const emphasisRows: number[] = [];
+    const body = rows.map((r, i) => {
+      if (r.isDepartmentHeader) emphasisRows.push(i);
+      return [
+        r.isDepartmentHeader ? (r.divisionName || "") : "",
+        r.departmentName || "",
+        r.isDepartmentHeader ? "Department total" : r.shiftName,
+        r.isDepartmentHeader ? "" : (r.timing || ""),
+        r.required, r.present, r.ot, r.total, diffText(r.status, r.difference),
+      ];
+    });
+    const foot = totalSummary
+      ? ["Total", "", "", "", totalSummary.required, totalSummary.present, totalSummary.ot,
+         totalSummary.total, diffText(totalSummary.status, totalSummary.difference)]
+      : undefined;
+    const file = `Man-Power-Engaged_${range.startDate}${
+      range.endDate !== range.startDate ? `_to_${range.endDate}` : ""}`;
+
+    if (format === "csv") {
+      downloadCsv(`${file}.csv`, [[title], [scope], [], head, ...body, ...(foot ? [foot] : [])]);
+    } else {
+      downloadPdfTable({
+        filename: `${file}.pdf`, title, subtitle: scope, head, body, foot,
+        orientation: "landscape", emphasisRows, centerFromColumn: 4,
+      });
+    }
+    toastService.success(`Manpower report downloaded (${format.toUpperCase()})`);
+  };
 
   // Table columns with row-spanning department heading support
   const columns = [
     {
-      title: "SHIFT",
+      title: (
+        <span className="shift-col-title">
+          SHIFT
+          <a className="expand-all-link" onClick={toggleAll}>{allExpanded ? "Collapse all" : "Expand all"}</a>
+        </span>
+      ),
       dataIndex: "shiftName",
       key: "shiftName",
       onCell: (record: ShiftTableRow) => {
         if (record.isDepartmentHeader) {
-          return { colSpan: 6, className: "dept-heading-cell" };
+          return { className: "dept-heading-cell" };
         }
         return { className: "shift-data-cell" };
       },
@@ -422,6 +504,9 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           return (
             <div className="dept-heading-content">
               <div className="dept-heading-left">
+                <span className="dept-toggle-icon">
+                  {expandedDepts.has(record.rowKey) ? <DownOutlined /> : <RightOutlined />}
+                </span>
                 <ApartmentOutlined className="dept-heading-icon" />
                 <span className="dept-heading-name">{record.departmentName}</span>
                 {record.divisionName && (
@@ -432,41 +517,6 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
                 <Tag className="dept-shifts-count-tag">
                   {record.shiftCount} {record.shiftCount === 1 ? "shift" : "shifts"} active
                 </Tag>
-              </div>
-              <div className="dept-heading-right">
-                <span className="dept-subtotal-stat">
-                  Req: <strong className="val-req">{record.required}</strong>
-                </span>
-                <span className="dept-stat-divider">•</span>
-                <span className="dept-subtotal-stat">
-                  Pres: <strong className="val-pres">{record.present}</strong>
-                </span>
-                <span className="dept-stat-divider">•</span>
-                <span className="dept-subtotal-stat">
-                  OT: <strong className="val-ot">{record.ot}</strong>
-                </span>
-                <span className="dept-stat-divider">•</span>
-                <span className="dept-subtotal-stat">
-                  Total: <strong className="val-tot">{record.total}</strong>
-                </span>
-                <span className="dept-stat-divider">•</span>
-                <span className="dept-subtotal-status">
-                  {record.status === "SHORTAGE" ? (
-                    <Tag color="error" className="dept-status-tag">
-                      <ArrowDownOutlined style={{ marginRight: 3 }} />
-                      {record.difference} Shortage
-                    </Tag>
-                  ) : record.status === "EXCESS" ? (
-                    <Tag color="success" className="dept-status-tag">
-                      <ArrowUpOutlined style={{ marginRight: 3 }} />
-                      +{record.difference} Excess
-                    </Tag>
-                  ) : (
-                    <Tag color="blue" className="dept-status-tag">
-                      <CheckCircleOutlined style={{ marginRight: 3 }} />0 Met
-                    </Tag>
-                  )}
-                </span>
               </div>
             </div>
           );
@@ -485,7 +535,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       key: "required",
       align: "center" as const,
       onCell: (record: ShiftTableRow) => {
-        if (record.isDepartmentHeader) return { colSpan: 0 };
+        if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
         return {};
       },
       render: (val: number) => (
@@ -498,7 +548,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       key: "present",
       align: "center" as const,
       onCell: (record: ShiftTableRow) => {
-        if (record.isDepartmentHeader) return { colSpan: 0 };
+        if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
         return {};
       },
       render: (val: number, record: ShiftTableRow) => (
@@ -515,7 +565,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       key: "ot",
       align: "center" as const,
       onCell: (record: ShiftTableRow) => {
-        if (record.isDepartmentHeader) return { colSpan: 0 };
+        if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
         return {};
       },
       render: (val: number, record: ShiftTableRow) => (
@@ -532,7 +582,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       key: "total",
       align: "center" as const,
       onCell: (record: ShiftTableRow) => {
-        if (record.isDepartmentHeader) return { colSpan: 0 };
+        if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
         return {};
       },
       render: (val: number) => (
@@ -545,7 +595,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
       key: "difference",
       align: "center" as const,
       onCell: (record: ShiftTableRow) => {
-        if (record.isDepartmentHeader) return { colSpan: 0 };
+        if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
         return {};
       },
       render: (val: number, record: ShiftTableRow) => {
@@ -630,6 +680,21 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
               })),
             ]}
           />
+
+          {/* Download (CSV / PDF) */}
+          <Dropdown
+            menu={{
+              items: [
+                { key: "pdf", label: "Download PDF", icon: <FilePdfOutlined /> },
+                { key: "csv", label: "Download CSV", icon: <FileExcelOutlined /> },
+              ],
+              onClick: ({ key }) => exportReport(key as "pdf" | "csv"),
+            }}
+          >
+            <Button icon={<DownloadOutlined />} disabled={!hasLoaded || loading}>
+              Download
+            </Button>
+          </Dropdown>
 
           {/* Refresh button */}
           <Tooltip title="Refresh Manpower Data">
@@ -773,12 +838,17 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           ) : (
             <Table<ShiftTableRow>
               columns={columns}
-              dataSource={tableRows}
+              dataSource={visibleRows}
               rowKey={(r) => r.rowKey}
               pagination={false}
               className="shift-manpower-table"
               rowClassName={(record) =>
                 record.isDepartmentHeader ? "dept-header-tr" : "shift-data-tr"
+              }
+              onRow={(record) =>
+                record.isDepartmentHeader
+                  ? { onClick: () => toggleDept(record.rowKey), style: { cursor: "pointer" } }
+                  : {}
               }
               summary={() => {
                 if (!totalSummary || tableRows.length === 0) return null;

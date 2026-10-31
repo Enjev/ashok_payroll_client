@@ -29,33 +29,39 @@ const { useBreakpoint } = Grid;
  * WHERE THE NUMBERS COME FROM
  * ---------------------------
  * Every figure is a SUM of published payslip snapshots for the month. Nothing on this screen is
- * recalculated — not on the server, and certainly not here. That is deliberate: an abstract that
- * did its own arithmetic could disagree with the payslips it claims to summarise, and then nobody
- * could tell which was right. If a number here looks wrong, the payslip behind it is wrong.
+ * recalculated, not on the server and not here: an abstract that did its own arithmetic could
+ * disagree with the payslips it claims to summarise. If a number here looks wrong, the payslip
+ * behind it is wrong.
  *
- * WHY THE COLUMNS ARE BUILT AT RUNTIME
- * ------------------------------------
- * The earning and deduction columns are NOT hard-coded. The server returns `earningColumns` and
- * `deductionColumns` — the pay components that actually occur this month, which are configuration
- * (master_variable rows), not schema. Hard-coding Basic/DA/HRA here would mean a newly configured
- * allowance being paid but silently missing from the abstract, understating the wage bill with no
- * visible symptom. So the table is generated from those lists.
+ * THE COLUMNS
+ * -----------
+ * Fixed, in the business's own order: Basic, DA, HRA, WA, SI -> Gross Salary; Attendance Incentive,
+ * PF, ESI, Mess, Bus, Advance, Other Incentive, Other Dedn -> Net Paid; ESI (employer), PF (employer)
+ * -> Cost To Company. Any earning or deduction the server does not recognise lands in Other
+ * Incentive / Other Dedn, so nothing paid is ever missing from the report.
  *
- * COST TO COMPANY
- * ---------------
- * Gross + employer PF + employer ESI. Employee PF/ESI are NOT added: they are already inside gross
- * — the company paid them, it just routed them to EPFO/ESIC rather than to the employee's bank.
+ * GROSS SALARY IS NOT THE PAYSLIP GROSS
+ * -------------------------------------
+ * It is Basic + DA + HRA + WA + SI only. Incentives are shown after it, and Cost To Company adds
+ * them back: Gross Salary + incentives + employer PF + employer ESI.
  *
- * EDLI and PF admin are NOT added either. The server's pfEmployer already includes them (it is the
- * engine's pfEmployerCost, ~13% of the PF base, not the bare 12%), so the EDLI and PF Admin columns
- * are a breakdown of that figure rather than extra costs. Adding them was a real defect that
- * overstated the wage bill.
+ * EMPLOYER PF
+ * -----------
+ * The bare 12% (EPF 3.67% + EPS 8.33%). EDLI and PF admin are not part of this report's cost.
  */
 const GROUP_BY_OPTIONS = [
-  { value: "DEPARTMENT", label: "Department" },
   { value: "DIVISION", label: "Division" },
-  { value: "BRANCH", label: "Branch" },
-  { value: "CATEGORY", label: "Salary Category" },
+  { value: "DESIGNATION", label: "Designation" },
+  { value: "CATEGORY", label: "Category" },
+];
+
+/** The money columns after Persons, in table order, for the Total row. */
+const SUMMARY_KEYS: { key: string; color?: string }[] = [
+  { key: "basic" }, { key: "da" }, { key: "hra" }, { key: "wa" }, { key: "si" },
+  { key: "grossSalary" }, { key: "attendanceIncentive" }, { key: "pfEmployee" }, { key: "esiEmployee" },
+  { key: "mess" }, { key: "bus" }, { key: "advance" }, { key: "otherIncentive" }, { key: "otherDedn" },
+  { key: "netPaid", color: "#52c41a" }, { key: "esiEmployer" }, { key: "pfEmployer" },
+  { key: "costToCompany", color: "#1890ff" },
 ];
 
 const SalaryAbstract: React.FC = () => {
@@ -151,7 +157,7 @@ const SalaryAbstract: React.FC = () => {
     setLoading(true);
     try {
       const { groupBy, ...filters } = filterForm.getFieldsValue();
-      const res = await payrollCalculationService.getSalaryAbstract(monthStr(), groupBy || "DEPARTMENT", filters);
+      const res = await payrollCalculationService.getSalaryAbstract(monthStr(), groupBy || "DIVISION", filters);
       setData(res?.data ?? res);
       setSearched(true);
     } catch (err: any) {
@@ -167,7 +173,7 @@ const SalaryAbstract: React.FC = () => {
     setDownloading(format);
     try {
       const { groupBy, ...filters } = filterForm.getFieldsValue();
-      const dim = groupBy || "DEPARTMENT";
+      const dim = groupBy || "DIVISION";
       const response = await payrollCalculationService.downloadSalaryAbstract(
         monthStr(), dim, format, filters
       );
@@ -183,14 +189,20 @@ const SalaryAbstract: React.FC = () => {
   const money = (v: any) =>
     v === null || v === undefined ? "-" : `₹${formatMoney(v)}`;
 
-  /**
-   * Columns are assembled from the server's component lists, then the fixed total columns.
-   * The grand total is rendered by antd's summary row rather than as a data row, so it stays
-   * pinned and is never mistaken for a group.
-   */
+  /** One money column. `strong` marks the headline columns (Gross Salary, Net Paid, CTC). */
+  const moneyCol = (title: React.ReactNode, key: string, width = 110, color?: string, strong = false) => ({
+    title,
+    width,
+    align: "right" as const,
+    render: (r: any) => {
+      const text = money(r[key]);
+      return strong || color ? <Text strong style={color ? { color } : undefined}>{text}</Text> : text;
+    },
+  });
+
   const columns = React.useMemo(() => {
     if (!data) return [];
-    const cols: any[] = [
+    return [
       {
         title: GROUP_BY_OPTIONS.find((o) => o.value === data.groupBy)?.label ?? "Group",
         dataIndex: "groupName",
@@ -198,75 +210,39 @@ const SalaryAbstract: React.FC = () => {
         width: 170,
         render: (v: string) => <Text strong>{v}</Text>,
       },
-      {
-        title: "Persons",
-        dataIndex: "employeeCount",
-        width: 90,
-        align: "right" as const,
-      },
+      { title: "Persons", dataIndex: "employeeCount", width: 90, align: "right" as const },
+      moneyCol("Basic", "basic", 120),
+      moneyCol("DA", "da", 120),
+      moneyCol("HRA", "hra", 120),
+      moneyCol("WA", "wa", 110),
+      moneyCol("SI", "si", 110),
+      moneyCol("Gross Salary", "grossSalary", 130, undefined, true),
+      moneyCol("Attendance Incentive", "attendanceIncentive", 130),
+      moneyCol("PF (Employee)", "pfEmployee", 120),
+      moneyCol("ESI (Employee)", "esiEmployee", 120),
+      moneyCol("Mess", "mess", 100),
+      moneyCol("Bus", "bus", 100),
+      moneyCol("Advance", "advance", 100),
+      moneyCol("Other Incentive", "otherIncentive", 120),
+      moneyCol("Other Dedn.", "otherDedn", 110),
+      moneyCol("Net Paid", "netPaid", 130, "#52c41a"),
+      moneyCol(
+        <Tooltip title="Employer-side contributions. These are NOT deducted from the employee; they sit on top of the salary.">
+          <span>ESI (Employer)</span>
+        </Tooltip>,
+        "esiEmployer", 120),
+      moneyCol(
+        <Tooltip title="The 12% employer share: EPF 3.67% + EPS 8.33%. EDLI and PF admin are not included.">
+          <span>PF (Employer + EPS)</span>
+        </Tooltip>,
+        "pfEmployer", 140),
+      // NOT pinned: a sticky right column would sit on top of Net Paid at the default scroll position.
+      moneyCol(
+        <Tooltip title="Gross Salary + Attendance Incentive + Other Incentive + PF (Employer) + ESI (Employer). Employee PF/ESI are already inside the salary.">
+          <span>Cost To Company</span>
+        </Tooltip>,
+        "costToCompany", 150, "#1890ff"),
     ];
-
-    (data.earningColumns || []).forEach((c: string) => {
-      cols.push({
-        title: c,
-        width: 120,
-        align: "right" as const,
-        render: (r: any) => money(r.earnings?.[c]),
-      });
-    });
-
-    cols.push({
-      title: "Gross",
-      width: 130,
-      align: "right" as const,
-      render: (r: any) => <Text strong>{money(r.gross)}</Text>,
-    });
-
-    (data.deductionColumns || []).forEach((c: string) => {
-      cols.push({
-        title: c,
-        width: 110,
-        align: "right" as const,
-        render: (r: any) => money(r.deductions?.[c]),
-      });
-    });
-
-    cols.push(
-      { title: "Total Dedn.", width: 120, align: "right" as const, render: (r: any) => money(r.totalDeductions) },
-      {
-        title: "Net Paid",
-        width: 130,
-        align: "right" as const,
-        render: (r: any) => <Text strong style={{ color: "#52c41a" }}>{money(r.netPaid)}</Text>,
-      },
-      {
-        title: (
-          <Tooltip title="Employer-side contributions. These are NOT deducted from the employee — they sit on top of gross pay.">
-            <span>Employer PF</span>
-          </Tooltip>
-        ),
-        width: 120, align: "right" as const, render: (r: any) => money(r.pfEmployer),
-      },
-      { title: "Employer ESI", width: 120, align: "right" as const, render: (r: any) => money(r.esiEmployer) },
-      { title: "EDLI", width: 100, align: "right" as const, render: (r: any) => money(r.pfEdli) },
-      { title: "PF Admin", width: 110, align: "right" as const, render: (r: any) => money(r.pfAdmin) },
-      {
-        title: (
-          <Tooltip title="Gross + Employer PF + Employer ESI. The Employer PF column already includes EDLI and PF admin, so those columns are a breakdown of it, not extra costs. Employee PF/ESI are already inside Gross.">
-            <span>Cost To Company</span>
-          </Tooltip>
-        ),
-        width: 150,
-        align: "right" as const,
-        // NOT pinned. A sticky right column works correctly here (the table is ~2060px in a ~1380px
-        // viewport, so it does scroll) but at the default scroll position it sits on top of Total
-        // Dedn. and Net Paid and hides their values — with 17 columns, two obscured figures cost
-        // more than an anchored one gains, and the headline Cost To Company is already on a
-        // Statistic card above where it cannot be scrolled away from.
-        render: (r: any) => <Text strong style={{ color: "#1890ff" }}>{money(r.costToCompany)}</Text>,
-      },
-    );
-    return cols;
   }, [data]);
 
   /**
@@ -382,7 +358,7 @@ const SalaryAbstract: React.FC = () => {
       </Row>
 
       <Card style={{ marginBottom: 16 }} styles={{ body: { padding: "16px" } }}>
-        <Form form={filterForm} layout="vertical" initialValues={{ groupBy: "DEPARTMENT" }}>
+        <Form form={filterForm} layout="vertical" initialValues={{ groupBy: "DIVISION" }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
             <Form.Item label="Pay Month" style={{ marginBottom: 0 }}>
               <DatePicker
@@ -442,13 +418,12 @@ const SalaryAbstract: React.FC = () => {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Component totals do not match payslip gross"
+          message="Salary and incentive columns do not match payslip gross"
           description={
-            "In at least one group, the sum of the payslip component lines differs from the gross "
-            + "recorded on the payslip by more than rounding accounts for — most likely a missing or "
-            + "incorrect component line. The component columns and the Gross column will not "
-            + "reconcile for those rows. This is a data issue in the underlying payslips, not in "
-            + "this report."
+            "In at least one group, Gross Salary plus the incentive columns differs from the gross "
+            + "recorded on the payslips by more than rounding accounts for, most likely a missing or "
+            + "incorrectly named component line. This is a data issue in the underlying payslips, not "
+            + "in this report."
           }
         />
       )}
@@ -460,7 +435,7 @@ const SalaryAbstract: React.FC = () => {
           </Col>
           <Col xs={12} md={6}>
             <Card size="small">
-              <Statistic title="Total Gross" value={Number(total.gross)} prefix="₹"
+              <Statistic title="Gross Salary" value={Number(total.grossSalary)} prefix="₹"
                          formatter={(v) => formatMoney(v)} />
             </Card>
           </Col>
@@ -517,40 +492,11 @@ const SalaryAbstract: React.FC = () => {
                   <Table.Summary.Cell index={1} align="right">
                     <Text strong>{total.employeeCount}</Text>
                   </Table.Summary.Cell>
-                  {(data.earningColumns || []).map((c: string, i: number) => (
-                    <Table.Summary.Cell key={`e${c}`} index={2 + i} align="right">
-                      <Text strong>{money(total.earnings?.[c])}</Text>
+                  {SUMMARY_KEYS.map((k, i) => (
+                    <Table.Summary.Cell key={k.key} index={2 + i} align="right">
+                      <Text strong style={k.color ? { color: k.color } : undefined}>{money(total[k.key])}</Text>
                     </Table.Summary.Cell>
                   ))}
-                  <Table.Summary.Cell index={900} align="right">
-                    <Text strong>{money(total.gross)}</Text>
-                  </Table.Summary.Cell>
-                  {(data.deductionColumns || []).map((c: string, i: number) => (
-                    <Table.Summary.Cell key={`d${c}`} index={901 + i} align="right">
-                      <Text strong>{money(total.deductions?.[c])}</Text>
-                    </Table.Summary.Cell>
-                  ))}
-                  <Table.Summary.Cell index={950} align="right">
-                    <Text strong>{money(total.totalDeductions)}</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={951} align="right">
-                    <Text strong style={{ color: "#52c41a" }}>{money(total.netPaid)}</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={952} align="right">
-                    <Text strong>{money(total.pfEmployer)}</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={953} align="right">
-                    <Text strong>{money(total.esiEmployer)}</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={954} align="right">
-                    <Text strong>{money(total.pfEdli)}</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={955} align="right">
-                    <Text strong>{money(total.pfAdmin)}</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={956} align="right">
-                    <Text strong style={{ color: "#1890ff" }}>{money(total.costToCompany)}</Text>
-                  </Table.Summary.Cell>
                 </Table.Summary.Row>
               </Table.Summary>
             ) : null

@@ -9,6 +9,7 @@ import {
   Tooltip,
   Spin,
   Empty,
+  Dropdown,
 } from "antd";
 import {
   AlertOutlined,
@@ -19,6 +20,9 @@ import {
   UserAddOutlined,
   InfoCircleOutlined,
   RightOutlined,
+  DownloadOutlined,
+  FilePdfOutlined,
+  FileExcelOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -28,6 +32,7 @@ import { dashboardService } from "../../../services/api.services";
 import { useNavigate } from "react-router-dom";
 import "./RecruitmentAlertSection.css";
 import toastService from "../../../utils/toastService";
+import { downloadCsv, downloadPdfTable } from "../../../utils/tableExport";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -281,7 +286,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       align: "center" as const,
       render: (val: number, record: DepartmentRecruitmentItem) => (
         <Tooltip
-          title={`Attendance-based: ${record.presentCount || 0} employees worked (${record.presentHours || 0} hrs)`}
+          title={`${record.presentCount || 0} employees present`}
         >
           <span className="recruitment-val-bold present-col-val">{val > 0 ? val : "0"}</span>
         </Tooltip>
@@ -312,7 +317,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       align: "center" as const,
       render: (val: number, record: DepartmentRecruitmentItem) => (
         <Tooltip
-          title={`Total actual manpower = Present (${record.present}) + OT (${record.ot} emp-days / ${record.otHours || 0} hrs)`}
+          title={`Total actual manpower = Present (${record.present}) + Week Off (${record.weekOff}) + Leave (${record.leave})`}
         >
           <span className="recruitment-val-bold total-col-val">{val > 0 ? val : "0"}</span>
         </Tooltip>
@@ -358,6 +363,44 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
       },
     },
   ];
+
+  /**
+   * Downloads the table as PDF or CSV. It exports EVERY department with values, not just the rows
+   * the dashboard card shows, so the file is complete even when the card says "View More".
+   */
+  const exportReport = (format: "pdf" | "csv") => {
+    if (allAvailableDepartmentRows.length === 0) {
+      toastService.warning("No manpower data to download");
+      return;
+    }
+    const range = getDateRange();
+    const fmt = (d: string) => dayjs(d).format("DD MMM YYYY");
+    const period = viewMode === "daily" ? fmt(range.date) : `${fmt(range.startDate)} to ${fmt(range.endDate)}`;
+    const title = `Man Power Recruitment Alert ${viewMode === "daily" ? `on ${period}` : `(${period})`} Working Basis`;
+    const scope = `${data?.selectedBranchName || "All Branches"} / ${data?.selectedDivisionName || "All Divisions"}`;
+    const diffText = (r: DepartmentRecruitmentItem) =>
+      r.isAlert ? `${r.difference} (Shortage)` : r.difference > 0 ? `+${r.difference} (Excess)` : "0 (Met)";
+
+    const head = ["Department", "Present", "Week Off", "Leave", "Total", "Required", "Difference"];
+    const body = allAvailableDepartmentRows.map((r) => [
+      r.departmentName, r.present, r.weekOff, r.leave, r.total, r.required, diffText(r),
+    ]);
+    const foot = divisionTotal
+      ? ["Total", divisionTotal.present, divisionTotal.weekOff, divisionTotal.leave, divisionTotal.total,
+         divisionTotal.required, diffText(divisionTotal)]
+      : undefined;
+    const file = `Man-Power-Recruitment-Alert_${range.startDate}${
+      range.endDate !== range.startDate ? `_to_${range.endDate}` : ""}`;
+
+    if (format === "csv") {
+      downloadCsv(`${file}.csv`, [[title], [scope], [], head, ...body, ...(foot ? [foot] : [])]);
+    } else {
+      downloadPdfTable({
+        filename: `${file}.pdf`, title, subtitle: scope, head, body, foot, centerFromColumn: 1,
+      });
+    }
+    toastService.success(`Recruitment alert downloaded (${format.toUpperCase()})`);
+  };
 
   return (
     <Card variant="borderless" className="recruitment-alert-card">
@@ -464,6 +507,21 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
               value: d.id,
             }))}
           />
+
+          {/* Download (CSV / PDF) */}
+          <Dropdown
+            menu={{
+              items: [
+                { key: "pdf", label: "Download PDF", icon: <FilePdfOutlined /> },
+                { key: "csv", label: "Download CSV", icon: <FileExcelOutlined /> },
+              ],
+              onClick: ({ key }) => exportReport(key as "pdf" | "csv"),
+            }}
+          >
+            <Button icon={<DownloadOutlined />} disabled={!hasLoaded || loading}>
+              Download
+            </Button>
+          </Dropdown>
 
           {/* Refresh button */}
           <Tooltip title="Refresh Recruitment Alert Data">

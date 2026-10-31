@@ -9,6 +9,9 @@ import {
     Button,
     Space,
     Alert,
+    Divider,
+    Select,
+    Typography,
 } from "antd";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
@@ -47,6 +50,11 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
                     epfAdmin: data.epfAdmin,
                     edli: data.edli,
                     edliAdmin: data.edliAdmin,
+                    belowMinEmployee: data.belowMinEmployee,
+                    belowMinEmployer: data.belowMinEmployer,
+                    aboveCeilingEmployee: data.aboveCeilingEmployee,
+                    aboveCeilingEmployer: data.aboveCeilingEmployer,
+                    aboveCeilingBase: data.aboveCeilingBase,
                     effectiveFrom: data.effectiveFrom ? dayjs(data.effectiveFrom) : null,
                 });
             } else {
@@ -70,6 +78,11 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
                 epfAdmin: values.epfAdmin,
                 edli: values.edli,
                 edliAdmin: values.edliAdmin,
+                belowMinEmployee: values.belowMinEmployee,
+                belowMinEmployer: values.belowMinEmployer,
+                aboveCeilingEmployee: values.aboveCeilingEmployee,
+                aboveCeilingEmployer: values.aboveCeilingEmployer,
+                aboveCeilingBase: values.aboveCeilingBase,
                 effectiveFrom: values.effectiveFrom
                     ? values.effectiveFrom.format("YYYY-MM-DD")
                     : null,
@@ -103,6 +116,19 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
         }
     };
 
+    const percentField = (name: string, label: string) => (
+        <Form.Item
+            name={name}
+            label={label}
+            rules={[
+                { required: true, message: `Please enter ${label.toLowerCase()}` },
+                { type: 'number', min: 0, max: 100, message: "Must be between 0 and 100" }
+            ]}
+        >
+            <InputNumber style={{ width: "100%" }} min={0} max={100} precision={2} />
+        </Form.Item>
+    );
+
     const handleCancel = () => {
         form.resetFields();
         onCancel();
@@ -120,6 +146,13 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
             <Form
                 form={form}
                 layout="vertical"
+                initialValues={{
+                    belowMinEmployee: 0,
+                    belowMinEmployer: 0,
+                    aboveCeilingEmployee: 0,
+                    aboveCeilingEmployer: 0,
+                    aboveCeilingBase: "CEILING",
+                }}
                 onFinish={handleSubmit}
             >
                 <Form.Item
@@ -266,6 +299,36 @@ const AddEditBenefitsNorm: React.FC<AddEditBenefitsNormProps> = ({
                         max={100}
                         precision={2}
                         placeholder="Enter EDLI admin"
+                    />
+                </Form.Item>
+
+                <Divider orientation="left">Below Minimum Limit</Divider>
+                <Typography.Paragraph type="secondary">
+                    Rates used when the wage is below the Minimum Limit. To make the employer bear
+                    both shares, set Employee to 0 and Employer to the sum of both (for ESI,
+                    0.75 + 3.25 = 4).
+                </Typography.Paragraph>
+                {percentField("belowMinEmployee", "Below Minimum: Employee (%)")}
+                {percentField("belowMinEmployer", "Below Minimum: Employer total (%)")}
+
+                <Divider orientation="left">Above Ceiling Limit</Divider>
+                <Typography.Paragraph type="secondary">
+                    Rates used when the wage is above the Ceiling Limit. Set both to 0 when nobody
+                    pays above the ceiling (ESI). Employer total is the whole employer share
+                    (for PF: EPF + EPS = 12).
+                </Typography.Paragraph>
+                {percentField("aboveCeilingEmployee", "Above Ceiling: Employee (%)")}
+                {percentField("aboveCeilingEmployer", "Above Ceiling: Employer total (%)")}
+                <Form.Item
+                    name="aboveCeilingBase"
+                    label="Above Ceiling: Calculate On"
+                    rules={[{ required: true, message: "Please select the wage base" }]}
+                >
+                    <Select
+                        options={[
+                            { value: "CEILING", label: "Ceiling amount (wage capped at the ceiling)" },
+                            { value: "ACTUAL", label: "Actual wage (no cap)" },
+                        ]}
                     />
                 </Form.Item>
 

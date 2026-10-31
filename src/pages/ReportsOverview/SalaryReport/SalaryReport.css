@@ -1,0 +1,27 @@
+/*
+ * The report table scrolls inside this wrapper, in both directions, so a plain CSS sticky header and
+ * a sticky Total row work against ONE scroll container. antd's own sticky/scroll.y mode splits the
+ * header from the body into separate tables, which is what misaligned the columns.
+ */
+.sr-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 180px);
+}
+
+.sr-scroll .ant-table table {
+  min-width: 1700px;
+}
+
+.sr-scroll .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.sr-scroll .sr-total-row > td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #fafafa;
+  border-top: 1px solid #f0f0f0;
+}

@@ -136,6 +136,7 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
   // For Employee Type:
   //   - Monthly value fetched by default based on selected month
   //   - Annual CTC = monthly gross salary * 12
+  const monthlyBasicPlusDa = isWorker ? basicPlusDa * 26 : basicPlusDa;
   const monthlyAllowances = isWorker ? totalDailyAllowances * 26 : totalDailyAllowances;
   const monthlyGrossSalary = isWorker ? dailyGrossSalary * 26 : dailyGrossSalary;
   const annualCtc = monthlyGrossSalary * 12;
@@ -235,11 +236,12 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
           <div style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", textAlign: "center", border: "1px solid #f1f5f9" }}>
             <Text type="secondary" style={{ display: "block", marginBottom: 6, fontSize: 13 }}>Basic + DA</Text>
             <Title level={3} style={{ margin: 0, color: "#0f172a" }}>
-              ₹{basicPlusDa.toLocaleString(undefined, { minimumFractionDigits: isWorker && basicPlusDa % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
+              ₹{monthlyBasicPlusDa.toLocaleString(undefined, { minimumFractionDigits: isWorker && monthlyBasicPlusDa % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
             </Title>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              Basic: ₹{basicAmount.toLocaleString()} + DA: ₹{daAmount.toLocaleString()}
-              {isWorker && " / day"}
+              {isWorker
+                ? `/ month (₹${basicPlusDa.toLocaleString()} × 26) · Basic: ₹${basicAmount.toLocaleString()} + DA: ₹${daAmount.toLocaleString()} / day`
+                : `Basic: ₹${basicAmount.toLocaleString()} + DA: ₹${daAmount.toLocaleString()}`}
             </Text>
           </div>
         </Col>
@@ -296,6 +298,11 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
                 <Text>
                   ₹{(Number(v.amount) || 0).toLocaleString(undefined, { minimumFractionDigits: isWorker && Number(v.amount) % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}
                   {isWorker && <span style={{ color: '#8c8c8c', fontSize: 11, marginLeft: 4 }}>/ day</span>}
+                  {isWorker && (
+                    <span style={{ color: '#8c8c8c', fontSize: 12, marginLeft: 12 }}>
+                      → ₹{((Number(v.amount) || 0) * 26).toLocaleString(undefined, { maximumFractionDigits: 2 })} / month
+                    </span>
+                  )}
                 </Text>
               </div>
             ))}
@@ -351,7 +358,11 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
             {activeAssignment.approvedByEmpNo && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <Text type="secondary">Approved By:</Text>
-                <Text>{activeAssignment.approvedByEmpNo}</Text>
+                <Text>
+                  {activeAssignment.approvedByName
+                    ? `${activeAssignment.approvedByName} (${activeAssignment.approvedByEmpNo})`
+                    : activeAssignment.approvedByEmpNo}
+                </Text>
               </div>
             )}
           </div>
