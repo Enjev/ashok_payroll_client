@@ -338,8 +338,8 @@ const OvertimeApprovals: React.FC = () => {
             empName: row.empName,
             shift: row.shift,
             overtimeDate: row.overtimeDate,
-            otStartTime: row.otStartTime,
-            otEndTime: row.otEndTime,
+            otStartTime: formatWireTime(row.otStartTime),
+            otEndTime: formatWireTime(row.otEndTime),
             otMinutes: row.otMinutes,
             otRateMultiplier: row.otRateMultiplier,
             comments: row.comments,
@@ -504,7 +504,15 @@ const OvertimeApprovals: React.FC = () => {
                 r.otApprovalStatus !== "PENDING"
             );
 
-            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideHistory.map((r: any, idx: number) => {
+            // An approved correction that left no overtime minutes has nothing to pay or approve, so it
+            // does not belong in the overtime history (it showed up as an APPROVED 0h 0m row).
+            const otDecideWithMinutes = otDecideHistory.filter((r: any) => {
+                if (r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED") return true;
+                const mins = r.otApprovedMins || (r.decidedOtMins ?? r.originalOtMins ?? 0);
+                return mins > 0;
+            });
+
+            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideWithMinutes.map((r: any, idx: number) => {
                 const inTime = r.decidedInTime || r.originalInTime;
                 const outTime = r.decidedOutTime || r.originalOutTime;
                 const otMins = r.otApprovedMins || (r.decidedOtMins !== null && r.decidedOtMins !== undefined ? r.decidedOtMins : (r.originalOtMins || 0));
