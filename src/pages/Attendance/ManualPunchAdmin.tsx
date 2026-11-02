@@ -59,8 +59,35 @@ interface DayState {
     totalWorkHours?: number;
 }
 
+/** What the API knows about an employee-day, to pre-fill and check a manual overtime entry. */
+interface OvertimeDayContext {
+    shiftName?: string;
+    shiftStart?: string;
+    shiftEnd?: string;
+    firstIn?: string;
+    lastOut?: string;
+    eligible: boolean;
+    notEligibleMessage?: string;
+    existing: { startTime?: string; endTime?: string; minutes?: number; status?: string }[];
+}
+
+/** Past this, From/To is more likely a slip than overtime. */
+const OT_SUSPICIOUS_MINS = 12 * 60;
+
 // ── Helpers ────────────────────────────────────────────────────
 const fmt12 = (t: string | null | undefined) => formatWireTime(t);
+
+const minsOfDay = (d: dayjs.Dayjs) => d.hour() * 60 + d.minute();
+
+/** Minutes from `from` to `to`, a `to` at or before `from` meaning the next day — as the API reads it. */
+const windowMins = (from?: dayjs.Dayjs | null, to?: dayjs.Dayjs | null): number | null => {
+    if (!from || !to) return null;
+    const diff = minsOfDay(to) - minsOfDay(from);
+    if (diff === 0) return 0;
+    return diff < 0 ? diff + 24 * 60 : diff;
+};
+
+const fmtDuration = (mins: number) => `${Math.floor(mins / 60)}h ${mins % 60}m`;
 
 const parseTimeToDayjs = (timeStr?: string | null): dayjs.Dayjs | null => {
     if (!timeStr) return null;
@@ -90,6 +117,9 @@ const ManualPunchAdmin: React.FC = () => {
     const attendanceStatus = Form.useWatch("status", form);
     const hasPermission = Form.useWatch("hasPermission", form);
     const hasOnDuty = Form.useWatch("hasOnDuty", form);
+    const punchDateValue = Form.useWatch("punchDate", form);
+    const otFrom = Form.useWatch("otInTime", form);
+    const otTo = Form.useWatch("otOutTime", form);
 
     // Admin user info
     const [adminName, setAdminName] = useState("");
@@ -115,6 +145,11 @@ const ManualPunchAdmin: React.FC = () => {
     // The selected day as it stands, and any requests for it still awaiting approval
     const [dayState, setDayState] = useState<DayState | null>(null);
     const [dayRequests, setDayRequests] = useState<ManualPunchRequest[]>([]);
+
+    // Manual overtime: the day's shift, punches and eligibility, and the day it was last pre-filled for
+    const [otContext, setOtContext] = useState<OvertimeDayContext | null>(null);
+    const [otContextLoading, setOtContextLoading] = useState(false);
+    const otPrefilledFor = useRef("");
 
     // Requests submitted from this screen during this session
     const [recentRequests, setRecentRequests] = useState<ManualPunchRequest[]>([]);
@@ -206,6 +241,40 @@ const ManualPunchAdmin: React.FC = () => {
 
         loadShifts();
     }, [loadShifts]);
+
+    // ── Manual overtime: load the day, pre-fill From = shift end, To = last punch ──
+    useEffect(() => {
+        if (attendanceStatus !== "OVERTIME" || !selectedEmployee || !punchDateValue) {
+            setOtContext(null);
+            return;
+        }
+        const empNo = selectedEmployee.empNo;
+        const day = punchDateValue.format("YYYY-MM-DD");
+        let cancelled = false;
+
+        setOtContextLoading(true);
+        overtimeService.getOvertimeDayContext(empNo, day)
+            .then((res: any) => {
+                if (cancelled) return;
+                const ctx: OvertimeDayContext | null = res?.data ?? null;
+                setOtContext(ctx);
+
+                // Once per employee-day, so a correction the operator typed is not overwritten.
+                const key = `${empNo}|${day}`;
+                if (!ctx || otPrefilledFor.current === key) return;
+                otPrefilledFor.current = key;
+
+                const from = parseTimeToDayjs(ctx.shiftEnd);
+                const to = parseTimeToDayjs(ctx.lastOut);
+                const span = windowMins(from, to);
+                const worked = !!span && span <= OT_SUSPICIOUS_MINS;
+                form.setFieldsValue({ otInTime: from ?? undefined, otOutTime: worked ? to : undefined });
+            })
+            .catch(() => { if (!cancelled) setOtContext(null); })
+            .finally(() => { if (!cancelled) setOtContextLoading(false); });
+
+        return () => { cancelled = true; };
+    }, [attendanceStatus, selectedEmployee?.empNo, punchDateValue]);
 
     // ── Search Employees ──────────────────────────────────────────
     const searchEmployees = useCallback(async (query: string) => {
@@ -401,6 +470,47 @@ const ManualPunchAdmin: React.FC = () => {
             loadPunchLog(selectedEmployee.empNo, date);
         }
     };
+
+    // ── Manual overtime: what the entered From/To amounts to, and what is wrong with it ──
+    const otMins = windowMins(otFrom, otTo);
+    const otShiftStart = parseTimeToDayjs(otContext?.shiftStart);
+    const otShiftEnd = parseTimeToDayjs(otContext?.shiftEnd);
+    const otLastOut = parseTimeToDayjs(otContext?.lastOut);
+    const otOvernightShift = !!otShiftStart && !!otShiftEnd && minsOfDay(otShiftEnd) <= minsOfDay(otShiftStart);
+
+    const otOverlap = (otContext?.existing ?? []).find((o) => {
+        const s = parseTimeToDayjs(o.startTime);
+        const e = parseTimeToDayjs(o.endTime);
+        if (!s || !e || !otFrom || !otTo) return false;
+        const span = (a: dayjs.Dayjs, b: dayjs.Dayjs): [number, number] => {
+            const start = minsOfDay(a);
+            let end = minsOfDay(b);
+            if (end <= start) end += 24 * 60;
+            return [start, end];
+        };
+        const mine = span(otFrom, otTo);
+        const other = span(s, e);
+        return mine[0] < other[1] && other[0] < mine[1];
+    });
+
+    const otWarnings: string[] = [];
+    if (attendanceStatus === "OVERTIME" && otContext) {
+        if (otMins !== null && otMins > OT_SUSPICIOUS_MINS) {
+            otWarnings.push(`That is ${fmtDuration(otMins)} of overtime. Check From and To.`);
+        }
+        if (otFrom && otShiftEnd && !otOvernightShift && minsOfDay(otFrom) < minsOfDay(otShiftEnd)) {
+            otWarnings.push(`From is before the shift ends (${fmt12(otContext.shiftEnd)}); those hours are regular time.`);
+        }
+        if (otTo && otLastOut && !otOvernightShift && minsOfDay(otTo) > minsOfDay(otLastOut)) {
+            otWarnings.push(`To is after the last punch (${fmt12(otContext.lastOut)}).`);
+        }
+        if (!otContext.firstIn && !otContext.lastOut) {
+            otWarnings.push("No punches are recorded for this day.");
+        }
+    }
+
+    const otSubmitBlocked = attendanceStatus === "OVERTIME"
+        && !!otContext && (!otContext.eligible || !!otOverlap || otMins === 0);
 
     // ── Submit ────────────────────────────────────────────────────
     const handleFormSubmit = async () => {
@@ -613,7 +723,14 @@ const ManualPunchAdmin: React.FC = () => {
                 remarks: "",
             });
         } catch (err: any) {
-            toastService.error(typeof err === "string" ? err : "Failed to submit manual punch for approval");
+            // The API's own reason (e.g. "Overtime is not applicable for the Staff salary category")
+            // is shown as a toast at the side. The confirm dialog is closed so it does not sit on top.
+            const errorMessage = typeof err === "string"
+                ? err
+                : err?.response?.data?.message || err?.message || "Failed to submit manual punch for approval";
+            setConfirmVisible(false);
+            // Same text as the api client's own 400 toast, so toastService dedupes it into one.
+            toastService.error(errorMessage);
         } finally {
             setSubmitting(false);
         }
@@ -958,7 +1075,8 @@ const ManualPunchAdmin: React.FC = () => {
                                 </Col>
                             </Row>
 
-                            {/* Shift Field Dropdown */}
+                            {/* Shift Field Dropdown — overtime follows the day's own shift, so none to pick */}
+                            {attendanceStatus !== "OVERTIME" && (
                             <Row gutter={16}>
                                 <Col span={24}>
                                     <Form.Item
@@ -981,6 +1099,7 @@ const ManualPunchAdmin: React.FC = () => {
                                     </Form.Item>
                                 </Col>
                             </Row>
+                            )}
 
                             {TIMED_STATUSES.includes(attendanceStatus) && attendanceStatus !== "OVERTIME" && (
                                 <Row gutter={16}>
@@ -994,6 +1113,9 @@ const ManualPunchAdmin: React.FC = () => {
                                                 style={{ width: "100%" }}
                                                 format="hh:mm A"
                                                 use12Hours
+                                                placeholder="hh:mm AM/PM"
+                                                needConfirm={false}
+                                                showNow={false}
                                                 allowClear={false}
                                             />
                                         </Form.Item>
@@ -1008,6 +1130,9 @@ const ManualPunchAdmin: React.FC = () => {
                                                 style={{ width: "100%" }}
                                                 format="hh:mm A"
                                                 use12Hours
+                                                placeholder="hh:mm AM/PM"
+                                                needConfirm={false}
+                                                showNow={false}
                                                 allowClear={false}
                                             />
                                         </Form.Item>
@@ -1021,12 +1146,15 @@ const ManualPunchAdmin: React.FC = () => {
                                         <Form.Item
                                             name="otInTime"
                                             label="From Time"
-                                            rules={[{ required: true, message: "Select From time" }]}
+                                            rules={[{ required: true, message: "Enter From time" }]}
                                         >
                                             <TimePicker
                                                 style={{ width: "100%" }}
                                                 format="hh:mm A"
                                                 use12Hours
+                                                placeholder="hh:mm AM/PM"
+                                                needConfirm={false}
+                                                showNow={false}
                                                 allowClear={false}
                                             />
                                         </Form.Item>
@@ -1035,17 +1163,56 @@ const ManualPunchAdmin: React.FC = () => {
                                         <Form.Item
                                             name="otOutTime"
                                             label="To Time"
-                                            rules={[{ required: true, message: "Select To time" }]}
+                                            rules={[{ required: true, message: "Enter To time" }]}
                                         >
                                             <TimePicker
                                                 style={{ width: "100%" }}
                                                 format="hh:mm A"
                                                 use12Hours
+                                                placeholder="hh:mm AM/PM"
+                                                needConfirm={false}
+                                                showNow={false}
                                                 allowClear={false}
                                             />
                                         </Form.Item>
                                     </Col>
                                 </Row>
+                            )}
+
+                            {attendanceStatus === "OVERTIME" && selectedEmployee && (
+                                <Spin spinning={otContextLoading}>
+                                    <Flex vertical gap={8} style={{ marginBottom: 16 }}>
+                                        {otContext && (
+                                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                                {otContext.shiftName ? `${otContext.shiftName} ends ${fmt12(otContext.shiftEnd)}` : "No shift on this day"}
+                                                {` · In ${fmt12(otContext.firstIn)} · Last punch ${fmt12(otContext.lastOut)}`}
+                                            </Text>
+                                        )}
+                                        {otContext && !otContext.eligible && (
+                                            <Alert
+                                                type="error"
+                                                showIcon
+                                                message={otContext.notEligibleMessage || "Overtime is not applicable for this employee."}
+                                            />
+                                        )}
+                                        {otOverlap && (
+                                            <Alert
+                                                type="error"
+                                                showIcon
+                                                message={`Overlaps overtime already on this day: ${fmt12(otOverlap.startTime)} - ${fmt12(otOverlap.endTime)} (${otOverlap.status}).`}
+                                            />
+                                        )}
+                                        {otMins === 0 && (
+                                            <Alert type="error" showIcon message="From and To are the same time." />
+                                        )}
+                                        {otMins !== null && otMins > 0 && (
+                                            <Text strong>Overtime: <Tag color="blue">{fmtDuration(otMins)}</Tag></Text>
+                                        )}
+                                        {otWarnings.map((w) => (
+                                            <Alert key={w} type="warning" showIcon message={w} />
+                                        ))}
+                                    </Flex>
+                                </Spin>
                             )}
 
                             {TIMED_STATUSES.includes(attendanceStatus) && attendanceStatus !== "OVERTIME" && (
@@ -1090,7 +1257,7 @@ const ManualPunchAdmin: React.FC = () => {
                                 <Alert
                                     type="error"
                                     showIcon
-                                    message="Punch Blocked"
+                                    message="Could not submit"
                                     description={blockedError}
                                     style={{ marginBottom: 16 }}
                                     closable
@@ -1103,7 +1270,7 @@ const ManualPunchAdmin: React.FC = () => {
                                 block
                                 icon={<LoginOutlined />}
                                 onClick={handleFormSubmit}
-                                disabled={!selectedEmployee}
+                                disabled={!selectedEmployee || otSubmitBlocked}
                                 loading={submitting}
                             >
                                 {"Submit For Approval"}

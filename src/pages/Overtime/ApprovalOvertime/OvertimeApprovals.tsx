@@ -63,8 +63,11 @@ interface OvertimeApprovalRow {
     key: number | string;
     overtimeId: number;
     decideId?: number;
+    /** Set when the attendance decision is already made and only the OT request is awaiting approval. */
+    otRequestId?: number;
     empNo: string;
     empName: string;
+    shift?: string;
     overtimeDate: string;
     otStartTime: string;
     otEndTime: string;
@@ -83,6 +86,47 @@ interface OvertimeApprovalRow {
     gender?: string;
     accommodationId?: number;
 }
+
+const normalizeShift = (shift?: string) => {
+    const value = (shift || "").trim().toLowerCase();
+    return value === "-" ? "" : value;
+};
+
+/**
+ * One row per employee, day and shift. A correction shows up twice: as the OT request and as the
+ * attendance decision that raised it. The OT request is the item that can still be acted on, so it
+ * wins; the decision row is kept only when no OT request exists for that employee-day-shift. A blank
+ * shift on either side matches on employee and day alone.
+ */
+const mergeByEmployeeDayShift = (rows: OvertimeApprovalRow[]): OvertimeApprovalRow[] => {
+    const dayKey = (r: OvertimeApprovalRow) => `${r.empNo}|${dayjs(r.overtimeDate).format("YYYY-MM-DD")}`;
+
+    const requestsByDay = new Map<string, OvertimeApprovalRow[]>();
+    for (const r of rows) {
+        if (r.decideId) continue;
+        const key = dayKey(r);
+        requestsByDay.set(key, [...(requestsByDay.get(key) || []), r]);
+    }
+
+    const seenRequestIds = new Set<number>();
+    return rows.filter((r) => {
+        if (!r.decideId) return true;
+
+        const covered = (requestsByDay.get(dayKey(r)) || []).some((o) => {
+            const a = normalizeShift(o.shift);
+            const b = normalizeShift(r.shift);
+            return !a || !b || a === b;
+        });
+        if (covered) return false;
+
+        // Several flags on one day point at the same OT request; show it once.
+        if (r.otRequestId) {
+            if (seenRequestIds.has(r.otRequestId)) return false;
+            seenRequestIds.add(r.otRequestId);
+        }
+        return true;
+    });
+};
 
 // Helper: derive start/end dates from view mode selection
 const getDateRange = (
@@ -144,7 +188,7 @@ const OvertimeApprovals: React.FC = () => {
     const [remarks, setRemarks] = useState<string>("");
 
     // Filter states
-    const [displayMode, setDisplayMode] = useState<ViewMode>("custom");
+    const [displayMode, setDisplayMode] = useState<ViewMode>("weekly");
     const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
     const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
@@ -196,21 +240,29 @@ const OvertimeApprovals: React.FC = () => {
         }
     }, []);
 
+    // Lookups are static for the page; load them once.
     useEffect(() => {
-        fetchApprovals();
-        fetchHistory();
         fetchBranches();
         fetchDivisions();
         fetchDepartments();
         fetchDesignations();
         fetchCategories();
         fetchGenderAndAccom();
-    }, [approverEmpNo]);
+    }, []);
 
+    // Bumped by Apply/Reset/actions so the effect below runs after state has committed (fresh filters).
+    const [reloadToken, setReloadToken] = useState(0);
+    const reload = () => setReloadToken((t) => t + 1);
+
+    // Load only the visible tab; switching tabs loads the other one.
     useEffect(() => {
-        fetchApprovals();
-        fetchHistory();
-    }, [displayMode, selectedDate, dateRange]);
+        if (!approverEmpNo) return;
+        if (activeTab === "pending") {
+            fetchApprovals();
+        } else {
+            fetchHistory();
+        }
+    }, [approverEmpNo, activeTab, displayMode, selectedDate, dateRange, reloadToken]);
 
     const applyFilters = useCallback(() => {
         const source = activeTab === "pending" ? approvals : historyApprovals;
@@ -273,19 +325,21 @@ const OvertimeApprovals: React.FC = () => {
         applyFilters();
         setPendingPagination(prev => ({ ...prev, current: 1 }));
         setHistoryPagination(prev => ({ ...prev, current: 1 }));
-        fetchApprovals(1, pendingPagination.pageSize);
-        fetchHistory(1, historyPagination.pageSize);
+        reload();
     };
 
     const mapRows = (data: any[]): OvertimeApprovalRow[] =>
         data.map((row: any, index: number) => ({
             key: row.overtimeId || index,
             overtimeId: row.overtimeId,
+            // These rows are OT requests: act on them through the overtime endpoints, whatever raised them.
+            otRequestId: row.overtimeId,
             empNo: row.empNo,
             empName: row.empName,
+            shift: row.shift,
             overtimeDate: row.overtimeDate,
-            otStartTime: row.otStartTime,
-            otEndTime: row.otEndTime,
+            otStartTime: formatWireTime(row.otStartTime),
+            otEndTime: formatWireTime(row.otEndTime),
             otMinutes: row.otMinutes,
             otRateMultiplier: row.otRateMultiplier,
             comments: row.comments,
@@ -325,7 +379,7 @@ const OvertimeApprovals: React.FC = () => {
             const [otRes, pendingDecideRes, historyDecideRes] = await Promise.allSettled([
                 approverEmpNo ? overtimeService.getPendingApprovals(approverEmpNo) : Promise.resolve([]),
                 attendanceService.getPendingDecideRecords(params),
-                attendanceService.getDecideHistory(params)
+                attendanceService.getDecideHistory({ ...params, otOnly: true })
             ]);
 
             const otRaw = otRes.status === "fulfilled"
@@ -371,8 +425,12 @@ const OvertimeApprovals: React.FC = () => {
                     key: `decide_${r.decideId}`,
                     overtimeId: r.decideId,
                     decideId: r.decideId,
+                    otRequestId: r.otApprovalStatus === "PENDING" && r.decision !== "PENDING" && r.decision !== "EDITED"
+                        ? r.otRequestId
+                        : undefined,
                     empNo: r.empNo,
                     empName: r.empName,
+                    shift: r.shiftName,
                     overtimeDate: r.attendDate || r.attendanceDate || r.date,
                     otStartTime: inTime ? formatWireTime(inTime) : "—",
                     otEndTime: outTime ? formatWireTime(outTime) : "—",
@@ -394,11 +452,12 @@ const OvertimeApprovals: React.FC = () => {
             }
 
             if (requestId !== latestApprovalsRequest.current) return;
-            setApprovals([...mappedOt, ...mappedDecide]);
+            const merged = mergeByEmployeeDayShift([...mappedOt, ...mappedDecide]);
+            setApprovals(merged);
             setPendingPagination(prev => ({
                 current: page ?? prev.current,
                 pageSize: pageSize ?? prev.pageSize,
-                total: mappedOt.length + mappedDecide.length,
+                total: merged.length,
             }));
         } catch (e: any) {
             if (requestId !== latestApprovalsRequest.current) return;
@@ -428,7 +487,7 @@ const OvertimeApprovals: React.FC = () => {
 
             const [otHistRes, decideHistRes] = await Promise.allSettled([
                 approverEmpNo ? overtimeService.getAllApprovals(approverEmpNo) : Promise.resolve([]),
-                attendanceService.getDecideHistory(params)
+                attendanceService.getDecideHistory({ ...params, otOnly: true })
             ]);
 
             const otHistRaw = otHistRes.status === "fulfilled"
@@ -445,7 +504,15 @@ const OvertimeApprovals: React.FC = () => {
                 r.otApprovalStatus !== "PENDING"
             );
 
-            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideHistory.map((r: any, idx: number) => {
+            // An approved correction that left no overtime minutes has nothing to pay or approve, so it
+            // does not belong in the overtime history (it showed up as an APPROVED 0h 0m row).
+            const otDecideWithMinutes = otDecideHistory.filter((r: any) => {
+                if (r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED") return true;
+                const mins = r.otApprovedMins || (r.decidedOtMins ?? r.originalOtMins ?? 0);
+                return mins > 0;
+            });
+
+            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideWithMinutes.map((r: any, idx: number) => {
                 const inTime = r.decidedInTime || r.originalInTime;
                 const outTime = r.decidedOutTime || r.originalOutTime;
                 const otMins = r.otApprovedMins || (r.decidedOtMins !== null && r.decidedOtMins !== undefined ? r.decidedOtMins : (r.originalOtMins || 0));
@@ -459,6 +526,7 @@ const OvertimeApprovals: React.FC = () => {
                     decideId: r.decideId,
                     empNo: r.empNo,
                     empName: r.empName,
+                    shift: r.shiftName,
                     overtimeDate: r.attendDate || r.attendanceDate || r.date,
                     otStartTime: inTime ? formatWireTime(inTime) : "—",
                     otEndTime: outTime ? formatWireTime(outTime) : "—",
@@ -480,11 +548,12 @@ const OvertimeApprovals: React.FC = () => {
             });
 
             if (requestId !== latestHistoryRequest.current) return;
-            setHistoryApprovals([...mappedOt, ...mappedDecideHistory]);
+            const merged = mergeByEmployeeDayShift([...mappedOt, ...mappedDecideHistory]);
+            setHistoryApprovals(merged);
             setHistoryPagination(prev => ({
                 current: page ?? prev.current,
                 pageSize: pageSize ?? prev.pageSize,
-                total: mappedOt.length + mappedDecideHistory.length,
+                total: merged.length,
             }));
         } catch (e: any) {
             if (requestId !== latestHistoryRequest.current) return;
@@ -607,14 +676,13 @@ const OvertimeApprovals: React.FC = () => {
         setSelectedCategory(null);
         setSelectedGender(null);
         setSelectedAccommodation(null);
-        setDisplayMode("custom");
+        setDisplayMode("weekly");
         setSelectedDate(dayjs());
         setDateRange([null, null]);
         setSelectedRowKeys([]);
         setPendingPagination(prev => ({ ...prev, current: 1 }));
         setHistoryPagination(prev => ({ ...prev, current: 1 }));
-        fetchApprovals(1, pendingPagination.pageSize);
-        fetchHistory(1, historyPagination.pageSize);
+        reload();
     };
 
     const handleOpenActionModal = (record: OvertimeApprovalRow, type: "approve" | "reject") => {
@@ -627,7 +695,10 @@ const OvertimeApprovals: React.FC = () => {
     const handleSubmitAction = async () => {
         if (!selectedRecord) return;
         try {
-            if (selectedRecord.decideId || selectedRecord.source === "ATTENDANCE_CORRECTION") {
+            // The attendance decision is already made; only the OT request itself is pending, and
+            // the decide endpoints reject a record that is no longer PENDING/EDITED.
+            const overtimeRequestId = selectedRecord.otRequestId ?? selectedRecord.overtimeId;
+            if (!selectedRecord.otRequestId && (selectedRecord.decideId || selectedRecord.source === "ATTENDANCE_CORRECTION")) {
                 const decideId = selectedRecord.decideId || selectedRecord.overtimeId;
                 const adminRemarks = remarks.trim() || (actionType === "approve" ? "Approved via Overtime Approvals" : "Rejected via Overtime Approvals");
                 if (actionType === "approve") {
@@ -639,17 +710,16 @@ const OvertimeApprovals: React.FC = () => {
                 setActionModalOpen(false);
                 setSelectedRecord(null);
                 setRemarks("");
-                await fetchApprovals();
-                await fetchHistory();
+                reload();
                 return;
             }
 
             const payload = { approverEmpNo, comments: remarks };
             let resp;
             if (actionType === "approve") {
-                resp = await overtimeService.approveOvertime(selectedRecord.overtimeId, payload);
+                resp = await overtimeService.approveOvertime(overtimeRequestId, payload);
             } else {
-                resp = await overtimeService.rejectOvertime(selectedRecord.overtimeId, payload);
+                resp = await overtimeService.rejectOvertime(overtimeRequestId, payload);
             }
 
             if (resp?.status === "success" || resp?.data) {
@@ -657,8 +727,7 @@ const OvertimeApprovals: React.FC = () => {
                 setActionModalOpen(false);
                 setSelectedRecord(null);
                 setRemarks("");
-                await fetchApprovals();
-                await fetchHistory();
+                reload();
             } else {
                 toastService.error(resp?.message || `Failed to ${actionType} overtime`);
             }
@@ -673,7 +742,7 @@ const OvertimeApprovals: React.FC = () => {
         try {
             const recordsToDelete = historyApprovals.filter(r => selectedRowKeys.includes(r.overtimeId) || selectedRowKeys.includes(r.key));
             for (const r of recordsToDelete) {
-                if (r.decideId || r.source === "ATTENDANCE_CORRECTION") {
+                if (!r.otRequestId && (r.decideId || r.source === "ATTENDANCE_CORRECTION")) {
                     await attendanceService.revertDecideRecord(r.decideId || r.overtimeId);
                 } else {
                     await overtimeService.deleteOvertime(r.overtimeId);
@@ -681,8 +750,7 @@ const OvertimeApprovals: React.FC = () => {
             }
             toastService.success(`Successfully deleted / reverted ${recordsToDelete.length || selectedRowKeys.length} overtime record(s)`);
             setSelectedRowKeys([]);
-            await fetchApprovals();
-            await fetchHistory();
+            reload();
         } catch (e: any) {
             console.error("Error deleting overtime records:", e);
             toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete selected overtime records");
@@ -694,7 +762,7 @@ const OvertimeApprovals: React.FC = () => {
     const handleSingleDelete = async (overtimeId: number, record?: OvertimeApprovalRow) => {
         setSingleDeletingId(overtimeId);
         try {
-            if (record?.decideId || record?.source === "ATTENDANCE_CORRECTION") {
+            if (record && !record.otRequestId && (record.decideId || record.source === "ATTENDANCE_CORRECTION")) {
                 await attendanceService.revertDecideRecord(record.decideId || overtimeId);
                 toastService.success("Overtime record reverted successfully");
             } else {
@@ -702,8 +770,7 @@ const OvertimeApprovals: React.FC = () => {
                 toastService.success("Overtime record deleted successfully");
             }
             setSelectedRowKeys((prev) => prev.filter((k) => k !== overtimeId && k !== `decide_${overtimeId}` && k !== `decide_hist_${overtimeId}`));
-            await fetchApprovals();
-            await fetchHistory();
+            reload();
         } catch (e: any) {
             console.error("Error deleting overtime record:", e);
             toastService.error(typeof e === "string" ? e : e?.message || "Failed to delete overtime record");
@@ -740,7 +807,9 @@ const OvertimeApprovals: React.FC = () => {
             render: (name: string, record: OvertimeApprovalRow) => (
                 <div>
                     <div>{name}</div>
-                    <small style={{ color: "#8c8c8c" }}>{record.empNo}</small>
+                    <small style={{ color: "#8c8c8c" }}>
+                        {record.empNo}{normalizeShift(record.shift) ? ` · ${record.shift}` : ""}
+                    </small>
                 </div>
             ),
         },
@@ -1212,10 +1281,7 @@ const OvertimeApprovals: React.FC = () => {
                                 setEmpSearchText(e.target.value);
                                 setSelectedEmployeeNo(e.target.value ? e.target.value : undefined);
                             }}
-                            onPressEnter={() => {
-                                fetchApprovals();
-                                fetchHistory();
-                            }}
+                            onPressEnter={reload}
                             allowClear
                             autoComplete="off"
                             style={{ width: "100%", height: "32px" }}
@@ -1246,14 +1312,7 @@ const OvertimeApprovals: React.FC = () => {
             {/* ── Tabs ────────────────────────────────── */}
             <Tabs
                 activeKey={activeTab}
-                onChange={(key) => {
-                    setActiveTab(key);
-                    if (key === "pending") {
-                        fetchApprovals(pendingPagination.current, pendingPagination.pageSize);
-                    } else {
-                        fetchHistory(historyPagination.current, historyPagination.pageSize);
-                    }
-                }}
+                onChange={setActiveTab}
                 items={[
                     {
                         key: "pending",

@@ -4786,6 +4786,16 @@ const overtimeService = {
   },
 
   /**
+   * What the manual overtime form needs for an employee-day: shift, punches, eligibility and
+   * overtime already booked.
+   * GET /api/v1/overtime/day-context
+   */
+  getOvertimeDayContext: async (empNo: string, date: string) => {
+    const response = await api.get("overtime/day-context", { params: { empNo, date } });
+    return response.data;
+  },
+
+  /**
    * Approve an overtime request
    * PUT /api/v1/overtime/{overtimeId}/approve
    */
@@ -5606,6 +5616,8 @@ const attendanceService = {
     departmentId?: number;
     designationId?: number;
     categoryId?: number;
+    // Server-side filter for the overtime approvals screen; ignored when paging.
+    otOnly?: boolean;
   }) => {
     try {
       const response = await api.get("attendance/decide/history", { params });
