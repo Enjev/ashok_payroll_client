@@ -85,11 +85,30 @@ interface OvertimeApprovalRow {
     salaryCategoryId?: number;
     gender?: string;
     accommodationId?: number;
+    /** The attendance flag a decision row came from (OT_ABOVE_THRESHOLD, LATE_IN…). Not set on OT requests. */
+    flagType?: string;
 }
 
 const normalizeShift = (shift?: string) => {
     const value = (shift || "").trim().toLowerCase();
     return value === "-" ? "" : value;
+};
+
+const isOtFlag = (flag?: string) => !!flag && /^OT[_ ]|OVERTIME/i.test(flag);
+
+/**
+ * One decision row per employee, day and shift. A day can carry several attendance flags (LATE_IN
+ * beside OT_ABOVE_THRESHOLD) and each snapshots the same overtime, so listing every flag showed the
+ * same minutes twice. The overtime flag is the one to act on; with no overtime flag the first stays.
+ */
+const collapseDecideRows = (rows: OvertimeApprovalRow[]): OvertimeApprovalRow[] => {
+    const byDay = new Map<string, OvertimeApprovalRow>();
+    for (const r of rows) {
+        const key = `${r.empNo}|${dayjs(r.overtimeDate).format("YYYY-MM-DD")}|${normalizeShift(r.shift)}`;
+        const kept = byDay.get(key);
+        if (!kept || (!isOtFlag(kept.flagType) && isOtFlag(r.flagType))) byDay.set(key, r);
+    }
+    return Array.from(byDay.values());
 };
 
 /**
@@ -338,8 +357,8 @@ const OvertimeApprovals: React.FC = () => {
             empName: row.empName,
             shift: row.shift,
             overtimeDate: row.overtimeDate,
-            otStartTime: row.otStartTime,
-            otEndTime: row.otEndTime,
+            otStartTime: formatWireTime(row.otStartTime),
+            otEndTime: formatWireTime(row.otEndTime),
             otMinutes: row.otMinutes,
             otRateMultiplier: row.otRateMultiplier,
             comments: row.comments,
@@ -439,6 +458,7 @@ const OvertimeApprovals: React.FC = () => {
                     comments: r.adminRemarks || (r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "OT Above Threshold")),
                     reason: "OT Above Threshold",
                     status: "OT Above Threshold",
+                    flagType: r.flagType,
                     source: "ATTENDANCE_CORRECTION",
                     createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
                     branchId: r.branchId,
@@ -452,7 +472,7 @@ const OvertimeApprovals: React.FC = () => {
             }
 
             if (requestId !== latestApprovalsRequest.current) return;
-            const merged = mergeByEmployeeDayShift([...mappedOt, ...mappedDecide]);
+            const merged = mergeByEmployeeDayShift([...mappedOt, ...collapseDecideRows(mappedDecide)]);
             setApprovals(merged);
             setPendingPagination(prev => ({
                 current: page ?? prev.current,
@@ -504,7 +524,15 @@ const OvertimeApprovals: React.FC = () => {
                 r.otApprovalStatus !== "PENDING"
             );
 
-            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideHistory.map((r: any, idx: number) => {
+            // An approved correction that left no overtime minutes has nothing to pay or approve, so it
+            // does not belong in the overtime history (it showed up as an APPROVED 0h 0m row).
+            const otDecideWithMinutes = otDecideHistory.filter((r: any) => {
+                if (r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED") return true;
+                const mins = r.otApprovedMins || (r.decidedOtMins ?? r.originalOtMins ?? 0);
+                return mins > 0;
+            });
+
+            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideWithMinutes.map((r: any, idx: number) => {
                 const inTime = r.decidedInTime || r.originalInTime;
                 const outTime = r.decidedOutTime || r.originalOutTime;
                 const otMins = r.otApprovedMins || (r.decidedOtMins !== null && r.decidedOtMins !== undefined ? r.decidedOtMins : (r.originalOtMins || 0));
@@ -527,6 +555,7 @@ const OvertimeApprovals: React.FC = () => {
                     comments: r.adminRemarks || (status === "APPROVED" ? "Approved" : "Rejected"),
                     reason: r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "Overtime"),
                     status: status,
+                    flagType: r.flagType,
                     source: "ATTENDANCE_CORRECTION",
                     createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
                     branchId: r.branchId,
@@ -540,7 +569,7 @@ const OvertimeApprovals: React.FC = () => {
             });
 
             if (requestId !== latestHistoryRequest.current) return;
-            const merged = mergeByEmployeeDayShift([...mappedOt, ...mappedDecideHistory]);
+            const merged = mergeByEmployeeDayShift([...mappedOt, ...collapseDecideRows(mappedDecideHistory)]);
             setHistoryApprovals(merged);
             setHistoryPagination(prev => ({
                 current: page ?? prev.current,
