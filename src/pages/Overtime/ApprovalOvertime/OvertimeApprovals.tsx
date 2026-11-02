@@ -85,11 +85,30 @@ interface OvertimeApprovalRow {
     salaryCategoryId?: number;
     gender?: string;
     accommodationId?: number;
+    /** The attendance flag a decision row came from (OT_ABOVE_THRESHOLD, LATE_IN…). Not set on OT requests. */
+    flagType?: string;
 }
 
 const normalizeShift = (shift?: string) => {
     const value = (shift || "").trim().toLowerCase();
     return value === "-" ? "" : value;
+};
+
+const isOtFlag = (flag?: string) => !!flag && /^OT[_ ]|OVERTIME/i.test(flag);
+
+/**
+ * One decision row per employee, day and shift. A day can carry several attendance flags (LATE_IN
+ * beside OT_ABOVE_THRESHOLD) and each snapshots the same overtime, so listing every flag showed the
+ * same minutes twice. The overtime flag is the one to act on; with no overtime flag the first stays.
+ */
+const collapseDecideRows = (rows: OvertimeApprovalRow[]): OvertimeApprovalRow[] => {
+    const byDay = new Map<string, OvertimeApprovalRow>();
+    for (const r of rows) {
+        const key = `${r.empNo}|${dayjs(r.overtimeDate).format("YYYY-MM-DD")}|${normalizeShift(r.shift)}`;
+        const kept = byDay.get(key);
+        if (!kept || (!isOtFlag(kept.flagType) && isOtFlag(r.flagType))) byDay.set(key, r);
+    }
+    return Array.from(byDay.values());
 };
 
 /**
@@ -439,6 +458,7 @@ const OvertimeApprovals: React.FC = () => {
                     comments: r.adminRemarks || (r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "OT Above Threshold")),
                     reason: "OT Above Threshold",
                     status: "OT Above Threshold",
+                    flagType: r.flagType,
                     source: "ATTENDANCE_CORRECTION",
                     createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
                     branchId: r.branchId,
@@ -452,7 +472,7 @@ const OvertimeApprovals: React.FC = () => {
             }
 
             if (requestId !== latestApprovalsRequest.current) return;
-            const merged = mergeByEmployeeDayShift([...mappedOt, ...mappedDecide]);
+            const merged = mergeByEmployeeDayShift([...mappedOt, ...collapseDecideRows(mappedDecide)]);
             setApprovals(merged);
             setPendingPagination(prev => ({
                 current: page ?? prev.current,
@@ -535,6 +555,7 @@ const OvertimeApprovals: React.FC = () => {
                     comments: r.adminRemarks || (status === "APPROVED" ? "Approved" : "Rejected"),
                     reason: r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "Overtime"),
                     status: status,
+                    flagType: r.flagType,
                     source: "ATTENDANCE_CORRECTION",
                     createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
                     branchId: r.branchId,
@@ -548,7 +569,7 @@ const OvertimeApprovals: React.FC = () => {
             });
 
             if (requestId !== latestHistoryRequest.current) return;
-            const merged = mergeByEmployeeDayShift([...mappedOt, ...mappedDecideHistory]);
+            const merged = mergeByEmployeeDayShift([...mappedOt, ...collapseDecideRows(mappedDecideHistory)]);
             setHistoryApprovals(merged);
             setHistoryPagination(prev => ({
                 current: page ?? prev.current,
