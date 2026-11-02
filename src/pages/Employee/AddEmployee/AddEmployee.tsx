@@ -899,8 +899,8 @@ export const AddEmployeeModal: React.FC = () => {
         const rolesArray = Array.isArray(rolesData) ? rolesData : [];
         setAvailableRoles(rolesArray);
 
-        // Pre-select the EMPLOYEE role by default
-        const employeeRole = rolesArray.find((r: any) => r.roleCode === 'EMPLOYEE');
+        // Pre-select the WORKER role by default
+        const employeeRole = rolesArray.find((r: any) => String(r.roleCode || '').toUpperCase() === 'WORKER' || String(r.roleDisplayName || '').toUpperCase() === 'WORKER');
         if (employeeRole) {
           setSelectedRoleIds([employeeRole.roleId]);
           form.setFieldValue('roleIds', [employeeRole.roleId]);
@@ -949,7 +949,7 @@ export const AddEmployeeModal: React.FC = () => {
         const rolesArray = Array.isArray(rolesData) ? rolesData : [];
         setAvailableRoles(rolesArray);
 
-        const employeeRole = rolesArray.find((r: any) => r.roleCode === 'EMPLOYEE');
+        const employeeRole = rolesArray.find((r: any) => String(r.roleCode || '').toUpperCase() === 'WORKER' || String(r.roleDisplayName || '').toUpperCase() === 'WORKER');
         if (employeeRole) {
           setSelectedRoleIds([employeeRole.roleId]);
           form.setFieldValue('roleIds', [employeeRole.roleId]);
@@ -2714,7 +2714,9 @@ export const AddEmployeeModal: React.FC = () => {
               if (res && res.data && res.data.mobileExists) {
                 return { valid: false, errorMessage: 'This mobile number is already registered to another employee' };
               }
-            } catch {}
+            } catch {
+              return { valid: false, errorMessage: 'Could not verify the mobile number. Please try again.' };
+            }
           }
 
 
@@ -3075,6 +3077,9 @@ export const AddEmployeeModal: React.FC = () => {
           'empNo', 'firstName', 'lastName', 'genderId', 'dob',
           'dateOfJoining', 'division', 'department', 'designation', 'salaryCategoryId', 'reportsNos', 'mobileNo', 'address'
         ];
+      if (!isDraft && form.getFieldValue('isUser')) {
+        requiredFields.push('emailId');
+      }
       await form.validateFields(requiredFields as any);
 
       const allFormValues = form.getFieldsValue(true);
@@ -3103,10 +3108,9 @@ export const AddEmployeeModal: React.FC = () => {
         // If it's a string and not empty, check if it's in the options (it might be a manual text entry)
         if (typeof value === 'string' && value.trim() !== "") {
           if (!isValidSelection(value, options)) {
-            toastService.error(`Please pick a valid ${field} from the dropdown.`);
             setPhotoUploading(false);
             setSaving(false);
-            throw new Error(`Invalid ${field}`);
+            throw new Error(`Please pick a valid ${field} from the dropdown.`);
           }
         }
       };
@@ -3380,12 +3384,21 @@ export const AddEmployeeModal: React.FC = () => {
 
       // Final server-side duplicate check for name+DOB before submission
       if (!isDraft && firstName && lastName && allFormValues.dob) {
-        const dupCheck = await superAdmin.checkUniqueness({
-          firstName,
-          middleName: middleName || undefined,
-          lastName,
-          dob: dayjs(allFormValues.dob).format('YYYY-MM-DD'),
-        });
+        let dupCheck: any;
+        try {
+          dupCheck = await superAdmin.checkUniqueness({
+            firstName,
+            middleName: middleName || undefined,
+            lastName,
+            dob: dayjs(allFormValues.dob).format('YYYY-MM-DD'),
+          });
+        } catch {
+          toastService.error("Could not verify duplicate employee. Please try again.");
+          setPhotoUploading(false);
+          setSaving(false);
+          isSubmitting.current = false;
+          return;
+        }
         if (dupCheck?.data?.nameDobExists) {
           toastService.error("An employee with this name and date of birth already exists");
           setPhotoUploading(false);
@@ -3407,6 +3420,15 @@ export const AddEmployeeModal: React.FC = () => {
         toastService.error(response?.errmessage || response?.message || "Failed to save employee");
       }
     } catch (error: any) {
+      if (Array.isArray(error?.errorFields) && error.errorFields.length > 0) {
+        const details = error.errorFields
+          .map((f: any) => f.errors?.[0])
+          .filter(Boolean)
+          .slice(0, 3)
+          .join('; ');
+        toastService.error(details ? `Please fix: ${details}` : 'Please complete the required fields');
+        return;
+      }
       const errMsg = error?.errmessage || error?.message || error?.response?.data?.errmessage || error?.response?.data?.message || (typeof error === 'string' ? error : "Failed to save employee");
       toastService.error(errMsg);
     } finally {
@@ -3857,7 +3879,9 @@ export const AddEmployeeModal: React.FC = () => {
                     
                     {selectedRoleIds.length === 0 && (
                       <div className="role-warning-text" style={{ marginTop: '-12px', marginBottom: '16px' }}>
-                        No role selected — the user will have no access until a role is assigned.
+                        {allFormValues?.isUser
+                          ? 'No role selected — the default WORKER role will be assigned on save.'
+                          : 'No role selected — a role can be assigned when login access is enabled.'}
                       </div>
                     )}
                   </Col>
@@ -4715,7 +4739,12 @@ export const AddEmployeeModal: React.FC = () => {
                 label="Email"
                 validateFirst
                 validateTrigger={["onBlur"]}
+                dependencies={['isUser']}
                 rules={[
+                  ({ getFieldValue }) => ({
+                    required: !!getFieldValue('isUser'),
+                    message: 'Email is required when login access is enabled'
+                  }),
                   {
                     type: 'email',
                     transform: (value) => value ? value.trim() : value,
@@ -5347,7 +5376,11 @@ export const AddEmployeeModal: React.FC = () => {
                       </Col>
                       <Col span={12}>
                         <Form.Item {...restField} name={[name, 'bankRegistryId']} label="IFSC Code / Branch" rules={[{ required: true, message: 'Please select branch' }]}>
-                          <Select showSearch optionFilterProp="children"
+                          <Select showSearch
+                            optionFilterProp="label"
+                            filterOption={(input, option) =>
+                              String(option?.label ?? '').toLowerCase().includes(input.trim().toLowerCase())
+                            }
                             placeholder="Select IFSC / Branch"
                             onChange={(value) => handleBranchSelect(value as number, name)}
                             onSearch={setBranchSearch}
@@ -5379,7 +5412,7 @@ export const AddEmployeeModal: React.FC = () => {
                             }
                           >
                             {(branchesByBank[selectedBankByField[name]] || []).map((bank) => (
-                              <Option key={bank.id} value={bank.id}>
+                              <Option key={bank.id} value={bank.id} label={`(${bank.ifscCode}) ${bank.branchName}`}>
                                 ({bank.ifscCode}) {bank.branchName}
                               </Option>
                             ))}
