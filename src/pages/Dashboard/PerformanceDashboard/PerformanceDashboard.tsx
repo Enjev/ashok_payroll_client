@@ -72,6 +72,7 @@ interface PerformanceData {
   empNo: string;
   empName: string;
   shiftName: string;
+  shiftId?: number;
   machineNo: string;
   expectedMachineCount: number;
   actualMachineCount: number;
@@ -115,6 +116,8 @@ const PerformanceDashboard: React.FC = () => {
   const [selectedMachine, setSelectedMachine] = useState<string[]>([]);
   const [selectedGrade, setSelectedGrade] = useState<number[]>([]);
   const [selectedWorkLoad, setSelectedWorkLoad] = useState<string[]>([]);
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [selectedShift, setSelectedShift] = useState<number[]>([]);
   const [effMin, setEffMin] = useState<number | null>(null);
   const [effMax, setEffMax] = useState<number | null>(null);
 
@@ -132,9 +135,10 @@ const PerformanceDashboard: React.FC = () => {
                 superAdmin.getAllActiveMachines(),
                 superAdmin.searchWorkGrade("", 0, 100),
                 superAdmin.getCommonLookups("DIV"),
+                superAdmin.getAllShifts(),
             ]);
 
-            const [deptRes, desigRes, catRes, branchRes, machineRes, gradeRes, divRes] = results;
+            const [deptRes, desigRes, catRes, branchRes, machineRes, gradeRes, divRes, shiftRes] = results;
 
             const extractApiData = (response: any) => {
                 if (!response) return [];
@@ -188,6 +192,10 @@ const PerformanceDashboard: React.FC = () => {
             if (divRes.status === "fulfilled" && divRes.value) {
                 setDivisions(processLookup(divRes.value));
             }
+            if (shiftRes.status === "fulfilled" && shiftRes.value) {
+                const rawShifts = extractApiData(shiftRes.value);
+                setShifts(rawShifts.map((sh: any) => ({ id: sh.shiftId ?? sh.id, name: sh.shiftName ?? sh.name })).filter((sh: any) => sh.id != null && sh.name != null));
+            }
         } catch (error) {
             console.error("Error fetching lookups:", error);
         }
@@ -217,6 +225,7 @@ const PerformanceDashboard: React.FC = () => {
       machine: selectedMachine,
       grade: selectedGrade,
       workLoad: selectedWorkLoad,
+      shift: selectedShift,
       effMin,
       effMax,
       searchTerm: searchTerm
@@ -238,6 +247,7 @@ const PerformanceDashboard: React.FC = () => {
         setSelectedMachine([]);
         setSelectedGrade([]);
         setSelectedWorkLoad([]);
+        setSelectedShift([]);
         setEffMin(null);
         setEffMax(null);
         setAppliedFilters({
@@ -246,6 +256,7 @@ const PerformanceDashboard: React.FC = () => {
           machine: [],
           grade: [],
           workLoad: [],
+          shift: [],
           effMin: null,
           effMax: null,
           searchTerm: ""
@@ -315,6 +326,7 @@ const PerformanceDashboard: React.FC = () => {
     machine: [] as string[],
     grade: [] as number[],
     workLoad: [] as string[],
+    shift: [] as number[],
     effMin: null as number | null,
     effMax: null as number | null,
     searchTerm: ""
@@ -336,6 +348,7 @@ const PerformanceDashboard: React.FC = () => {
       }
       // Work Load is the machine-capacity status shown in the table: High, Equal or Low.
       if (appliedFilters.workLoad.length > 0 && !appliedFilters.workLoad.includes(d.machineCompareStatus)) match = false;
+      if (appliedFilters.shift.length > 0 && !(d.shiftId != null && appliedFilters.shift.includes(d.shiftId))) match = false;
       if (appliedFilters.effMin != null || appliedFilters.effMax != null) {
           // Efficiency is logged as free text ("90", "88.00", "92%"); rows without a number can't match a range.
           const eff = parseFloat(d.efficiencyText);
@@ -689,6 +702,10 @@ const PerformanceDashboard: React.FC = () => {
         if (grNames) activeFilterList.push(`Grade: ${grNames}`);
       }
       if (selectedWorkLoad.length > 0) activeFilterList.push(`Work Load: ${selectedWorkLoad.join(", ")}`);
+      if (selectedShift.length > 0) {
+        const shNames = selectedShift.map(id => shifts.find(sh => sh.id === id)?.name).filter(Boolean).join(", ");
+        if (shNames) activeFilterList.push(`Shift: ${shNames}`);
+      }
       if (searchTerm) activeFilterList.push(`Search: "${searchTerm}"`);
 
       if (activeFilterList.length > 0) {
@@ -1416,6 +1433,22 @@ const PerformanceDashboard: React.FC = () => {
                 { label: "Equal", value: "Equal" },
                 { label: "Low", value: "Low" },
               ]}
+            />
+          </div>
+
+          <div className="field">
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Shift</div>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              placeholder="All Shifts"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%", height: 32 }}
+              value={selectedShift}
+              onChange={(v) => setSelectedShift(v || [])}
+              options={shifts.map((sh) => ({ label: sh.name, value: sh.id }))}
             />
           </div>
 

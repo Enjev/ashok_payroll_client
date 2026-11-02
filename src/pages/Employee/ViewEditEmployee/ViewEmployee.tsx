@@ -119,6 +119,7 @@ function EmployeeStatusDropdown({ employee, onUpdate }: { employee: any, onUpdat
 
   const currentStatus = employee.status?.toUpperCase();
   const isApprovedOrActive = currentStatus === "APPROVED" || currentStatus === "ACTIVE";
+  const isInactive = currentStatus === "INACTIVE";
   const isDraft = currentStatus === "DRAFT";
 
   const isEmployeeComplete = isDraft
@@ -171,8 +172,18 @@ function EmployeeStatusDropdown({ employee, onUpdate }: { employee: any, onUpdat
     }
     if (status === "INACTIVE") {
       Modal.confirm({
-        title: "Confirm Status Change", content: "Mark this employee as Inactive?",
-        okText: "Yes", okType: "danger", cancelText: "Cancel", zIndex: 3000,
+        title: "Mark this employee as Inactive?",
+        content: (
+          <div>
+            <p>Please note, once an employee is marked Inactive:</p>
+            <ul style={{ paddingLeft: 20, marginBottom: 0 }}>
+              <li>The employee cannot be edited.</li>
+              <li>The employee cannot be activated again.</li>
+              <li>Login access will be removed.</li>
+            </ul>
+          </div>
+        ),
+        okText: "Yes, mark Inactive", okType: "danger", cancelText: "Cancel", zIndex: 3000,
         onOk: async () => { await performStatusUpdate(); },
       });
     } else {
@@ -183,12 +194,12 @@ function EmployeeStatusDropdown({ employee, onUpdate }: { employee: any, onUpdat
   return (
     <div className="status-control-wrapper">
       <Select
-        value={status} className="status-select" onChange={setStatus} disabled={loading}
+        value={status} className="status-select" onChange={setStatus} disabled={loading || isInactive}
         options={statusOptions} bordered={false} dropdownStyle={{ zIndex: 3000 }}
       />
       <Button
         type={saved ? "default" : "primary"} size="small" onClick={handleSave}
-        loading={loading} disabled={status === employee.status || loading}
+        loading={loading} disabled={status === employee.status || loading || isInactive}
         icon={saved ? <CheckCircleOutlined className="status-saved-icon" /> : null}
         className={saved ? "status-update-btn--saved" : "status-update-btn"}
       >
@@ -348,7 +359,9 @@ export default function ViewEmployee() {
 
   const [deleteConfirmIndex, setDeleteConfirmIndex] = useState<number | null>(null);
 
-  const canEdit = hasPermission("EMPLOYEE:UPDATE");
+  // An Inactive employee is read-only: no edits, no reactivation, no login access.
+  const isInactiveEmployee = data?.employee?.status?.toUpperCase() === "INACTIVE";
+  const canEdit = hasPermission("EMPLOYEE:UPDATE") && !isInactiveEmployee;
   // Account operations on this detail page are separate operations: viewing the
   // profile (or even editing it) must not imply password / login / 2FA control.
   const canPassword = hasPermission("EMPLOYEE:PASSWORD_UPDATE");
@@ -1878,21 +1891,21 @@ export default function ViewEmployee() {
               )}
               <div className="profile-info-box">
                 <Text strong className="profile-info-box-title">Password</Text>
-                <Button size="small" icon={<LockOutlined />} onClick={() => setPasswordModalVisible(true)} disabled={!canPassword}>
+                <Button size="small" icon={<LockOutlined />} onClick={() => setPasswordModalVisible(true)} disabled={!canPassword || isInactiveEmployee}>
                   {employee.hashpassword === 1 ? "Change" : "Set"}
                 </Button>
               </div>
               <div className="profile-info-box">
                 <Text strong className="profile-info-box-title">Can Login</Text>
-                <Tooltip title={!canLoginAccess ? "No permission" : !employee.emailId ? "Email required" : ""}>
-                  <Switch checked={isUserEnabled} onChange={handleUserToggle} disabled={!canLoginAccess || !employee.emailId}
+                <Tooltip title={isInactiveEmployee ? "Employee is inactive" : !canLoginAccess ? "No permission" : !employee.emailId ? "Email required" : ""}>
+                  <Switch checked={isUserEnabled} onChange={handleUserToggle} disabled={!canLoginAccess || !employee.emailId || isInactiveEmployee}
                     className={isUserEnabled ? "profile-login-switch--active" : ""} />
                 </Tooltip>
               </div>
               <div className="profile-info-box">
                 <Text strong className="profile-info-box-title">2FA</Text>
                 <Tooltip title={!can2fa ? "No permission" : !isUserEnabled ? "No user account" : ""}>
-                  <Switch checked={is2faEnabled} onChange={handle2FaToggle} disabled={!can2fa || !isUserEnabled}
+                  <Switch checked={is2faEnabled} onChange={handle2FaToggle} disabled={!can2fa || !isUserEnabled || isInactiveEmployee}
                     className={is2faEnabled ? "profile-login-switch--active" : ""} />
                 </Tooltip>
               </div>

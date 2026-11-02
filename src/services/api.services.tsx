@@ -5606,6 +5606,8 @@ const attendanceService = {
     departmentId?: number;
     designationId?: number;
     categoryId?: number;
+    // Server-side filter for the overtime approvals screen; ignored when paging.
+    otOnly?: boolean;
   }) => {
     try {
       const response = await api.get("attendance/decide/history", { params });

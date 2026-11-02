@@ -414,12 +414,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
         const hasPunches = data?.punches && data.punches.length > 0;
         const menuItems: MenuProps['items'] = [];
         
-        if (hasPermission('ATTENDANCE:UPDATE') || hasPermission('ATTENDANCE:APPLY')) {
-            menuItems.push({ key: 'overwrite', label: 'Overwrite', className: 'menu-item-overwrite' });
-        }
-        
         if (hasPunches && hasPermission('ATTENDANCE:DELETE')) {
-            if (menuItems.length > 0) menuItems.push({ type: 'divider' });
             menuItems.push({ key: 'delete', label: 'Delete', danger: true });
         }
 
