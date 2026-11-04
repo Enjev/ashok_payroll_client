@@ -94,59 +94,6 @@ const normalizeShift = (shift?: string) => {
     return value === "-" ? "" : value;
 };
 
-const isOtFlag = (flag?: string) => !!flag && /^OT[_ ]|OVERTIME/i.test(flag);
-
-/**
- * One decision row per employee, day and shift. A day can carry several attendance flags (LATE_IN
- * beside OT_ABOVE_THRESHOLD) and each snapshots the same overtime, so listing every flag showed the
- * same minutes twice. The overtime flag is the one to act on; with no overtime flag the first stays.
- */
-const collapseDecideRows = (rows: OvertimeApprovalRow[]): OvertimeApprovalRow[] => {
-    const byDay = new Map<string, OvertimeApprovalRow>();
-    for (const r of rows) {
-        const key = `${r.empNo}|${dayjs(r.overtimeDate).format("YYYY-MM-DD")}|${normalizeShift(r.shift)}`;
-        const kept = byDay.get(key);
-        if (!kept || (!isOtFlag(kept.flagType) && isOtFlag(r.flagType))) byDay.set(key, r);
-    }
-    return Array.from(byDay.values());
-};
-
-/**
- * One row per employee, day and shift. A correction shows up twice: as the OT request and as the
- * attendance decision that raised it. The OT request is the item that can still be acted on, so it
- * wins; the decision row is kept only when no OT request exists for that employee-day-shift. A blank
- * shift on either side matches on employee and day alone.
- */
-const mergeByEmployeeDayShift = (rows: OvertimeApprovalRow[]): OvertimeApprovalRow[] => {
-    const dayKey = (r: OvertimeApprovalRow) => `${r.empNo}|${dayjs(r.overtimeDate).format("YYYY-MM-DD")}`;
-
-    const requestsByDay = new Map<string, OvertimeApprovalRow[]>();
-    for (const r of rows) {
-        if (r.decideId) continue;
-        const key = dayKey(r);
-        requestsByDay.set(key, [...(requestsByDay.get(key) || []), r]);
-    }
-
-    const seenRequestIds = new Set<number>();
-    return rows.filter((r) => {
-        if (!r.decideId) return true;
-
-        const covered = (requestsByDay.get(dayKey(r)) || []).some((o) => {
-            const a = normalizeShift(o.shift);
-            const b = normalizeShift(r.shift);
-            return !a || !b || a === b;
-        });
-        if (covered) return false;
-
-        // Several flags on one day point at the same OT request; show it once.
-        if (r.otRequestId) {
-            if (seenRequestIds.has(r.otRequestId)) return false;
-            seenRequestIds.add(r.otRequestId);
-        }
-        return true;
-    });
-};
-
 // Helper: derive start/end dates from view mode selection
 const getDateRange = (
     mode: ViewMode,
@@ -283,62 +230,14 @@ const OvertimeApprovals: React.FC = () => {
         }
     }, [approverEmpNo, activeTab, displayMode, selectedDate, dateRange, reloadToken]);
 
+    // The server returns the rows already merged and filtered; the tab only picks which list to show.
     const applyFilters = useCallback(() => {
-        const source = activeTab === "pending" ? approvals : historyApprovals;
-        let filtered = [...source];
-
-        // Filter by employee search / selection
-        if (empSearchText.trim()) {
-            const q = empSearchText.trim().toLowerCase();
-            filtered = filtered.filter((item) =>
-                (item.empNo && item.empNo.toLowerCase().includes(q)) ||
-                (item.empName && item.empName.toLowerCase().includes(q))
-            );
-        } else if (selectedEmployeeNo) {
-            filtered = filtered.filter((item) => item.empNo === selectedEmployeeNo);
-        }
-
-        if (selectedBranch) {
-            filtered = filtered.filter((item) => item.branchId === selectedBranch);
-        }
-        if (selectedDivision) {
-            filtered = filtered.filter((item) => item.divisionId === selectedDivision);
-        }
-        if (selectedDept) {
-            filtered = filtered.filter((item) => item.departmentId === selectedDept);
-        }
-        if (selectedDesig) {
-            filtered = filtered.filter((item) => item.designationId === selectedDesig);
-        }
-        if (selectedCategory) {
-            filtered = filtered.filter((item) => item.salaryCategoryId === selectedCategory);
-        }
-        if (selectedGender) {
-            filtered = filtered.filter((item) => item.gender && item.gender.toLowerCase() === selectedGender.toLowerCase());
-        }
-        if (selectedAccommodation) {
-            filtered = filtered.filter((item) => item.accommodationId === selectedAccommodation);
-        }
-
-        // Apply date range filter based on view mode
-        const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
-
-        if (startDate && endDate) {
-            const start = dayjs(startDate);
-            const end = dayjs(endDate);
-
-            filtered = filtered.filter((item) => {
-                const itemDate = dayjs(item.overtimeDate);
-                return itemDate.isSameOrAfter(start, 'day') && itemDate.isSameOrBefore(end, 'day');
-            });
-        }
-
-        setFilteredApprovals(filtered);
-    }, [approvals, historyApprovals, activeTab, empSearchText, selectedEmployeeNo, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, displayMode, selectedDate, dateRange]);
+        setFilteredApprovals(activeTab === "pending" ? approvals : historyApprovals);
+    }, [approvals, historyApprovals, activeTab]);
 
     useEffect(() => {
         applyFilters();
-    }, [approvals, historyApprovals, activeTab, displayMode, selectedDate, dateRange, selectedBranch, selectedDivision, selectedDept, selectedDesig, selectedCategory, selectedGender, selectedAccommodation, empSearchText]);
+    }, [applyFilters]);
 
     const handleApply = () => {
         applyFilters();
@@ -347,33 +246,34 @@ const OvertimeApprovals: React.FC = () => {
         reload();
     };
 
-    const mapRows = (data: any[]): OvertimeApprovalRow[] =>
-        data.map((row: any, index: number) => ({
-            key: row.overtimeId || index,
-            overtimeId: row.overtimeId,
-            // These rows are OT requests: act on them through the overtime endpoints, whatever raised them.
-            otRequestId: row.overtimeId,
-            empNo: row.empNo,
-            empName: row.empName,
-            shift: row.shift,
-            overtimeDate: row.overtimeDate,
-            otStartTime: formatWireTime(row.otStartTime),
-            otEndTime: formatWireTime(row.otEndTime),
-            otMinutes: row.otMinutes,
-            otRateMultiplier: row.otRateMultiplier,
-            comments: row.comments,
-            reason: row.reason,
-            status: row.status,
-            source: row.source || "EMPLOYEE_REQUEST",
-            createdDateTime: row.createdDateTime,
-            branchId: row.branchId || row.branch?.id,
-            divisionId: row.divisionId || row.division?.id,
-            departmentId: row.departmentId || row.department?.id,
-            designationId: row.designationId || row.designation?.id,
-            salaryCategoryId: row.salaryCategoryId || row.salaryCategory?.id,
-            gender: row.gender,
-            accommodationId: row.accommodationId || row.accommodation?.id,
-        }));
+    // Rows arrive from the server merged and filtered; only the display format of the times is the page's.
+    const toRow = (r: any): OvertimeApprovalRow => ({
+        ...r,
+        decideId: r.decideId ?? undefined,
+        otRequestId: r.otRequestId ?? undefined,
+        otStartTime: formatWireTime(r.otStartTime),
+        otEndTime: formatWireTime(r.otEndTime),
+        otRateMultiplier: Number(r.otRateMultiplier ?? 1),
+    });
+
+    const queueParams = () => {
+        const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
+        const fmt = "YYYY-MM-DD";
+        const search = empSearchText.trim() || selectedEmployeeNo || "";
+        return {
+            approverEmpNo,
+            startDate: startDate || dayjs().subtract(30, "day").format(fmt),
+            endDate: endDate || dayjs().format(fmt),
+            ...(search ? { search } : {}),
+            ...(selectedBranch ? { branchId: selectedBranch } : {}),
+            ...(selectedDivision ? { divisionId: selectedDivision } : {}),
+            ...(selectedDept ? { departmentId: selectedDept } : {}),
+            ...(selectedDesig ? { designationId: selectedDesig } : {}),
+            ...(selectedCategory ? { categoryId: selectedCategory } : {}),
+            ...(selectedGender ? { gender: selectedGender } : {}),
+            ...(selectedAccommodation ? { accommodationId: selectedAccommodation } : {}),
+        };
+    };
 
     // Only the most recent fetch may update state, so a slow earlier response can't overwrite a newer one.
     const latestApprovalsRequest = React.useRef(0);
@@ -383,101 +283,14 @@ const OvertimeApprovals: React.FC = () => {
         const requestId = ++latestApprovalsRequest.current;
         setLoading(true);
         try {
-            const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
-            const fmt = "YYYY-MM-DD";
-            const params: any = {
-                startDate: startDate || dayjs().subtract(30, 'day').format(fmt),
-                endDate: endDate || dayjs().format(fmt),
-            };
-            if (selectedBranch) params.branchId = selectedBranch;
-            if (selectedDivision) params.divisionId = selectedDivision;
-            if (selectedDept) params.departmentId = selectedDept;
-            if (selectedCategory) params.categoryId = selectedCategory;
-            if (empSearchText.trim()) params.search = empSearchText.trim();
-
-            const [otRes, pendingDecideRes, historyDecideRes] = await Promise.allSettled([
-                approverEmpNo ? overtimeService.getPendingApprovals(approverEmpNo) : Promise.resolve([]),
-                attendanceService.getPendingDecideRecords(params),
-                attendanceService.getDecideHistory({ ...params, otOnly: true })
-            ]);
-
-            const otRaw = otRes.status === "fulfilled"
-                ? (otRes.value?.data && Array.isArray(otRes.value.data) ? otRes.value.data : Array.isArray(otRes.value) ? otRes.value : [])
-                : [];
-            const mappedOt = mapRows(otRaw);
-
-            const pendingDecideRaw = pendingDecideRes.status === "fulfilled"
-                ? (pendingDecideRes.value?.data && Array.isArray(pendingDecideRes.value.data) ? pendingDecideRes.value.data : Array.isArray(pendingDecideRes.value) ? pendingDecideRes.value : [])
-                : [];
-
-            const historyDecideRaw = historyDecideRes.status === "fulfilled"
-                ? (historyDecideRes.value?.data && Array.isArray(historyDecideRes.value.data) ? historyDecideRes.value.data : Array.isArray(historyDecideRes.value) ? historyDecideRes.value : [])
-                : [];
-
-            // Filter for records with OT Above Threshold or pending OT approval
-            const otPendingDecide = pendingDecideRaw.filter((r: any) =>
-                r.flagType === "OT_ABOVE_THRESHOLD" ||
-                r.flagType === "OT Above Threshold" ||
-                (r.flagType && r.flagType.toUpperCase().includes("OT")) ||
-                (r.originalOtMins >= 60 || r.decidedOtMins >= 60)
-            );
-
-            const otHistoryPending = historyDecideRaw.filter((r: any) =>
-                r.otApprovalStatus === "PENDING"
-            );
-
-            const allOtDecide = [...otPendingDecide, ...otHistoryPending];
-            const seenDecideIds = new Set<number>();
-            const mappedDecide: OvertimeApprovalRow[] = [];
-
-            for (const r of allOtDecide) {
-                if (seenDecideIds.has(r.decideId)) continue;
-                seenDecideIds.add(r.decideId);
-
-                const inTime = r.decidedInTime || r.originalInTime;
-                const outTime = r.decidedOutTime || r.originalOutTime;
-                const otMins = r.decidedOtMins !== null && r.decidedOtMins !== undefined
-                    ? r.decidedOtMins
-                    : (r.originalOtMins || 0);
-
-                mappedDecide.push({
-                    key: `decide_${r.decideId}`,
-                    overtimeId: r.decideId,
-                    decideId: r.decideId,
-                    otRequestId: r.otApprovalStatus === "PENDING" && r.decision !== "PENDING" && r.decision !== "EDITED"
-                        ? r.otRequestId
-                        : undefined,
-                    empNo: r.empNo,
-                    empName: r.empName,
-                    shift: r.shiftName,
-                    overtimeDate: r.attendDate || r.attendanceDate || r.date,
-                    otStartTime: inTime ? formatWireTime(inTime) : "—",
-                    otEndTime: outTime ? formatWireTime(outTime) : "—",
-                    otMinutes: otMins,
-                    otRateMultiplier: 1.5,
-                    comments: r.adminRemarks || (r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "OT Above Threshold")),
-                    reason: "OT Above Threshold",
-                    status: "OT Above Threshold",
-                    flagType: r.flagType,
-                    source: "ATTENDANCE_CORRECTION",
-                    createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
-                    branchId: r.branchId,
-                    divisionId: r.divisionId,
-                    departmentId: r.departmentId,
-                    designationId: r.designationId,
-                    salaryCategoryId: r.categoryId || r.salaryCategoryId,
-                    gender: r.gender,
-                    accommodationId: r.accommodationId,
-                });
-            }
-
+            const res = await overtimeService.getApprovalQueue("pending", queueParams());
             if (requestId !== latestApprovalsRequest.current) return;
-            const merged = mergeByEmployeeDayShift([...mappedOt, ...collapseDecideRows(mappedDecide)]);
-            setApprovals(merged);
+            const rows: OvertimeApprovalRow[] = (Array.isArray(res?.data) ? res.data : []).map(toRow);
+            setApprovals(rows);
             setPendingPagination(prev => ({
                 current: page ?? prev.current,
                 pageSize: pageSize ?? prev.pageSize,
-                total: merged.length,
+                total: rows.length,
             }));
         } catch (e: any) {
             if (requestId !== latestApprovalsRequest.current) return;
@@ -493,88 +306,14 @@ const OvertimeApprovals: React.FC = () => {
         const requestId = ++latestHistoryRequest.current;
         setHistoryLoading(true);
         try {
-            const { startDate, endDate } = getDateRange(displayMode, selectedDate, dateRange);
-            const fmt = "YYYY-MM-DD";
-            const params: any = {
-                startDate: startDate || dayjs().subtract(30, 'day').format(fmt),
-                endDate: endDate || dayjs().format(fmt),
-            };
-            if (selectedBranch) params.branchId = selectedBranch;
-            if (selectedDivision) params.divisionId = selectedDivision;
-            if (selectedDept) params.departmentId = selectedDept;
-            if (selectedCategory) params.categoryId = selectedCategory;
-            if (empSearchText.trim()) params.search = empSearchText.trim();
-
-            const [otHistRes, decideHistRes] = await Promise.allSettled([
-                approverEmpNo ? overtimeService.getAllApprovals(approverEmpNo) : Promise.resolve([]),
-                attendanceService.getDecideHistory({ ...params, otOnly: true })
-            ]);
-
-            const otHistRaw = otHistRes.status === "fulfilled"
-                ? (otHistRes.value?.data && Array.isArray(otHistRes.value.data) ? otHistRes.value.data : Array.isArray(otHistRes.value) ? otHistRes.value : [])
-                : [];
-            const mappedOt = mapRows(otHistRaw);
-
-            const decideHistRaw = decideHistRes.status === "fulfilled"
-                ? (decideHistRes.value?.data && Array.isArray(decideHistRes.value.data) ? decideHistRes.value.data : Array.isArray(decideHistRes.value) ? decideHistRes.value : [])
-                : [];
-
-            const otDecideHistory = decideHistRaw.filter((r: any) =>
-                (r.otApprovalStatus === "APPROVED" || r.otApprovalStatus === "REJECTED" || (r.decision === "APPROVED" && (r.flagType === "OT_ABOVE_THRESHOLD" || r.originalOtMins >= 60))) &&
-                r.otApprovalStatus !== "PENDING"
-            );
-
-            // An approved correction that left no overtime minutes has nothing to pay or approve, so it
-            // does not belong in the overtime history (it showed up as an APPROVED 0h 0m row).
-            const otDecideWithMinutes = otDecideHistory.filter((r: any) => {
-                if (r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED") return true;
-                const mins = r.otApprovedMins || (r.decidedOtMins ?? r.originalOtMins ?? 0);
-                return mins > 0;
-            });
-
-            const mappedDecideHistory: OvertimeApprovalRow[] = otDecideWithMinutes.map((r: any, idx: number) => {
-                const inTime = r.decidedInTime || r.originalInTime;
-                const outTime = r.decidedOutTime || r.originalOutTime;
-                const otMins = r.otApprovedMins || (r.decidedOtMins !== null && r.decidedOtMins !== undefined ? r.decidedOtMins : (r.originalOtMins || 0));
-                const status = r.otApprovalStatus === "REJECTED" || r.decision === "REJECTED"
-                    ? "REJECTED"
-                    : "APPROVED";
-
-                return {
-                    key: `decide_hist_${r.decideId || idx}`,
-                    overtimeId: r.decideId,
-                    decideId: r.decideId,
-                    empNo: r.empNo,
-                    empName: r.empName,
-                    shift: r.shiftName,
-                    overtimeDate: r.attendDate || r.attendanceDate || r.date,
-                    otStartTime: inTime ? formatWireTime(inTime) : "—",
-                    otEndTime: outTime ? formatWireTime(outTime) : "—",
-                    otMinutes: otMins,
-                    otRateMultiplier: 1.5,
-                    comments: r.adminRemarks || (status === "APPROVED" ? "Approved" : "Rejected"),
-                    reason: r.flagType === "OT_ABOVE_THRESHOLD" ? "OT Above Threshold" : (r.flagType || "Overtime"),
-                    status: status,
-                    flagType: r.flagType,
-                    source: "ATTENDANCE_CORRECTION",
-                    createdDateTime: r.attendDate || r.attendanceDate || r.date || "",
-                    branchId: r.branchId,
-                    divisionId: r.divisionId,
-                    departmentId: r.departmentId,
-                    designationId: r.designationId,
-                    salaryCategoryId: r.categoryId || r.salaryCategoryId,
-                    gender: r.gender,
-                    accommodationId: r.accommodationId,
-                };
-            });
-
+            const res = await overtimeService.getApprovalQueue("history", queueParams());
             if (requestId !== latestHistoryRequest.current) return;
-            const merged = mergeByEmployeeDayShift([...mappedOt, ...collapseDecideRows(mappedDecideHistory)]);
-            setHistoryApprovals(merged);
+            const rows: OvertimeApprovalRow[] = (Array.isArray(res?.data) ? res.data : []).map(toRow);
+            setHistoryApprovals(rows);
             setHistoryPagination(prev => ({
                 current: page ?? prev.current,
                 pageSize: pageSize ?? prev.pageSize,
-                total: merged.length,
+                total: rows.length,
             }));
         } catch (e: any) {
             if (requestId !== latestHistoryRequest.current) return;
