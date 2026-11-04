@@ -150,6 +150,87 @@
   transform: translateY(-2px);
 }
 
+/* Review & Approve modal */
+.review-progress {
+  margin-left: 12px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #8c8c8c;
+}
+.review-employee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f0f5ff;
+  border: 1px solid #d6e4ff;
+}
+.review-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #1677ff;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.review-employee-main { flex: 1; min-width: 0; }
+.review-employee-name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1f1f1f;
+}
+.review-empno {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1d39c4;
+  background: #fff;
+  border: 1px solid #adc6ff;
+  border-radius: 10px;
+}
+.review-employee-meta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #595959;
+}
+.review-date { flex: none; text-align: right; }
+.review-date-day { font-weight: 600; color: #1f1f1f; }
+.review-date-week { font-size: 12px; color: #8c8c8c; }
+.review-facts {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.review-fact {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  background: #fafafa;
+}
+.review-fact-label { font-size: 11px; color: #8c8c8c; text-transform: uppercase; letter-spacing: 0.3px; }
+.review-fact-value { margin-top: 2px; font-weight: 600; color: #262626; white-space: nowrap; }
+.review-flags { margin-bottom: 8px; min-height: 22px; }
+.review-note {
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+@media (max-width: 640px) {
+  .review-facts { grid-template-columns: 1fr 1fr; }
+  .review-employee { flex-wrap: wrap; }
+}
+
 .original-time-box {
   background-color: #fafafa;
   padding: 12px;

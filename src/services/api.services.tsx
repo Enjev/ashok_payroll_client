@@ -4796,6 +4796,31 @@ const overtimeService = {
   },
 
   /**
+   * The Overtime Approvals tabs. The server merges overtime requests with attendance corrections
+   * into one row per employee-day and applies the filters.
+   * GET /api/v1/overtime/approval-queue/{pending|history}
+   */
+  getApprovalQueue: async (
+    tab: "pending" | "history",
+    params: {
+      approverEmpNo: string;
+      startDate: string;
+      endDate: string;
+      search?: string;
+      branchId?: number;
+      divisionId?: number;
+      departmentId?: number;
+      designationId?: number;
+      categoryId?: number;
+      gender?: string;
+      accommodationId?: number;
+    }
+  ) => {
+    const response = await api.get(`overtime/approval-queue/${tab}`, { params });
+    return response.data;
+  },
+
+  /**
    * Approve an overtime request
    * PUT /api/v1/overtime/{overtimeId}/approve
    */

@@ -62,6 +62,37 @@ const { useBreakpoint } = Grid;
 const CALENDAR_DAY_STATUSES = ["WEEK_OFF", "HOLIDAY", "HOLIDAY_WORKED"];
 
 /** Staff and Trainees earn no overtime on a working day; the API refuses it as well. */
+// Statuses that mean the employee actually worked, so a punch in and a punch out must both exist.
+const WORKED_STATUSES = ["PRESENT", "HALF_DAY", "HALF_DAY_ON_DUTY", "HOLIDAY_WORKED"];
+const HALF_DAY_MIN_ATTENDED_MINS = 240; // mirrors AttendanceService on the server
+
+// Works the status out from the punches the way the server does for a normal day: a full shift
+// is Present, four hours and half the shift is a Half Day, anything shorter is Absent.
+// Returns null until both punches are filled in.
+const deriveStatusFromPunches = (inT: any, outT: any, record: any): string | null => {
+  if (!inT || !outT) return null;
+  let mins = outT.hour() * 60 + outT.minute() - (inT.hour() * 60 + inT.minute());
+  if (mins < 0) mins += 24 * 60; // crosses midnight
+  if (mins === 0) return null;
+  const attended = Math.max(0, mins - (record?.breakMins || 0));
+  const expected = record?.expectedWorkMins || 0;
+  const clearsFull = expected > 0 ? attended >= expected : attended >= 8 * 60;
+  const clearsHalf = attended >= HALF_DAY_MIN_ATTENDED_MINS && (expected > 0 ? attended / expected >= 0.5 : true);
+  const calendarDay = CALENDAR_DAY_STATUSES.includes(record?.originalStatus);
+  if (calendarDay) return clearsHalf && record?.originalStatus === "HOLIDAY" ? "HOLIDAY_WORKED" : record.originalStatus;
+  if (clearsFull) return "PRESENT";
+  if (clearsHalf) return "HALF_DAY";
+  return "ABSENT";
+};
+
+// A day marked as worked cannot be approved with a punch missing.
+const punchRule = (label: string) => ({ getFieldValue }: any) => ({
+  validator: (_: any, value: any) =>
+    value || !WORKED_STATUSES.includes(getFieldValue("decidedStatus"))
+      ? Promise.resolve()
+      : Promise.reject(new Error(`${label} is missing. Enter it before approving.`)),
+});
+
 const overtimeNotApplicable = (record: any, status?: string) =>
   record?.categoryEarnsOvertime === false && !CALENDAR_DAY_STATUSES.includes(status || "");
 
@@ -460,7 +491,16 @@ export const AttendanceDecide: React.FC = () => {
     // otherwise fall back to the original values
     const inTime = record.decision === "PENDING" ? record.originalInTime : (record.decidedInTime || record.originalInTime);
     const outTime = record.decidedOutTime || record.originalOutTime;
-    const status = record.decidedStatus || record.originalStatus || "PRESENT";
+    // ANOMALY is not a status a reviewer can pick: leave it blank until the punches decide it.
+    const storedStatus = record.decidedStatus || record.originalStatus || "PRESENT";
+    const derivedStatus = deriveStatusFromPunches(
+      inTime ? dayjs(inTime, "HH:mm:ss") : null,
+      outTime ? dayjs(outTime, "HH:mm:ss") : null,
+      record,
+    );
+    const status = storedStatus === "ANOMALY" || storedStatus === "HALF_DAY_LEAVE"
+      ? (derivedStatus || undefined)
+      : storedStatus;
     const otMins = overtimeNotApplicable(record, status)
       ? 0
       : record.decidedOtMins !== null && record.decidedOtMins !== undefined
@@ -476,9 +516,42 @@ export const AttendanceDecide: React.FC = () => {
     setIsModalVisible(true);
   };
 
-  const submitEdit = async () => {
+  // The status follows the punches: once both are filled it is worked out from the hours against
+  // the shift. The reviewer can still pick a different status afterwards.
+  const onPunchChanged = () => {
+    const derived = deriveStatusFromPunches(
+      form.getFieldValue("decidedInTime"),
+      form.getFieldValue("decidedOutTime"),
+      editingRecord,
+    );
+    const current = form.getFieldValue("decidedStatus");
+    if (derived) form.setFieldsValue({ decidedStatus: derived });
+    // Overtime follows the punches too, by the server's rule: time worked after the break beyond
+    // the shift's expected minutes, counted only from 60 minutes up. Seconds play no part.
+    const inT = form.getFieldValue("decidedInTime");
+    const outT = form.getFieldValue("decidedOutTime");
+    if (inT && outT && !otBlocked) {
+      let span = outT.hour() * 60 + outT.minute() - (inT.hour() * 60 + inT.minute());
+      if (span < 0) span += 24 * 60;
+      const worked = Math.max(0, span - (editingRecord?.breakMins || 0));
+      const expected = editingRecord?.expectedWorkMins || 0;
+      // A full day earns what lies past the shift; a half day earns what lies past half of it.
+      const line = derived === "PRESENT" ? expected : derived === "HALF_DAY" ? Math.floor(expected / 2) : 0;
+      const over = line > 0 && worked > line ? worked - line : 0;
+      form.setFieldsValue({ decidedOtMins: over >= 60 ? over : 0 });
+    }
+    if (derived) { /* status already set above */ }
+    else if (current && WORKED_STATUSES.includes(current)) form.setFieldsValue({ decidedStatus: undefined });
+    form.validateFields(["decidedInTime", "decidedOutTime"]).catch(() => undefined);
+  };
+
+  const submitEdit = async (openNext = false) => {
     try {
       const values = await form.validateFields();
+      if (!values.decidedStatus || values.decidedStatus === "ANOMALY") {
+        toastService.error("Status is still ANOMALY. Choose a status before saving.");
+        return;
+      }
       setModalLoading(true);
       const payload = {
         decidedInTime: values.decidedInTime ? values.decidedInTime.format("HH:mm:ss") : null,
@@ -504,7 +577,18 @@ export const AttendanceDecide: React.FC = () => {
         toastService.success("Edit saved. An admin can now review and approve the record.");
       }
       
-      setIsModalVisible(false);
+      // Approve & next: carry straight on to the following open day in the list, so reviewing a
+      // long list is one click per employee instead of close, find, open.
+      const idx = displayedRecords.findIndex((g) => g.key === editingRecord.key);
+      const next = openNext && modalMode === "APPROVE"
+        ? displayedRecords.slice(idx + 1).find((g) => g.decision === "PENDING" || g.decision === "EDITED")
+        : null;
+      if (next) {
+        openEditModal(next, "APPROVE");
+      } else {
+        setIsModalVisible(false);
+        if (openNext) toastService.info("No more records to review.");
+      }
       fetchRecords();
     } catch (err: any) {
       if (err.errorFields) return; // validation error
@@ -541,6 +625,11 @@ export const AttendanceDecide: React.FC = () => {
   };
 
   const openQuickAction = (type: "APPROVE" | "REJECT", group: any) => {
+    const effectiveStatus = group.decision === "EDITED" ? group.decidedStatus : group.originalStatus;
+    if (type === "APPROVE" && effectiveStatus === "ANOMALY") {
+      toastService.error("Status is still ANOMALY. Use Review & Approve to enter the punches and set the status first.");
+      return;
+    }
     setQuickActionType(type);
     setQuickActionIds(group.actionIds);
     setQuickActionRecord(group);
@@ -1306,44 +1395,88 @@ export const AttendanceDecide: React.FC = () => {
 
       {/* Edit / Approve Modal */}
       <Modal
-        title={modalMode === "APPROVE" ? "Review & Approve Record" : (editingRecord?.decision === "EDITED" ? "Re-Edit Attendance" : "Edit Attendance")}
+        title={
+          <span>
+            {modalMode === "APPROVE" ? "Review & Approve Record" : (editingRecord?.decision === "EDITED" ? "Re-Edit Attendance" : "Edit Attendance")}
+            {modalMode === "APPROVE" && editingRecord && (() => {
+              const open = displayedRecords.filter((g) => g.decision === "PENDING" || g.decision === "EDITED");
+              const pos = open.findIndex((g) => g.key === editingRecord.key);
+              return pos >= 0 ? <span className="review-progress">{pos + 1} of {open.length} to review</span> : null;
+            })()}
+          </span>
+        }
         open={isModalVisible}
-        onOk={submitEdit}
         onCancel={() => setIsModalVisible(false)}
-        okText={modalLoading ? "Editing" : (modalMode === "APPROVE" ? "Approve" : "Save Edit")}
-        confirmLoading={modalLoading}
-        width={600}
+        width={680}
+        centered
+        footer={[
+          <Button key="cancel" onClick={() => setIsModalVisible(false)} disabled={modalLoading}>Cancel</Button>,
+          <Button key="ok" type={modalMode === "APPROVE" ? "default" : "primary"} loading={modalLoading} onClick={() => submitEdit(false)}>
+            {modalMode === "APPROVE" ? "Approve" : "Save Edit"}
+          </Button>,
+          modalMode === "APPROVE" && (
+            <Button key="next" type="primary" loading={modalLoading} onClick={() => submitEdit(true)}>
+              Approve &amp; next
+            </Button>
+          ),
+        ]}
       >
         <Spin spinning={modalLoading} tip="Processing...">
         {editingRecord && (
           <>
-            <div className="original-time-box">
-              <Row gutter={16}>
-                <Col span={12}>
-                  <Text strong>Original In:</Text> {formatWireTime(editingRecord.originalInTime, { fallback: "Missing" })}
-                </Col>
-                <Col span={12}>
-                  <Text strong>Original Out:</Text> {formatWireTime(editingRecord.originalOutTime, { fallback: "Missing" })}
-                </Col>
-              </Row>
-              <div style={{ marginTop: 8 }}>
-                <Text strong>Original OT:</Text> {editingRecord.originalOtMins || 0} mins
-                {(editingRecord.flagTypes || [editingRecord.flagType]).map((f: string) => (
-                  <Tag key={f} color={getFlagColor(f)} style={{ marginLeft: 8 }}>
-                    {getFlagLabel(f)}
-                  </Tag>
-                ))}
-              </div>
-              {editingRecord.otApprovalStatus && (
-                <div style={{ marginTop: 8 }}>
-                  <Text strong>OT approval:</Text>{" "}
-                  <Tag color={editingRecord.otApprovalStatus === "APPROVED" ? "green" : editingRecord.otApprovalStatus === "REJECTED" ? "red" : "gold"}>
-                    {editingRecord.otApprovalStatus}
-                  </Tag>
-                  {editingRecord.otApprovalStatus === "APPROVED" && (
-                    <Text type="secondary"> ({editingRecord.otApprovedMins || 0} mins on the register)</Text>
-                  )}
+            <div className="review-employee">
+              <div className="review-avatar">{(editingRecord.empName || "?").trim().charAt(0).toUpperCase()}</div>
+              <div className="review-employee-main">
+                <div className="review-employee-name">
+                  {editingRecord.empName}
+                  <span className="review-empno">{editingRecord.empNo}</span>
                 </div>
+                <div className="review-employee-meta">
+                  {[editingRecord.departmentName, editingRecord.designationName, editingRecord.branchName]
+                    .filter(Boolean)
+                    .join("  ·  ") || "Department and designation not set"}
+                </div>
+              </div>
+              <div className="review-date">
+                <div className="review-date-day">{dayjs(editingRecord.attendDate).format("DD MMM YYYY")}</div>
+                <div className="review-date-week">{dayjs(editingRecord.attendDate).format("dddd")}</div>
+              </div>
+            </div>
+
+            <div className="review-facts">
+              <div className="review-fact">
+                <span className="review-fact-label">Shift{editingRecord.shiftName ? ` · ${editingRecord.shiftName}` : ""}</span>
+                <span className="review-fact-value">
+                  {editingRecord.shiftStartTime && editingRecord.shiftEndTime
+                    ? `${formatWireTime(editingRecord.shiftStartTime)} – ${formatWireTime(editingRecord.shiftEndTime)}`
+                    : "—"}
+                </span>
+              </div>
+              <div className="review-fact">
+                <span className="review-fact-label">Original in</span>
+                <span className="review-fact-value">{formatWireTime(editingRecord.originalInTime, { fallback: "Missing" })}</span>
+              </div>
+              <div className="review-fact">
+                <span className="review-fact-label">Original out</span>
+                <span className="review-fact-value">{formatWireTime(editingRecord.originalOutTime, { fallback: "Missing" })}</span>
+              </div>
+              <div className="review-fact">
+                <span className="review-fact-label">Original OT</span>
+                <span className="review-fact-value">{editingRecord.originalOtMins || 0} mins</span>
+              </div>
+            </div>
+
+            <div className="review-flags">
+              {(editingRecord.flagTypes || [editingRecord.flagType]).map((f: string) => (
+                <Tag key={f} color={getFlagColor(f)} style={{ marginInlineEnd: 6 }}>
+                  {getFlagLabel(f)}
+                </Tag>
+              ))}
+              {editingRecord.otApprovalStatus && (
+                <Tag color={editingRecord.otApprovalStatus === "APPROVED" ? "green" : editingRecord.otApprovalStatus === "REJECTED" ? "red" : "gold"}>
+                  OT {editingRecord.otApprovalStatus}
+                  {editingRecord.otApprovalStatus === "APPROVED" ? ` · ${editingRecord.otApprovedMins || 0} mins on the register` : ""}
+                </Tag>
               )}
             </div>
 
@@ -1362,24 +1495,47 @@ export const AttendanceDecide: React.FC = () => {
               />
             )}
 
-            <div style={{ marginBottom: 12 }}>
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                <ClockCircleOutlined /> OT decided here is a claim, not a payable entry. Approving this
-                correction raises the minutes in <Text strong>Overtime &rarr; Overtime Approvals</Text>;
-                the attendance register stays at 0 OT until an overtime approver signs it off.
-              </Text>
+            <div className="review-note">
+              <ClockCircleOutlined /> OT here is a claim, not a payable entry. It goes to{" "}
+              <Text strong>Overtime Approvals</Text> and stays off the register until approved there.
             </div>
 
-            <Form form={form} layout="vertical">
+            <Form
+              form={form}
+              layout="vertical"
+              onValuesChange={(changed) => {
+                if ("decidedInTime" in changed || "decidedOutTime" in changed) onPunchChanged();
+              }}
+            >
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Item name="decidedInTime" label="New Punch In">
-                    <TimePicker format="hh:mm:ss A" use12Hours style={{ width: "100%" }} />
+                  <Form.Item
+                    name="decidedInTime"
+                    label="New Punch In"
+                    dependencies={["decidedStatus"]}
+                    rules={[punchRule("Punch In")]}
+                    extra={editingRecord.shiftStartTime && (
+                      <a onClick={() => { form.setFieldsValue({ decidedInTime: dayjs(editingRecord.shiftStartTime, "HH:mm:ss") }); onPunchChanged(); }}>
+                        Use shift start
+                      </a>
+                    )}
+                  >
+                    <TimePicker format="hh:mm A" use12Hours needConfirm={false} style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
-                  <Form.Item name="decidedOutTime" label="New Punch Out">
-                    <TimePicker format="hh:mm:ss A" use12Hours style={{ width: "100%" }} />
+                  <Form.Item
+                    name="decidedOutTime"
+                    label="New Punch Out"
+                    dependencies={["decidedStatus"]}
+                    rules={[punchRule("Punch Out")]}
+                    extra={editingRecord.shiftEndTime && (
+                      <a onClick={() => { form.setFieldsValue({ decidedOutTime: dayjs(editingRecord.shiftEndTime, "HH:mm:ss") }); onPunchChanged(); }}>
+                        Use shift end
+                      </a>
+                    )}
+                  >
+                    <TimePicker format="hh:mm A" use12Hours needConfirm={false} style={{ width: "100%" }} />
                   </Form.Item>
                 </Col>
               </Row>
@@ -1396,11 +1552,15 @@ export const AttendanceDecide: React.FC = () => {
                   </Form.Item>
                 </Col>
                 <Col span={12}>
-                  <Form.Item name="decidedStatus" label="Status Override">
-                    <Select>
+                  <Form.Item
+                    name="decidedStatus"
+                    label="Status"
+                    extra="Worked out from the punch in and out; change it only if needed."
+                    rules={[{ required: true, message: "Enter the punch in and out, or choose a status" }]}
+                  >
+                    <Select placeholder="Set from punch times">
                       <Select.Option value="PRESENT">Present</Select.Option>
                       <Select.Option value="HALF_DAY">Half Day</Select.Option>
-                      <Select.Option value="HALF_DAY_LEAVE">Half Day &mdash; Leave</Select.Option>
                       <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
                       <Select.Option value="ABSENT">Absent</Select.Option>
                       <Select.Option value="LEAVE">Leave</Select.Option>
@@ -1491,7 +1651,6 @@ export const AttendanceDecide: React.FC = () => {
                 <Select allowClear placeholder="Select to override">
                   <Select.Option value="PRESENT">Present</Select.Option>
                   <Select.Option value="HALF_DAY">Half Day</Select.Option>
-                  <Select.Option value="HALF_DAY_LEAVE">Half Day &mdash; Leave</Select.Option>
                   <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
                   <Select.Option value="ABSENT">Absent</Select.Option>
                   <Select.Option value="LEAVE">Leave</Select.Option>
