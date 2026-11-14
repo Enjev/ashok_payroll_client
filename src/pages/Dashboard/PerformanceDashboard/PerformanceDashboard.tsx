@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber, Segmented, Empty, Spin } from 'antd';
 import TaskPerformanceView from './TaskPerformanceView';
+import { GroupedView, GroupLevel, GroupNode, buildGroupTree, collectGroupKeys, sortByLevels } from './PerformanceGroups';
 import { MachineIcon, LabourerIcon } from '../../Employee/MachineAssignment/workModeIcons';
 import { Pie, Column, Line } from '@ant-design/plots';
 import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
@@ -86,6 +87,14 @@ interface PerformanceData {
   grade?: string;
   categoryName?: string;
 }
+
+// Grouping hierarchy for the advanced view, outermost first.
+const GROUP_LEVELS: GroupLevel<PerformanceData>[] = [
+  { title: 'Division', value: d => (d.machineDivision && d.machineDivision !== '-') ? d.machineDivision : 'Unassigned' },
+  { title: 'Salary Category', value: d => (d.categoryName && d.categoryName !== '-') ? d.categoryName : 'Unassigned' },
+  { title: 'Department', value: d => (d.machineDepartment && d.machineDepartment !== '-') ? d.machineDepartment : 'Unassigned' },
+  { title: 'Shift', value: d => (d.shiftName && d.shiftName !== '-') ? d.shiftName : 'Unassigned' },
+];
 
 const PerformanceDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -376,16 +385,23 @@ const PerformanceDashboard: React.FC = () => {
     setCurrentPage(1);
   }, [filteredData]);
 
+  // Order: Division > Salary Category > Department > Shift > Employee.
   const sortedData = useMemo(() => {
-    return [...filteredData].sort((a, b) => {
-      const divA = a.machineDivision || 'Unassigned';
-      const divB = b.machineDivision || 'Unassigned';
-      if (divA !== divB) return divA.localeCompare(divB);
-      const deptA = a.machineDepartment || 'Unassigned';
-      const deptB = b.machineDepartment || 'Unassigned';
-      return deptA.localeCompare(deptB);
-    });
+    return sortByLevels(filteredData, GROUP_LEVELS, (a, b) =>
+      (a.empNo || '').localeCompare(b.empNo || '', undefined, { numeric: true }));
   }, [filteredData]);
+
+  const [viewType, setViewType] = useState<'table' | 'grouped'>('grouped');
+  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
+
+  const groupTree = useMemo(() => buildGroupTree(sortedData, GROUP_LEVELS), [sortedData]);
+
+  // Open the top level (divisions) whenever the data changes.
+  useEffect(() => {
+    setExpandedKeys(groupTree.map(n => n.key));
+  }, [groupTree]);
+
+  const allGroupKeys = useMemo(() => collectGroupKeys(groupTree), [groupTree]);
 
   const totalEmployees = filteredData.length;
   const betterCount = filteredData.filter(d => d.performance === 'Better').length;
@@ -617,11 +633,13 @@ const PerformanceDashboard: React.FC = () => {
       dataIndex: 'machineDivision',
       key: 'machineDivision'
     },
-    { 
-      title: 'Department', 
+    { title: 'Salary Category', dataIndex: 'categoryName', key: 'categoryName', render: (v: string) => v || '-' },
+    {
+      title: 'Department',
       dataIndex: 'machineDepartment',
       key: 'machineDepartment'
     },
+    { title: 'Shift', dataIndex: 'shiftName', key: 'shiftName', render: (v: string) => v || '-' },
     { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Name', dataIndex: 'empName', key: 'empName' },
     { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
@@ -757,10 +775,12 @@ const PerformanceDashboard: React.FC = () => {
       if (reportType === 'overall') {
       // Table Data
       const tableStartY = nextY;
-      const tableRows = filteredData.map((d, index) => [
+      const tableRows = sortedData.map((d, index) => [
         String(index + 1),
         d.machineDivision || "-",
+        d.categoryName || "-",
         d.machineDepartment || "-",
+        d.shiftName || "-",
         d.attendDate || "-",
         d.punchInTime || "-",
         d.empNo || "-",
@@ -772,13 +792,15 @@ const PerformanceDashboard: React.FC = () => {
         d.machineNo || "-",
         d.workHours || "-",
         d.efficiencyText || "-",
-        d.performance || "-"
+        d.performance || "-",
+        d.remarks || "-"
       ]);
 
       autoTable(doc, {
         startY: tableStartY,
-        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
+        head: [["S.No", "Division", "Salary Category", "Department", "Shift", "Date", "Punch In", "Emp ID", "Name", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance", "Remarks"]],
         body: tableRows,
+        columnStyles: { 17: { cellWidth: 40 } },
         styles: {
           fontSize: 8,
           cellPadding: 2.5,
@@ -800,12 +822,12 @@ const PerformanceDashboard: React.FC = () => {
         },
         didParseCell: (data) => {
           if (data.section === 'body') {
-            if (data.column.index === 10) { // M/C Compare
+            if (data.column.index === 12) { // M/C Compare
               const val = String(data.cell.raw || "");
               if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
               else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
             }
-            if (data.column.index === 14) { // Performance
+            if (data.column.index === 16) { // Performance
               const val = String(data.cell.raw || "");
               if (val === 'Better') {
                 data.cell.styles.textColor = [56, 158, 13];
@@ -831,38 +853,29 @@ const PerformanceDashboard: React.FC = () => {
       nextY = (doc as any).lastAutoTable.finalY + 15;
 
       } else if (reportType === 'division') {
-      // 1. Group by Division & Department
-      const groupedData: Record<string, Record<string, any[]>> = {};
-      filteredData.forEach(d => {
-        const div = d.machineDivision || "Unassigned Division";
-        const dept = d.machineDepartment || "Unassigned Department";
-        if (!groupedData[div]) groupedData[div] = {};
-        if (!groupedData[div][dept]) groupedData[div][dept] = [];
-        groupedData[div][dept].push(d);
-      });
+      // Group by Division > Salary Category > Department > Shift, one table per shift.
+      const pdfTree = buildGroupTree(sortedData, GROUP_LEVELS);
+      const headFont = [[24, 43, 73], [51, 65, 85], [71, 85, 105], [100, 116, 139]];
 
-      Object.keys(groupedData).sort().forEach(div => {
-        checkPageBreak(30);
-        doc.setFontSize(12);
-        doc.setTextColor(24, 43, 73);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Division: ${div}`, 14, nextY);
-        nextY += 8;
-
-        const depts = groupedData[div];
-        Object.keys(depts).sort().forEach(dept => {
-          checkPageBreak(30);
-          
-          doc.setFontSize(11);
-          doc.setTextColor(71, 85, 105);
+      const drawGroup = (nodes: GroupNode<PerformanceData>[], level: number) => {
+        nodes.forEach(node => {
+          checkPageBreak(level === GROUP_LEVELS.length - 1 ? 40 : 20);
+          doc.setFontSize(level === 0 ? 12 : 10.5);
+          const c = headFont[level] || headFont[3];
+          doc.setTextColor(c[0], c[1], c[2]);
           doc.setFont("helvetica", "bold");
-          doc.text(`Department: ${dept}`, 14, nextY);
-          
-          const employees = depts[dept];
-          const rows = employees.map((e, index) => [
+          doc.text(`${GROUP_LEVELS[level].title}: ${node.label}  (${node.rows.length})`, 14 + level * 4, nextY);
+
+          if (node.children) {
+            nextY += 7;
+            drawGroup(node.children, level + 1);
+            return;
+          }
+
+          const rows = node.rows.map((e, index) => [
             String(index + 1),
-            e.empNo || "-", 
-            e.empName || "-", 
+            e.empNo || "-",
+            e.empName || "-",
             e.attendDate || "-",
             e.punchInTime || "-",
             e.grade || "-",
@@ -872,13 +885,16 @@ const PerformanceDashboard: React.FC = () => {
             e.machineNo || "-",
             e.workHours || "-",
             e.efficiencyText || "-",
-            e.performance || "-"
+            e.performance || "-",
+            e.remarks || "-"
           ]);
 
           autoTable(doc, {
-            startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Date", "Punch In", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
+            startY: nextY + 3,
+            margin: { left: 14 + level * 4 },
+            head: [["S.No", "Emp ID", "Name", "Date", "Punch In", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance", "Remarks"]],
             body: rows,
+            columnStyles: { 13: { cellWidth: 45 } },
             styles: {
               fontSize: 8,
               cellPadding: 2.5,
@@ -900,7 +916,7 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 8) { // M/C Compare
+                if (data.column.index === 8) { // Work Load
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
@@ -921,10 +937,12 @@ const PerformanceDashboard: React.FC = () => {
               }
             }
           });
-          nextY = (doc as any).lastAutoTable.finalY + 10;
+          nextY = (doc as any).lastAutoTable.finalY + 8;
         });
-        nextY += 5;
-      });
+        nextY += 2;
+      };
+
+      drawGroup(pdfTree, 0);
 
       } else if (reportType === 'machine') {
       // 2. Group by Machine
@@ -1218,6 +1236,15 @@ const PerformanceDashboard: React.FC = () => {
     }
   };
 
+  // Leaf table: the grouping columns are shown by the headers, so drop them here.
+  const leafColumns = useMemo(() => {
+    const hidden = ['machineDivision', 'categoryName', 'machineDepartment', 'shiftName'];
+    return columns
+      .filter(c => !hidden.includes(c.key as string))
+      .map(c => c.key === 'sno' ? { ...c, render: (_: any, __: any, index: number) => index + 1 } : c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, pageSize]);
+
   return (
     <div className="performance-dashboard-container">
       <Row className="header-row">
@@ -1263,7 +1290,7 @@ const PerformanceDashboard: React.FC = () => {
                 style={{ width: 220 }}
                 options={[
                   { value: 'overall', label: 'Overall' },
-                  { value: 'division', label: 'Order by Division & Dept' },
+                  { value: 'division', label: 'Order by Division, Category, Dept & Shift' },
                   { value: 'grade', label: 'Order by Grade' },
                   { value: 'machine', label: 'Order by Machine' },
                   { value: 'category', label: 'Order by Salary Category' },
@@ -1600,36 +1627,80 @@ const PerformanceDashboard: React.FC = () => {
         title="Individual Employee Performance" 
         className="employee-table-card"
         extra={
-          <Button
-            type="primary"
-            ghost
-            icon={<FilePdfOutlined />}
-            onClick={() => handleDownloadPDF('overall')}
-            loading={exportingPdf}
-            size="small"
-          >
-            Export PDF
-          </Button>
+          <Flex align="center" gap="small" wrap="wrap">
+            <Segmented
+              size="small"
+              value={viewType}
+              onChange={(v) => setViewType(v as 'table' | 'grouped')}
+              options={[
+                { label: 'Grouped', value: 'grouped' },
+                { label: 'Table', value: 'table' },
+              ]}
+            />
+            {viewType === 'grouped' && (
+              <>
+                <Button size="small" onClick={() => setExpandedKeys(allGroupKeys)}>Expand all</Button>
+                <Button size="small" onClick={() => setExpandedKeys([])}>Collapse all</Button>
+              </>
+            )}
+            <Button
+              type="primary"
+              ghost
+              icon={<FilePdfOutlined />}
+              onClick={() => handleDownloadPDF('overall')}
+              loading={exportingPdf}
+              size="small"
+            >
+              Export PDF
+            </Button>
+          </Flex>
         }
       >
-        <Table
-          columns={columns}
-          dataSource={sortedData}
-          rowKey="id"
-          loading={loading}
-          pagination={{ 
-            current: currentPage,
-            pageSize: pageSize,
-            showSizeChanger: true,
-            pageSizeOptions: ['10', '20', '50', '100'],
-            onChange: (page, size) => {
-              setCurrentPage(page);
-              if (size) setPageSize(size);
-            }
-          }}
-          scroll={{ x: 'max-content' }}
-          bordered
-        />
+        {viewType === 'grouped' ? (
+          <Spin spinning={loading}>
+            {groupTree.length > 0
+              ? (
+                <GroupedView<PerformanceData>
+                  tree={groupTree}
+                  levels={GROUP_LEVELS}
+                  expandedKeys={expandedKeys}
+                  onExpandedChange={setExpandedKeys}
+                  performanceOf={(r) => r.performance}
+                  renderLeaf={(rows) => (
+                    <Table
+                      columns={leafColumns}
+                      dataSource={rows}
+                      rowKey="id"
+                      size="small"
+                      pagination={false}
+                      scroll={{ x: 'max-content' }}
+                      bordered
+                    />
+                  )}
+                />
+              )
+              : <Empty description="No performance records for the selected filters" />}
+          </Spin>
+        ) : (
+          <Table
+            columns={columns}
+            dataSource={sortedData}
+            rowKey="id"
+            loading={loading}
+            pagination={{
+              current: currentPage,
+              pageSize: pageSize,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '20', '50', '100'],
+              onChange: (page, size) => {
+                setCurrentPage(page);
+                if (size) setPageSize(size);
+              }
+            }}
+            scroll={{ x: 'max-content' }}
+            bordered
+          />
+        )}
       </Card>
       </>)}
     </div>
