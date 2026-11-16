@@ -1,102 +1,123 @@
 import React from "react";
 import { Collapse, Flex, Tag } from "antd";
 
-/** One level of the grouping hierarchy (outermost first), e.g. Division, Salary Category, Department, Shift. */
-export interface GroupLevel<T> {
-  title: string;
-  value: (row: T) => string;
+/** Totals the API computes for a group, and for the whole report. */
+export interface ApiStats {
+  total: number;
+  better: number;
+  good: number;
+  bad: number;
+  highCapacity: number;
+  equalCapacity: number;
+  lowCapacity: number;
+  avgEfficiency: number | null;
 }
 
-export interface GroupNode<T> {
+/** One node of Division > Department > Shift. Shifts carry the employee rows; the others carry children. */
+export interface ApiGroup<T, S = ApiStats> {
   key: string;
+  level: "DIVISION" | "DEPARTMENT" | "SHIFT";
   label: string;
-  rows: T[];
-  children?: GroupNode<T>[];
+  stats: S;
+  children?: ApiGroup<T, S>[] | null;
+  rows?: T[] | null;
 }
 
-/** Rows must already be sorted by the same levels; insertion order is then the display order. */
-export const buildGroupTree = <T,>(rows: T[], levels: GroupLevel<T>[], level = 0, parentKey = ""): GroupNode<T>[] => {
-  if (level >= levels.length) return [];
-  const buckets = new Map<string, T[]>();
-  rows.forEach((r) => {
-    const label = levels[level].value(r);
-    if (!buckets.has(label)) buckets.set(label, []);
-    buckets.get(label)!.push(r);
-  });
-  return Array.from(buckets.entries()).map(([label, bucket]) => {
-    const key = `${parentKey}/${label}`;
-    return {
-      key,
-      label,
-      rows: bucket,
-      children: level + 1 < levels.length ? buildGroupTree(bucket, levels, level + 1, key) : undefined,
-    };
-  });
+export interface GroupedResult<T, S = ApiStats> {
+  summary: S;
+  groups: ApiGroup<T, S>[];
+}
+
+export const EMPTY_STATS: ApiStats = {
+  total: 0, better: 0, good: 0, bad: 0, highCapacity: 0, equalCapacity: 0, lowCapacity: 0, avgEfficiency: null,
 };
 
-/** Sorts by every level in turn, then by the tie-break. */
-export const sortByLevels = <T,>(rows: T[], levels: GroupLevel<T>[], tieBreak: (a: T, b: T) => number): T[] =>
-  [...rows].sort((a, b) => {
-    for (const level of levels) {
-      const c = level.value(a).localeCompare(level.value(b));
-      if (c !== 0) return c;
-    }
-    return tieBreak(a, b);
-  });
+export const EMPTY_RESULT = <T,>(): GroupedResult<T> => ({ summary: EMPTY_STATS, groups: [] });
+
+const LEVEL_TITLE: Record<ApiGroup<unknown>["level"], string> = {
+  DIVISION: "Division",
+  DEPARTMENT: "Department",
+  SHIFT: "Shift",
+};
+
+export const levelTitle = (level: ApiGroup<unknown>["level"]) => LEVEL_TITLE[level] || level;
+
+/** The employee rows of every group, in the order the API sent them. */
+export const flattenRows = <T, S = ApiStats>(groups: ApiGroup<T, S>[]): T[] => {
+  const out: T[] = [];
+  const walk = (nodes: ApiGroup<T, S>[]) =>
+    nodes.forEach((n) => {
+      if (n.children && n.children.length) walk(n.children);
+      else if (n.rows) out.push(...n.rows);
+    });
+  walk(groups);
+  return out;
+};
 
 /** Keys of every group that has children, for "Expand all". */
-export const collectGroupKeys = <T,>(tree: GroupNode<T>[]): string[] => {
+export const collectGroupKeys = <T, S = ApiStats>(groups: ApiGroup<T, S>[]): string[] => {
   const keys: string[] = [];
-  const walk = (nodes: GroupNode<T>[]) =>
+  const walk = (nodes: ApiGroup<T, S>[]) =>
     nodes.forEach((n) => {
-      if (n.children) {
-        keys.push(n.key);
-        walk(n.children);
-      }
+      keys.push(n.key);
+      if (n.children) walk(n.children);
     });
-  walk(tree);
+  walk(groups);
   return keys;
 };
 
-interface GroupedViewProps<T> {
-  tree: GroupNode<T>[];
-  levels: GroupLevel<T>[];
+interface GroupedViewProps<T, S> {
+  groups: ApiGroup<T, S>[];
   expandedKeys: string[];
   onExpandedChange: (keys: string[]) => void;
-  /** The employee table under the innermost group. */
+  /** The employee table under a shift. */
   renderLeaf: (rows: T[]) => React.ReactNode;
-  /** Bad / Good / Better of a row, for the counts in each header. */
-  performanceOf: (row: T) => string | null | undefined;
+  /** Names the High / Equal / Low counts in each header: "Load" for machines, "Teams" for tasks. */
+  capacityLabel?: string;
+  /** Draws a group's totals when they are not the performance ones. */
+  renderStats?: (stats: S) => React.ReactNode;
 }
 
-/** Nested collapsible groups: each header shows the headcount and the Better / Good / Bad split. */
-export function GroupedView<T>({ tree, levels, expandedKeys, onExpandedChange, renderLeaf, performanceOf }: GroupedViewProps<T>) {
-  const label = (node: GroupNode<T>, level: number) => {
-    const count = (band: string) => node.rows.filter((r) => performanceOf(r) === band).length;
-    const better = count("Better");
-    const good = count("Good");
-    const bad = count("Bad");
+/**
+ * Nested collapsible groups. Every header carries that group's own totals, which the API computed,
+ * so a division can be read without opening it.
+ */
+export function GroupedView<T, S = ApiStats>({ groups, expandedKeys, onExpandedChange, renderLeaf, capacityLabel = "Load", renderStats }: GroupedViewProps<T, S>) {
+  const label = (node: ApiGroup<T, S>) => {
+    const s = node.stats as unknown as ApiStats;
+    const top = node.level === "DIVISION";
     return (
       <Flex align="center" gap={8} wrap="wrap">
-        <span style={{ fontSize: 11, color: "#8c8c8c", textTransform: "uppercase", letterSpacing: 0.3 }}>{levels[level].title}</span>
-        <span style={{ fontWeight: level === 0 ? 700 : 600, fontSize: level === 0 ? 15 : 14 }}>{node.label}</span>
+        <span style={{ fontSize: 11, color: "#8c8c8c", textTransform: "uppercase", letterSpacing: 0.3 }}>{levelTitle(node.level)}</span>
+        <span style={{ fontWeight: top ? 700 : 600, fontSize: top ? 15 : 14 }}>{node.label}</span>
         <Tag style={{ margin: 0 }}>
-          {node.rows.length} {node.rows.length === 1 ? "employee" : "employees"}
+          {s.total} {s.total === 1 ? "employee" : "employees"}
         </Tag>
-        {better > 0 && <Tag color="success" style={{ margin: 0 }}>Better {better}</Tag>}
-        {good > 0 && <Tag color="processing" style={{ margin: 0 }}>Good {good}</Tag>}
-        {bad > 0 && <Tag color="error" style={{ margin: 0 }}>Bad {bad}</Tag>}
+        {renderStats ? renderStats(node.stats) : <>
+        {s.better > 0 && <Tag color="success" style={{ margin: 0 }}>Better {s.better}</Tag>}
+        {s.good > 0 && <Tag color="processing" style={{ margin: 0 }}>Good {s.good}</Tag>}
+        {s.bad > 0 && <Tag color="error" style={{ margin: 0 }}>Bad {s.bad}</Tag>}
+        {s.avgEfficiency != null && <Tag style={{ margin: 0 }}>Avg efficiency {s.avgEfficiency}%</Tag>}
+        {(s.highCapacity > 0 || s.equalCapacity > 0 || s.lowCapacity > 0) && (
+          <span style={{ fontSize: 12, color: "#595959" }}>
+            {capacityLabel}:{" "}
+            <span style={{ color: "#389e0d" }}>High {s.highCapacity}</span> ·{" "}
+            <span>Equal {s.equalCapacity}</span> ·{" "}
+            <span style={{ color: "#cf1322" }}>Low {s.lowCapacity}</span>
+          </span>
+        )}
+        </>}
       </Flex>
     );
   };
 
-  const render = (nodes: GroupNode<T>[], level: number): React.ReactNode => {
+  const render = (nodes: ApiGroup<T, S>[], depth: number): React.ReactNode => {
     const levelKeys = new Set(nodes.map((n) => n.key));
     return (
       <Collapse
         size="small"
-        bordered={level === 0}
-        className={`perf-group perf-group-l${level}`}
+        bordered={depth === 0}
+        className={`perf-group perf-group-l${depth}`}
         activeKey={expandedKeys.filter((k) => levelKeys.has(k))}
         onChange={(keys) => {
           const open = Array.isArray(keys) ? keys : [keys];
@@ -104,12 +125,12 @@ export function GroupedView<T>({ tree, levels, expandedKeys, onExpandedChange, r
         }}
         items={nodes.map((node) => ({
           key: node.key,
-          label: label(node, level),
-          children: node.children ? render(node.children, level + 1) : renderLeaf(node.rows),
+          label: label(node),
+          children: node.children && node.children.length ? render(node.children, depth + 1) : renderLeaf(node.rows || []),
         }))}
       />
     );
   };
 
-  return <>{render(tree, 0)}</>;
+  return <>{render(groups, 0)}</>;
 }
