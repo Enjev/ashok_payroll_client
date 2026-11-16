@@ -997,12 +997,12 @@ const MachineAssignment: React.FC = () => {
                     pageSizeOptions: ['10', '20', '50', '100'],
                     showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
                     onChange: (page, pageSize) => {
+                      // Paging is done on the client over the list already loaded; refetching here
+                      // re-ran the whole server query on every page click.
                       setAllotmentPagination(prev => ({ ...prev, current: page, pageSize }));
-                      fetchUnassigned(page, pageSize);
                     },
                     onShowSizeChange: (_current, size) => {
                       setAllotmentPagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                      fetchUnassigned(1, size);
                     },
                   }}
                   scroll={{ x: 'max-content' }}
@@ -1026,12 +1026,12 @@ const MachineAssignment: React.FC = () => {
                     pageSizeOptions: ['10', '20', '50', '100'],
                     showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} assignments`,
                     onChange: (page, pageSize) => {
+                      // Paging is done on the client over the list already loaded; refetching here
+                      // re-ran the whole server query on every page click.
                       setPerformancePagination(prev => ({ ...prev, current: page, pageSize }));
-                      fetchPendingPerformance(page, pageSize);
                     },
                     onShowSizeChange: (_current, size) => {
                       setPerformancePagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                      fetchPendingPerformance(1, size);
                     },
                   }}
                   scroll={{ x: 'max-content' }}
@@ -1055,12 +1055,12 @@ const MachineAssignment: React.FC = () => {
                     pageSizeOptions: ['10', '20', '50', '100'],
                     showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} records`,
                     onChange: (page, pageSize) => {
+                      // Paging is done on the client over the list already loaded; refetching here
+                      // re-ran the whole server query on every page click.
                       setCompletedPagination(prev => ({ ...prev, current: page, pageSize }));
-                      fetchCompletedAssignments(page, pageSize);
                     },
                     onShowSizeChange: (_current, size) => {
                       setCompletedPagination(prev => ({ ...prev, current: 1, pageSize: size }));
-                      fetchCompletedAssignments(1, size);
                     },
                   }}
                   scroll={{ x: 'max-content' }}
