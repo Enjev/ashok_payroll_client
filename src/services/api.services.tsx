@@ -188,6 +188,24 @@ const userService = {
 
 };
 
+/** Everything the Performance Reports filter bar narrows by; empty or missing lists mean "all". */
+export interface PerformanceFilterRequest {
+  startDate: string;
+  endDate: string;
+  branchIds?: number[];
+  divisions?: string[];
+  departments?: string[];
+  designations?: string[];
+  categoryIds?: number[];
+  shiftIds?: number[];
+  machines?: string[];
+  gradeIds?: number[];
+  workLoads?: string[];
+  effMin?: number | null;
+  effMax?: number | null;
+  search?: string;
+}
+
 const superAdmin = {
   getShifts: async () => {
     try {
@@ -599,6 +617,25 @@ const superAdmin = {
     }
   },
 
+  // Filtered and grouped (Division > Department > Shift, with totals) by the API.
+  getPerformanceGrouped: async (request: PerformanceFilterRequest) => {
+    try {
+      const response = await api.post('dashboard/performance/grouped', request);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch performance dashboard data";
+    }
+  },
+
+  getTaskPerformanceGrouped: async (request: PerformanceFilterRequest) => {
+    try {
+      const response = await api.post('dashboard/performance/task-grouped', request);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch task performance data";
+    }
+  },
+
   getWorkValidationData: async (params: WorkValidationParams) => {
     try {
       const response = await api.get('dashboard/work-validation/data', { params });
@@ -613,6 +650,15 @@ const superAdmin = {
       return response.data.result || response.data.data || response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch all work validation data for export";
+    }
+  },
+  // Work validation arranged Division > Department > Shift with totals at every level (not paged).
+  getWorkValidationGrouped: async (params: Omit<WorkValidationParams, 'page' | 'size'>) => {
+    try {
+      const response = await api.get('dashboard/work-validation/grouped', { params });
+      return response.data.result || response.data.data || response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch grouped work validation data";
     }
   },
   getAutomaticReportData: async (params: {
