@@ -317,7 +317,7 @@ const PerformanceDashboard: React.FC = () => {
   const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>(EMPTY_FILTERS);
 
   // How the API groups and orders the report. It drives the screen and the exported PDF alike.
-  type ReportType = 'overall' | 'grade' | 'machine' | 'category' | 'shift';
+  type ReportType = 'overall' | 'grade' | 'machine' | 'category' | 'employee';
   const [selectedReportType, setSelectedReportType] = useState<ReportType>('overall');
   // Grade and machine grouping only exist for machine work.
   const reportType: ReportType =
@@ -756,11 +756,11 @@ const PerformanceDashboard: React.FC = () => {
 
       type PdfColumn = { head: string; value: (e: PerformanceData) => string; hideIn: ReportType[] };
       const allColumns: PdfColumn[] = [
-        { head: "Emp ID", value: e => e.empNo || "-", hideIn: [] },
-        { head: "Name", value: e => e.empName || "-", hideIn: [] },
+        { head: "Emp ID", value: e => e.empNo || "-", hideIn: ['employee'] },
+        { head: "Name", value: e => e.empName || "-", hideIn: ['employee'] },
         { head: "Division", value: e => e.machineDivision || "-", hideIn: ['overall'] },
         { head: "Department", value: e => e.machineDepartment || "-", hideIn: ['overall'] },
-        { head: "Shift", value: e => e.shiftName || "-", hideIn: ['overall', 'shift'] },
+        { head: "Shift", value: e => e.shiftName || "-", hideIn: ['overall', 'employee'] },
         { head: "Date", value: e => e.attendDate || "-", hideIn: [] },
         { head: "Grade", value: e => e.grade || "-", hideIn: ['grade'] },
         { head: "Grade M/C", value: e => String(e.expectedMachineCount || 0), hideIn: [] },
@@ -768,7 +768,7 @@ const PerformanceDashboard: React.FC = () => {
         { head: "Work Load", value: e => e.machineCompareStatus || "-", hideIn: [] },
         { head: "Machines", value: e => e.machineNo || "-", hideIn: ['machine'] },
         { head: "Efficiency", value: e => e.efficiencyText || "-", hideIn: [] },
-        { head: "Remarks", value: e => e.remarks || "-", hideIn: ['grade', 'machine', 'category', 'shift'] },
+        { head: "Remarks", value: e => e.remarks || "-", hideIn: ['grade', 'machine', 'category', 'employee'] },
         { head: "Performance", value: e => e.performance || "-", hideIn: [] },
       ];
       const columns = allColumns.filter(c => !c.hideIn.includes(reportType));
@@ -915,7 +915,7 @@ const PerformanceDashboard: React.FC = () => {
   // serial number, salary category, punch-in and work hours are left out of this view.
   const hiddenLeafColumns: Record<ReportType, string[]> = {
     overall: ['machineDivision', 'machineDepartment', 'shiftName'],
-    shift: ['shiftName'],
+    employee: ['empNo', 'empName', 'shiftName'],
     grade: ['grade'],
     machine: ['machineNo'],
     category: [],
@@ -974,7 +974,7 @@ const PerformanceDashboard: React.FC = () => {
                     { value: 'machine', label: 'Order by Machine' },
                   ] : []),
                   { value: 'category', label: 'Order by Salary Category' },
-                  { value: 'shift', label: 'Employee & Shift' },
+                  { value: 'employee', label: 'Employee & Shift' },
                 ]}
               />
               <Button

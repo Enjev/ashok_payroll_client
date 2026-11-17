@@ -16,7 +16,7 @@ export interface ApiStats {
 /** One node of the report tree. The innermost groups carry the employee rows; the others carry children. */
 export interface ApiGroup<T, S = ApiStats> {
   key: string;
-  level: "DIVISION" | "DEPARTMENT" | "SHIFT" | "GRADE" | "MACHINE" | "CATEGORY";
+  level: "DIVISION" | "DEPARTMENT" | "SHIFT" | "GRADE" | "MACHINE" | "CATEGORY" | "EMPLOYEE";
   label: string;
   stats: S;
   children?: ApiGroup<T, S>[] | null;
@@ -41,6 +41,7 @@ const LEVEL_TITLE: Record<ApiGroup<unknown>["level"], string> = {
   GRADE: "Grade",
   MACHINE: "Machine",
   CATEGORY: "Salary Category",
+  EMPLOYEE: "Employee",
 };
 
 export const levelTitle = (level: ApiGroup<unknown>["level"]) => LEVEL_TITLE[level] || level;
