@@ -1145,9 +1145,17 @@ const GradeAssignment: React.FC = () => {
           <Form.Item
             label="Work Grade"
             name="workGradeId"
-            rules={[{ required: true, message: 'Please select a grade' }]}
+            rules={[
+              { required: true, message: 'Please select a grade' },
+              {
+                validator: (_, value) =>
+                  selectedSkill === 'Multiskill' && !(Array.isArray(value) && value.length >= 2)
+                    ? Promise.reject(new Error('Multiskill needs at least two grades'))
+                    : Promise.resolve(),
+              },
+            ]}
           >
-            <Select 
+            <Select
               mode={canHaveMultipleGrades ? "multiple" : undefined}
               maxTagCount={2}
               placeholder="Select Grade(s)" 
