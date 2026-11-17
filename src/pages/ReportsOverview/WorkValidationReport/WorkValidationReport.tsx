@@ -11,7 +11,7 @@ import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
-import { ApiGroup, GroupedResult, GroupedView, collectGroupKeys } from '../../Dashboard/PerformanceDashboard/PerformanceGroups';
+import { ApiGroup, GroupedResult, GroupedView, collectGroupKeys, levelTitle } from '../../Dashboard/PerformanceDashboard/PerformanceGroups';
 import './WorkValidationReport.css';
 
 dayjs.extend(quarterOfYear);
@@ -506,7 +506,6 @@ const WorkValidationReport: React.FC = () => {
                 // Same layout as the screen: Division > Department > Shift as the API grouped them, each
                 // group headed by its own totals, one employee table per shift.
                 const headFont = [[24, 43, 73], [51, 65, 85], [71, 85, 105]];
-                const levelName = { DIVISION: "Division", DEPARTMENT: "Department", SHIFT: "Shift" };
                 const drawGroup = (nodes: ApiGroup<WorkValidationData, WorkValidationStats>[], level: number) => {
                     nodes.forEach(node => {
                         if (currentY > pageHeight - (node.level === 'SHIFT' ? 45 : 30)) {
@@ -520,7 +519,7 @@ const WorkValidationReport: React.FC = () => {
                         doc.setFontSize(level === 0 ? 12 : 10.5);
                         doc.setTextColor(c[0], c[1], c[2]);
                         doc.setFont("helvetica", "bold");
-                        const title = `${levelName[node.level]}: ${node.label}`;
+                        const title = `${levelTitle(node.level)}:${node.label}`;
                         doc.text(title, x, currentY);
 
                         const parts = [`${st.total} ${st.total === 1 ? 'employee' : 'employees'}`];
