@@ -205,7 +205,7 @@ export interface PerformanceFilterRequest {
   effMax?: number | null;
   search?: string;
   /** How the API groups and orders the result; defaults to OVERALL (Division > Department > Shift). */
-  groupBy?: 'OVERALL' | 'GRADE' | 'MACHINE' | 'CATEGORY' | 'SHIFT';
+  groupBy?: 'OVERALL' | 'GRADE' | 'MACHINE' | 'CATEGORY' | 'EMPLOYEE';
 }
 
 const superAdmin = {

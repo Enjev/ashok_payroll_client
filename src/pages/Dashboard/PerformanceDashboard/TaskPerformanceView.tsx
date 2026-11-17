@@ -46,7 +46,7 @@ const HEADCOUNT_COLOR: Record<string, string> = { Low: "error", Equal: "default"
 // The group headers already show these, so the tables under them leave them out.
 const HIDDEN_BY_GROUPING: Record<string, string[]> = {
   OVERALL: ["divisionName", "departmentName", "shiftName"],
-  SHIFT: ["shiftName"],
+  EMPLOYEE: ["emp", "shiftName"],
   CATEGORY: ["categoryName"],
 };
 
