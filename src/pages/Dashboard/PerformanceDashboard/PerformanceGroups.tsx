@@ -13,10 +13,10 @@ export interface ApiStats {
   avgEfficiency: number | null;
 }
 
-/** One node of Division > Department > Shift. Shifts carry the employee rows; the others carry children. */
+/** One node of the report tree. The innermost groups carry the employee rows; the others carry children. */
 export interface ApiGroup<T, S = ApiStats> {
   key: string;
-  level: "DIVISION" | "DEPARTMENT" | "SHIFT";
+  level: "DIVISION" | "DEPARTMENT" | "SHIFT" | "GRADE" | "MACHINE" | "CATEGORY";
   label: string;
   stats: S;
   children?: ApiGroup<T, S>[] | null;
@@ -38,6 +38,9 @@ const LEVEL_TITLE: Record<ApiGroup<unknown>["level"], string> = {
   DIVISION: "Division",
   DEPARTMENT: "Department",
   SHIFT: "Shift",
+  GRADE: "Grade",
+  MACHINE: "Machine",
+  CATEGORY: "Salary Category",
 };
 
 export const levelTitle = (level: ApiGroup<unknown>["level"]) => LEVEL_TITLE[level] || level;
