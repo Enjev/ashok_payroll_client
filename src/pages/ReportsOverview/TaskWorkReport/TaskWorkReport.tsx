@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Breadcrumb, Button, Card, DatePicker, Flex, Input, Typography } from "antd";
 import { ArrowLeftOutlined, HomeOutlined, SearchOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +15,13 @@ const TaskWorkReport: React.FC = () => {
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState({ range, search: "" });
   const [reloadKey, setReloadKey] = useState(0);
+
+  // A new object on every Apply, so applying the same filters again reloads.
+  const request = useMemo(() => ({
+    startDate: applied.range[0].format("YYYY-MM-DD"),
+    endDate: applied.range[1].format("YYYY-MM-DD"),
+    search: applied.search.trim() || undefined,
+  }), [applied, reloadKey]);
 
   const apply = () => {
     setApplied({ range, search });
@@ -75,14 +82,7 @@ const TaskWorkReport: React.FC = () => {
         </Flex>
       </Card>
 
-      <TaskPerformanceView
-        startDate={applied.range[0].format("YYYY-MM-DD")}
-        endDate={applied.range[1].format("YYYY-MM-DD")}
-        reloadKey={reloadKey}
-        divisions={[]}
-        departments={[]}
-        searchTerm={applied.search}
-      />
+      <TaskPerformanceView request={request} />
     </div>
   );
 };

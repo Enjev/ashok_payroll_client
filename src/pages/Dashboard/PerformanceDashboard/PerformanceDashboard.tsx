@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber, Segmented, Empty, Spin } from 'antd';
 import TaskPerformanceView from './TaskPerformanceView';
+import { ApiGroup, EMPTY_RESULT, GroupedResult, GroupedView, collectGroupKeys, flattenRows, levelTitle } from './PerformanceGroups';
 import { MachineIcon, LabourerIcon } from '../../Employee/MachineAssignment/workModeIcons';
 import { Pie, Column, Line } from '@ant-design/plots';
 import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
@@ -12,6 +13,7 @@ import advancedFormat from "dayjs/plugin/advancedFormat";
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { superAdmin } from '../../../services/api.services';
+import type { PerformanceFilterRequest } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import './PerformanceDashboard.css';
 
@@ -66,7 +68,6 @@ const getDateRange = (
 interface PerformanceData {
   id: string;
   attendDate: string;
-  punchInTime: string;
   division: string;
   department: string;
   empNo: string;
@@ -78,7 +79,6 @@ interface PerformanceData {
   actualMachineCount: number;
   machineCompareStatus: string;
   efficiencyText: string;
-  workHours: string;
   performance: string;
   remarks?: string;
   machineDivision?: string;
@@ -87,15 +87,35 @@ interface PerformanceData {
   categoryName?: string;
 }
 
+// The filters as last applied; they go to the API, which filters and groups.
+interface AppliedFilters {
+  branch: number[];
+  division: string[];
+  dept: string[];
+  desig: string[];
+  category: number[];
+  machine: string[];
+  grade: number[];
+  workLoad: string[];
+  shift: number[];
+  effMin: number | null;
+  effMax: number | null;
+  searchTerm: string;
+}
+
+const EMPTY_FILTERS: AppliedFilters = {
+  branch: [], division: [], dept: [], desig: [], category: [], machine: [], grade: [], workLoad: [], shift: [],
+  effMin: null, effMax: null, searchTerm: "",
+};
+
 const PerformanceDashboard: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<PerformanceData[]>([]);
+  const [grouped, setGrouped] = useState<GroupedResult<PerformanceData>>(EMPTY_RESULT<PerformanceData>());
   
   const [workMode, setWorkMode] = useState<'machine' | 'task'>('machine');
-  const [taskReloadKey, setTaskReloadKey] = useState(0);
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([dayjs().subtract(7, "d"), dayjs()]);
@@ -201,37 +221,21 @@ const PerformanceDashboard: React.FC = () => {
         }
   };
 
-  useEffect(() => {
-    fetchReportData();
-  }, [viewMode, selectedDate, dateRange]);
-
-  const fetchReportData = async () => {
-    setLoading(true);
-    try {
-      const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
-      const response = await superAdmin.getPerformanceDashboardData(startDate, endDate);
-      setData(response || []);
-    } catch (error) {
-      console.error("Error fetching performance data", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleApply = () => {
     setAppliedFilters({
+      branch: selectedBranch,
       division: selectedDivision,
       dept: selectedDept,
+      desig: selectedDesig,
+      category: selectedCategory,
       machine: selectedMachine,
       grade: selectedGrade,
       workLoad: selectedWorkLoad,
       shift: selectedShift,
       effMin,
       effMax,
-      searchTerm: searchTerm
+      searchTerm,
     });
-    setTaskReloadKey((k) => k + 1);
-    fetchReportData();
   };
 
   const handleReset = () => {
@@ -250,17 +254,7 @@ const PerformanceDashboard: React.FC = () => {
         setSelectedShift([]);
         setEffMin(null);
         setEffMax(null);
-        setAppliedFilters({
-          division: [],
-          dept: [],
-          machine: [],
-          grade: [],
-          workLoad: [],
-          shift: [],
-          effMin: null,
-          effMax: null,
-          searchTerm: ""
-        });
+        setAppliedFilters(EMPTY_FILTERS);
   };
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -320,81 +314,74 @@ const PerformanceDashboard: React.FC = () => {
         }
   };
 
-  const [appliedFilters, setAppliedFilters] = useState({
-    division: [] as string[],
-    dept: [] as string[],
-    machine: [] as string[],
-    grade: [] as number[],
-    workLoad: [] as string[],
-    shift: [] as number[],
-    effMin: null as number | null,
-    effMax: null as number | null,
-    searchTerm: ""
-  });
+  const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>(EMPTY_FILTERS);
 
-  const filteredData = useMemo(() => {
-    return data.filter(d => {
-      let match = true;
-      if (appliedFilters.division.length > 0 && !appliedFilters.division.some(v => (d.division || "").trim().toLowerCase() === v.trim().toLowerCase())) match = false;
-      if (appliedFilters.dept.length > 0 && !appliedFilters.dept.includes(d.department)) match = false;
-      if (appliedFilters.machine.length > 0) {
-          const assignedMachines = (d.machineNo || "").split(",").map(m => m.trim());
-          const hasMachine = appliedFilters.machine.some(m => assignedMachines.includes(m));
-          if (!hasMachine) match = false;
-      }
-      if (appliedFilters.grade.length > 0) {
-          const gradeNames = appliedFilters.grade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean);
-          if (!gradeNames.includes(d.grade)) match = false;
-      }
-      // Work Load is the machine-capacity status shown in the table: High, Equal or Low.
-      if (appliedFilters.workLoad.length > 0 && !appliedFilters.workLoad.includes(d.machineCompareStatus)) match = false;
-      if (appliedFilters.shift.length > 0 && !(d.shiftId != null && appliedFilters.shift.includes(d.shiftId))) match = false;
-      if (appliedFilters.effMin != null || appliedFilters.effMax != null) {
-          // Efficiency is logged as free text ("90", "88.00", "92%"); rows without a number can't match a range.
-          const eff = parseFloat(d.efficiencyText);
-          if (Number.isNaN(eff)) match = false;
-          else {
-              if (appliedFilters.effMin != null && eff < appliedFilters.effMin) match = false;
-              if (appliedFilters.effMax != null && eff > appliedFilters.effMax) match = false;
-          }
-      }
-      if (appliedFilters.searchTerm) {
-          const q = appliedFilters.searchTerm.toLowerCase();
-          if (
-              !(d.empNo || "").toLowerCase().includes(q) &&
-              !(d.empName || "").toLowerCase().includes(q) &&
-              !(d.machineNo || "").toLowerCase().includes(q)
-          ) {
-              match = false;
-          }
-      }
-      return match;
-    });
-  }, [data, appliedFilters, grades]);
+  // Everything the API needs. It filters and groups, so a new object means a fresh fetch.
+  const request = useMemo<PerformanceFilterRequest>(() => {
+    const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+    return {
+      startDate,
+      endDate,
+      branchIds: appliedFilters.branch,
+      divisions: appliedFilters.division,
+      departments: appliedFilters.dept,
+      designations: appliedFilters.desig,
+      categoryIds: appliedFilters.category,
+      shiftIds: appliedFilters.shift,
+      machines: appliedFilters.machine,
+      gradeIds: appliedFilters.grade,
+      workLoads: appliedFilters.workLoad,
+      effMin: appliedFilters.effMin,
+      effMax: appliedFilters.effMax,
+      search: appliedFilters.searchTerm.trim() || undefined,
+    };
+  }, [viewMode, selectedDate, dateRange, appliedFilters]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    superAdmin
+      .getPerformanceGrouped(request)
+      .then((res: GroupedResult<PerformanceData>) => {
+        if (!cancelled) setGrouped(res || EMPTY_RESULT<PerformanceData>());
+      })
+      .catch((error: any) => {
+        if (!cancelled) toastService.error(typeof error === 'string' ? error : 'Failed to load performance data');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [request]);
+
+  // The employees in the order the API sent them: Division > Department > Shift > employee.
+  const flatRows = useMemo(() => flattenRows(grouped.groups), [grouped]);
+  const filteredData = flatRows;
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filteredData]);
+  }, [flatRows]);
 
-  const sortedData = useMemo(() => {
-    return [...filteredData].sort((a, b) => {
-      const divA = a.machineDivision || 'Unassigned';
-      const divB = b.machineDivision || 'Unassigned';
-      if (divA !== divB) return divA.localeCompare(divB);
-      const deptA = a.machineDepartment || 'Unassigned';
-      const deptB = b.machineDepartment || 'Unassigned';
-      return deptA.localeCompare(deptB);
-    });
-  }, [filteredData]);
+  const [viewType, setViewType] = useState<'table' | 'grouped'>('grouped');
+  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
 
-  const totalEmployees = filteredData.length;
-  const betterCount = filteredData.filter(d => d.performance === 'Better').length;
-  const goodCount = filteredData.filter(d => d.performance === 'Good').length;
-  const badCount = filteredData.filter(d => d.performance === 'Bad').length;
-  
-  const highCapacityCount = filteredData.filter(d => d.machineCompareStatus === 'High').length;
-  const lowCapacityCount = filteredData.filter(d => d.machineCompareStatus === 'Low').length;
-  const equalCapacityCount = filteredData.filter(d => d.machineCompareStatus === 'Equal').length;
+  // Open the divisions whenever new data arrives.
+  useEffect(() => {
+    setExpandedKeys(grouped.groups.map(g => g.key));
+  }, [grouped]);
+
+  const allGroupKeys = useMemo(() => collectGroupKeys(grouped.groups), [grouped]);
+
+  const totalEmployees = grouped.summary.total;
+  const betterCount = grouped.summary.better;
+  const goodCount = grouped.summary.good;
+  const badCount = grouped.summary.bad;
+
+  const highCapacityCount = grouped.summary.highCapacity;
+  const lowCapacityCount = grouped.summary.lowCapacity;
+  const equalCapacityCount = grouped.summary.equalCapacity;
 
   const pieData = useMemo(() => {
     return [
@@ -617,15 +604,15 @@ const PerformanceDashboard: React.FC = () => {
       dataIndex: 'machineDivision',
       key: 'machineDivision'
     },
-    { 
-      title: 'Department', 
+    {
+      title: 'Department',
       dataIndex: 'machineDepartment',
       key: 'machineDepartment'
     },
+    { title: 'Shift', dataIndex: 'shiftName', key: 'shiftName', render: (v: string) => v || '-' },
     { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Name', dataIndex: 'empName', key: 'empName' },
     { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
-    { title: 'Punch In', dataIndex: 'punchInTime', key: 'punchInTime' },
     { title: 'Grade', dataIndex: 'grade', key: 'grade' },
     { title: 'Grade M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
     { title: 'Assigned M/C', dataIndex: 'actualMachineCount', key: 'actualMachineCount' },
@@ -640,7 +627,6 @@ const PerformanceDashboard: React.FC = () => {
       }
     },
     { title: 'Machines', dataIndex: 'machineNo', key: 'machineNo' },
-    { title: 'Work Hours', dataIndex: 'workHours', key: 'workHours' },
     { title: 'Efficiency', dataIndex: 'efficiencyText', key: 'efficiencyText' },
     { title: 'Remarks', dataIndex: 'remarks', key: 'remarks', width: 220, ellipsis: true, render: (val: string) => val || '-' },
     { 
@@ -655,9 +641,9 @@ const PerformanceDashboard: React.FC = () => {
   ];
 
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [selectedReportType, setSelectedReportType] = useState<'overall' | 'division' | 'grade' | 'machine' | 'category'>('overall');
+  const [selectedReportType, setSelectedReportType] = useState<'overall' | 'grade' | 'machine' | 'category'>('overall');
 
-  const handleDownloadPDF = (reportType: 'overall' | 'division' | 'grade' | 'machine' | 'category' = 'overall') => {
+  const handleDownloadPDF = (reportType: 'overall' | 'grade' | 'machine' | 'category' = 'overall') => {
     if (filteredData.length === 0) {
       toastService.warning("No data available to export.");
       return;
@@ -755,130 +741,62 @@ const PerformanceDashboard: React.FC = () => {
       nextY = boxY + boxHeight + 8;
 
       if (reportType === 'overall') {
-      // Table Data
-      const tableStartY = nextY;
-      const tableRows = filteredData.map((d, index) => [
-        String(index + 1),
-        d.machineDivision || "-",
-        d.machineDepartment || "-",
-        d.attendDate || "-",
-        d.punchInTime || "-",
-        d.empNo || "-",
-        d.empName || "-",
-        d.grade || "-",
-        String(d.expectedMachineCount || 0),
-        String(d.actualMachineCount || 0),
-        d.machineCompareStatus || "-",
-        d.machineNo || "-",
-        d.workHours || "-",
-        d.efficiencyText || "-",
-        d.performance || "-"
-      ]);
+      // Same layout as the screen: Division > Department > Shift as the API grouped them, each group
+      // headed by its own totals, with one employee table per shift.
+      const headFont = [[24, 43, 73], [51, 65, 85], [71, 85, 105]];
 
-      autoTable(doc, {
-        startY: tableStartY,
-        head: [["S.No", "Division", "Department", "Date", "Punch In", "Emp ID", "Name", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
-        body: tableRows,
-        styles: {
-          fontSize: 8,
-          cellPadding: 2.5,
-          textColor: [30, 41, 59],
-          lineColor: [226, 232, 240],
-          lineWidth: 0.2,
-        },
-        headStyles: {
-          fillColor: [24, 43, 73],
-          textColor: [255, 255, 255],
-          fontStyle: "bold",
-          fontSize: 8.5,
-        },
-        bodyStyles: {
-          textColor: [71, 85, 105],
-        },
-        alternateRowStyles: {
-          fillColor: [248, 250, 252],
-        },
-        didParseCell: (data) => {
-          if (data.section === 'body') {
-            if (data.column.index === 10) { // M/C Compare
-              const val = String(data.cell.raw || "");
-              if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
-              else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
-            }
-            if (data.column.index === 14) { // Performance
-              const val = String(data.cell.raw || "");
-              if (val === 'Better') {
-                data.cell.styles.textColor = [56, 158, 13];
-                data.cell.styles.fontStyle = 'bold';
-              } else if (val === 'Good') {
-                data.cell.styles.textColor = [9, 88, 217];
-                data.cell.styles.fontStyle = 'bold';
-              } else if (val === 'Bad') {
-                data.cell.styles.textColor = [207, 19, 34];
-                data.cell.styles.fontStyle = 'bold';
-              }
-            }
-          }
-        },
-        didDrawPage: (data) => {
-          doc.setFontSize(8);
-          doc.setTextColor(148, 163, 184);
-          doc.text(`Page ${data.pageNumber}`, pageWidth - 28, pageHeight - 8);
-          doc.text("Work Performance Report - Confidential", 14, pageHeight - 8);
-        }
-      });
+      const drawGroup = (nodes: ApiGroup<PerformanceData>[], level: number) => {
+        nodes.forEach(node => {
+          checkPageBreak(node.level === 'SHIFT' ? 40 : 20);
+          const c = headFont[level] || headFont[2];
+          const x = 14 + level * 4;
+          const st = node.stats;
 
-      nextY = (doc as any).lastAutoTable.finalY + 15;
-
-      } else if (reportType === 'division') {
-      // 1. Group by Division & Department
-      const groupedData: Record<string, Record<string, any[]>> = {};
-      filteredData.forEach(d => {
-        const div = d.machineDivision || "Unassigned Division";
-        const dept = d.machineDepartment || "Unassigned Department";
-        if (!groupedData[div]) groupedData[div] = {};
-        if (!groupedData[div][dept]) groupedData[div][dept] = [];
-        groupedData[div][dept].push(d);
-      });
-
-      Object.keys(groupedData).sort().forEach(div => {
-        checkPageBreak(30);
-        doc.setFontSize(12);
-        doc.setTextColor(24, 43, 73);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Division: ${div}`, 14, nextY);
-        nextY += 8;
-
-        const depts = groupedData[div];
-        Object.keys(depts).sort().forEach(dept => {
-          checkPageBreak(30);
-          
-          doc.setFontSize(11);
-          doc.setTextColor(71, 85, 105);
+          doc.setFontSize(level === 0 ? 12 : 10.5);
+          doc.setTextColor(c[0], c[1], c[2]);
           doc.setFont("helvetica", "bold");
-          doc.text(`Department: ${dept}`, 14, nextY);
-          
-          const employees = depts[dept];
-          const rows = employees.map((e, index) => [
-            String(index + 1),
-            e.empNo || "-", 
-            e.empName || "-", 
+          const title = `${levelTitle(node.level)}: ${node.label}`;
+          doc.text(title, x, nextY);
+
+          const parts = [`${st.total} ${st.total === 1 ? 'employee' : 'employees'}`];
+          if (st.better) parts.push(`Better ${st.better}`);
+          if (st.good) parts.push(`Good ${st.good}`);
+          if (st.bad) parts.push(`Bad ${st.bad}`);
+          if (st.avgEfficiency != null) parts.push(`Avg efficiency ${st.avgEfficiency}%`);
+          if (st.highCapacity || st.equalCapacity || st.lowCapacity) {
+            parts.push(`Load: High ${st.highCapacity} / Equal ${st.equalCapacity} / Low ${st.lowCapacity}`);
+          }
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.setTextColor(100, 116, 139);
+          doc.text(parts.join("  |  "), x + doc.getTextWidth(title) + 4, nextY);
+
+          if (node.children && node.children.length) {
+            nextY += 7;
+            drawGroup(node.children, level + 1);
+            return;
+          }
+
+          const rows = (node.rows || []).map(e => [
+            e.empNo || "-",
+            e.empName || "-",
             e.attendDate || "-",
-            e.punchInTime || "-",
             e.grade || "-",
             String(e.expectedMachineCount || 0),
             String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
             e.machineNo || "-",
-            e.workHours || "-",
             e.efficiencyText || "-",
+            e.remarks || "-",
             e.performance || "-"
           ]);
 
           autoTable(doc, {
-            startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Date", "Punch In", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
+            startY: nextY + 3,
+            margin: { left: x },
+            head: [["Emp ID", "Name", "Date", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Efficiency", "Remarks", "Performance"]],
             body: rows,
+            columnStyles: { 9: { cellWidth: 45 } },
             styles: {
               fontSize: 8,
               cellPadding: 2.5,
@@ -900,12 +818,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 8) { // M/C Compare
+                if (data.column.index === 6) { // Work Load
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 12) { // Performance
+                if (data.column.index === 10) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -919,12 +837,20 @@ const PerformanceDashboard: React.FC = () => {
                   }
                 }
               }
+            },
+            didDrawPage: (data) => {
+              doc.setFontSize(8);
+              doc.setTextColor(148, 163, 184);
+              doc.text(`Page ${data.pageNumber}`, pageWidth - 28, pageHeight - 8);
+              doc.text("Work Performance Report - Confidential", 14, pageHeight - 8);
             }
           });
-          nextY = (doc as any).lastAutoTable.finalY + 10;
+          nextY = (doc as any).lastAutoTable.finalY + 8;
         });
-        nextY += 5;
-      });
+        nextY += 2;
+      };
+
+      drawGroup(grouped.groups, 0);
 
       } else if (reportType === 'machine') {
       // 2. Group by Machine
@@ -950,19 +876,17 @@ const PerformanceDashboard: React.FC = () => {
             e.machineDivision || "-",
             e.machineDepartment || "-",
             e.attendDate || "-",
-            e.punchInTime || "-",
             e.grade || "-",
             String(e.expectedMachineCount || 0),
             String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
-            e.workHours || "-",
             e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Punch In", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Work Hrs", "Efficiency", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -985,12 +909,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 10) { // M/C Compare
+                if (data.column.index === 9) { // M/C Compare
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 13) { // Performance
+                if (data.column.index === 11) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -1033,19 +957,17 @@ const PerformanceDashboard: React.FC = () => {
             e.machineDivision || "-",
             e.machineDepartment || "-",
             e.attendDate || "-",
-            e.punchInTime || "-",
             String(e.expectedMachineCount || 0),
             String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
             e.machineNo || "-",
-            e.workHours || "-",
             e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Punch In", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -1068,12 +990,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 9) { // M/C Compare
+                if (data.column.index === 8) { // M/C Compare
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 13) { // Performance
+                if (data.column.index === 11) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -1116,19 +1038,17 @@ const PerformanceDashboard: React.FC = () => {
             e.machineDepartment || "-",
             e.grade || "-",
             e.attendDate || "-",
-            e.punchInTime || "-",
             String(e.expectedMachineCount || 0),
             String(e.actualMachineCount || 0),
             e.machineCompareStatus || "-",
             e.machineNo || "-",
-            e.workHours || "-",
             e.efficiencyText || "-",
             e.performance || "-"
         ]);
 
         autoTable(doc, {
             startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "Date", "Punch In", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Work Hrs", "Efficiency", "Performance"]],
+            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "Date", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Efficiency", "Performance"]],
             body: rows,
             styles: {
               fontSize: 8,
@@ -1151,12 +1071,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 10) { // M/C Compare
+                if (data.column.index === 9) { // M/C Compare
                   const val = String(data.cell.raw || "");
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 14) { // Performance
+                if (data.column.index === 12) { // Performance
                   const val = String(data.cell.raw || "");
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
@@ -1218,6 +1138,12 @@ const PerformanceDashboard: React.FC = () => {
     }
   };
 
+  // Employee table under a shift: the headers already show division, department and shift, and the
+  // serial number, salary category, punch-in and work hours are left out of this view.
+  const leafColumns = columns.filter(
+    c => !['sno', 'machineDivision', 'machineDepartment', 'shiftName'].includes(c.key as string)
+  );
+
   return (
     <div className="performance-dashboard-container">
       <Row className="header-row">
@@ -1262,8 +1188,7 @@ const PerformanceDashboard: React.FC = () => {
                 onChange={(val) => setSelectedReportType(val)}
                 style={{ width: 220 }}
                 options={[
-                  { value: 'overall', label: 'Overall' },
-                  { value: 'division', label: 'Order by Division & Dept' },
+                  { value: 'overall', label: 'Overall (Division, Dept & Shift)' },
                   { value: 'grade', label: 'Order by Grade' },
                   { value: 'machine', label: 'Order by Machine' },
                   { value: 'category', label: 'Order by Salary Category' },
@@ -1519,14 +1444,7 @@ const PerformanceDashboard: React.FC = () => {
       <Divider style={{ margin: "24px 0" }} />
 
       {workMode === 'task' ? (
-        <TaskPerformanceView
-          startDate={getDateRange(viewMode, selectedDate, dateRange).startDate}
-          endDate={getDateRange(viewMode, selectedDate, dateRange).endDate}
-          reloadKey={taskReloadKey}
-          divisions={appliedFilters.division}
-          departments={appliedFilters.dept}
-          searchTerm={appliedFilters.searchTerm}
-        />
+        <TaskPerformanceView request={request} />
       ) : (<>
       <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
         <Col xs={12} sm={8} md={3} lg={3}>
@@ -1600,36 +1518,79 @@ const PerformanceDashboard: React.FC = () => {
         title="Individual Employee Performance" 
         className="employee-table-card"
         extra={
-          <Button
-            type="primary"
-            ghost
-            icon={<FilePdfOutlined />}
-            onClick={() => handleDownloadPDF('overall')}
-            loading={exportingPdf}
-            size="small"
-          >
-            Export PDF
-          </Button>
+          <Flex align="center" gap="small" wrap="wrap">
+            <Segmented
+              size="small"
+              value={viewType}
+              onChange={(v) => setViewType(v as 'table' | 'grouped')}
+              options={[
+                { label: 'Grouped', value: 'grouped' },
+                { label: 'Table', value: 'table' },
+              ]}
+            />
+            {viewType === 'grouped' && (
+              <>
+                <Button size="small" onClick={() => setExpandedKeys(allGroupKeys)}>Expand all</Button>
+                <Button size="small" onClick={() => setExpandedKeys([])}>Collapse all</Button>
+              </>
+            )}
+            <Button
+              type="primary"
+              ghost
+              icon={<FilePdfOutlined />}
+              onClick={() => handleDownloadPDF('overall')}
+              loading={exportingPdf}
+              size="small"
+            >
+              Export PDF
+            </Button>
+          </Flex>
         }
       >
-        <Table
-          columns={columns}
-          dataSource={sortedData}
-          rowKey="id"
-          loading={loading}
-          pagination={{ 
-            current: currentPage,
-            pageSize: pageSize,
-            showSizeChanger: true,
-            pageSizeOptions: ['10', '20', '50', '100'],
-            onChange: (page, size) => {
-              setCurrentPage(page);
-              if (size) setPageSize(size);
-            }
-          }}
-          scroll={{ x: 'max-content' }}
-          bordered
-        />
+        {viewType === 'grouped' ? (
+          <Spin spinning={loading}>
+            {grouped.groups.length > 0
+              ? (
+                <GroupedView<PerformanceData>
+                  groups={grouped.groups}
+                  expandedKeys={expandedKeys}
+                  onExpandedChange={setExpandedKeys}
+                  capacityLabel="Load"
+                  renderLeaf={(rows) => (
+                    <Table
+                      columns={leafColumns}
+                      dataSource={rows}
+                      rowKey="id"
+                      size="small"
+                      pagination={false}
+                      scroll={{ x: 'max-content' }}
+                      bordered
+                    />
+                  )}
+                />
+              )
+              : <Empty description="No performance records for the selected filters" />}
+          </Spin>
+        ) : (
+          <Table
+            columns={columns}
+            dataSource={flatRows}
+            rowKey="id"
+            loading={loading}
+            pagination={{
+              current: currentPage,
+              pageSize: pageSize,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '20', '50', '100'],
+              onChange: (page, size) => {
+                setCurrentPage(page);
+                if (size) setPageSize(size);
+              }
+            }}
+            scroll={{ x: 'max-content' }}
+            bordered
+          />
+        )}
       </Card>
       </>)}
     </div>
