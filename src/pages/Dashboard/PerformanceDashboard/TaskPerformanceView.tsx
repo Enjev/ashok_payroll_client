@@ -44,7 +44,11 @@ const BAND_COLOR: Record<string, string> = { Bad: "error", Good: "warning", Bett
 const HEADCOUNT_COLOR: Record<string, string> = { Low: "error", Equal: "default", High: "success" };
 
 // The group headers already show these, so the tables under them leave them out.
-const GROUP_COLUMN_KEYS = ["divisionName", "departmentName", "shiftName"];
+const HIDDEN_BY_GROUPING: Record<string, string[]> = {
+  OVERALL: ["divisionName", "departmentName", "shiftName"],
+  SHIFT: ["shiftName"],
+  CATEGORY: ["categoryName"],
+};
 
 const rowKey = (r: TaskRow) => `${r.date}-${r.empNo}-${r.taskNames}`;
 
@@ -283,7 +287,7 @@ const TaskPerformanceView: React.FC<Props> = ({ request }) => {
                     dataSource={leafRows}
                     pagination={false}
                     scroll={{ x: "max-content" }}
-                    columns={columns.filter((c) => !GROUP_COLUMN_KEYS.includes(c.key))}
+                    columns={columns.filter((c) => !(HIDDEN_BY_GROUPING[request.groupBy || "OVERALL"] || []).includes(c.key))}
                     bordered
                   />
                 )}
