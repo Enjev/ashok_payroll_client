@@ -126,6 +126,10 @@ const MachineAssignment: React.FC = () => {
   const [shifts, setShifts] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [machines, setMachines] = useState<any[]>([]);
+  // Every active machine, kept apart from `machines` (which the assign dialog narrows to the free ones),
+  // so the dialog can tell "none set up for this department" from "all taken for this shift".
+  const [allActiveMachines, setAllActiveMachines] = useState<any[]>([]);
+  const [machinesLoading, setMachinesLoading] = useState(false);
   const [performances, setPerformances] = useState<any[]>([]);
 
   useEffect(() => {
@@ -316,6 +320,7 @@ const MachineAssignment: React.FC = () => {
     try {
       const machRes = await superAdmin.getAllActiveMachines();
       setMachines(extractData(machRes));
+      setAllActiveMachines(extractData(machRes));
 
       const allEmpResp = await superAdmin.getAllEmployees({ gridProperties: { pageNumber: 1, pageSize: 1 } });
       const total = typeof allEmpResp?.totalElements === 'number'
@@ -351,6 +356,22 @@ const MachineAssignment: React.FC = () => {
     : selectedAssignGrade?.divisionId
       ? safeMachines.filter(m => m.divisionId === selectedAssignGrade.divisionId)
       : safeMachines;
+  // Why the machine list is empty: none exist for the grade's department, or all are taken for this shift.
+  const machineScopeName = selectedAssignGrade?.departmentId
+    ? selectedAssignGrade.departmentName || 'this department'
+    : selectedAssignGrade?.divisionName || 'this division';
+  const activeMachinesInScope = Array.isArray(allActiveMachines)
+    ? allActiveMachines.filter(m => selectedAssignGrade?.departmentId
+        ? m.departmentId === selectedAssignGrade.departmentId
+        : selectedAssignGrade?.divisionId
+          ? m.divisionId === selectedAssignGrade.divisionId
+          : true)
+    : [];
+  const noMachinesMessage = machinesLoading
+    ? 'Loading machines...'
+    : activeMachinesInScope.length === 0
+      ? `No machines are set up for ${machineScopeName}`
+      : `All ${activeMachinesInScope.length} machines in ${machineScopeName} are already assigned for this shift`;
   const joinNames = (names?: string[]) => (names && names.length ? names.join(', ') : '-');
 
 
@@ -383,12 +404,15 @@ const MachineAssignment: React.FC = () => {
     setIsAssignModalOpen(true);
 
     try {
+      setMachinesLoading(true);
       const dateStr = appliedDate.format('YYYY-MM-DD');
       const availableMachines = await superAdmin.getAvailableMachinesForShift(dateStr, record.shiftId);
       setMachines(extractData(availableMachines));
     } catch (e) {
       console.error("Failed to fetch available machines", e);
       toastService.error("Failed to load available machines for this shift.");
+    } finally {
+      setMachinesLoading(false);
     }
   };
 
@@ -1147,6 +1171,8 @@ const MachineAssignment: React.FC = () => {
                     showSearch
                     optionFilterProp="label"
                     disabled={!selectedAssignGrade}
+                    loading={machinesLoading}
+                    notFoundContent={noMachinesMessage}
                 >
                     {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
                 </Select>
