@@ -47,7 +47,21 @@ interface MachineAssignmentData {
   // Grade Tracking
   workGradeId?: number;
   workGradeName?: string;
-  availableGrades?: { id: number; grade: string }[];
+  availableGrades?: GradeOption[];
+}
+
+// A work grade with the division, department, work capacities and job descriptions that go with it.
+interface GradeOption {
+  id: number;
+  grade: string;
+  divisionId?: number | null;
+  divisionName?: string | null;
+  departmentId?: number | null;
+  departmentName?: string | null;
+  workCapacityIds?: number[];
+  workCapacityNames?: string[];
+  jobDetailIds?: number[];
+  jobDetailNames?: string[];
 }
 
 // State Data initialization
@@ -112,8 +126,6 @@ const MachineAssignment: React.FC = () => {
   const [shifts, setShifts] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [machines, setMachines] = useState<any[]>([]);
-  const [workCapacities, setWorkCapacities] = useState<any[]>([]);
-  const [jobDescriptions, setJobDescriptions] = useState<any[]>([]);
   const [performances, setPerformances] = useState<any[]>([]);
 
   useEffect(() => {
@@ -126,18 +138,6 @@ const MachineAssignment: React.FC = () => {
   }, []);
 
   const fetchFilterData = async () => {
-    try {
-      const wC = await superAdmin.getAllActiveWorkCapacities();
-      setWorkCapacities(wC?.data || wC || []);
-    } catch (e) {
-      console.error("Error fetching work capacities", e);
-    }
-    try {
-      const jD = await superAdmin.getAllActiveJobDetails();
-      setJobDescriptions(jD?.data || jD || []);
-    } catch (e) {
-      console.error("Error fetching job details", e);
-    }
     try {
       const branchesResp = await superAdmin.getActiveBranches();
       const rawB = branchesResp?.data && Array.isArray(branchesResp.data) ? branchesResp.data : Array.isArray(branchesResp) ? branchesResp : [];
@@ -341,11 +341,17 @@ const MachineAssignment: React.FC = () => {
   const [performanceForm] = Form.useForm();
   const [assignForm] = Form.useForm();
 
-  const selectedAssignModalDivision = Form.useWatch('modalDivisionId', assignForm);
+  // Everything else in the assign dialog follows from the working grade picked here.
+  const selectedAssignGradeId = Form.useWatch('workGradeId', assignForm);
+  const selectedAssignGrade = selectedEmp?.availableGrades?.find(g => g.id === selectedAssignGradeId);
   const safeMachines = Array.isArray(machines) ? machines : [];
-  const filteredModalMachines = selectedAssignModalDivision
-    ? safeMachines.filter(m => m.divisionId === selectedAssignModalDivision)
-    : safeMachines;
+  // Only the machines of the grade's department (its division when the grade has no department).
+  const filteredModalMachines = selectedAssignGrade?.departmentId
+    ? safeMachines.filter(m => m.departmentId === selectedAssignGrade.departmentId)
+    : selectedAssignGrade?.divisionId
+      ? safeMachines.filter(m => m.divisionId === selectedAssignGrade.divisionId)
+      : safeMachines;
+  const joinNames = (names?: string[]) => (names && names.length ? names.join(', ') : '-');
 
 
   const handlePerformanceClick = (record: MachineAssignmentData) => {
@@ -371,12 +377,6 @@ const MachineAssignment: React.FC = () => {
     setSelectedEmp(record);
     setMachines([]); // clear stale machines before fetching fresh available list
     assignForm.resetFields();
-    if (record.workCapacityIds || record.jobDetailIds) {
-      assignForm.setFieldsValue({
-        workCapacityIds: record.workCapacityIds,
-        jobDetailIds: record.jobDetailIds,
-      });
-    }
     if (record.availableGrades && record.availableGrades.length === 1) {
       assignForm.setFieldValue('workGradeId', record.availableGrades[0].id);
     }
@@ -396,13 +396,15 @@ const MachineAssignment: React.FC = () => {
     try {
       const values = await assignForm.validateFields();
       if (selectedEmp) {
+        // Work capacity and job description are not picked by hand: they come from the grade.
+        const grade = selectedEmp.availableGrades?.find(g => g.id === values.workGradeId);
         await superAdmin.assignMachine({
           empNo: selectedEmp.empNo,
           machineIds: values.machineIds,
           shiftId: selectedEmp.shiftId,
           workGradeId: values.workGradeId,
-          workCapacityIds: values.workCapacityIds,
-          jobDetailIds: values.jobDetailIds,
+          workCapacityIds: grade?.workCapacityIds ?? [],
+          jobDetailIds: grade?.jobDetailIds ?? [],
           date: appliedDate.format('YYYY-MM-DD')
         });
         toastService.success("Machine assigned successfully");
@@ -1122,28 +1124,31 @@ const MachineAssignment: React.FC = () => {
         </div>
         <Form form={assignForm} layout="vertical">
             <Form.Item name="workGradeId" label="Working Grade" rules={[{ required: true, message: 'Please select a working grade' }]}>
-                <Select placeholder="Select Working Grade" showSearch optionFilterProp="label">
+                <Select
+                    placeholder="Select Working Grade"
+                    showSearch
+                    optionFilterProp="label"
+                    onChange={() => assignForm.setFieldValue('machineIds', [])}
+                >
                     {selectedEmp?.availableGrades?.map(g => <Option key={g.id} value={g.id} label={g.grade}>{g.grade}</Option>)}
                 </Select>
             </Form.Item>
-            <Form.Item name="modalDivisionId" label="Division">
-                <Select placeholder="Select Division to filter machines" allowClear showSearch optionFilterProp="label" onChange={() => assignForm.setFieldValue('machineIds', [])}>
-                    {divList.map(d => <Option key={d.id} value={d.id} label={d.name}>{d.name}</Option>)}
-                </Select>
-            </Form.Item>
+            {/* Read-only: these follow from the selected working grade. */}
+            <div style={{ marginBottom: 16 }}>
+              <p><strong>Division:</strong> {selectedAssignGrade?.divisionName || '-'}</p>
+              <p><strong>Department:</strong> {selectedAssignGrade?.departmentName || '-'}</p>
+              <p><strong>Work Capacity:</strong> {joinNames(selectedAssignGrade?.workCapacityNames)}</p>
+              <p><strong>Job Description:</strong> {joinNames(selectedAssignGrade?.jobDetailNames)}</p>
+            </div>
             <Form.Item name="machineIds" label="Machine(s)" rules={[{ required: true, message: 'Please select at least one machine' }]}>
-                <Select placeholder="Select Machine" mode="multiple" showSearch optionFilterProp="label" disabled={!selectedAssignModalDivision && divList.length > 0}>
+                <Select
+                    placeholder={selectedAssignGrade ? 'Select Machine' : 'Select a working grade first'}
+                    mode="multiple"
+                    showSearch
+                    optionFilterProp="label"
+                    disabled={!selectedAssignGrade}
+                >
                     {filteredModalMachines.map(m => <Option key={m.machineId} value={m.machineId} label={m.machineName}>{m.machineName}</Option>)}
-                </Select>
-            </Form.Item>
-            <Form.Item name="workCapacityIds" label="Work Capacity" rules={[{ required: true }]}>
-                <Select placeholder="Select Work Capacity" mode="multiple" showSearch optionFilterProp="label">
-                    {workCapacities.map(w => <Option key={w.capacityId || w.id} value={w.capacityId || w.id} label={w.capacityName || w.name}>{w.capacityName || w.name}</Option>)}
-                </Select>
-            </Form.Item>
-            <Form.Item name="jobDetailIds" label="Job Description" rules={[{ required: true }]}>
-                <Select placeholder="Select Job Description" mode="multiple" showSearch optionFilterProp="label">
-                    {jobDescriptions.map(j => <Option key={j.jobDetailId || j.id} value={j.jobDetailId || j.id} label={j.jobDetailName || j.name}>{j.jobDetailName || j.name}</Option>)}
                 </Select>
             </Form.Item>
         </Form>
