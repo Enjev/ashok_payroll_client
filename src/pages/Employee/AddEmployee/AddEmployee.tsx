@@ -1,5 +1,7 @@
 import { IMAGE_ACCEPT, IMAGE_PDF_ACCEPT, isAllowedImage, isAllowedImageOrPdf, isWithinMb, MAX_IMAGE_DOC_MB } from "../../../utils/uploadPolicy";
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+
+const BRANCH_PAGE_SIZE = 100;
 import {
   Modal,
   App,
@@ -1475,7 +1477,9 @@ export const AddEmployeeModal: React.FC = () => {
         setSearchLoading(true);
 
         const branchesRes = await superAdmin.getBranchesByBankId(
-          bankRecord.bankId
+          bankRecord.bankId,
+          0,
+          BRANCH_PAGE_SIZE
         );
 
         if (branchesRes) {
@@ -1514,6 +1518,39 @@ export const AddEmployeeModal: React.FC = () => {
     } finally {
       setSearchLoading(false);
     }
+  };
+
+  // A bank can have thousands of branches, so only a page is loaded up front;
+  // typing in the IFSC/Branch select searches the server and merges the matches in.
+  const branchSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleBranchSearch = (term: string, fieldIndex: number) => {
+    setBranchSearch(term);
+    if (branchSearchTimer.current) clearTimeout(branchSearchTimer.current);
+    const bankName = selectedBankByField[fieldIndex];
+    const searchTerm = term.trim();
+    if (!bankName || !searchTerm) return;
+
+    branchSearchTimer.current = setTimeout(async () => {
+      const bankRecord = finRegistries?.find((bank) => bank.name?.trim() === bankName.trim());
+      if (!bankRecord?.bankId) return;
+      try {
+        const res = await superAdmin.getBranchesByBankId(bankRecord.bankId, 0, BRANCH_PAGE_SIZE, searchTerm);
+        const found = extractApiData(res).map((branch: any) => ({
+          id: branch.branchId || branch.id,
+          name: bankName,
+          branchName: branch.branchName,
+          ifscCode: branch.ifscCode,
+          bankId: branch.bankId || bankRecord.bankId
+        }));
+        setBranchesByBank((prev) => {
+          const existing = prev[bankName] || [];
+          const seen = new Set(existing.map((b) => b.id));
+          return { ...prev, [bankName]: [...existing, ...found.filter((b: any) => !seen.has(b.id))] };
+        });
+      } catch {
+        // keep the already-loaded options if the search request fails
+      }
+    }, 300);
   };
 
   const handleBranchSelect = (bankRegistryId: number, fieldIndex: number) => {
@@ -5383,7 +5420,7 @@ export const AddEmployeeModal: React.FC = () => {
                             }
                             placeholder="Select IFSC / Branch"
                             onChange={(value) => handleBranchSelect(value as number, name)}
-                            onSearch={setBranchSearch}
+                            onSearch={(term) => handleBranchSearch(term, name)}
                             loading={apiLoading}
                             allowClear
                             disabled={!selectedBankByField[name]}

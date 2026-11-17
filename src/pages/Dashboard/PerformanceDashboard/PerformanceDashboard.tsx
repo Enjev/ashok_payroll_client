@@ -316,6 +316,13 @@ const PerformanceDashboard: React.FC = () => {
 
   const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>(EMPTY_FILTERS);
 
+  // How the API groups and orders the report. It drives the screen and the exported PDF alike.
+  type ReportType = 'overall' | 'grade' | 'machine' | 'category' | 'shift';
+  const [selectedReportType, setSelectedReportType] = useState<ReportType>('overall');
+  // Grade and machine grouping only exist for machine work.
+  const reportType: ReportType =
+    workMode === 'task' && (selectedReportType === 'grade' || selectedReportType === 'machine') ? 'overall' : selectedReportType;
+
   // Everything the API needs. It filters and groups, so a new object means a fresh fetch.
   const request = useMemo<PerformanceFilterRequest>(() => {
     const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
@@ -334,8 +341,9 @@ const PerformanceDashboard: React.FC = () => {
       effMin: appliedFilters.effMin,
       effMax: appliedFilters.effMax,
       search: appliedFilters.searchTerm.trim() || undefined,
+      groupBy: reportType.toUpperCase() as NonNullable<PerformanceFilterRequest['groupBy']>,
     };
-  }, [viewMode, selectedDate, dateRange, appliedFilters]);
+  }, [viewMode, selectedDate, dateRange, appliedFilters, reportType]);
 
   useEffect(() => {
     let cancelled = false;
@@ -641,10 +649,8 @@ const PerformanceDashboard: React.FC = () => {
   ];
 
   const [exportingPdf, setExportingPdf] = useState(false);
-  type ReportType = 'overall' | 'grade' | 'machine' | 'category' | 'shift';
-  const [selectedReportType, setSelectedReportType] = useState<ReportType>('overall');
 
-  const handleDownloadPDF = async (reportType: ReportType = 'overall') => {
+  const handleDownloadPDF = () => {
     if (filteredData.length === 0) {
       toastService.warning("No data available to export.");
       return;
@@ -741,11 +747,8 @@ const PerformanceDashboard: React.FC = () => {
 
       nextY = boxY + boxHeight + 8;
 
-      // The API groups and orders the rows for the chosen report; this only draws the tree it sends back.
-      const tree: GroupedResult<PerformanceData> = await superAdmin.getPerformanceGrouped({
-        ...request,
-        groupBy: reportType.toUpperCase() as NonNullable<PerformanceFilterRequest['groupBy']>,
-      });
+      // The API already grouped and ordered the rows for the chosen report; this only draws that tree.
+      const tree = grouped;
       if (!tree.groups.length) {
         toastService.warning("No data available to export.");
         return;
@@ -910,8 +913,15 @@ const PerformanceDashboard: React.FC = () => {
 
   // Employee table under a shift: the headers already show division, department and shift, and the
   // serial number, salary category, punch-in and work hours are left out of this view.
+  const hiddenLeafColumns: Record<ReportType, string[]> = {
+    overall: ['machineDivision', 'machineDepartment', 'shiftName'],
+    shift: ['shiftName'],
+    grade: ['grade'],
+    machine: ['machineNo'],
+    category: [],
+  };
   const leafColumns = columns.filter(
-    c => !['sno', 'machineDivision', 'machineDepartment', 'shiftName'].includes(c.key as string)
+    c => c.key !== 'sno' && !hiddenLeafColumns[reportType].includes(c.key as string)
   );
 
   return (
@@ -954,13 +964,15 @@ const PerformanceDashboard: React.FC = () => {
                 <Radio.Button value="task"><LabourerIcon /> Task Work</Radio.Button>
               </Radio.Group>
               <Select
-                value={selectedReportType}
+                value={reportType}
                 onChange={(val) => setSelectedReportType(val)}
                 style={{ width: 220 }}
                 options={[
                   { value: 'overall', label: 'Overall (Division, Dept & Shift)' },
-                  { value: 'grade', label: 'Order by Grade' },
-                  { value: 'machine', label: 'Order by Machine' },
+                  ...(workMode === 'machine' ? [
+                    { value: 'grade', label: 'Order by Grade' },
+                    { value: 'machine', label: 'Order by Machine' },
+                  ] : []),
                   { value: 'category', label: 'Order by Salary Category' },
                   { value: 'shift', label: 'Employee & Shift' },
                 ]}
@@ -969,7 +981,7 @@ const PerformanceDashboard: React.FC = () => {
                 type="primary"
                 icon={<FilePdfOutlined />}
                 loading={exportingPdf}
-                onClick={() => handleDownloadPDF(selectedReportType)}
+                onClick={handleDownloadPDF}
               >
                 Export Report
               </Button>
@@ -1309,7 +1321,7 @@ const PerformanceDashboard: React.FC = () => {
               type="primary"
               ghost
               icon={<FilePdfOutlined />}
-              onClick={() => handleDownloadPDF('overall')}
+              onClick={handleDownloadPDF}
               loading={exportingPdf}
               size="small"
             >
