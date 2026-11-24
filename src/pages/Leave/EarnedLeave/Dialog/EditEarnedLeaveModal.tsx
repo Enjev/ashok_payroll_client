@@ -1,16 +1,12 @@
 import React, { useEffect, useState } from "react";
-import {
-  Modal,
-  Form,
-  InputNumber,
-  Row,
-  Col,
-  Tag,
-  Divider,
-} from "antd";
+import { Modal, Form, InputNumber, DatePicker, Input, Row, Col, Divider, Typography } from "antd";
 import { EditOutlined, UserOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
 import { leaveService } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
+import { getErrorMessage } from "../../../../utils/errorMessage";
+
+const { Text } = Typography;
 
 interface EditEarnedLeaveModalProps {
   open: boolean;
@@ -19,29 +15,27 @@ interface EditEarnedLeaveModalProps {
   onSuccess: () => void;
 }
 
-const EditEarnedLeaveModal: React.FC<EditEarnedLeaveModalProps> = ({
-  open,
-  record,
-  onCancel,
-  onSuccess,
-}) => {
+/**
+ * Opening EL values carried over from the old system, as of the end of a month. From the month
+ * after it, EL is calculated here whenever attendance is finalized.
+ */
+const EditEarnedLeaveModal: React.FC<EditEarnedLeaveModalProps> = ({ open, record, onCancel, onSuccess }) => {
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
+  const [workedDays, setWorkedDays] = useState<number>(0);
 
   useEffect(() => {
     if (open && record) {
-      const workingDays = Number(record.totalWorkingDays || 0);
-      const remDays = record.remainingDays != null
-        ? Number(record.remainingDays)
-        : (workingDays > 0 ? Number((workingDays % 20).toFixed(1)) : 0);
-      const el = record.elDays != null
-        ? Number(record.elDays)
-        : Math.floor(workingDays / 20);
-
+      const worked = Number(record.openingWorkedDays ?? 0);
+      setWorkedDays(worked);
       form.setFieldsValue({
-        totalWorkingDays: workingDays,
-        remainingDays: remDays,
-        elDays: el,
+        asOfMonth: record.openingAsOfMonth
+          ? dayjs(record.openingAsOfMonth + "-01")
+          : dayjs().subtract(1, "month"),
+        openingWorkedDays: worked,
+        openingRemainingDays: Number(record.openingRemainingDays ?? 0),
+        openingElBalance: Number(record.openingElBalance ?? 0),
+        remarks: undefined,
       });
     }
   }, [open, record, form]);
@@ -50,49 +44,34 @@ const EditEarnedLeaveModal: React.FC<EditEarnedLeaveModalProps> = ({
     try {
       const values = await form.validateFields();
       setSubmitting(true);
-
-      const payload = {
-        totalWorkingDays: values.totalWorkingDays,
-        remainingDays: values.remainingDays,
-        openingRemainingDays: record?.openingRemainingDays || 0,
-        elDays: values.elDays,
-      };
-
-      const res = await leaveService.updateEarnedLeave(record.id, payload);
-      if (res?.status || res?.data) {
-        toastService.success("Earned Leave calculation updated successfully");
+      const res = await leaveService.saveElOpening(record.empNo, {
+        asOfMonth: values.asOfMonth.format("YYYY-MM"),
+        openingWorkedDays: values.openingWorkedDays,
+        openingRemainingDays: values.openingRemainingDays,
+        openingElBalance: values.openingElBalance,
+        remarks: values.remarks,
+      });
+      if (res?.status) {
+        toastService.success("Opening EL values saved");
         onSuccess();
         onCancel();
       } else {
-        toastService.error(res?.message || "Failed to update record");
+        toastService.error(res?.message || "Failed to save opening values");
       }
     } catch (err: any) {
-      if (err?.errorFields) return; // Antd validation error
-      toastService.error(err?.response?.data?.message || err?.message || "Failed to update record");
+      if (err?.errorFields) return; // antd validation error
+      toastService.error(getErrorMessage(err, "Failed to save opening values"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleWorkingDaysChange = (val: number | null) => {
-    const working = Number(val || 0);
-    const el = Math.floor(working / 20);
-    const rem = Number((working % 20).toFixed(1));
-
-    form.setFieldsValue({
-      elDays: el,
-      remainingDays: rem,
-    });
-  };
-
-  const handleElDaysChange = (val: number | null) => {
-    const working = Number(form.getFieldValue("totalWorkingDays") || 0);
-    const el = Number(val || 0);
-    const rem = Math.max(0, Number((working - el * 20).toFixed(1)));
-
-    form.setFieldsValue({
-      remainingDays: rem,
-    });
+  // Days worked since joining leave a carry of (worked mod 20) when EL has accrued from day one,
+  // so suggest it. It stays editable: the old system may differ.
+  const handleWorkedChange = (val: number | null) => {
+    const worked = Number(val || 0);
+    setWorkedDays(worked);
+    form.setFieldsValue({ openingRemainingDays: Number((worked % 20).toFixed(2)) });
   };
 
   return (
@@ -100,9 +79,7 @@ const EditEarnedLeaveModal: React.FC<EditEarnedLeaveModalProps> = ({
       title={
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <EditOutlined style={{ color: "#1677ff", fontSize: 20 }} />
-          <span style={{ fontSize: 16, fontWeight: 600, color: "#0f172a" }}>
-            Edit Earned Leave Calculation
-          </span>
+          <span style={{ fontSize: 16, fontWeight: 600, color: "#0f172a" }}>Opening Earned Leave Values</span>
         </div>
       }
       open={open}
@@ -110,193 +87,90 @@ const EditEarnedLeaveModal: React.FC<EditEarnedLeaveModalProps> = ({
       onOk={handleSubmit}
       okText="Save Changes"
       confirmLoading={submitting}
-      width={680}
-      centered
-      destroyOnHidden
+      destroyOnClose
+      width={560}
     >
-      {/* Employee Basic Details Banner (Distinct Visual Card) */}
       {record && (
         <div
           style={{
-            margin: "8px 0 20px 0",
-            padding: "16px 20px",
-            background: "linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%)",
-            border: "1px solid #bbf7d0",
-            borderRadius: 10,
-            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            padding: "10px 14px",
+            background: "#f8fafc",
+            border: "1px solid #e2e8f0",
+            borderRadius: 8,
+            marginBottom: 12,
           }}
         >
-          {/* Header Row: Avatar + Name + ID + Category */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: 14,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: "50%",
-                  background: "#0284c7",
-                  color: "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: 700,
-                  fontSize: 16,
-                  boxShadow: "0 2px 5px rgba(2, 132, 199, 0.3)",
-                }}
-              >
-                {record.empName?.charAt(0)?.toUpperCase() || <UserOutlined />}
-              </div>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#0f172a" }}>
-                  {record.empName}
-                </div>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
-                  Employee ID: <span style={{ fontWeight: 600, color: "#0284c7" }}>{record.empNo}</span>
-                </div>
-              </div>
-            </div>
-
-            <Tag
-              color={record.category?.toUpperCase()?.includes("STAFF") ? "purple" : "green"}
-              style={{
-                fontSize: 12,
-                padding: "3px 12px",
-                borderRadius: 12,
-                fontWeight: 600,
-                border: "none",
-              }}
-            >
-              {record.category && record.category !== "-" ? record.category : "Worker"}
-            </Tag>
-          </div>
-
-          {/* 3-Column Info Details */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
-              gap: "12px 16px",
-              paddingTop: 12,
-              borderTop: "1px dashed #cbd5e1",
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 600 }}>
-                Department
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginTop: 2 }}>
-                {record.department || "-"}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 600 }}>
-                Designation
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginTop: 2 }}>
-                {record.designation || "-"}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 600 }}>
-                Branch
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginTop: 2 }}>
-                {record.branch || "-"}
-              </div>
-            </div>
+          <UserOutlined style={{ color: "#64748b" }} />
+          <div>
+            <div style={{ fontWeight: 600 }}>{record.empName}</div>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Employee ID: {record.empNo}
+              {record.dateOfJoining ? ` · Joined ${dayjs(record.dateOfJoining).format("DD MMM YYYY")}` : ""}
+            </Text>
           </div>
         </div>
       )}
 
-      <Divider style={{ margin: "0 0 20px 0" }}>
-        <span
-          style={{
-            fontSize: 12,
-            color: "#64748b",
-            fontWeight: 600,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-          }}
-        >
-          Update Opening Values
-        </span>
+      <Divider orientation="center" style={{ margin: "12px 0", fontSize: 12, color: "#64748b" }}>
+        VALUES FROM THE OLD SYSTEM
       </Divider>
 
-      {/* Form Input Section */}
       <Form form={form} layout="vertical">
+        <Form.Item
+          name="asOfMonth"
+          label="Values are as of the end of"
+          rules={[{ required: true, message: "Select the cut-over month" }]}
+          tooltip="EL is calculated here from the month after this one, once its attendance is finalized."
+        >
+          <DatePicker picker="month" format="MMM YYYY" style={{ width: "100%" }} allowClear={false} />
+        </Form.Item>
+
         <Row gutter={16}>
           <Col span={12}>
             <Form.Item
-              name="totalWorkingDays"
+              name="openingWorkedDays"
               label="Opening Total Working Days"
-              rules={[{ required: true, message: "Please enter opening total working days" }]}
-              tooltip="Total working days ÷ 20 calculates EL Days and Remaining Days"
+              rules={[{ required: true, message: "Required" }]}
+              tooltip="All days worked from joining until the cut-over. Employees need 240 to be eligible for EL."
             >
-              <InputNumber
-                style={{ width: "100%", borderRadius: 6 }}
-                min={0}
-                max={366}
-                step={0.5}
-                onChange={handleWorkingDaysChange}
-              />
+              <InputNumber min={0} step={0.5} precision={2} style={{ width: "100%" }} onChange={handleWorkedChange} />
             </Form.Item>
           </Col>
-
           <Col span={12}>
             <Form.Item
-              name="remainingDays"
+              name="openingRemainingDays"
               label="Remaining Days"
-              tooltip="Total working days ÷ 20 remainder (carried forward as remaining balance)"
+              rules={[
+                { required: true, message: "Required" },
+                {
+                  validator: (_, v) =>
+                    v == null || Number(v) < 20
+                      ? Promise.resolve()
+                      : Promise.reject(new Error("Must be below 20")),
+                },
+              ]}
+              tooltip="The part-way count towards the next EL day (below 20). Suggested from the working days; edit if the old system differs."
             >
-              <InputNumber
-                style={{ width: "100%", borderRadius: 6 }}
-                min={0}
-                step={0.5}
-              />
+              <InputNumber min={0} max={19.99} step={0.5} precision={2} style={{ width: "100%" }} />
             </Form.Item>
           </Col>
-
-          <Col span={24}>
-            <Form.Item
-              name="elDays"
-              label="Opening EL Days"
-              rules={[{ required: true, message: "Please enter opening EL days" }]}
-              tooltip="Earned Leave Days: Floor(Total working days ÷ 20)"
-            >
-              <InputNumber
-                style={{ width: "100%", borderRadius: 6 }}
-                min={0}
-                step={1}
-                onChange={handleElDaysChange}
-              />
-            </Form.Item>
-          </Col>
-
-          {/* <Col span={24}>
-            <div
-              style={{
-                marginTop: 2,
-                marginBottom: 10,
-                padding: "10px 14px",
-                background: "#f0fdf4",
-                border: "1px solid #bbf7d0",
-                borderRadius: 8,
-                fontSize: 12,
-                color: "#166534",
-                lineHeight: 1.5,
-              }}
-            >
-              <strong>Calculation Rule:</strong> Total working days ÷ 20 = <strong>EL Days</strong>. Any remaining balance (e.g. <strong>150 days</strong> ÷ 20 = <strong>7 EL Days</strong> with <strong>10 Remaining Days</strong>) will be carried forward as the remaining balance.
-            </div>
-          </Col> */}
         </Row>
+
+        <Form.Item
+          name="openingElBalance"
+          label="Opening EL Days"
+          rules={[{ required: true, message: "Required" }]}
+          extra={`Earned since joining: ${Math.floor(workedDays / 20)} day(s). The balance is that minus any EL already taken or paid out.`}
+        >
+          <InputNumber min={0} step={0.5} precision={2} style={{ width: "100%" }} />
+        </Form.Item>
+
+        <Form.Item name="remarks" label="Remarks">
+          <Input.TextArea rows={2} maxLength={500} placeholder="Optional" />
+        </Form.Item>
       </Form>
     </Modal>
   );

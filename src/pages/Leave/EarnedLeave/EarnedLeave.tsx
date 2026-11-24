@@ -4,7 +4,6 @@ import {
   Table,
   Button,
   Card,
-  Spin,
   Row,
   Col,
   Typography,
@@ -16,28 +15,25 @@ import {
   Space,
   Tooltip,
   Popconfirm,
-  Badge,
   Grid,
   Statistic,
+  DatePicker,
+  Upload,
+  Modal,
 } from "antd";
 import {
   HomeOutlined,
-  CalendarOutlined,
   SearchOutlined,
   ReloadOutlined,
   EyeOutlined,
   EditOutlined,
-  SyncOutlined,
   CheckCircleOutlined,
-  CloseCircleOutlined,
-  FileExcelOutlined,
   CalculatorOutlined,
-  ClockCircleOutlined,
-  DeleteOutlined,
   UndoOutlined,
   ArrowLeftOutlined,
   TeamOutlined,
-  CheckSquareOutlined,
+  UploadOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -46,6 +42,7 @@ import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import ViewEarnedLeaveHistoryModal from "./Dialog/ViewEarnedLeaveHistoryModal";
 import EditEarnedLeaveModal from "./Dialog/EditEarnedLeaveModal";
+import GrantElModal from "./Dialog/GrantElModal";
 import "./EarnedLeave.css";
 import { getErrorMessage } from '../../../utils/errorMessage';
 
@@ -53,33 +50,30 @@ const { Title, Text } = Typography;
 const { Option } = Select;
 
 interface EarnedLeaveRow {
-  id: number;
   empNo: string;
   empName: string;
-  email?: string;
-  phone?: string;
   department?: string;
   designation?: string;
   branch?: string;
   dateOfJoining?: string;
   category: string;
-  totalWorkingDays: number;
+  openingAsOfMonth?: string | null;
+  openingWorkedDays?: number | null;
+  openingRemainingDays?: number | null;
+  openingElBalance?: number | null;
+  openingMissing: boolean;
+  latestLedgerMonth?: string | null;
+  cumWorkedDays: number;
   remainingDays: number;
-  openingRemainingDays: number;
-  calendarYearWorkingDays: number;
-  eligibleMonthsCount: number;
-  elDays: number;
-  elAvailableDays: number;
-  elTakenDays: number;
-  elPaidDays: number;
-  elBalanceDays: number;
+  elBalance: number;
+  eligible: boolean;
+  daysToEligible: number;
   salaryRate: number;
-  elPaidAmount: number;
-  isEligible: boolean;
-  isManuallyEdited: boolean;
-  isPaid?: boolean;
-  calculationDate?: string;
-  remarks: string;
+  grantId?: number | null;
+  grantPayMonth?: string | null;
+  grantDays?: number | null;
+  grantAmount?: number | null;
+  grantStatus?: "PENDING" | "PAID" | "CANCELLED" | null;
 }
 
 const EarnedLeave: React.FC = () => {
@@ -88,13 +82,11 @@ const EarnedLeave: React.FC = () => {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
-  const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  // Pay month (YYYY-MM): which month's grants the list shows and the Grant EL dialog defaults to.
+  const [payMonth, setPayMonth] = useState<string>(dayjs().format("YYYY-MM"));
 
   const [loading, setLoading] = useState<boolean>(false);
-  const [syncing, setSyncing] = useState<boolean>(false);
-  const [calculating, setCalculating] = useState<boolean>(false);
-  const [resetting, setResetting] = useState<boolean>(false);
+  const [importing, setImporting] = useState<boolean>(false);
   const [records, setRecords] = useState<EarnedLeaveRow[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
@@ -132,14 +124,19 @@ const EarnedLeave: React.FC = () => {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<any | null>(null);
 
+  const [grantModalOpen, setGrantModalOpen] = useState(false);
+  const [grantTargets, setGrantTargets] = useState<EarnedLeaveRow[]>([]);
+  const [selectedRows, setSelectedRows] = useState<EarnedLeaveRow[]>([]);
+
   useEffect(() => {
     loadLookups();
   }, []);
 
   useEffect(() => {
     setSelectedRowKeys([]);
+    setSelectedRows([]);
     fetchEarnedLeaves(1, pagination.pageSize);
-  }, [selectedYear]);
+  }, [payMonth]);
 
   const processLookup = (res: any) => {
     const raw = (() => {
@@ -207,7 +204,7 @@ const EarnedLeave: React.FC = () => {
     setLoading(true);
     try {
       const params: any = {
-        year: selectedYear,
+        payMonth,
         searchTerm: searchTerm.trim() || undefined,
         branchId: selectedBranch || undefined,
         divisionId: selectedDivision || undefined,
@@ -242,90 +239,62 @@ const EarnedLeave: React.FC = () => {
     }
   };
 
-  const handleSyncYear = async () => {
-    setSyncing(true);
+  const handleImportFile = async (file: File) => {
+    setImporting(true);
     try {
-      const res = await leaveService.syncEarnedLeaves(selectedYear);
-      if (res?.status || res?.data) {
-        toastService.success(res?.message || `Successfully synced Earned Leave for year ${selectedYear}`);
-        setSelectedRowKeys([]);
-        fetchEarnedLeaves(1, pagination.pageSize);
+      const res = await leaveService.importElOpening(file);
+      const result = res?.data;
+      if (result && result.failed > 0) {
+        Modal.warning({
+          title: `${result.imported} imported, ${result.failed} rejected`,
+          width: 640,
+          content: (
+            <div style={{ maxHeight: 320, overflow: "auto", marginTop: 8 }}>
+              {(result.errors || []).map((e: string) => (
+                <div key={e} style={{ fontSize: 13, padding: "2px 0" }}>
+                  {e}
+                </div>
+              ))}
+            </div>
+          ),
+        });
       } else {
-        toastService.error(res?.message || "Sync failed");
+        toastService.success(res?.message || "Opening values imported");
       }
+      fetchEarnedLeaves(1, pagination.pageSize);
     } catch (error: any) {
-      toastService.error(getErrorMessage(error, "Failed to sync Earned Leave records"));
+      toastService.error(getErrorMessage(error, "Failed to import opening values"));
     } finally {
-      setSyncing(false);
+      setImporting(false);
     }
   };
 
-  const handleCalculatePayout = async () => {
-    if (selectedRowKeys.length === 0) {
-      toastService.warning("Please select at least one employee to calculate EL");
-      return;
-    }
-
-    setCalculating(true);
+  const handleDownloadTemplate = async () => {
     try {
-      const selectedEmpNos = selectedRowKeys as string[];
-
-
-
-      const res = await leaveService.calculateEarnedLeavePayout({
-        calculationYear: selectedYear,
-        empNos: selectedEmpNos,
-      });
-
-      if (res?.status || res?.data) {
-        toastService.success(
-          res?.message || `Successfully calculated EL for ${selectedEmpNos.length} employee(s)`
-        );
-        fetchEarnedLeaves(pagination.current, pagination.pageSize);
-        setSelectedRowKeys([]);
-      } else {
-        toastService.error(res?.message || "Calculation failed");
-      }
+      const blob = await leaveService.downloadElOpeningTemplate();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "el-opening-template.xlsx";
+      a.click();
+      window.URL.revokeObjectURL(url);
     } catch (error: any) {
-      toastService.error(getErrorMessage(error, "Failed to calculate Earned Leave"));
-    } finally {
-      setCalculating(false);
+      toastService.error(getErrorMessage(error, "Failed to download the template"));
     }
   };
 
-  const handleResetPayout = async (targetEmpNos?: string[]) => {
-    const empNosToReset =
-      targetEmpNos && targetEmpNos.length > 0
-        ? targetEmpNos
-        : (selectedRowKeys as string[]);
+  const openGrant = (rows: EarnedLeaveRow[]) => {
+    setGrantTargets(rows);
+    setGrantModalOpen(true);
+  };
 
-    if (empNosToReset.length === 0) {
-      toastService.warning("Please select at least one employee to reset");
-      return;
-    }
-
-    setResetting(true);
+  const handleCancelGrant = async (grantId: number) => {
     try {
-      const res = await leaveService.resetEarnedLeavePayout({
-        calculationYear: selectedYear,
-        empNos: empNosToReset,
-      });
-
-      if (res?.status || res?.data !== undefined) {
-        toastService.success(
-          res?.message || `Successfully reset EL calculation for ${empNosToReset.length} employee(s)`
-        );
-        fetchEarnedLeaves(pagination.current, pagination.pageSize);
-        setSelectedRowKeys((prev) =>
-          prev.filter((empNo) => !empNosToReset.includes(String(empNo)))
-        );
-      } else {
-        toastService.error(res?.message || "Reset failed");
-      }
+      const res = await leaveService.cancelElGrant(grantId);
+      toastService.success(res?.message || "EL grant cancelled");
+      fetchEarnedLeaves(pagination.current, pagination.pageSize);
     } catch (error: any) {
-      toastService.error(getErrorMessage(error, "Failed to reset Earned Leave"));
-    } finally {
-      setResetting(false);
+      toastService.error(getErrorMessage(error, "Failed to cancel the EL grant"));
     }
   };
 
@@ -360,10 +329,13 @@ const EarnedLeave: React.FC = () => {
     setEditModalOpen(true);
   };
 
-  // Stats derived from records
+  // Stats derived from the rows on screen
   const totalCount = pagination.total;
-  const eligibleCount = records.filter((r) => r.isEligible).length;
-  const calculatedCount = records.filter((r) => r.isPaid).length;
+  const eligibleCount = records.filter((r) => r.eligible).length;
+  const grantedCount = records.filter((r) => r.grantId != null).length;
+
+  const money = (v: number | undefined | null) =>
+    `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 
   const columns: ColumnsType<EarnedLeaveRow> = [
     {
@@ -372,25 +344,23 @@ const EarnedLeave: React.FC = () => {
       key: "empNo",
       width: 90,
       fixed: "left",
-      render: (text) => (
-        <span style={{ fontWeight: 600, color: "#0284c7" }}>
-          {text}
-        </span>
-      ),
+      render: (text) => <span style={{ fontWeight: 600, color: "#0284c7" }}>{text}</span>,
     },
     {
       title: "Employee Name",
       dataIndex: "empName",
       key: "empName",
-      width: 170,
+      width: 180,
       fixed: "left",
       render: (text, record) => (
         <div>
           <div style={{ fontWeight: 500, color: "#0f172a" }}>{text}</div>
-          {record.isManuallyEdited && (
-            <Tag color="orange" style={{ fontSize: 10, padding: "0 4px", marginTop: 2 }}>
-              Edited
-            </Tag>
+          {record.openingMissing && (
+            <Tooltip title="No opening values imported. Set them if this employee joined before the cut-over.">
+              <Tag color="orange" style={{ fontSize: 10, padding: "0 4px", marginTop: 2 }}>
+                No opening
+              </Tag>
+            </Tooltip>
           )}
         </div>
       ),
@@ -399,7 +369,7 @@ const EarnedLeave: React.FC = () => {
       title: "Date of Joining",
       dataIndex: "dateOfJoining",
       key: "dateOfJoining",
-      width: 140,
+      width: 130,
       render: (val) => (
         <span style={{ color: "#475569", fontSize: 13 }}>
           {val ? (dayjs(val).isValid() ? dayjs(val).format("DD MMM YYYY") : val) : "-"}
@@ -407,28 +377,44 @@ const EarnedLeave: React.FC = () => {
       ),
     },
     {
+      title: "Opening (as of)",
+      key: "opening",
+      width: 150,
+      align: "center",
+      render: (_, r) =>
+        r.openingAsOfMonth ? (
+          <Tooltip
+            title={`Worked ${r.openingWorkedDays} · remaining ${r.openingRemainingDays} · EL ${r.openingElBalance}`}
+          >
+            <span style={{ color: "#475569" }}>{dayjs(r.openingAsOfMonth + "-01").format("MMM YYYY")}</span>
+          </Tooltip>
+        ) : (
+          <span style={{ color: "#94a3b8" }}>Not set</span>
+        ),
+    },
+    {
       title: (
-        <Tooltip title="Calculated from Present, On-Duty, and Holiday Worked">
-          <span style={{ cursor: "help" }}>Total Working Days</span>
+        <Tooltip title="Present, On-Duty, half-days and worked holidays since joining. EL becomes available at 240.">
+          <span style={{ cursor: "help" }}>Worked Days</span>
         </Tooltip>
       ),
-      dataIndex: "totalWorkingDays",
-      key: "totalWorkingDays",
+      dataIndex: "cumWorkedDays",
+      key: "cumWorkedDays",
       width: 140,
       align: "center",
       render: (val, record) => (
         <div>
-          <span style={{ fontWeight: 700, fontSize: 13, color: record.isEligible ? "#059669" : "#d97706" }}>
-            {Number(val).toFixed(1)}
+          <span style={{ fontWeight: 700, fontSize: 13, color: record.eligible ? "#059669" : "#d97706" }}>
+            {Number(val || 0).toFixed(1)}
           </span>
           <div>
-            {record.isEligible ? (
+            {record.eligible ? (
               <Tag color="success" style={{ fontSize: 10, margin: 0 }}>
-                ≥ 240 Days
+                ≥ 240 days
               </Tag>
             ) : (
               <Tag color="warning" style={{ fontSize: 10, margin: 0 }}>
-                &lt; 240 Days
+                {Number(record.daysToEligible || 0).toFixed(1)} to go
               </Tag>
             )}
           </div>
@@ -441,76 +427,32 @@ const EarnedLeave: React.FC = () => {
       key: "remainingDays",
       width: 120,
       align: "center",
-      render: (val) => (
-        <span style={{ fontWeight: 600, color: "#475569" }}>
-          {Number(val || 0).toFixed(1)}
-        </span>
-      ),
+      render: (val) => <span style={{ fontWeight: 600, color: "#475569" }}>{Number(val || 0).toFixed(1)}</span>,
     },
     {
-      title: "Calendar Year Working Days",
-      dataIndex: "calendarYearWorkingDays",
-      key: "calendarYearWorkingDays",
-      width: 160,
-      align: "center",
-      render: (val, record) => (
-        <div>
-          <span style={{ fontWeight: 600, color: "#2563eb" }}>
-            {Number(val || 0).toFixed(1)}
-          </span>
-          <div style={{ fontSize: 11, color: "#64748b" }}>
-            ({record.eligibleMonthsCount || 0} eligible mos)
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: "EL Days",
-      dataIndex: "elDays",
-      key: "elDays",
-      width: 100,
-      align: "center",
-      render: (val) => (
-        <span style={{ fontWeight: 700, fontSize: 14, color: "#9333ea" }}>
-          {Number(val || 0)}
-        </span>
-      ),
-    },
-    {
-      title: "EL Avail",
-      dataIndex: "elAvailableDays",
-      key: "elAvailableDays",
-      width: 130,
-      align: "center",
-      render: (val) => (
-        <span style={{ fontWeight: 600, color: "#059669" }}>
-          {Number(val || 0)}
-        </span>
-      ),
-    },
-    {
-      title: "EL Balance Days",
-      dataIndex: "elBalanceDays",
-      key: "elBalanceDays",
+      title: "EL Balance",
+      dataIndex: "elBalance",
+      key: "elBalance",
       width: 120,
       align: "center",
-      render: (val) => (
-        <span style={{ fontWeight: 600, color: "#0284c7" }}>
-          {Number(val || 0)}
-        </span>
-      ),
+      render: (val, record) =>
+        record.eligible ? (
+          <span style={{ fontWeight: 700, fontSize: 14, color: "#9333ea" }}>{Number(val || 0)}</span>
+        ) : (
+          <Tooltip title={`${Number(val || 0)} day(s) are accruing and unlock at 240 worked days.`}>
+            <Tag style={{ margin: 0 }}>Nil</Tag>
+          </Tooltip>
+        ),
     },
     {
-      title: "Present Salary Data",
+      title: "Rate / Day",
       dataIndex: "salaryRate",
       key: "salaryRate",
-      width: 130,
+      width: 120,
       align: "right",
       render: (val, record) => (
         <div>
-          <div style={{ fontWeight: 600, color: "#0f172a" }}>
-            ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-          </div>
+          <div style={{ fontWeight: 600, color: "#0f172a" }}>{money(val)}</div>
           <div style={{ fontSize: 10, color: "#64748b" }}>
             {record.category?.toUpperCase()?.includes("STAFF") ? "30% Staff" : "Worker Rate"}
           </div>
@@ -518,61 +460,41 @@ const EarnedLeave: React.FC = () => {
       ),
     },
     {
-      title: "EL Paid Amount",
-      dataIndex: "elPaidAmount",
-      key: "elPaidAmount",
-      width: 140,
-      align: "right",
-      render: (val, record) => (
-        <div>
-          <span style={{ fontWeight: 700, fontSize: 13, color: record.isPaid ? "#059669" : "#ea580c" }}>
-            ₹{Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-          </span>
-          {record.isPaid && (
-            <div style={{ fontSize: 10, color: "#059669", fontWeight: 500 }}>
-              Calculated
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: "Status",
-      dataIndex: "isPaid",
-      key: "isPaid",
-      width: 130,
+      title: `Granted (${dayjs(payMonth + "-01").format("MMM YYYY")})`,
+      key: "grant",
+      width: 170,
       align: "center",
-      render: (isPaid: boolean, record: EarnedLeaveRow) => (
-        <div>
-          {isPaid ? (
-            <Tooltip
-              title={
-                record.calculationDate
-                  ? `Calculated on: ${dayjs(record.calculationDate).format("DD MMM YYYY, hh:mm A")}`
-                  : "Calculated"
-              }
-            >
-              <Tag color="success" icon={<CheckCircleOutlined />} style={{ padding: "2px 8px", fontWeight: 500 }}>
-                Calculated
-              </Tag>
-            </Tooltip>
-          ) : (
-            <Tag color="default" icon={<ClockCircleOutlined />} style={{ padding: "2px 8px" }}>
-              Pending
-            </Tag>
-          )}
-        </div>
-      ),
+      render: (_, r) =>
+        r.grantId == null ? (
+          <span style={{ color: "#94a3b8" }}>-</span>
+        ) : (
+          <div>
+            <span style={{ fontWeight: 700, color: "#0f172a" }}>
+              {Number(r.grantDays)} day(s) · {money(r.grantAmount)}
+            </span>
+            <div>
+              {r.grantStatus === "PAID" ? (
+                <Tag color="success" icon={<CheckCircleOutlined />} style={{ margin: 0 }}>
+                  Paid on payslip
+                </Tag>
+              ) : (
+                <Tag color="processing" style={{ margin: 0 }}>
+                  For next payslip
+                </Tag>
+              )}
+            </div>
+          </div>
+        ),
     },
     {
       title: "Actions",
       key: "actions",
       fixed: "right",
-      width: 140,
+      width: 150,
       align: "center",
       render: (_, record) => (
         <Space size={4}>
-          <Tooltip title="View Month-wise History">
+          <Tooltip title="Month-by-month ledger">
             <Button
               type="text"
               size="small"
@@ -580,7 +502,7 @@ const EarnedLeave: React.FC = () => {
               onClick={() => handleView(record)}
             />
           </Tooltip>
-          <Tooltip title="Edit Calculation">
+          <Tooltip title="Set opening values">
             <Button
               type="text"
               size="small"
@@ -588,21 +510,27 @@ const EarnedLeave: React.FC = () => {
               onClick={() => handleEdit(record)}
             />
           </Tooltip>
-          {record.isPaid && (
+          {record.eligible && record.grantId == null && Number(record.elBalance) > 0 && (
+            <Tooltip title="Grant EL on a payslip">
+              <Button
+                type="text"
+                size="small"
+                icon={<CalculatorOutlined style={{ color: "#16a34a", fontSize: 16 }} />}
+                onClick={() => openGrant([record])}
+              />
+            </Tooltip>
+          )}
+          {record.grantId != null && record.grantStatus === "PENDING" && (
             <Popconfirm
-              title="Reset Calculation"
-              description={`Reset EL calculation for ${record.empName}? Paid amount will be set to ₹0.00.`}
-              onConfirm={() => handleResetPayout([record.empNo])}
-              okText="Reset"
-              cancelText="Cancel"
+              title="Cancel EL grant"
+              description={`Remove the ${Number(record.grantDays)} day grant for ${record.empName}?`}
+              onConfirm={() => handleCancelGrant(record.grantId as number)}
+              okText="Cancel grant"
+              cancelText="Keep"
               okButtonProps={{ danger: true }}
             >
-              <Tooltip title="Reset Calculation (Set amount to ₹0)">
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<ReloadOutlined style={{ color: "#dc2626", fontSize: 14 }} />}
-                />
+              <Tooltip title="Cancel grant">
+                <Button type="text" size="small" icon={<UndoOutlined style={{ color: "#dc2626", fontSize: 14 }} />} />
               </Tooltip>
             </Popconfirm>
           )}
@@ -610,6 +538,42 @@ const EarnedLeave: React.FC = () => {
       ),
     },
   ];
+
+  const headerActions = (
+    <Space size="middle" wrap>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
+        <Text strong style={{ color: "#334155" }}>Pay Month:</Text>
+        <DatePicker
+          picker="month"
+          allowClear={false}
+          value={dayjs(payMonth + "-01")}
+          format="MMM YYYY"
+          onChange={(d) => {
+            if (!d) return;
+            setPayMonth(d.format("YYYY-MM"));
+            setSelectedRowKeys([]);
+            setSelectedRows([]);
+          }}
+          style={{ width: 130 }}
+        />
+      </div>
+      <Button icon={<DownloadOutlined />} onClick={handleDownloadTemplate}>
+        Opening template
+      </Button>
+      <Upload
+        accept=".xlsx,.xls"
+        showUploadList={false}
+        beforeUpload={(file) => {
+          handleImportFile(file as File);
+          return false;
+        }}
+      >
+        <Button type="primary" icon={<UploadOutlined />} loading={importing} style={{ background: "#2563eb" }}>
+          Import opening values
+        </Button>
+      </Upload>
+    </Space>
+  );
 
   return (
     <div className="earned-leave-container">
@@ -640,36 +604,7 @@ const EarnedLeave: React.FC = () => {
                                   />
                                 </div>
                 </Flex>
-                <Space size="middle" wrap>
-                                  <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "4px 8px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
-                                    <Text strong style={{ color: "#334155", fontSize: 12 }}>Year:</Text>
-                                    <Select
-                                      value={selectedYear}
-                                      onChange={(yr) => {
-                                        setSelectedYear(yr);
-                                        setSelectedRowKeys([]);
-                                      }}
-                                      style={{ width: 90 }}
-                                      size="small"
-                                    >
-                                      {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
-                                        <Option key={yr} value={yr}>
-                                          {yr}
-                                        </Option>
-                                      ))}
-                                    </Select>
-                                  </div>
-                                  <Button
-                                    type="primary"
-                                    icon={<SyncOutlined spin={syncing} />}
-                                    loading={syncing}
-                                    onClick={handleSyncYear}
-                                    size="small"
-                                    style={{ background: "#2563eb" }}
-                                  >
-                                    Sync
-                                  </Button>
-                                </Space>
+                {headerActions}
               </Flex>
             </Flex>
           ) : (
@@ -695,37 +630,7 @@ const EarnedLeave: React.FC = () => {
                   />
                 </div>
               </Flex>
-              <Space size="middle">
-                {/* Year Filter */}
-                <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ffffff", padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}>
-                  <Text strong style={{ color: "#334155" }}>Calculation Year:</Text>
-                  <Select
-                    value={selectedYear}
-                    onChange={(yr) => {
-                      setSelectedYear(yr);
-                      setSelectedRowKeys([]);
-                    }}
-                    style={{ width: 110 }}
-                    size="middle"
-                  >
-                    {[2024, 2025, 2026, 2027, 2028, 2029].map((yr) => (
-                      <Option key={yr} value={yr}>
-                        {yr}
-                      </Option>
-                    ))}
-                  </Select>
-                </div>
-
-                <Button
-                  type="primary"
-                  icon={<SyncOutlined spin={syncing} />}
-                  loading={syncing}
-                  onClick={handleSyncYear}
-                  style={{ background: "#2563eb" }}
-                >
-                  Sync / Recalculate {selectedYear}
-                </Button>
-              </Space>
+              {headerActions}
             </Flex>
           )}
         </Col>
@@ -735,17 +640,13 @@ const EarnedLeave: React.FC = () => {
       <Row gutter={16} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={8}>
           <Card className="stats-card">
-            <Statistic
-              title="Total Employees"
-              value={totalCount}
-              prefix={<TeamOutlined />}
-            />
+            <Statistic title="Total Employees" value={totalCount} prefix={<TeamOutlined />} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
           <Card className="stats-card">
             <Statistic
-              title={`Eligible (≥ 240 Days)`}
+              title="Eligible (≥ 240 days, this page)"
               value={eligibleCount}
               valueStyle={{ color: "#059669" }}
               prefix={<CheckCircleOutlined />}
@@ -755,8 +656,8 @@ const EarnedLeave: React.FC = () => {
         <Col xs={24} sm={8}>
           <Card className="stats-card">
             <Statistic
-              title="Calculated"
-              value={calculatedCount}
+              title="EL granted this month (this page)"
+              value={grantedCount}
               valueStyle={{ color: "#2563eb" }}
               prefix={<CalculatorOutlined />}
             />
@@ -903,61 +804,44 @@ const EarnedLeave: React.FC = () => {
 
       {/* Main Table */}
       <Card className="el-table-card">
-        {/* Table Card Toolbar */}
         <div className="el-table-card-toolbar">
           <Flex align="center" gap="middle">
             <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
-              Employee EL Calculations ({selectedYear})
+              Employee EL Position — grants for {dayjs(payMonth + "-01").format("MMM YYYY")}
             </Text>
             {selectedRowKeys.length > 0 && (
               <Flex align="center" gap="small">
                 <Tag color="blue" style={{ borderRadius: 12, padding: "2px 10px", margin: 0, fontWeight: 500 }}>
                   {selectedRowKeys.length} employee(s) selected
                 </Tag>
-                <Button type="link" size="small" onClick={() => setSelectedRowKeys([])} style={{ padding: 0 }}>
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => {
+                    setSelectedRowKeys([]);
+                    setSelectedRows([]);
+                  }}
+                  style={{ padding: 0 }}
+                >
                   Clear
                 </Button>
               </Flex>
             )}
           </Flex>
 
-          <Space size="middle">
-            {/* Reset / Delete Calculation Button */}
-            <Popconfirm
-              title="Reset EL Calculation"
-              description={`Are you sure you want to reset EL calculation for ${selectedRowKeys.length} selected employee(s)? Paid amount will be set to ₹0.00.`}
-              onConfirm={() => handleResetPayout()}
-              okText="Yes, Reset"
-              cancelText="Cancel"
-              okButtonProps={{ danger: true }}
-              disabled={selectedRowKeys.length === 0 || resetting}
-            >
-              <Button
-                danger
-                icon={<DeleteOutlined />}
-                loading={resetting}
-                disabled={selectedRowKeys.length === 0 || resetting}
-              >
-                Reset Calculation {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-              </Button>
-            </Popconfirm>
-
-            {/* Calculate Button */}
-            <Button
-              type="primary"
-              icon={<CalculatorOutlined />}
-              loading={calculating}
-              disabled={selectedRowKeys.length === 0 || calculating}
-              onClick={handleCalculatePayout}
-              style={{
-                background: selectedRowKeys.length > 0 ? "#16a34a" : undefined,
-                borderColor: selectedRowKeys.length > 0 ? "#16a34a" : undefined,
-                fontWeight: 600,
-              }}
-            >
-              Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-            </Button>
-          </Space>
+          <Button
+            type="primary"
+            icon={<CalculatorOutlined />}
+            disabled={selectedRowKeys.length === 0}
+            onClick={() => openGrant(selectedRows)}
+            style={{
+              background: selectedRowKeys.length > 0 ? "#16a34a" : undefined,
+              borderColor: selectedRowKeys.length > 0 ? "#16a34a" : undefined,
+              fontWeight: 600,
+            }}
+          >
+            Grant EL {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+          </Button>
         </div>
 
         <Table
@@ -966,8 +850,9 @@ const EarnedLeave: React.FC = () => {
           rowSelection={{
             preserveSelectedRowKeys: true,
             selectedRowKeys,
-            onChange: (keys: React.Key[]) => {
+            onChange: (keys: React.Key[], rows: EarnedLeaveRow[]) => {
               setSelectedRowKeys(keys);
+              setSelectedRows(rows);
             },
             selections: [
               Table.SELECTION_ALL,
@@ -985,27 +870,27 @@ const EarnedLeave: React.FC = () => {
             showSizeChanger: true,
             pageSizeOptions: ["10", "20", "50", "100"],
             showTotal: (total, range) =>
-              `${range[0]}-${range[1]} of ${total} employees (${selectedYear}) ${
+              `${range[0]}-${range[1]} of ${total} employees ${
                 selectedRowKeys.length > 0 ? `• ${selectedRowKeys.length} selected` : ""
               }`,
             onChange: (page, pageSize) => fetchEarnedLeaves(page, pageSize),
           }}
-          scroll={{ x: 1650 }}
+          scroll={{ x: 1500 }}
         />
       </Card>
 
-      {/* View History Modal */}
+      {/* Month-by-month ledger */}
       <ViewEarnedLeaveHistoryModal
         open={viewModalOpen}
         empNo={selectedEmpNo}
-        initialYear={selectedYear}
+        initialYear={Number(payMonth.slice(0, 4))}
         onCancel={() => {
           setViewModalOpen(false);
           setSelectedEmpNo(null);
         }}
       />
 
-      {/* Edit Modal */}
+      {/* Opening values (carried over from the old system) */}
       <EditEarnedLeaveModal
         open={editModalOpen}
         record={editRecord}
@@ -1014,6 +899,19 @@ const EarnedLeave: React.FC = () => {
           setEditRecord(null);
         }}
         onSuccess={() => fetchEarnedLeaves(pagination.current, pagination.pageSize)}
+      />
+
+      {/* Grant EL: lands on the chosen month's payslip */}
+      <GrantElModal
+        open={grantModalOpen}
+        employees={grantTargets}
+        defaultPayMonth={payMonth}
+        onCancel={() => setGrantModalOpen(false)}
+        onSuccess={() => {
+          setSelectedRowKeys([]);
+          setSelectedRows([]);
+          fetchEarnedLeaves(pagination.current, pagination.pageSize);
+        }}
       />
     </div>
   );
