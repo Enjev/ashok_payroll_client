@@ -34,6 +34,7 @@ import {
   TeamOutlined,
   UploadOutlined,
   DownloadOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -43,6 +44,7 @@ import { usePageTitle } from "../../../hooks/usePageTitle";
 import ViewEarnedLeaveHistoryModal from "./Dialog/ViewEarnedLeaveHistoryModal";
 import EditEarnedLeaveModal from "./Dialog/EditEarnedLeaveModal";
 import GrantElModal from "./Dialog/GrantElModal";
+import BackfillElModal from "./Dialog/BackfillElModal";
 import "./EarnedLeave.css";
 import { getErrorMessage } from '../../../utils/errorMessage';
 
@@ -126,6 +128,7 @@ const EarnedLeave: React.FC = () => {
 
   const [grantModalOpen, setGrantModalOpen] = useState(false);
   const [grantTargets, setGrantTargets] = useState<EarnedLeaveRow[]>([]);
+  const [backfillOpen, setBackfillOpen] = useState(false);
   const [selectedRows, setSelectedRows] = useState<EarnedLeaveRow[]>([]);
 
   useEffect(() => {
@@ -557,6 +560,11 @@ const EarnedLeave: React.FC = () => {
           style={{ width: 130 }}
         />
       </div>
+      <Tooltip title="For months finalized before EL was set up. Later months are added automatically.">
+        <Button icon={<SyncOutlined />} onClick={() => setBackfillOpen(true)}>
+          Calculate from finalized months
+        </Button>
+      </Tooltip>
       <Button icon={<DownloadOutlined />} onClick={handleDownloadTemplate}>
         Opening template
       </Button>
@@ -898,6 +906,13 @@ const EarnedLeave: React.FC = () => {
           setEditModalOpen(false);
           setEditRecord(null);
         }}
+        onSuccess={() => fetchEarnedLeaves(pagination.current, pagination.pageSize)}
+      />
+
+      {/* Catch-up for months finalized before the EL ledger existed */}
+      <BackfillElModal
+        open={backfillOpen}
+        onCancel={() => setBackfillOpen(false)}
         onSuccess={() => fetchEarnedLeaves(pagination.current, pagination.pageSize)}
       />
 
