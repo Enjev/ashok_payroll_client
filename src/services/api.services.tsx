@@ -4674,6 +4674,18 @@ const leaveService = {
     }
   },
 
+  // Posts EL for attendance that was finalized before the EL ledger existed. Safe to repeat.
+  backfillEarnedLeave: async (fromMonth: string, toMonth: string) => {
+    try {
+      const response = await api.post("leave/earned-leave/backfill", null, {
+        params: { fromMonth, toMonth },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to calculate EL from finalized attendance";
+    }
+  },
+
   cancelElGrant: async (id: number) => {
     try {
       const response = await api.delete(`leave/earned-leave/encashment/${id}`);
