@@ -4664,6 +4664,7 @@ const leaveService = {
     payMonth: string;
     days?: number | null;
     ratePerDay?: number | null;
+    paymentMode?: "PAYSLIP" | "SEPARATE";
     remarks?: string;
   }) => {
     try {

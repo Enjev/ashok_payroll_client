@@ -108,7 +108,7 @@ const ViewEarnedLeaveHistoryModal: React.FC<ViewEarnedLeaveHistoryModalProps> = 
     },
     { title: "Opening", dataIndex: "openingBalance", width: 90, align: "center", render: (v) => n(v) },
     {
-      title: "Paid on payslip",
+      title: "Paid out",
       dataIndex: "encashedDays",
       width: 120,
       align: "center",

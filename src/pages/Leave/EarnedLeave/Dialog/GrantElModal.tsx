@@ -27,13 +27,15 @@ interface GrantElModalProps {
 const money = (v: number) => `₹${v.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 
 /**
- * Grants EL to employees for a pay month. The days are paid on that month's payslip as an
- * "EL Encashment" earning, and the payslip shows the balance that remains.
+ * Grants EL to employees for a pay month. It is paid either on that month's payslip as an
+ * "EL Encashment" earning (the payslip shows the balance that remains), or as a separate
+ * payment through Payment Distribution.
  */
 const GrantElModal: React.FC<GrantElModalProps> = ({ open, employees, defaultPayMonth, onCancel, onSuccess }) => {
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState<"FULL" | "DAYS">("FULL");
+  const [paymentMode, setPaymentMode] = useState<"PAYSLIP" | "SEPARATE">("PAYSLIP");
   const [days, setDays] = useState<number | null>(null);
   const [rate, setRate] = useState<number | null>(null);
 
@@ -44,6 +46,7 @@ const GrantElModal: React.FC<GrantElModalProps> = ({ open, employees, defaultPay
   useEffect(() => {
     if (open) {
       setMode("FULL");
+      setPaymentMode("PAYSLIP");
       setDays(null);
       setRate(null);
       form.setFieldsValue({ payMonth: dayjs(defaultPayMonth + "-01"), remarks: undefined });
@@ -71,6 +74,7 @@ const GrantElModal: React.FC<GrantElModalProps> = ({ open, employees, defaultPay
         payMonth: values.payMonth.format("YYYY-MM"),
         days: mode === "FULL" ? null : days,
         ratePerDay: rate,
+        paymentMode,
         remarks: values.remarks,
       });
       const result = res?.data;
@@ -131,11 +135,25 @@ const GrantElModal: React.FC<GrantElModalProps> = ({ open, employees, defaultPay
       <Form form={form} layout="vertical">
         <Form.Item
           name="payMonth"
-          label="Pay on the payslip for"
+          label="Pay month"
           rules={[{ required: true, message: "Select a month" }]}
-          tooltip="The month's attendance must be finalized, and its payroll not yet run."
+          tooltip="The month's attendance must be finalized. For a payslip grant its payroll must not have run yet."
         >
           <DatePicker picker="month" format="MMM YYYY" allowClear={false} style={{ width: 180 }} />
+        </Form.Item>
+
+        <Form.Item
+          label="Pay it"
+          extra={
+            paymentMode === "PAYSLIP"
+              ? "Added to the month's payslip as an EL Encashment earning (not part of PF/ESI)."
+              : "Paid on its own from Salary > Payment Distribution (Earnings Type: EL). It does not appear on the payslip."
+          }
+        >
+          <Radio.Group value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+            <Radio value="PAYSLIP">With the payslip</Radio>
+            <Radio value="SEPARATE">Separate payment</Radio>
+          </Radio.Group>
         </Form.Item>
 
         <Form.Item label="How many days">
