@@ -76,6 +76,7 @@ interface EarnedLeaveRow {
   grantDays?: number | null;
   grantAmount?: number | null;
   grantStatus?: "PENDING" | "PAID" | "CANCELLED" | null;
+  grantPaymentMode?: "PAYSLIP" | "SEPARATE" | null;
 }
 
 const EarnedLeave: React.FC = () => {
@@ -478,11 +479,11 @@ const EarnedLeave: React.FC = () => {
             <div>
               {r.grantStatus === "PAID" ? (
                 <Tag color="success" icon={<CheckCircleOutlined />} style={{ margin: 0 }}>
-                  Paid on payslip
+                  {r.grantPaymentMode === "SEPARATE" ? "Paid separately" : "Paid on payslip"}
                 </Tag>
               ) : (
                 <Tag color="processing" style={{ margin: 0 }}>
-                  For next payslip
+                  {r.grantPaymentMode === "SEPARATE" ? "Awaiting payment" : "For next payslip"}
                 </Tag>
               )}
             </div>
@@ -514,7 +515,7 @@ const EarnedLeave: React.FC = () => {
             />
           </Tooltip>
           {record.eligible && record.grantId == null && Number(record.elBalance) > 0 && (
-            <Tooltip title="Grant EL on a payslip">
+            <Tooltip title="Grant EL">
               <Button
                 type="text"
                 size="small"
