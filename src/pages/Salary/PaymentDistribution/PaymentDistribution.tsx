@@ -642,7 +642,7 @@ const PaymentDistribution: React.FC = () => {
       case "BONUS":
         return <Tag color="purple">BONUS (emp_bonus_calc)</Tag>;
       case "EL":
-        return <Tag color="green">EL (emp_earned_leave)</Tag>;
+        return <Tag color="green">EL (separate payment)</Tag>;
       case "SETTLEMENT":
         return <Tag color="orange">SETTLEMENT (emp_exit_settlement)</Tag>;
       default:

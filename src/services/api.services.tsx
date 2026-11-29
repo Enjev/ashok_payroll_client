@@ -204,6 +204,8 @@ export interface PerformanceFilterRequest {
   effMin?: number | null;
   effMax?: number | null;
   search?: string;
+  /** How the API groups and orders the result; defaults to OVERALL (Division > Department > Shift). */
+  groupBy?: 'OVERALL' | 'GRADE' | 'MACHINE' | 'CATEGORY' | 'EMPLOYEE';
 }
 
 const superAdmin = {
@@ -4581,9 +4583,9 @@ const leaveService = {
     }
   },
 
-  // Earned Leave (EL) Calculation Module
+  // Earned Leave (EL): opening values, monthly ledger, and grants that appear on payslips
   getEarnedLeaves: async (params?: {
-    year?: number;
+    payMonth?: string;
     searchTerm?: string;
     branchId?: number;
     divisionId?: number;
@@ -4604,60 +4606,93 @@ const leaveService = {
     }
   },
 
-  syncEarnedLeaves: async (year?: number) => {
+  getEarnedLeaveLedger: async (empNo: string, year?: number) => {
     try {
-      const response = await api.post("leave/earned-leave/sync", null, {
-        params: { year },
-      });
-      return response.data;
-    } catch (error: any) {
-      throw error.response?.data?.message || "Failed to sync Earned Leave calculations";
-    }
-  },
-
-  getEarnedLeaveHistory: async (empNo: string, year?: number) => {
-    try {
-      const response = await api.get("leave/earned-leave/history", {
+      const response = await api.get("leave/earned-leave/ledger", {
         params: { empNo, year },
       });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to fetch Earned Leave history";
+      throw error.response?.data?.message || "Failed to fetch Earned Leave ledger";
     }
   },
 
-  updateEarnedLeave: async (id: number, data: any) => {
+  saveElOpening: async (
+    empNo: string,
+    data: {
+      asOfMonth: string;
+      openingWorkedDays: number;
+      openingRemainingDays: number;
+      openingElBalance: number;
+      remarks?: string;
+    }
+  ) => {
     try {
-      const response = await api.put(`leave/earned-leave/${id}`, data);
+      const response = await api.put(`leave/earned-leave/opening/${empNo}`, data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to update Earned Leave record";
+      throw error.response?.data?.message || "Failed to save opening EL values";
     }
   },
 
-  calculateEarnedLeavePayout: async (data: {
-    calculationYear: number;
-    empNos?: string[];
-    selectAll?: boolean;
+  importElOpening: async (file: File) => {
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await api.post("leave/earned-leave/opening/import", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to import opening EL values";
+    }
+  },
+
+  downloadElOpeningTemplate: async () => {
+    try {
+      const response = await api.get("leave/earned-leave/opening/template", {
+        responseType: "blob",
+      });
+      return response.data as Blob;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to download the template";
+    }
+  },
+
+  grantEarnedLeave: async (data: {
+    empNos: string[];
+    payMonth: string;
+    days?: number | null;
+    ratePerDay?: number | null;
+    paymentMode?: "PAYSLIP" | "SEPARATE";
+    remarks?: string;
   }) => {
     try {
-      const response = await api.post("leave/earned-leave/calculate", data);
+      const response = await api.post("leave/earned-leave/encashment", data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to calculate Earned Leave payout";
+      throw error.response?.data?.message || "Failed to grant Earned Leave";
     }
   },
 
-  resetEarnedLeavePayout: async (data: {
-    calculationYear: number;
-    empNos?: string[];
-    selectAll?: boolean;
-  }) => {
+  // Posts EL for attendance that was finalized before the EL ledger existed. Safe to repeat.
+  backfillEarnedLeave: async (fromMonth: string, toMonth: string) => {
     try {
-      const response = await api.post("leave/earned-leave/reset", data);
+      const response = await api.post("leave/earned-leave/backfill", null, {
+        params: { fromMonth, toMonth },
+      });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to reset Earned Leave payout";
+      throw error.response?.data?.message || "Failed to calculate EL from finalized attendance";
+    }
+  },
+
+  cancelElGrant: async (id: number) => {
+    try {
+      const response = await api.delete(`leave/earned-leave/encashment/${id}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to cancel the EL grant";
     }
   },
 };

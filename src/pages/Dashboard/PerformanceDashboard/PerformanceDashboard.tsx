@@ -316,6 +316,13 @@ const PerformanceDashboard: React.FC = () => {
 
   const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>(EMPTY_FILTERS);
 
+  // How the API groups and orders the report. It drives the screen and the exported PDF alike.
+  type ReportType = 'overall' | 'grade' | 'machine' | 'category' | 'employee';
+  const [selectedReportType, setSelectedReportType] = useState<ReportType>('overall');
+  // Grade and machine grouping only exist for machine work.
+  const reportType: ReportType =
+    workMode === 'task' && (selectedReportType === 'grade' || selectedReportType === 'machine') ? 'overall' : selectedReportType;
+
   // Everything the API needs. It filters and groups, so a new object means a fresh fetch.
   const request = useMemo<PerformanceFilterRequest>(() => {
     const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
@@ -334,8 +341,9 @@ const PerformanceDashboard: React.FC = () => {
       effMin: appliedFilters.effMin,
       effMax: appliedFilters.effMax,
       search: appliedFilters.searchTerm.trim() || undefined,
+      groupBy: reportType.toUpperCase() as NonNullable<PerformanceFilterRequest['groupBy']>,
     };
-  }, [viewMode, selectedDate, dateRange, appliedFilters]);
+  }, [viewMode, selectedDate, dateRange, appliedFilters, reportType]);
 
   useEffect(() => {
     let cancelled = false;
@@ -641,9 +649,8 @@ const PerformanceDashboard: React.FC = () => {
   ];
 
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [selectedReportType, setSelectedReportType] = useState<'overall' | 'grade' | 'machine' | 'category'>('overall');
 
-  const handleDownloadPDF = (reportType: 'overall' | 'grade' | 'machine' | 'category' = 'overall') => {
+  const handleDownloadPDF = () => {
     if (filteredData.length === 0) {
       toastService.warning("No data available to export.");
       return;
@@ -740,14 +747,39 @@ const PerformanceDashboard: React.FC = () => {
 
       nextY = boxY + boxHeight + 8;
 
-      if (reportType === 'overall') {
-      // Same layout as the screen: Division > Department > Shift as the API grouped them, each group
-      // headed by its own totals, with one employee table per shift.
+      // The API already grouped and ordered the rows for the chosen report; this only draws that tree.
+      const tree = grouped;
+      if (!tree.groups.length) {
+        toastService.warning("No data available to export.");
+        return;
+      }
+
+      type PdfColumn = { head: string; value: (e: PerformanceData) => string; hideIn: ReportType[] };
+      const allColumns: PdfColumn[] = [
+        { head: "Emp ID", value: e => e.empNo || "-", hideIn: ['employee'] },
+        { head: "Name", value: e => e.empName || "-", hideIn: ['employee'] },
+        { head: "Division", value: e => e.machineDivision || "-", hideIn: ['overall'] },
+        { head: "Department", value: e => e.machineDepartment || "-", hideIn: ['overall'] },
+        { head: "Shift", value: e => e.shiftName || "-", hideIn: ['overall', 'employee'] },
+        { head: "Date", value: e => e.attendDate || "-", hideIn: [] },
+        { head: "Grade", value: e => e.grade || "-", hideIn: ['grade'] },
+        { head: "Grade M/C", value: e => String(e.expectedMachineCount || 0), hideIn: [] },
+        { head: "Assigned M/C", value: e => String(e.actualMachineCount || 0), hideIn: [] },
+        { head: "Work Load", value: e => e.machineCompareStatus || "-", hideIn: [] },
+        { head: "Machines", value: e => e.machineNo || "-", hideIn: ['machine'] },
+        { head: "Efficiency", value: e => e.efficiencyText || "-", hideIn: [] },
+        { head: "Remarks", value: e => e.remarks || "-", hideIn: ['grade', 'machine', 'category', 'employee'] },
+        { head: "Performance", value: e => e.performance || "-", hideIn: [] },
+      ];
+      const columns = allColumns.filter(c => !c.hideIn.includes(reportType));
+      const loadCol = columns.findIndex(c => c.head === "Work Load");
+      const perfCol = columns.findIndex(c => c.head === "Performance");
+      const remarksCol = columns.findIndex(c => c.head === "Remarks");
       const headFont = [[24, 43, 73], [51, 65, 85], [71, 85, 105]];
 
       const drawGroup = (nodes: ApiGroup<PerformanceData>[], level: number) => {
         nodes.forEach(node => {
-          checkPageBreak(node.level === 'SHIFT' ? 40 : 20);
+          checkPageBreak(node.children && node.children.length ? 20 : 40);
           const c = headFont[level] || headFont[2];
           const x = 14 + level * 4;
           const st = node.stats;
@@ -777,26 +809,12 @@ const PerformanceDashboard: React.FC = () => {
             return;
           }
 
-          const rows = (node.rows || []).map(e => [
-            e.empNo || "-",
-            e.empName || "-",
-            e.attendDate || "-",
-            e.grade || "-",
-            String(e.expectedMachineCount || 0),
-            String(e.actualMachineCount || 0),
-            e.machineCompareStatus || "-",
-            e.machineNo || "-",
-            e.efficiencyText || "-",
-            e.remarks || "-",
-            e.performance || "-"
-          ]);
-
           autoTable(doc, {
             startY: nextY + 3,
             margin: { left: x },
-            head: [["Emp ID", "Name", "Date", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Efficiency", "Remarks", "Performance"]],
-            body: rows,
-            columnStyles: { 9: { cellWidth: 45 } },
+            head: [columns.map(col => col.head)],
+            body: (node.rows || []).map(e => columns.map(col => col.value(e))),
+            columnStyles: remarksCol >= 0 ? { [remarksCol]: { cellWidth: 45 } } : {},
             styles: {
               fontSize: 8,
               cellPadding: 2.5,
@@ -818,13 +836,12 @@ const PerformanceDashboard: React.FC = () => {
             },
             didParseCell: (data) => {
               if (data.section === 'body') {
-                if (data.column.index === 6) { // Work Load
-                  const val = String(data.cell.raw || "");
+                const val = String(data.cell.raw || "");
+                if (data.column.index === loadCol) {
                   if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
                   else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
                 }
-                if (data.column.index === 10) { // Performance
-                  const val = String(data.cell.raw || "");
+                if (data.column.index === perfCol) {
                   if (val === 'Better') {
                     data.cell.styles.textColor = [56, 158, 13];
                     data.cell.styles.fontStyle = 'bold';
@@ -850,251 +867,7 @@ const PerformanceDashboard: React.FC = () => {
         nextY += 2;
       };
 
-      drawGroup(grouped.groups, 0);
-
-      } else if (reportType === 'machine') {
-      // 2. Group by Machine
-      const groupedByMachine: Record<string, any[]> = {};
-      filteredData.forEach(d => {
-        const mac = d.machineNo || "Unassigned Machine";
-        if (!groupedByMachine[mac]) groupedByMachine[mac] = [];
-        groupedByMachine[mac].push(d);
-      });
-
-      Object.keys(groupedByMachine).sort().forEach(mac => {
-        checkPageBreak(30);
-        doc.setFontSize(11);
-        doc.setTextColor(15, 23, 42);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Machine: ${mac}`, 14, nextY);
-
-        const employees = groupedByMachine[mac];
-        const rows = employees.map((e, index) => [
-            String(index + 1),
-            e.empNo || "-", 
-            e.empName || "-", 
-            e.machineDivision || "-",
-            e.machineDepartment || "-",
-            e.attendDate || "-",
-            e.grade || "-",
-            String(e.expectedMachineCount || 0),
-            String(e.actualMachineCount || 0),
-            e.machineCompareStatus || "-",
-            e.efficiencyText || "-",
-            e.performance || "-"
-        ]);
-
-        autoTable(doc, {
-            startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Grade", "Grade M/C", "Assigned M/C", "Work Load", "Efficiency", "Performance"]],
-            body: rows,
-            styles: {
-              fontSize: 8,
-              cellPadding: 2.5,
-              textColor: [30, 41, 59],
-              lineColor: [226, 232, 240],
-              lineWidth: 0.2,
-            },
-            headStyles: {
-              fillColor: [24, 43, 73],
-              textColor: [255, 255, 255],
-              fontStyle: "bold",
-              fontSize: 8.5,
-            },
-            bodyStyles: {
-              textColor: [71, 85, 105],
-            },
-            alternateRowStyles: {
-              fillColor: [248, 250, 252],
-            },
-            didParseCell: (data) => {
-              if (data.section === 'body') {
-                if (data.column.index === 9) { // M/C Compare
-                  const val = String(data.cell.raw || "");
-                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
-                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
-                }
-                if (data.column.index === 11) { // Performance
-                  const val = String(data.cell.raw || "");
-                  if (val === 'Better') {
-                    data.cell.styles.textColor = [56, 158, 13];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (val === 'Good') {
-                    data.cell.styles.textColor = [9, 88, 217];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (val === 'Bad') {
-                    data.cell.styles.textColor = [207, 19, 34];
-                    data.cell.styles.fontStyle = 'bold';
-                  }
-                }
-              }
-            }
-        });
-        nextY = (doc as any).lastAutoTable.finalY + 10;
-      });
-
-      } else if (reportType === 'grade') {
-      // 3. Group by Grade
-      const groupedByGrade: Record<string, any[]> = {};
-      filteredData.forEach(d => {
-        const grd = d.grade || "Unassigned Grade";
-        if (!groupedByGrade[grd]) groupedByGrade[grd] = [];
-        groupedByGrade[grd].push(d);
-      });
-
-      Object.keys(groupedByGrade).sort().forEach(grd => {
-        checkPageBreak(30);
-        doc.setFontSize(11);
-        doc.setTextColor(15, 23, 42);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Grade: ${grd}`, 14, nextY);
-
-        const employees = groupedByGrade[grd];
-        const rows = employees.map((e, index) => [
-            String(index + 1),
-            e.empNo || "-", 
-            e.empName || "-", 
-            e.machineDivision || "-",
-            e.machineDepartment || "-",
-            e.attendDate || "-",
-            String(e.expectedMachineCount || 0),
-            String(e.actualMachineCount || 0),
-            e.machineCompareStatus || "-",
-            e.machineNo || "-",
-            e.efficiencyText || "-",
-            e.performance || "-"
-        ]);
-
-        autoTable(doc, {
-            startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Date", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Efficiency", "Performance"]],
-            body: rows,
-            styles: {
-              fontSize: 8,
-              cellPadding: 2.5,
-              textColor: [30, 41, 59],
-              lineColor: [226, 232, 240],
-              lineWidth: 0.2,
-            },
-            headStyles: {
-              fillColor: [24, 43, 73],
-              textColor: [255, 255, 255],
-              fontStyle: "bold",
-              fontSize: 8.5,
-            },
-            bodyStyles: {
-              textColor: [71, 85, 105],
-            },
-            alternateRowStyles: {
-              fillColor: [248, 250, 252],
-            },
-            didParseCell: (data) => {
-              if (data.section === 'body') {
-                if (data.column.index === 8) { // M/C Compare
-                  const val = String(data.cell.raw || "");
-                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
-                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
-                }
-                if (data.column.index === 11) { // Performance
-                  const val = String(data.cell.raw || "");
-                  if (val === 'Better') {
-                    data.cell.styles.textColor = [56, 158, 13];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (val === 'Good') {
-                    data.cell.styles.textColor = [9, 88, 217];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (val === 'Bad') {
-                    data.cell.styles.textColor = [207, 19, 34];
-                    data.cell.styles.fontStyle = 'bold';
-                  }
-                }
-              }
-            }
-        });
-        nextY = (doc as any).lastAutoTable.finalY + 10;
-      });
-      } else if (reportType === 'category') {
-      // 5. Group by Salary Category
-      const groupedByCategory: Record<string, any[]> = {};
-      filteredData.forEach(d => {
-        const cat = d.categoryName || "Unassigned Category";
-        if (!groupedByCategory[cat]) groupedByCategory[cat] = [];
-        groupedByCategory[cat].push(d);
-      });
-
-      Object.keys(groupedByCategory).sort().forEach(cat => {
-        checkPageBreak(30);
-        doc.setFontSize(11);
-        doc.setTextColor(15, 23, 42);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Salary Category: ${cat}`, 14, nextY);
-
-        const employees = groupedByCategory[cat];
-        const rows = employees.map((e, index) => [
-            String(index + 1),
-            e.empNo || "-", 
-            e.empName || "-", 
-            e.machineDivision || "-",
-            e.machineDepartment || "-",
-            e.grade || "-",
-            e.attendDate || "-",
-            String(e.expectedMachineCount || 0),
-            String(e.actualMachineCount || 0),
-            e.machineCompareStatus || "-",
-            e.machineNo || "-",
-            e.efficiencyText || "-",
-            e.performance || "-"
-        ]);
-
-        autoTable(doc, {
-            startY: nextY + 4,
-            head: [["S.No", "Emp ID", "Name", "Division", "Department", "Grade", "Date", "Grade M/C", "Assigned M/C", "Work Load", "Machines", "Efficiency", "Performance"]],
-            body: rows,
-            styles: {
-              fontSize: 8,
-              cellPadding: 2.5,
-              textColor: [30, 41, 59],
-              lineColor: [226, 232, 240],
-              lineWidth: 0.2,
-            },
-            headStyles: {
-              fillColor: [24, 43, 73],
-              textColor: [255, 255, 255],
-              fontStyle: "bold",
-              fontSize: 8.5,
-            },
-            bodyStyles: {
-              textColor: [71, 85, 105],
-            },
-            alternateRowStyles: {
-              fillColor: [248, 250, 252],
-            },
-            didParseCell: (data) => {
-              if (data.section === 'body') {
-                if (data.column.index === 9) { // M/C Compare
-                  const val = String(data.cell.raw || "");
-                  if (val === 'Low') data.cell.styles.textColor = [207, 19, 34];
-                  else if (val === 'High') data.cell.styles.textColor = [56, 158, 13];
-                }
-                if (data.column.index === 12) { // Performance
-                  const val = String(data.cell.raw || "");
-                  if (val === 'Better') {
-                    data.cell.styles.textColor = [56, 158, 13];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (val === 'Good') {
-                    data.cell.styles.textColor = [9, 88, 217];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (val === 'Bad') {
-                    data.cell.styles.textColor = [207, 19, 34];
-                    data.cell.styles.fontStyle = 'bold';
-                  }
-                }
-              }
-            }
-        });
-        nextY = (doc as any).lastAutoTable.finalY + 10;
-      });
-      }
+      drawGroup(tree.groups, 0);
 
       doc.setFont("helvetica", "normal");
 
@@ -1140,8 +913,15 @@ const PerformanceDashboard: React.FC = () => {
 
   // Employee table under a shift: the headers already show division, department and shift, and the
   // serial number, salary category, punch-in and work hours are left out of this view.
+  const hiddenLeafColumns: Record<ReportType, string[]> = {
+    overall: ['machineDivision', 'machineDepartment', 'shiftName'],
+    employee: ['empNo', 'empName', 'shiftName'],
+    grade: ['grade'],
+    machine: ['machineNo'],
+    category: [],
+  };
   const leafColumns = columns.filter(
-    c => !['sno', 'machineDivision', 'machineDepartment', 'shiftName'].includes(c.key as string)
+    c => c.key !== 'sno' && !hiddenLeafColumns[reportType].includes(c.key as string)
   );
 
   return (
@@ -1184,21 +964,24 @@ const PerformanceDashboard: React.FC = () => {
                 <Radio.Button value="task"><LabourerIcon /> Task Work</Radio.Button>
               </Radio.Group>
               <Select
-                value={selectedReportType}
+                value={reportType}
                 onChange={(val) => setSelectedReportType(val)}
                 style={{ width: 220 }}
                 options={[
                   { value: 'overall', label: 'Overall (Division, Dept & Shift)' },
-                  { value: 'grade', label: 'Order by Grade' },
-                  { value: 'machine', label: 'Order by Machine' },
+                  ...(workMode === 'machine' ? [
+                    { value: 'grade', label: 'Order by Grade' },
+                    { value: 'machine', label: 'Order by Machine' },
+                  ] : []),
                   { value: 'category', label: 'Order by Salary Category' },
+                  { value: 'employee', label: 'Employee & Shift' },
                 ]}
               />
               <Button
                 type="primary"
                 icon={<FilePdfOutlined />}
                 loading={exportingPdf}
-                onClick={() => handleDownloadPDF(selectedReportType)}
+                onClick={handleDownloadPDF}
               >
                 Export Report
               </Button>
@@ -1538,7 +1321,7 @@ const PerformanceDashboard: React.FC = () => {
               type="primary"
               ghost
               icon={<FilePdfOutlined />}
-              onClick={() => handleDownloadPDF('overall')}
+              onClick={handleDownloadPDF}
               loading={exportingPdf}
               size="small"
             >

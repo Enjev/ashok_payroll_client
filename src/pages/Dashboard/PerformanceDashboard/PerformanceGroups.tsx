@@ -13,10 +13,10 @@ export interface ApiStats {
   avgEfficiency: number | null;
 }
 
-/** One node of Division > Department > Shift. Shifts carry the employee rows; the others carry children. */
+/** One node of the report tree. The innermost groups carry the employee rows; the others carry children. */
 export interface ApiGroup<T, S = ApiStats> {
   key: string;
-  level: "DIVISION" | "DEPARTMENT" | "SHIFT";
+  level: "DIVISION" | "DEPARTMENT" | "SHIFT" | "GRADE" | "MACHINE" | "CATEGORY" | "EMPLOYEE";
   label: string;
   stats: S;
   children?: ApiGroup<T, S>[] | null;
@@ -38,6 +38,10 @@ const LEVEL_TITLE: Record<ApiGroup<unknown>["level"], string> = {
   DIVISION: "Division",
   DEPARTMENT: "Department",
   SHIFT: "Shift",
+  GRADE: "Grade",
+  MACHINE: "Machine",
+  CATEGORY: "Salary Category",
+  EMPLOYEE: "Employee",
 };
 
 export const levelTitle = (level: ApiGroup<unknown>["level"]) => LEVEL_TITLE[level] || level;
@@ -83,9 +87,9 @@ interface GroupedViewProps<T, S> {
  * so a division can be read without opening it.
  */
 export function GroupedView<T, S = ApiStats>({ groups, expandedKeys, onExpandedChange, renderLeaf, capacityLabel = "Load", renderStats }: GroupedViewProps<T, S>) {
-  const label = (node: ApiGroup<T, S>) => {
+  const label = (node: ApiGroup<T, S>, depth: number) => {
     const s = node.stats as unknown as ApiStats;
-    const top = node.level === "DIVISION";
+    const top = depth === 0;
     return (
       <Flex align="center" gap={8} wrap="wrap">
         <span style={{ fontSize: 11, color: "#8c8c8c", textTransform: "uppercase", letterSpacing: 0.3 }}>{levelTitle(node.level)}</span>
@@ -125,7 +129,7 @@ export function GroupedView<T, S = ApiStats>({ groups, expandedKeys, onExpandedC
         }}
         items={nodes.map((node) => ({
           key: node.key,
-          label: label(node),
+          label: label(node, depth),
           children: node.children && node.children.length ? render(node.children, depth + 1) : renderLeaf(node.rows || []),
         }))}
       />
