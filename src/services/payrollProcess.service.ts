@@ -78,6 +78,15 @@ export interface ReadinessEmployee {
   issues: ReadinessIssue[];
 }
 
+export interface ReviewColumn { key: string; title: string; money: boolean }
+export interface StepReview {
+  stepKey: string;
+  summary: string;
+  columns: ReviewColumn[];
+  rows: Record<string, any>[];
+  editPath?: string | null;
+}
+
 export interface ReadinessReport {
   payMonth: string;
   memberCount: number;
@@ -150,6 +159,9 @@ export const payrollProcessService = {
 
   getReadiness: (id: number) =>
     call<ReadinessReport>(() => api.get(`${BASE}/batches/${id}/readiness`), "Failed to run the readiness check"),
+
+  getStepReview: (id: number, key: string) =>
+    call<StepReview>(() => api.get(`${BASE}/batches/${id}/steps/${key}/review`), "Failed to load this step's details"),
 
   getEvents: (id: number) =>
     call<BatchEvent[]>(() => api.get(`${BASE}/batches/${id}/events`), "Failed to load the activity log"),
