@@ -224,7 +224,7 @@ const AddSalaryIncrement: React.FC = () => {
 
     setEmployees((prev) =>
       prev.map((emp) => {
-        if (emp.empNo === empNo) {
+        if (emp.empNo === empNo && !emp.gradeDriven) {
           const newBase = (emp.currentBaseSalary || 0) + incAmt;
           let updates: any = { incrementAmount: incAmt, newBaseSalary: newBase };
           if (isPercentageMode) {
@@ -332,11 +332,23 @@ const AddSalaryIncrement: React.FC = () => {
                 // Ignore if no current assignment
               }
 
+              // Worker: the new rate comes from the approved grade promotion (grade assignment
+              // total), never from typing. Increment = approved rate - current assigned salary.
+              const categoryName = String(
+                categories.find((c) => String(c.lookupId) === String(activeCategoryId))?.lookupValue || ""
+              );
+              const gradeSalary = Number(emp.gradeSalary) || 0;
+              const gradeDriven = /worker/i.test(categoryName) && gradeSalary > 0;
+              const gradeIncrement = gradeDriven
+                ? Math.max(0, Math.round((gradeSalary - currentBaseSalary) * 100) / 100)
+                : 0;
+
               const result: any = {
                 ...emp,
                 currentBaseSalary,
-                incrementAmount: 0,
-                newBaseSalary: currentBaseSalary,
+                gradeDriven,
+                incrementAmount: gradeIncrement,
+                newBaseSalary: currentBaseSalary + gradeIncrement,
               };
 
               // Initialize calc fields
@@ -345,8 +357,8 @@ const AddSalaryIncrement: React.FC = () => {
                 result[`calc_${variableId}`] = 0;
               });
 
-              // Recalculate based on current base (0 increment initially)
-              const calcs = calculateVariableAmounts(currentBaseSalary);
+              // Recalculate based on the new base (equals current when there is no increment)
+              const calcs = calculateVariableAmounts(result.newBaseSalary);
 
               return { ...result, ...calcs };
             })
@@ -501,7 +513,9 @@ const AddSalaryIncrement: React.FC = () => {
             min={0}
             step={0.01}
             style={{ width: "100%" }}
-            disabled={!record.reportingTo}
+            disabled={!record.reportingTo || !!record.gradeDriven}
+            readOnly={!!record.gradeDriven}
+            title={record.gradeDriven ? "Worker increment comes from the approved promotion grade" : undefined}
           />
         ),
       },
