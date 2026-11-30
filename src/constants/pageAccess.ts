@@ -155,6 +155,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   // ── Salary ──────────────────────────────────────────────────────────────
   salary: [SALARY_VIEWS],
   "salary/payment-distribution": [["PAYMENT_DISTRIBUTION:VIEW_ALL"]],
+  "salary/payments-due": [["PAYMENT_DISTRIBUTION:VIEW_ALL"]],
   "salary/bonus": [["BONUS:VIEW_ALL"]],
   "salary/assignment": [["SALARY_ASSIGNMENT:VIEW_ALL", "SALARY_ASSIGNMENT:VIEW_OWN"]],
   "salary/assignment/add": [["SALARY_ASSIGNMENT:VIEW_ALL"], ["SALARY_ASSIGNMENT:CREATE"]],
@@ -163,6 +164,8 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "salary/assignment/approvals": [["SALARY_ASSIGNMENT:VIEW_ALL"], ["SALARY_ASSIGNMENT:APPROVE"]],
   "salary/it-declaration-approvals": [["IT_DECLARATION:VIEW_ALL"], ["IT_DECLARATION:APPROVE", "SALARY_ASSIGNMENT:APPROVE"]],
   "salary/calculation": [["PAYROLL_RUN:VIEW_ALL"], ["PAYROLL_RUN:CREATE"]],
+  "salary/process": [["PAYROLL_RUN:VIEW_ALL"]],
+  "salary/process/:batchId": [["PAYROLL_RUN:VIEW_ALL"]],
   "salary/payroll-runs": [["PAYROLL_RUN:VIEW_ALL"]],
   "salary/loans": [["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]],
   "salary/loans/record": [["LOAN:VIEW_ALL"], ["LOAN:CREATE"]],

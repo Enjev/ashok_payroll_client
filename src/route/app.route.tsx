@@ -48,6 +48,9 @@ import SalaryAuditLogs from "../pages/Salary/Salary/SalaryAudit/SalaryAuditLogs"
 import SalaryAssignmentApprovals from "../pages/Salary/Salary/SalaryApproval/SalaryAssignmentApprovals";
 import SalaryCalculation from "../pages/Salary/Salary/SalaryCalculation/SalaryCalculation";
 import PayrollRuns from "../pages/Salary/Salary/PayrollRuns/PayrollRuns";
+import PaymentsDue from "../pages/Salary/Salary/PaymentsDue/PaymentsDue";
+import PayrollProcessList from "../pages/Salary/Salary/PayrollProcess/PayrollProcessList";
+import PayrollProcessBatch from "../pages/Salary/Salary/PayrollProcess/PayrollProcessBatch";
 import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
 
 import OvertimeApprovals from "../pages/Overtime/ApprovalOvertime/OvertimeApprovals";
@@ -835,6 +838,30 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="salary/calculation">
                   <SalaryCalculation />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/payments-due",
+              element: (
+                <PermissionRoute page="salary/payments-due">
+                  <PaymentsDue />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/process",
+              element: (
+                <PermissionRoute page="salary/process">
+                  <PayrollProcessList />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/process/:batchId",
+              element: (
+                <PermissionRoute page="salary/process/:batchId">
+                  <PayrollProcessBatch />
                 </PermissionRoute>
               ),
             },

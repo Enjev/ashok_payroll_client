@@ -4,6 +4,7 @@ import { usePermissions } from "../../hooks/usePermission"; // Import usePermiss
 import { accessForPath, satisfiesAccess } from "../../constants/pageAccess";
 import { Layout, Menu, Button, Badge } from "antd";
 import { useApprovalBadges } from "../../contexts/ApprovalBadgeContext";
+import { usePayrollProcessConfig } from "../../hooks/usePayrollProcessConfig";
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -71,9 +72,9 @@ const ATTENDANCE_ORDER = [
 
 /** Salary: set up pay, run it, then what comes out of a run (payslips, payment, bonus). */
 const SALARY_ORDER = [
-  "/salary", "/salary/assignment", "/salary/assignment/approvals", "/salary/allowance-deduction",
+  "/salary", "/salary/process", "/salary/assignment", "/salary/assignment/approvals", "/salary/allowance-deduction",
   "/salary/calculation", "/salary/payroll-runs", "/salary/payslips",
-  "/salary/payment-distribution", "/salary/bonus",
+  "/salary/payment-distribution", "/salary/payments-due", "/salary/bonus",
 ];
 
 const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavigate }) => {
@@ -87,6 +88,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
   // One registry (constants/pageAccess.ts) decides both the menu link and the route guard.
   const can = (path: string) => satisfiesAccess(accessForPath(path), hasPermission);
   const { leaveCount, permissionCount } = useApprovalBadges();
+  const processConfig = usePayrollProcessConfig();
 
   const getMenuItems = () => {
     const baseItems = [];
@@ -343,12 +345,23 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     if (can("salary")) {
       salaryChildren.push({ key: "/salary", label: "Overview", path: "/salary" });
     }
+    if (can("salary/process")) {
+      salaryChildren.push({ key: "/salary/process", label: "Payroll Process", path: "/salary/process" });
+    }
     if (can("salary/calculation")) {
-      salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
+      // The stand-alone Run Payroll page is superseded by Payroll Process. It still works (and obeys the
+      // same locks); the server's legacy-pages-visible switch decides whether it is listed. Payroll
+      // History is never hidden: it is where every earlier month stays visible.
+      if (processConfig?.legacyPagesVisible) {
+        salaryChildren.push({ key: "/salary/calculation", label: "Run Payroll", path: "/salary/calculation" });
+      }
       salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll History", path: "/salary/payroll-runs" });
     }
     if (can("salary/payment-distribution")) {
       salaryChildren.push({ key: "/salary/payment-distribution", label: "Payment Distribution", path: "/salary/payment-distribution" });
+    }
+    if (can("salary/payments-due")) {
+      salaryChildren.push({ key: "/salary/payments-due", label: "Payments Due", path: "/salary/payments-due" });
     }
     if (can("salary/bonus")) {
       salaryChildren.push({ key: "/salary/bonus", label: "Bonus", path: "/salary/bonus" });
