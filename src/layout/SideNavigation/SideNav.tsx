@@ -74,7 +74,7 @@ const ATTENDANCE_ORDER = [
 const SALARY_ORDER = [
   "/salary", "/salary/process", "/salary/assignment", "/salary/assignment/approvals", "/salary/allowance-deduction",
   "/salary/calculation", "/salary/payroll-runs", "/salary/payslips",
-  "/salary/payment-distribution", "/salary/bonus",
+  "/salary/payment-distribution", "/salary/payments-due", "/salary/bonus",
 ];
 
 const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavigate }) => {
@@ -359,6 +359,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (can("salary/payment-distribution")) {
       salaryChildren.push({ key: "/salary/payment-distribution", label: "Payment Distribution", path: "/salary/payment-distribution" });
+    }
+    if (can("salary/payments-due")) {
+      salaryChildren.push({ key: "/salary/payments-due", label: "Payments Due", path: "/salary/payments-due" });
     }
     if (can("salary/bonus")) {
       salaryChildren.push({ key: "/salary/bonus", label: "Bonus", path: "/salary/bonus" });
