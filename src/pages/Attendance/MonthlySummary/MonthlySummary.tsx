@@ -122,6 +122,7 @@ interface MonthlySummaryData {
   status: string;
   unresolvedActionCount: number;
   finalizedAt?: string;
+  stale?: boolean;
   finalizedBy?: string;
 }
 
@@ -693,6 +694,15 @@ export const MonthlySummary: React.FC = () => {
       render: (status: string, record: MonthlySummaryData) => {
         if (status === "FINALIZED") return <Tag color="success">FINALIZED</Tag>;
         if (record.unresolvedActionCount > 0) return <Tag color="error">BLOCKED</Tag>;
+        // Daily attendance changed after these figures were computed: they refresh by themselves in a
+        // moment, and finalize re-computes them first, but nobody should read them as current meanwhile.
+        if (record.stale) {
+          return (
+            <Tooltip title="Attendance changed after this summary was computed. It is refreshing; finalize recomputes it first.">
+              <Tag color="orange">DRAFT - STALE</Tag>
+            </Tooltip>
+          );
+        }
         return <Tag color="default">DRAFT</Tag>;
       },
     },
