@@ -85,7 +85,6 @@ const PayrollProcessBatch: React.FC = () => {
   // Readiness is only worth fetching while it is the step in front of the user.
   useEffect(() => {
     if (selectedKey === "READINESS" && batch && batch.status === "OPEN") loadReadiness();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, batch?.status]);
 
   // Poll while something is happening in the background (sync, compute, publish).
