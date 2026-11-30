@@ -14,7 +14,7 @@ import { usePermissions } from "../../../../hooks/usePermission";
 import { useAuth } from "../../../../route/AppContext";
 import {
   BatchEvent, BatchView, FinalizeResult, MemberView, payrollProcessService, ReadinessEmployee, ReadinessReport,
-  StepView,
+  StepReview, StepView,
 } from "../../../../services/payrollProcess.service";
 import { batchStatusTag, runStatusColor, stepIcon, stepStatusText } from "./processUi";
 
@@ -43,6 +43,8 @@ const PayrollProcessBatch: React.FC = () => {
   const [reasonModal, setReasonModal] = useState<null | { title: string; run: (reason: string) => Promise<any> }>(null);
   const [reasonText, setReasonText] = useState("");
   const [tab, setTab] = useState("steps");
+  const [review, setReview] = useState<StepReview | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const selectedFollowsProgress = useRef(true);
 
   const loadBatch = useCallback(async (silent = false) => {
@@ -86,6 +88,24 @@ const PayrollProcessBatch: React.FC = () => {
   useEffect(() => {
     if (selectedKey === "READINESS" && batch && batch.status === "OPEN") loadReadiness();
   }, [selectedKey, batch?.status]);
+
+  // The manual steps show what is in them for this batch, right here, so nobody has to leave the page.
+  const REVIEW_STEPS = ["OVERTIME", "INCENTIVES", "ALLOWANCE_DEDUCTION", "LOANS_EL", "PREVIEW"];
+  const loadReview = useCallback(async (key: string) => {
+    setReviewLoading(true);
+    try {
+      setReview((await payrollProcessService.getStepReview(id, key)).data);
+    } catch (e: any) {
+      setReview(null);
+      toastService.error(String(e));
+    } finally {
+      setReviewLoading(false);
+    }
+  }, [id]);
+  useEffect(() => {
+    setReview(null);
+    if (selectedKey && REVIEW_STEPS.includes(selectedKey)) loadReview(selectedKey);
+  }, [selectedKey, loadReview]);
 
   // Poll while something is happening in the background (sync, compute, publish).
   const running = !!batch && (batch.steps.some((s) => s.status === "IN_PROGRESS") ||
@@ -223,8 +243,30 @@ const PayrollProcessBatch: React.FC = () => {
           message={`${s.status === "DONE" ? "Confirmed" : "Marked not applicable"} by ${s.completedBy || "-"}`}
           description={s.remark || undefined} />
       ) : null}
+      {REVIEW_STEPS.includes(s.key) && (
+        <div style={{ marginBottom: 16 }}>
+          <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
+            <Text type="secondary">{review ? review.summary : "Loading what is in this step..."}</Text>
+            <Button size="small" icon={<ReloadOutlined />} loading={reviewLoading} onClick={() => loadReview(s.key)}>Refresh</Button>
+          </Flex>
+          {review && review.rows.length > 0 ? (
+            <Table size="small" rowKey="empNo" pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={review.rows}
+              columns={[
+                { title: "Employee", key: "e", render: (_: any, r: any) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
+                ...review.columns.map((c) => ({
+                  title: c.title, dataIndex: c.key, key: c.key, align: c.money ? ("right" as const) : undefined,
+                  render: (v: any) => v == null || v === "" ? "-" : c.money
+                    ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : String(v),
+                })),
+              ]} />
+          ) : review ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing recorded for this batch this month" />
+          ) : <Spin />}
+        </div>
+      )}
       <Space wrap>
-        {s.openPath && <Button icon={<ExportOutlined />} onClick={() => openAfterConfirm(s.openPath)}>Open {s.title.toLowerCase()} page</Button>}
+        {s.openPath && <Button icon={<ExportOutlined />} onClick={() => openAfterConfirm(s.openPath)}>
+          {REVIEW_STEPS.includes(s.key) ? "Add or change in " : "Open "}{s.title.toLowerCase()} page</Button>}
         {canAct && !frozen && s.status !== "LOCKED" && s.status !== "DONE" && s.status !== "NOT_APPLICABLE" && (
           <Popconfirm title={`Confirm "${s.title}" is complete for this batch?`} okText="Confirm"
             onConfirm={() => act(`m-${s.key}`, () => payrollProcessService.completeStep(id, s.key))}>

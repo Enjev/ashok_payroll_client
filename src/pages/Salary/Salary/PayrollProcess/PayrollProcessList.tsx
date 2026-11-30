@@ -156,9 +156,9 @@ const PayrollProcessList: React.FC = () => {
         </div>
       ),
     },
-    { title: "Employees", key: "members", width: 110, render: (_: any, b) => <>{b.memberCount}{b.heldCount ? <Tag style={{ marginLeft: 6 }}>{b.heldCount} held</Tag> : null}</> },
+    { title: "Employees", key: "members", width: 130, render: (_: any, b) => <>{b.memberCount}{b.heldCount ? <Tag style={{ marginLeft: 6 }}>{b.heldCount} held</Tag> : null}</> },
     {
-      title: "Progress", key: "progress", width: 260,
+      title: "Progress", key: "progress", width: 280,
       render: (_: any, b) => {
         const done = b.steps.filter((s) => s.status === "DONE" || s.status === "NOT_APPLICABLE").length;
         const next = b.steps.find((s) => s.status !== "DONE" && s.status !== "NOT_APPLICABLE");
@@ -172,8 +172,8 @@ const PayrollProcessList: React.FC = () => {
         );
       },
     },
-    { title: "Status", key: "status", width: 130, render: (_: any, b) => batchStatusTag(b.status) },
-    { title: "Run", key: "run", width: 130, render: (_: any, b) => b.run ? <Tag color={runStatusColor(b.run.status)}>#{b.run.id} {b.run.status}</Tag> : <Text type="secondary">-</Text> },
+    { title: "Status", key: "status", width: 120, render: (_: any, b) => batchStatusTag(b.status) },
+    { title: "Run", key: "run", width: 150, render: (_: any, b) => b.run ? <Tag color={runStatusColor(b.run.status)}>#{b.run.id} {b.run.status}</Tag> : <Text type="secondary">-</Text> },
     { title: "", key: "open", width: 90, render: (_: any, b) => <Button type="link" onClick={() => navigate(`/salary/process/${b.id}`)}>Open <RightOutlined /></Button> },
   ], [navigate]);
 
@@ -204,7 +204,7 @@ const PayrollProcessList: React.FC = () => {
       )}
 
       <Card title={`Batches for ${month.format("MMMM YYYY")}`} style={{ marginBottom: 16 }}>
-        <Table<BatchView> rowKey="id" columns={columns} dataSource={batches} loading={loading} pagination={false}
+        <Table<BatchView> rowKey="id" tableLayout="fixed" scroll={{ x: 1000 }} columns={columns} dataSource={batches} loading={loading} pagination={false}
           locale={{ emptyText: <Empty description="No batches yet. Create one to start the month's payroll." /> }} />
       </Card>
 
