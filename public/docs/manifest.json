@@ -1,0 +1,74 @@
+[
+  {
+    "slug": "overview",
+    "title": "How the month works",
+    "summary": "The whole month in order, and why it is in that order.",
+    "file": "overview.md"
+  },
+  {
+    "slug": "attendance",
+    "title": "Attendance and corrections",
+    "summary": "Syncing, correcting and approving attendance.",
+    "file": "attendance.md"
+  },
+  {
+    "slug": "overtime",
+    "title": "Overtime",
+    "summary": "Requesting, approving and paying overtime.",
+    "file": "overtime.md"
+  },
+  {
+    "slug": "leave",
+    "title": "Leave",
+    "summary": "Applying for and approving leave.",
+    "file": "leave.md"
+  },
+  {
+    "slug": "finalize-and-revert",
+    "title": "Finalize and revert attendance",
+    "summary": "Locking attendance, and how to change it afterwards.",
+    "file": "finalize-and-revert.md"
+  },
+  {
+    "slug": "allowances-deductions",
+    "title": "Allowances and deductions",
+    "summary": "Assigning mess fee, bus fee, incentives and other lines for a month.",
+    "file": "allowances-deductions.md"
+  },
+  {
+    "slug": "payroll-process",
+    "title": "Payroll Process",
+    "summary": "The guided monthly payroll: batches and steps.",
+    "file": "payroll-process.md"
+  },
+  {
+    "slug": "earned-leave",
+    "title": "Earned leave (EL)",
+    "summary": "How EL builds up, and how it is paid.",
+    "file": "earned-leave.md"
+  },
+  {
+    "slug": "bonus",
+    "title": "Bonus",
+    "summary": "Setting up and paying bonus.",
+    "file": "bonus.md"
+  },
+  {
+    "slug": "viewing-pay",
+    "title": "Where to find things",
+    "summary": "Salaries, bonus, EL, payslips and reports.",
+    "file": "viewing-pay.md"
+  },
+  {
+    "slug": "troubleshooting",
+    "title": "Messages and what to do",
+    "summary": "The messages you may see, and the fix for each.",
+    "file": "troubleshooting.md"
+  },
+  {
+    "slug": "month-end-checklist",
+    "title": "Month-end checklist",
+    "summary": "A one-page list to work through each month.",
+    "file": "month-end-checklist.md"
+  }
+]

@@ -22,6 +22,7 @@ import {
   CustomerServiceOutlined,
   AppstoreOutlined,
   RiseOutlined,
+  QuestionCircleOutlined,
 } from "@ant-design/icons";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/logo/ashok_logo_landscape.png";
@@ -55,7 +56,7 @@ const TOP_ORDER = [
   "/", "/employee", "/employee-module", "/employee/worker-promotion",
   "/attendance-module", "/shift", "/attendance/work-management", "/overtime-module",
   "/leave", "/permission-module", "/permission", "/permission/approvals",
-  "/salary-module", "/reports", "/payrollsettings", "/superadmin/website-settings",
+  "/salary-module", "/reports", "/payrollsettings", "/superadmin/website-settings", "/help",
 ];
 
 /** Employee: the list, then records about people, then approvals. */
@@ -73,7 +74,7 @@ const ATTENDANCE_ORDER = [
 /** Salary: set up pay, run it, then what comes out of a run (payslips, payment, bonus). */
 const SALARY_ORDER = [
   "/salary", "/salary/process", "/salary/assignment", "/salary/assignment/approvals", "/salary/allowance-deduction",
-  "/salary/calculation", "/salary/payroll-runs", "/salary/payslips",
+  "/salary/calculation", "/salary/payroll-runs", "/salary/employee-month", "/salary/payslips",
   "/salary/payment-distribution", "/salary/payments-due", "/salary/bonus",
 ];
 
@@ -357,6 +358,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       }
       salaryChildren.push({ key: "/salary/payroll-runs", label: "Payroll History", path: "/salary/payroll-runs" });
     }
+    if (can("salary/employee-month")) {
+      salaryChildren.push({ key: "/salary/employee-month", label: "Employee Month", path: "/salary/employee-month" });
+    }
     if (can("salary/payment-distribution")) {
       salaryChildren.push({ key: "/salary/payment-distribution", label: "Payment Distribution", path: "/salary/payment-distribution" });
     }
@@ -417,6 +421,14 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
         path: "/superadmin/website-settings",
       });
     }
+
+    // Help: the guide is for everyone who can sign in.
+    baseItems.push({
+      key: "/help",
+      icon: <QuestionCircleOutlined />,
+      label: "Guide",
+      path: "/help",
+    });
 
     return orderBy(baseItems, TOP_ORDER);
   };
