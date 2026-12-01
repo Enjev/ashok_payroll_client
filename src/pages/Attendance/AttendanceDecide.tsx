@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { readLinkedContext } from "../../utils/linkedContext";
 import { useNavigate } from "react-router-dom";
 import {
   Row,
@@ -152,12 +153,15 @@ export const AttendanceDecide: React.FC = () => {
   const [filteredFlags, setFilteredFlags] = useState<string[]>([]);
   
   // Filters
-  const [viewMode, setViewMode] = useState<ViewMode>("daily");
+  // Arriving from Payroll Process (?month=2026-10&emp=10264): open on that whole month and employee.
+  const linked = useMemo(() => readLinkedContext(), []);
+  const [viewMode, setViewMode] = useState<ViewMode>(linked.month ? "custom" : "daily");
   const [selectedDate, setSelectedDate] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'day'));
-  const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>([
-    dayjs().startOf("month"),
-    dayjs().subtract(1, 'day'),
-  ]);
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>(
+    linked.month
+      ? [dayjs(`${linked.month}-01`).startOf("month"), dayjs(`${linked.month}-01`).endOf("month")]
+      : [dayjs().startOf("month"), dayjs().subtract(1, 'day')],
+  );
   const [branches, setBranches] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
@@ -169,7 +173,7 @@ export const AttendanceDecide: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedShift, setSelectedShift] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState<string>(linked.emp || "");
   const [activeTab, setActiveTab] = useState<TabKey>("PENDING");
   const [pendingTotal, setPendingTotal] = useState<number>(0);
   const [rankingReloadKey, setRankingReloadKey] = useState<number>(0);

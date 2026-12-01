@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { readLinkedContext } from "../../../utils/linkedContext";
 import { useNavigate } from "react-router-dom";
 import {
     CheckOutlined,
@@ -154,11 +155,13 @@ const OvertimeApprovals: React.FC = () => {
     const [remarks, setRemarks] = useState<string>("");
 
     // Filter states
-    const [displayMode, setDisplayMode] = useState<ViewMode>("weekly");
-    const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+    // Arriving from Payroll Process (?month=2026-10&emp=10264): open on that month and employee.
+    const linked = React.useMemo(() => readLinkedContext(), []);
+    const [displayMode, setDisplayMode] = useState<ViewMode>(linked.month ? "monthly" : "weekly");
+    const [selectedDate, setSelectedDate] = useState<Dayjs>(linked.month ? dayjs(`${linked.month}-01`) : dayjs());
     const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
     const [selectedEmployeeNo, setSelectedEmployeeNo] = useState<string | undefined>(undefined);
-    const [empSearchText, setEmpSearchText] = useState<string>("");
+    const [empSearchText, setEmpSearchText] = useState<string>(linked.emp || "");
     const [filteredApprovals, setFilteredApprovals] = useState<OvertimeApprovalRow[]>([]);
     const [pendingPagination, setPendingPagination] = useState({
         current: 1,
