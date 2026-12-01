@@ -14,6 +14,7 @@ import { payrollCalculationService, superAdmin } from "../../../../services/api.
 import toastService from "../../../../utils/toastService";
 import { usePermissions } from "../../../../hooks/usePermission";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
+import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -149,6 +150,7 @@ const SalaryAbstract: React.FC = () => {
     setPayMonth(dayjs());
     setSearchText("");
     filterForm.resetFields();
+    setTimeout(() => autoSelectSingle(), 0);
     setData(null);
     setSearched(false);
   };
@@ -259,6 +261,15 @@ const SalaryAbstract: React.FC = () => {
   );
 
   const total = data?.grandTotal;
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "salaryCategoryId", options: categoryOptions },
+  ]);
 
   return (
     <div style={{ padding: 24 }}>

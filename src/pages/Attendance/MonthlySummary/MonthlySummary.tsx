@@ -46,6 +46,7 @@ import { usePermissions } from "../../../hooks/usePermission";
 import "./MonthlySummary.css";
 import "../../Shift/Shift.css";
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -769,6 +770,18 @@ export const MonthlySummary: React.FC = () => {
       ),
     },
   ];
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: selectedBranch, options: branches.map((b: any) => ({ value: b.id })), set: setSelectedBranch },
+    { value: selectedDivision, options: divisions.map((d: any) => ({ value: d.id })), set: setSelectedDivision },
+    { value: selectedDept, options: departments.map((d: any) => ({ value: d.id })), set: setSelectedDept },
+    { value: selectedDesignation, options: designations.map((d: any) => ({ value: d.id })), set: setSelectedDesignation },
+    { value: selectedCategory, options: categories.map((c: any) => ({ value: c.id })), set: setSelectedCategory },
+    { value: selectedGender, options: genders.map((g: any) => ({ value: g.name })), set: setSelectedGender },
+    { value: selectedAccommodation, options: accommodations.map((a: any) => ({ value: a.id })), set: setSelectedAccommodation },
+  ]);
 
   return (
     <div className={`monthly-summary-container ${isMobile ? "shift-page-container-mobile" : "shift-page-container"}`}>

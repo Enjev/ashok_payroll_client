@@ -45,6 +45,7 @@ import { permissionService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./PermissionApprovals.css";
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -733,6 +734,18 @@ const PermissionApprovals: React.FC = () => {
   };
 
   const isLoading = activeTab === 'pending' ? loading : historyLoading;
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: selectedBranch, options: branches.map((b: any) => ({ value: b.id })), set: setSelectedBranch },
+    { value: selectedDivision, options: divisions.map((d: any) => ({ value: d.id })), set: setSelectedDivision },
+    { value: selectedDept, options: departments.map((d: any) => ({ value: d.id })), set: setSelectedDept },
+    { value: selectedDesig, options: designations.map((d: any) => ({ value: d.id })), set: setSelectedDesig },
+    { value: selectedCategory, options: categories.map((c: any) => ({ value: c.id })), set: setSelectedCategory },
+    { value: selectedGender, options: genders.map((g: any) => ({ value: g.name })), set: setSelectedGender },
+    { value: selectedAccommodation, options: accommodations.map((a: any) => ({ value: a.id })), set: setSelectedAccommodation },
+  ]);
 
   return (
     <div className="permission-approvals-page" style={{ padding: isMobile ? "16px" : "24px" }}>

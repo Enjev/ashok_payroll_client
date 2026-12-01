@@ -26,6 +26,7 @@ import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import "../ViewSalaryAssignment/SalaryAssignment.css";
 import { fetchAllPages } from '../../../../utils/fetchAllPages';
+import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -514,6 +515,7 @@ const AddSalaryAssignment: React.FC = () => {
 
   const handleReset = () => {
     filterForm.resetFields();
+    setTimeout(() => autoSelectSingle(), 0);
     setEmployees([]);
     setAppliedFilters(null);
     setSelectedEmployees([]);
@@ -734,6 +736,17 @@ const AddSalaryAssignment: React.FC = () => {
 
   const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
 
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "departmentId", options: departmentOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "salaryCategoryId", options: salaryCategoryOptions },
+    { name: "gender", options: genderOptions },
+    { name: "accommodation", options: accommodationOptions },
+  ]);
   if (!canCreate) {
     return (
       <div style={{ padding: 24 }}>
@@ -746,6 +759,7 @@ const AddSalaryAssignment: React.FC = () => {
       </div>
     );
   }
+
 
   return (
     <div style={{ padding: 24 }}>
