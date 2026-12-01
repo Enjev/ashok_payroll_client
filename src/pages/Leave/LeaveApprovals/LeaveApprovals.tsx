@@ -50,6 +50,7 @@ import { usePageTitle } from "../../../hooks/usePageTitle";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./LeaveApprovals.css";
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 
 dayjs.extend(weekOfYear);
 dayjs.extend(quarterOfYear);
@@ -781,6 +782,17 @@ const LeaveApprovals: React.FC = () => {
   };
 
   // ── Permission guard ──────────────────────────────────────────────────────
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: branchId, options: branches, set: setBranchId },
+    { value: divisionId, options: divisions, set: setDivisionId },
+    { value: departmentId, options: departments, set: setDepartmentId },
+    { value: designationId, options: designations, set: setDesignationId },
+    { value: salaryCategoryId, options: categories, set: setSalaryCategoryId },
+    { value: gender, options: genders, set: setGender },
+    { value: accommodationId, options: accommodations, set: setAccommodationId },
+  ]);
   if (!hasPermission("LEAVE:APPROVE")) {
     return (
       <div style={{ padding: 24, textAlign: "center" }}>
@@ -790,6 +802,8 @@ const LeaveApprovals: React.FC = () => {
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
+
+
   return (
     <div
       style={{ padding: isMobile ? "16px" : "24px", minHeight: "100vh", background: "#ffffff" }}
