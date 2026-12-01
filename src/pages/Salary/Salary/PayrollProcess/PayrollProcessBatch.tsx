@@ -13,7 +13,7 @@ import toastService from "../../../../utils/toastService";
 import { usePermissions } from "../../../../hooks/usePermission";
 import { useAuth } from "../../../../route/AppContext";
 import {
-  BatchEvent, BatchView, FinalizeResult, MemberView, payrollProcessService, ReadinessEmployee, ReadinessReport,
+  BatchEvent, BatchView, ClearRevertResult, FinalizeResult, MemberView, payrollProcessService, ReadinessEmployee, ReadinessReport,
   StepReview, StepView,
 } from "../../../../services/payrollProcess.service";
 import { batchStatusTag, runStatusColor, stepIcon, stepStatusText } from "./processUi";
@@ -38,6 +38,7 @@ const PayrollProcessBatch: React.FC = () => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [finalizeResult, setFinalizeResult] = useState<FinalizeResult | null>(null);
+  const [clearRevertResult, setClearRevertResult] = useState<ClearRevertResult | null>(null);
   const [holdTarget, setHoldTarget] = useState<ReadinessEmployee | MemberView | null>(null);
   const [holdReason, setHoldReason] = useState("");
   const [reasonModal, setReasonModal] = useState<null | { title: string; run: (reason: string) => Promise<any> }>(null);
@@ -226,7 +227,39 @@ const PayrollProcessBatch: React.FC = () => {
         })}>
         Finalize attendance
       </Button>
-      {!canFinalize && <Paragraph type="secondary" style={{ marginTop: 8 }}>You need the monthly-summary update permission to finalize.</Paragraph>}
+      {s.status !== "LOCKED" && (
+        <Button danger style={{ marginLeft: 8 }} icon={<ReloadOutlined />}
+          disabled={!canFinalize || frozen} loading={busy === "clearRevert"}
+          onClick={() => Modal.confirm({
+            title: "Clear and revert attendance for this batch?",
+            content: (
+              <>
+                <p>This removes what was built on the finalized attendance, for every employee in this batch, then reverts the attendance to draft so it can be corrected:</p>
+                <ul style={{ paddingLeft: 18 }}>
+                  <li>Overtime pay calculated for the month</li>
+                  <li>Allowance and deduction lines for the month</li>
+                  <li>The month's EL grant (cancelled)</li>
+                </ul>
+                <p>You will have to enter and confirm these again after finalizing. A payroll run is never cleared: if an employee is in one, revert the run first.</p>
+              </>
+            ),
+            okText: "Clear and revert", okButtonProps: { danger: true }, centered: true,
+            onOk: async () => {
+              const res = await act("clearRevert", () => payrollProcessService.clearAndRevertAttendance(id));
+              if (res?.data) setClearRevertResult(res.data);
+            },
+          })}>
+          Clear and revert
+        </Button>
+      )}
+      {!canFinalize && <Paragraph type="secondary" style={{ marginTop: 8 }}>You need the monthly-summary update permission to finalize or revert.</Paragraph>}
+      {clearRevertResult && (
+        <Alert type={clearRevertResult.failed.length ? "warning" : "success"} showIcon style={{ marginTop: 12 }}
+          message={`${clearRevertResult.reverted} employee(s) reverted. Cleared ${clearRevertResult.overtimeCleared} overtime, ${clearRevertResult.allowanceDeductionCleared} allowance/deduction line(s), ${clearRevertResult.elGrantsCancelled} EL grant(s).`}
+          description={clearRevertResult.failed.length > 0 ? (
+            <ul style={{ margin: 0, paddingLeft: 18 }}>{clearRevertResult.failed.map((f) => <li key={f.empNo}><b>{f.empNo}</b>: {f.reason}</li>)}</ul>
+          ) : undefined} />
+      )}
       {finalizeResult && finalizeResult.failed.length > 0 && (
         <Alert type="error" showIcon style={{ marginTop: 12 }}
           message={`${finalizeResult.failed.length} employee(s) could not be finalized`}
