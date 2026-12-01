@@ -35,6 +35,7 @@ import dayjs from "dayjs";
 import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
+import { useAutoSelectSingle } from "../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -192,6 +193,7 @@ const Payslips: React.FC = () => {
 
   const handleReset = () => {
     filterForm.resetFields();
+    setTimeout(() => autoSelectSingle(), 0);
     setPagination(prev => ({ ...prev, current: 1 }));
     fetchPayslips(1, pagination.pageSize);
   };
@@ -333,6 +335,18 @@ const Payslips: React.FC = () => {
       )
     }
   ];
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "departmentId", options: departmentOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "salaryCategoryId", options: salaryCategoryOptions },
+    { name: "gender", options: genderOptions },
+    { name: "accommodation", options: accommodationOptions },
+  ]);
 
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>

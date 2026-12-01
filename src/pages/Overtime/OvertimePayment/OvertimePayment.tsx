@@ -39,6 +39,7 @@ import ViewDaywiseOvertimeModal from "./Dialog/ViewDaywiseOvertimeModal";
 import WarningDialog from "../../../components/WarningDialog";
 import "../ApprovalOvertime/OvertimeApprovals.css";
 import "./OvertimePayment.css";
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -775,6 +776,19 @@ const OvertimePayment: React.FC = () => {
 
   const selectedMonthLabel =
     monthsList.find((m) => m.value === selectedMonth)?.label || "";
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: selectedCompany, options: companies.map((c: any) => ({ value: c.companyId })), set: setSelectedCompany },
+    { value: selectedBranch, options: branches.map((b: any) => ({ value: b.branchId })), set: setSelectedBranch },
+    { value: selectedDivision, options: divisions.map((d: any) => ({ value: d.id })), set: setSelectedDivision },
+    { value: selectedDepartment, options: departments.map((d: any) => ({ value: d.id })), set: setSelectedDepartment },
+    { value: selectedDesignation, options: designations.map((d: any) => ({ value: d.id })), set: setSelectedDesignation },
+    { value: selectedCategory, options: categories.map((c: any) => ({ value: c.id })), set: setSelectedCategory },
+    { value: selectedGender, options: genders.map((g: any) => ({ value: g.name })), set: setSelectedGender },
+    { value: selectedAccommodation, options: accommodations.map((a: any) => ({ value: a.id })), set: setSelectedAccommodation },
+  ]);
 
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>

@@ -36,6 +36,7 @@ import { usePermissions } from "../../../../hooks/usePermission";
 import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import "../ViewSalaryAssignment/SalaryAssignment.css";
+import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -189,6 +190,7 @@ const SalaryAssignmentApprovals: React.FC = () => {
 
   const handleReset = () => {
     filterForm.resetFields();
+    setTimeout(() => autoSelectSingle(), 0);
     fetchPendingAssignments(1, pagination.pageSize);
   };
 
@@ -444,6 +446,18 @@ const SalaryAssignmentApprovals: React.FC = () => {
       </Row>
     );
   };
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "departmentId", options: departmentOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "salaryCategoryId", options: salaryCategoryOptions },
+    { name: "gender", options: genderOptions },
+    { name: "accommodation", options: accommodationOptions },
+  ]);
 
   return (
     <div style={{ padding: isMobile ? "16px" : "24px" }}>
