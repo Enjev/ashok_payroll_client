@@ -139,7 +139,10 @@ export const MonthlySummary: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<MonthlySummaryData[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(dayjs().subtract(1, 'month'));
+  const [selectedMonth, setSelectedMonth] = useState<dayjs.Dayjs>(() => {
+    const m = new URLSearchParams(window.location.search).get("month");
+    return m && /^\d{4}-\d{2}$/.test(m) ? dayjs(`${m}-01`) : dayjs().subtract(1, 'month');
+  });
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   // PDF is the only export this screen offers. The register's CSV endpoint still exists and is
   // still used by the Attendance Register report page; it is just not an option here.

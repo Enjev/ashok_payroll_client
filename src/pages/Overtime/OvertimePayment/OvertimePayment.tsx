@@ -99,8 +99,9 @@ const OvertimePayment: React.FC = () => {
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
 
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
+  const linkMonth = (new URLSearchParams(window.location.search).get("month") || "").match(/^(\d{4})-(\d{2})$/);
+  const [selectedYear, setSelectedYear] = useState<number>(linkMonth ? Number(linkMonth[1]) : currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(linkMonth ? Number(linkMonth[2]) : currentMonth);
   const [selectedCompany, setSelectedCompany] = useState<number | undefined>(undefined);
   const [rateMultiplierFilter, setRateMultiplierFilter] = useState<string | undefined>(undefined);
   const [minOvertimeHours, setMinOvertimeHours] = useState<number | undefined>(1.0);
