@@ -25,6 +25,7 @@ import { ArrowLeftOutlined, DeleteOutlined, HomeOutlined, PlusOutlined, EditOutl
 import { useNavigate } from "react-router-dom";
 
 import { usePermissions } from "../../../hooks/usePermission";
+import { useAutoSelectSingle } from "../../../hooks/useAutoSelectSingle";
 import { superAdmin, Salary } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import "../Salary/ViewSalaryAssignment/SalaryAssignment.css";
@@ -217,6 +218,7 @@ const AllowanceAndDeduction: React.FC = () => {
   const handleReset = () => {
     filterForm.resetFields();
     fetchAssignments(1, pagination.pageSize);
+    setTimeout(() => autoSelectSingle(), 0);
   };
 
   useEffect(() => {
@@ -268,6 +270,17 @@ const AllowanceAndDeduction: React.FC = () => {
   const salaryCategoryOptions = mapOptions(categories);
   const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
   const accommodationOptions = accommodations.map(a => ({ label: a.lookupValue || a.name, value: a.lookupValue || a.name }));
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "departmentId", options: departmentOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "salaryCategoryId", options: salaryCategoryOptions },
+    { name: "gender", options: genderOptions },
+    { name: "accommodation", options: accommodationOptions },
+  ]);
 
   const handleDeleteEmployee = (assignmentId: number, empNo: string) => {
     Modal.confirm({

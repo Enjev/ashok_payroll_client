@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { readLinkedContext } from "../../../utils/linkedContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckOutlined,
@@ -106,8 +107,10 @@ const LeaveApprovals: React.FC = () => {
   const [remarks, setRemarks] = useState<string>("");
 
   // Period / View mode (for selecting time window)
-  const [periodMode, setPeriodMode] = useState<ViewMode>("custom");
-  const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
+  // Arriving from Payroll Process (?month=2026-10&emp=10264): open on that month and employee.
+  const linked = React.useMemo(() => readLinkedContext(), []);
+  const [periodMode, setPeriodMode] = useState<ViewMode>(linked.month ? "monthly" : "custom");
+  const [selectedDate, setSelectedDate] = useState<Dayjs>(linked.month ? dayjs(`${linked.month}-01`) : dayjs());
   const [customRange, setCustomRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
 
   // Branch filter
@@ -143,7 +146,7 @@ const LeaveApprovals: React.FC = () => {
   const [leaveTypeOptions, setLeaveTypeOptions] = useState<{ label: string; value: number }[]>([]);
 
   // Employee / Search filter
-  const [searchFilter, setSearchFilter] = useState<string | undefined>(undefined);
+  const [searchFilter, setSearchFilter] = useState<string | undefined>(linked.emp || undefined);
 
   // View mode (table/card)
   const [viewMode, setViewMode] = useState<"table" | "card">("table");

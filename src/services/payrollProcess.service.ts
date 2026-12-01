@@ -85,6 +85,7 @@ export interface StepReview {
   columns: ReviewColumn[];
   rows: Record<string, any>[];
   editPath?: string | null;
+  possiblyMissing?: { empNo: string; empName: string; items: string }[];
 }
 
 export interface ReadinessReport {
@@ -104,6 +105,7 @@ export interface CreateBatchPayload {
   branchIds?: number[];
   divisionIds?: number[];
   departmentIds?: number[];
+  salaryCategoryIds?: number[];
   empNos?: string[];
 }
 

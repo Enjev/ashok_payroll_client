@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { readLinkedContext } from "../../../../utils/linkedContext";
 import {
   Alert,
   Breadcrumb,
@@ -228,6 +229,9 @@ const SalaryAssignment: React.FC = () => {
   };
 
   useEffect(() => {
+    // Arriving from Payroll Process (?emp=10264): show that employee straight away.
+    const linkedEmp = readLinkedContext().emp;
+    if (linkedEmp) filterForm.setFieldsValue({ searchTerm: linkedEmp });
     fetchLookups();
     fetchAssignments();
   }, []);
