@@ -225,7 +225,6 @@ const AllowanceAndDeduction: React.FC = () => {
     if (m && /^\d{4}-\d{2}$/.test(m)) filterForm.setFieldsValue({ payMonth: dayjs(`${m}-01`) });
     fetchLookups();
     fetchAssignments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const variableTypeOptions = variableTypes.map((v) => ({

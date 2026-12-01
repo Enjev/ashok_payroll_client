@@ -176,14 +176,12 @@ const PaymentDistribution: React.FC = () => {
     setEarningsType(type);
     setEarningPeriod(period);
     fetchPeriods(type);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (autoApply.current && earningsType) {
       autoApply.current = false;
       fetchPendingCandidates(1);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [earningsType, earningPeriod]);
 
   const loadLookups = async () => {
