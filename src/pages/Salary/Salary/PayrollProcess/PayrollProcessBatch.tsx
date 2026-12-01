@@ -135,7 +135,13 @@ const PayrollProcessBatch: React.FC = () => {
   const step = useMemo(() => batch?.steps.find((s) => s.key === selectedKey) || null, [batch, selectedKey]);
   const frozen = !!batch && batch.status !== "OPEN";
 
-  const openAfterConfirm = (path?: string | null) => { if (path) window.open(path, "_blank", "noopener"); };
+  // Opens a working page with this batch's month already chosen, so nobody has to re-filter by hand.
+  const openAfterConfirm = (path?: string | null) => {
+    if (!path) return;
+    const month = batch?.payMonth;
+    const extra = path === "/salary/payment-distribution" ? `type=SALARY&period=${month}` : `month=${month}`;
+    window.open(month ? `${path}?${extra}` : path, "_blank", "noopener");
+  };
 
   // ── step bodies ──────────────────────────────────────────────────────────
 
