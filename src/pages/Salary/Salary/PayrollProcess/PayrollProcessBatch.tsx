@@ -437,9 +437,12 @@ const PayrollProcessBatch: React.FC = () => {
     },
     { title: "Reason held", dataIndex: "holdReason", render: (r: string, m) => r ? `${r} (${m.heldBy || ""})` : "" },
     {
-      title: "", key: "act", width: 120,
+      title: "", key: "act", width: 200,
       render: (_: any, m) => m.state === "IN" && canAct && !frozen
-        ? <Button size="small" onClick={() => { setHoldTarget(m); setHoldReason(""); }}>Hold back</Button> : null,
+        ? <Space size={4}>
+            <Link to={`/salary/employee-month?emp=${m.empNo}&month=${batch?.payMonth}`}>View month</Link>
+            <Button size="small" onClick={() => { setHoldTarget(m); setHoldReason(""); }}>Hold back</Button>
+          </Space> : null,
     },
   ];
 
@@ -484,6 +487,23 @@ const PayrollProcessBatch: React.FC = () => {
           message="A payroll run exists for this batch, so its employees and earlier steps are frozen."
           description="Discard the run (while it is not yet approved) to change them. Anyone missed goes into a new batch." />
       )}
+
+      {batch.status !== "CLOSED" && batch.status !== "CANCELLED" && (() => {
+        const next = batch.steps.find((s) => s.status !== "DONE" && s.status !== "NOT_APPLICABLE");
+        if (!next) return null;
+        const blocked = next.status === "LOCKED";
+        return (
+          <Alert type={blocked ? "warning" : "info"} showIcon style={{ marginBottom: 16 }}
+            message={<span><b>Next: step {next.number} - {next.title}</b></span>}
+            description={blocked ? (next.lockedReason || "Finish the earlier steps first.") : next.description}
+            action={
+              <Space direction="vertical" size={4}>
+                {!blocked && <Button size="small" type="primary" onClick={() => { selectedFollowsProgress.current = false; setSelectedKey(next.key); setTab("steps"); }}>Go to step</Button>}
+                <Link to="/help/payroll-process">How this works</Link>
+              </Space>
+            } />
+        );
+      })()}
 
       <Tabs activeKey={tab} onChange={setTab} items={[
         {
