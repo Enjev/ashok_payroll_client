@@ -6,6 +6,8 @@ export interface AutoSelectField {
   name: string;
   /** What the dropdown currently offers. */
   options: { value: any }[];
+  /** A multi-select: the value is a list, so the single choice is set as [choice]. */
+  multiple?: boolean;
 }
 
 /**
@@ -16,20 +18,41 @@ export interface AutoSelectField {
  * fight them if they clear a field afterwards. Dependent dropdowns cascade on their own, because a
  * newly chosen value changes the next dropdown's options. Call the returned function after a Reset.
  */
-export function useAutoSelectSingle(form: FormInstance, fields: AutoSelectField[]): () => void {
+export function useAutoSelectSingle(form: FormInstance, fields: AutoSelectField[], enabled = true): () => void {
   const ref = useRef(fields);
   ref.current = fields;
 
   const apply = useCallback(() => {
     ref.current.forEach((f) => {
-      if (f.options.length === 1 && form.getFieldValue(f.name) == null) {
-        form.setFieldValue(f.name, f.options[0].value);
-      }
+      if (f.options.length !== 1) return;
+      const current = form.getFieldValue(f.name);
+      const empty = current == null || (Array.isArray(current) && current.length === 0);
+      if (empty) form.setFieldValue(f.name, f.multiple ? [f.options[0].value] : f.options[0].value);
     });
   }, [form]);
 
   const signature = fields.map((f) => `${f.name}:${f.options.length === 1 ? String(f.options[0].value) : f.options.length}`).join("|");
-  useEffect(() => { apply(); }, [signature, apply]);
+  // `enabled` lets a form that is not mounted yet (for example inside a closed modal) wait its turn.
+  useEffect(() => { if (enabled) apply(); }, [signature, apply, enabled]);
 
   return apply;
+}
+
+export interface AutoSelectStateField {
+  value: any;
+  options: { value: any }[];
+  set: (v: any) => void;
+}
+
+/** The same rule for pages that keep each filter in its own state instead of an antd Form. */
+export function useAutoSelectSingleState(fields: AutoSelectStateField[]): void {
+  const ref = useRef(fields);
+  ref.current = fields;
+  const signature = fields.map((f) => (f.options.length === 1 ? String(f.options[0].value) : String(f.options.length))
+    + (f.value == null ? "-" : "+")).join("|");
+  useEffect(() => {
+    ref.current.forEach((f) => {
+      if (f.options.length === 1 && f.value == null) f.set(f.options[0].value);
+    });
+  }, [signature]);
 }
