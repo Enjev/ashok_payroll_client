@@ -23,7 +23,7 @@ const toOptions = (res: any): Option[] => {
   const raw = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data
     : Array.isArray(res?.data?.content) ? res.data.content : [];
   return raw
-    .map((x: any) => ({ id: x.lookupId ?? x.branchId ?? x.id ?? x.value, name: x.lookupValue ?? x.branchName ?? x.name ?? x.label }))
+    .map((x: any) => ({ id: x.lookupId ?? x.branchId ?? x.categoryId ?? x.id ?? x.value, name: x.lookupValue ?? x.branchName ?? x.categoryName ?? x.name ?? x.label }))
     .filter((x: Option) => x.id != null && x.name != null);
 };
 
@@ -49,6 +49,7 @@ const PayrollProcessList: React.FC = () => {
   const [branches, setBranches] = useState<Option[]>([]);
   const [divisions, setDivisions] = useState<Option[]>([]);
   const [departments, setDepartments] = useState<Option[]>([]);
+  const [categories, setCategories] = useState<Option[]>([]);
   const [empOptions, setEmpOptions] = useState<{ value: string; label: string }[]>([]);
   const [empSearching, setEmpSearching] = useState(false);
 
@@ -77,12 +78,14 @@ const PayrollProcessList: React.FC = () => {
   useEffect(() => {
     payrollProcessService.getConfig().then((r) => setConfig(r.data)).catch(() => undefined);
     (async () => {
-      const [b, d, p] = await Promise.allSettled([
+      const [b, d, p, c] = await Promise.allSettled([
         superAdmin.getActiveBranches(), superAdmin.getCommonLookups("DIV"), superAdmin.getCommonLookups("DEPT"),
+        superAdmin.getAllCategories(),
       ]);
       if (b.status === "fulfilled") setBranches(toOptions(b.value));
       if (d.status === "fulfilled") setDivisions(toOptions(d.value));
       if (p.status === "fulfilled") setDepartments(toOptions(p.value));
+      if (c.status === "fulfilled") setCategories(toOptions(c.value));
     })();
   }, []);
 
@@ -112,21 +115,21 @@ const PayrollProcessList: React.FC = () => {
   const submit = async () => {
     const v = await form.validateFields();
     const hasScope = (v.branchIds?.length || 0) + (v.divisionIds?.length || 0) + (v.departmentIds?.length || 0)
-      + (v.empNos?.length || 0) > 0;
+      + (v.salaryCategoryIds?.length || 0) + (v.empNos?.length || 0) > 0;
     if (!hasScope) {
-      toastService.error("Pick at least one branch, division, department or employee.");
+      toastService.error("Pick at least one branch, division, department, salary category or employee.");
       return;
     }
     const describe = (label: string, ids: number[] | undefined, opts: Option[]) =>
       ids?.length ? `${label}: ${ids.map((i) => opts.find((o) => o.id === i)?.name ?? i).join(", ")}` : null;
     const scopeDesc = [
       describe("Branch", v.branchIds, branches), describe("Division", v.divisionIds, divisions),
-      describe("Department", v.departmentIds, departments),
+      describe("Department", v.departmentIds, departments), describe("Salary category", v.salaryCategoryIds, categories),
       v.empNos?.length ? `${v.empNos.length} selected employee(s)` : null,
     ].filter(Boolean).join(" | ");
     const payload: CreateBatchPayload = {
       payMonth, name: v.name, scopeDesc, branchIds: v.branchIds, divisionIds: v.divisionIds,
-      departmentIds: v.departmentIds, empNos: v.empNos,
+      departmentIds: v.departmentIds, salaryCategoryIds: v.salaryCategoryIds, empNos: v.empNos,
     };
     setCreating(true);
     try {
@@ -226,7 +229,7 @@ const PayrollProcessList: React.FC = () => {
       <Modal title="New payroll batch" open={modalOpen} onCancel={() => setModalOpen(false)} onOk={submit}
         okText="Create batch" confirmLoading={creating} destroyOnClose width={620}>
         <Alert type="info" showIcon style={{ marginBottom: 16 }}
-          message="Branch, division and department narrow each other (Spinning AND Night shift). Employees you pick by name are added on top. Employees already in another batch this month are left out." />
+          message="Branch, division, department and salary category narrow each other (Spinning AND Night shift). Employees you pick by name are added on top. Employees already in another batch this month are left out." />
         <Form form={form} layout="vertical">
           <Form.Item name="name" label="Batch name" rules={[{ required: true, message: "Give the batch a name" }]}>
             <Input maxLength={150} />
@@ -242,6 +245,10 @@ const PayrollProcessList: React.FC = () => {
           <Form.Item name="departmentIds" label="Departments">
             <Select mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="Any department"
               options={departments.map((o) => ({ value: o.id, label: o.name }))} />
+          </Form.Item>
+          <Form.Item name="salaryCategoryIds" label="Salary categories">
+            <Select mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="Any salary category"
+              options={categories.map((o) => ({ value: o.id, label: o.name }))} />
           </Form.Item>
           <Form.Item name="empNos" label="Individual employees (type 2+ characters to search)">
             <Select mode="multiple" allowClear showSearch filterOption={false} onSearch={searchEmployees}

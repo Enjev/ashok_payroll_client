@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { readLinkedContext } from "../../../../utils/linkedContext";
 import {
   Breadcrumb,
   Button,
@@ -289,6 +290,12 @@ const SalaryAssignmentApprovals: React.FC = () => {
       // Silently fail - filters will be empty
     }
   };
+
+  useEffect(() => {
+    // Arriving from Payroll Process (?emp=10264): show that employee straight away.
+    const linkedEmp = readLinkedContext().emp;
+    if (linkedEmp) filterForm.setFieldsValue({ searchTerm: linkedEmp });
+  }, [filterForm]);
 
   useEffect(() => {
     fetchPendingAssignments();
