@@ -148,7 +148,7 @@ const PayrollProcessList: React.FC = () => {
 
   const columns: ColumnsType<BatchView> = useMemo(() => [
     {
-      title: "Batch", dataIndex: "name", key: "name",
+      title: "Batch", dataIndex: "name", key: "name", width: 320,
       render: (_: any, b) => (
         <div>
           <Link to={`/salary/process/${b.id}`}><b>{b.name}</b></Link>
@@ -158,7 +158,7 @@ const PayrollProcessList: React.FC = () => {
     },
     { title: "Employees", key: "members", width: 130, render: (_: any, b) => <>{b.memberCount}{b.heldCount ? <Tag style={{ marginLeft: 6 }}>{b.heldCount} held</Tag> : null}</> },
     {
-      title: "Progress", key: "progress", width: 280,
+      title: "Progress", key: "progress", width: 320,
       render: (_: any, b) => {
         const done = b.steps.filter((s) => s.status === "DONE" || s.status === "NOT_APPLICABLE").length;
         const next = b.steps.find((s) => s.status !== "DONE" && s.status !== "NOT_APPLICABLE");
@@ -204,7 +204,7 @@ const PayrollProcessList: React.FC = () => {
       )}
 
       <Card title={`Batches for ${month.format("MMMM YYYY")}`} style={{ marginBottom: 16 }}>
-        <Table<BatchView> rowKey="id" tableLayout="fixed" scroll={{ x: 1000 }} columns={columns} dataSource={batches} loading={loading} pagination={false}
+        <Table<BatchView> rowKey="id" scroll={{ x: 1100 }} columns={columns} dataSource={batches} loading={loading} pagination={false}
           locale={{ emptyText: <Empty description="No batches yet. Create one to start the month's payroll." /> }} />
       </Card>
 

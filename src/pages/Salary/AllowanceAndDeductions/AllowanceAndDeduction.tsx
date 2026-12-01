@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Empty,
   Flex,
   Grid,
@@ -219,6 +220,9 @@ const AllowanceAndDeduction: React.FC = () => {
   };
 
   useEffect(() => {
+    // Arriving from Payroll Process (?month=2026-11): show that month's lines straight away.
+    const m = new URLSearchParams(window.location.search).get("month");
+    if (m && /^\d{4}-\d{2}$/.test(m)) filterForm.setFieldsValue({ payMonth: dayjs(`${m}-01`) });
     fetchLookups();
     fetchAssignments();
   }, []);
@@ -470,6 +474,9 @@ const AllowanceAndDeduction: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
               <Form.Item name="branchId" label="Branch" style={{ marginBottom: 0 }}>
                 <Select placeholder="Branch" allowClear showSearch optionFilterProp="label" options={branchOptions} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="payMonth" label="Pay month" style={{ marginBottom: 0 }}>
+                <DatePicker picker="month" allowClear style={{ width: "100%" }} />
               </Form.Item>
               <Form.Item name="searchTerm" label="Search Employee" style={{ marginBottom: 0 }}>
                 <Input

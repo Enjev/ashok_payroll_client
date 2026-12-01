@@ -140,7 +140,10 @@ const SalaryCalculation: React.FC = () => {
   const [selectedEmp, setSelectedEmp] = useState<PayrollEmployee | null>(null);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [searchText, setSearchText] = useState("");
-  const [payrollMonth, setPayrollMonth] = useState<any>(dayjs());
+  const [payrollMonth, setPayrollMonth] = useState<any>(() => {
+    const m = new URLSearchParams(window.location.search).get("month");
+    return m && /^\d{4}-\d{2}$/.test(m) ? dayjs(`${m}-01`) : dayjs();
+  });
   const [lopModalVisible, setLopModalVisible] = useState(false);
   const [processedEmpIds, setProcessedEmpIds] = useState<string[]>([]);
   // Employees in a run that is not published yet (no payslip): empNo -> run id and status.

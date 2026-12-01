@@ -40,7 +40,7 @@ import {
   FilePdfOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { paymentDistributionService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import SavePaymentDistributionModal, { CompanyDisbursementSelection } from "./Dialog/SavePaymentDistributionModal";
@@ -164,6 +164,25 @@ const PaymentDistribution: React.FC = () => {
   useEffect(() => {
     loadLookups();
   }, []);
+
+  // Arriving from Payroll Process (?type=SALARY&period=2026-11): pre-select and load, so nobody re-filters by hand.
+  const [linkParams] = useSearchParams();
+  const autoApply = React.useRef(false);
+  useEffect(() => {
+    const type = linkParams.get("type");
+    if (!type) return;
+    const period = linkParams.get("period") || undefined;
+    autoApply.current = true;
+    setEarningsType(type);
+    setEarningPeriod(period);
+    fetchPeriods(type);
+  }, []);
+  useEffect(() => {
+    if (autoApply.current && earningsType) {
+      autoApply.current = false;
+      fetchPendingCandidates(1);
+    }
+  }, [earningsType, earningPeriod]);
 
   const loadLookups = async () => {
     try {
