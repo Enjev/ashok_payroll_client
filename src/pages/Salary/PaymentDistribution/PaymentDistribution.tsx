@@ -41,6 +41,7 @@ import {
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 import { paymentDistributionService, superAdmin } from "../../../services/api.services";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import SavePaymentDistributionModal, { CompanyDisbursementSelection } from "./Dialog/SavePaymentDistributionModal";
@@ -159,6 +160,20 @@ const PaymentDistribution: React.FC = () => {
 
   // Unique identifier for each candidate row (empNo + earningsType + earningPeriod)
   const getRowKey = (r: PaymentDistributionRow) => `${r.empNo}_${r.earningsType}_${r.earningPeriod}`;
+
+  // Where a filter has only one choice, pick it (no extra requests; see the hook).
+  const asOpts = (l: { id?: any; name?: string }[]) => l.map((x) => ({ value: x.id }));
+  useAutoSelectSingleState([
+    { value: selectedBranch, options: asOpts(branches), set: setSelectedBranch },
+    { value: selectedCompany, options: asOpts(companies), set: setSelectedCompany },
+    { value: selectedDivision, options: asOpts(divisions), set: setSelectedDivision },
+    { value: selectedDepartment, options: asOpts(filteredDepartments), set: setSelectedDepartment },
+    { value: selectedDesig, options: asOpts(designations), set: setSelectedDesig },
+    { value: selectedCategory, options: asOpts(categories), set: setSelectedCategory },
+    { value: selectedGender, options: genders.map((g) => ({ value: g.name })), set: setSelectedGender },
+    { value: selectedAccommodation, options: asOpts(accommodations), set: setSelectedAccommodation },
+    { value: earningPeriod, options: availablePeriods.map((p) => ({ value: p })), set: setEarningPeriod },
+  ]);
 
   // Load Organization Lookups on mount
   useEffect(() => {
@@ -295,6 +310,7 @@ const PaymentDistribution: React.FC = () => {
     setEarningsType(val);
     setEarningsTypeError(false);
     setEarningPeriod(undefined);
+    setAvailablePeriods([]); // never offer the previous type's periods while the new ones load
     if (val) {
       fetchPeriods(val);
     } else {
