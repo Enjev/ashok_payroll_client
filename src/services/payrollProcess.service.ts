@@ -121,6 +121,14 @@ export interface FinalizeResult {
   failed: { empNo: string; reason: string }[];
 }
 
+export interface ClearRevertResult {
+  reverted: number;
+  failed: { empNo: string; reason: string }[];
+  overtimeCleared: number;
+  allowanceDeductionCleared: number;
+  elGrantsCancelled: number;
+}
+
 export interface BatchEvent {
   stepKey?: string | null;
   action: string;
@@ -182,6 +190,10 @@ export const payrollProcessService = {
 
   finalizeAttendance: (id: number) =>
     call<FinalizeResult>(() => api.post(`${BASE}/batches/${id}/finalize`), "Failed to finalize attendance"),
+
+  clearAndRevertAttendance: (id: number, empNos?: string[]) =>
+    call<ClearRevertResult>(() => api.post(`${BASE}/batches/${id}/attendance/clear-and-revert`, { empNos }),
+      "Failed to clear and revert attendance"),
 
   completeStep: (id: number, key: string, remark?: string) =>
     call<void>(() => api.post(`${BASE}/batches/${id}/steps/${key}/complete`, { remark }), "Failed to confirm the step"),
