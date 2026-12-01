@@ -467,9 +467,10 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       };
 
       await Salary.assignEmployees(payload);
-      toastService.success("Employees assigned successfully");
-      handleReset();
-      navigate("/salary/allowance-deduction");
+      toastService.success(`Assigned to ${payloadEmployees.length} employee(s). Filters kept so you can continue.`);
+      // Stay here with the same filters: reload the list (those just assigned drop out) and clear only the ticks.
+      setSelectedEmployees([]);
+      await fetchEmployees(1, pagination.pageSize);
     } catch (error: any) {
       const msg = typeof error === "string" ? error : error?.message || "Failed to assign employees";
       toastService.error(msg);

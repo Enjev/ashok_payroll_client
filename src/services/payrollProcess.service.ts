@@ -105,6 +105,7 @@ export interface CreateBatchPayload {
   branchIds?: number[];
   divisionIds?: number[];
   departmentIds?: number[];
+  salaryCategoryIds?: number[];
   empNos?: string[];
 }
 
