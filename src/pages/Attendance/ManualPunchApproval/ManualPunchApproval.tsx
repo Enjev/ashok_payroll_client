@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { readLinkedContext } from "../../../utils/linkedContext";
 import { Link, useNavigate } from "react-router-dom";
 import {
     Alert, Breadcrumb, Button, Card, Col, DatePicker, Descriptions, Drawer, Flex, Grid, Input,
@@ -153,10 +154,13 @@ const ManualPunchApproval: React.FC = () => {
     });
 
     // Filters
-    const [search, setSearch] = useState("");
+    // Arriving from Payroll Process (?month=2026-10&emp=10264): open on that whole month and employee.
+    const linked = React.useMemo(() => readLinkedContext(), []);
+    const [search, setSearch] = useState(linked.emp || "");
     const [branchId, setBranchId] = useState<number | null>(null);
     const [departmentId, setDepartmentId] = useState<number | null>(null);
-    const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null] | null>(null);
+    const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null] | null>(
+        linked.month ? [dayjs(`${linked.month}-01`).startOf("month"), dayjs(`${linked.month}-01`).endOf("month")] : null);
     const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
     const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
 

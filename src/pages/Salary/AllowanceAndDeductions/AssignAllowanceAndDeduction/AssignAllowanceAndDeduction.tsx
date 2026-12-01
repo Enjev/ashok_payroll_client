@@ -20,6 +20,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 
 import { usePermissions } from "../../../../hooks/usePermission";
+import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 import { superAdmin, Salary } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import "../../Salary/ViewSalaryAssignment/SalaryAssignment.css";
@@ -363,6 +364,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     setSelectedEmployees([]);
     setCategoryVariables([]);
     setPagination({ current: 1, pageSize: 10, total: 0 });
+    setTimeout(() => autoSelectSingle(), 0);
   };
 
   const handleSalaryCategoryChange = () => {
@@ -573,6 +575,19 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
     label: a.lookupValue || a.name,
     value: a.lookupId || a.id,
   }));
+
+  // Where a dropdown has only one choice, pick it (no extra requests; see the hook).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "departmentId", options: departmentOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "gender", options: genderOptions },
+    { name: "accommodation", options: accommodationOptions },
+    { name: "salaryCategoryId", options: salaryCategoryOptions },
+    { name: "variableType", options: variableTypeOptions },
+    { name: "variableName", options: variableNameOptions },
+  ]);
 
   const employeeTableColumns = [
     {
