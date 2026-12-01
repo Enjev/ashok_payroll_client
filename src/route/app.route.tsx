@@ -49,6 +49,8 @@ import SalaryAssignmentApprovals from "../pages/Salary/Salary/SalaryApproval/Sal
 import SalaryCalculation from "../pages/Salary/Salary/SalaryCalculation/SalaryCalculation";
 import PayrollRuns from "../pages/Salary/Salary/PayrollRuns/PayrollRuns";
 import PaymentsDue from "../pages/Salary/Salary/PaymentsDue/PaymentsDue";
+import EmployeeMonthPage from "../pages/Salary/Salary/EmployeeMonth/EmployeeMonthPage";
+import HelpPage from "../pages/Help/HelpPage";
 import PayrollProcessList from "../pages/Salary/Salary/PayrollProcess/PayrollProcessList";
 import PayrollProcessBatch from "../pages/Salary/Salary/PayrollProcess/PayrollProcessBatch";
 import ItApprovals from "../pages/Salary/ItPoi/ItApprovals";
@@ -849,11 +851,22 @@ export function AppRoutes() {
                 </PermissionRoute>
               ),
             },
+            // The guide is open to every signed-in user, so it is not behind a permission.
+            { path: "help", element: <HelpPage /> },
+            { path: "help/:topic", element: <HelpPage /> },
             {
               path: "salary/process",
               element: (
                 <PermissionRoute page="salary/process">
                   <PayrollProcessList />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "salary/employee-month",
+              element: (
+                <PermissionRoute page="salary/employee-month">
+                  <EmployeeMonthPage />
                 </PermissionRoute>
               ),
             },

@@ -166,6 +166,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "salary/calculation": [["PAYROLL_RUN:VIEW_ALL"], ["PAYROLL_RUN:CREATE"]],
   "salary/process": [["PAYROLL_RUN:VIEW_ALL"]],
   "salary/process/:batchId": [["PAYROLL_RUN:VIEW_ALL"]],
+  "salary/employee-month": [["PAYROLL_RUN:VIEW_ALL"]],
   "salary/payroll-runs": [["PAYROLL_RUN:VIEW_ALL"]],
   "salary/loans": [["LOAN:VIEW_ALL", "LOAN:VIEW_OWN"]],
   "salary/loans/record": [["LOAN:VIEW_ALL"], ["LOAN:CREATE"]],
