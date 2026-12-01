@@ -9,6 +9,7 @@ import dayjs, { Dayjs } from "dayjs";
 import { Link, useNavigate } from "react-router-dom";
 import toastService from "../../../../utils/toastService";
 import { usePermissions } from "../../../../hooks/usePermission";
+import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 import { superAdmin } from "../../../../services/api.services";
 import {
   BatchView, CreateBatchPayload, payrollProcessService, ProcessConfig,
@@ -106,10 +107,20 @@ const PayrollProcessList: React.FC = () => {
     }
   };
 
+  // Where a list has only one choice (one branch, one salary category...), tick it for them.
+  const asOptions = (list: Option[]) => list.map((o) => ({ value: o.id }));
+  const autoSelectSingle = useAutoSelectSingle(form, [
+    { name: "branchIds", options: asOptions(branches), multiple: true },
+    { name: "divisionIds", options: asOptions(divisions), multiple: true },
+    { name: "departmentIds", options: asOptions(departments), multiple: true },
+    { name: "salaryCategoryIds", options: asOptions(categories), multiple: true },
+  ], modalOpen);
+
   const openCreate = () => {
     form.resetFields();
     form.setFieldsValue({ name: `${month.format("MMM YYYY")} - ` });
     setModalOpen(true);
+    setTimeout(() => autoSelectSingle(), 50); // the form mounts a moment after the modal opens
   };
 
   const submit = async () => {
