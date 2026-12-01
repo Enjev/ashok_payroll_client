@@ -91,7 +91,7 @@ const PayrollProcessBatch: React.FC = () => {
   }, [selectedKey, batch?.status]);
 
   // The manual steps show what is in them for this batch, right here, so nobody has to leave the page.
-  const REVIEW_STEPS = ["OVERTIME", "INCENTIVES", "ALLOWANCE_DEDUCTION", "LOANS_EL", "PREVIEW"];
+  const REVIEW_STEPS = ["ATTENDANCE_FINALIZE", "OVERTIME", "INCENTIVES", "ALLOWANCE_DEDUCTION", "LOANS_EL", "PREVIEW"];
   const loadReview = useCallback(async (key: string) => {
     setReviewLoading(true);
     try {
@@ -147,7 +147,7 @@ const PayrollProcessBatch: React.FC = () => {
 
   const progressBar = (s: StepView) => s.total > 0 && (
     <div style={{ marginBottom: 12 }}>
-      <Progress percent={Math.round((s.done / s.total) * 100)} status={s.status === "DONE" ? "success" : "active"} />
+      <Progress percent={s.done >= s.total ? 100 : Math.min(99, Math.floor((s.done / s.total) * 100))} status={s.status === "DONE" ? "success" : "active"} />
       <Text type="secondary">{s.done} of {s.total} employee(s)</Text>
     </div>
   );
@@ -216,10 +216,47 @@ const PayrollProcessBatch: React.FC = () => {
     </>
   );
 
+  const renderReview = (s: StepView) => (
+        <div style={{ marginBottom: 16 }}>
+          <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
+            <Text type="secondary">{review ? review.summary : "Loading what is in this step..."}</Text>
+            <Button size="small" icon={<ReloadOutlined />} loading={reviewLoading} onClick={() => loadReview(s.key)}>Refresh</Button>
+          </Flex>
+          {review && review.rows.length > 0 ? (
+            <Table size="small" rowKey="empNo" pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={review.rows}
+              columns={[
+                { title: "Employee", key: "e", render: (_: any, r: any) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
+                ...review.columns.map((c) => ({
+                  title: c.title, dataIndex: c.key, key: c.key, align: c.money ? ("right" as const) : undefined,
+                  render: (v: any) => v == null || v === "" ? "-" : c.money
+                    ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : String(v),
+                })),
+              ]} />
+          ) : review ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing recorded for this batch this month" />
+          ) : <Spin />}
+          {review && (review.possiblyMissing?.length ?? 0) > 0 && (
+            <Alert type="warning" showIcon style={{ marginTop: 12 }}
+              message={`${review.possiblyMissing!.length} employee(s) had items last month that are not entered for this month`}
+              description={(
+                <>
+                  <div style={{ marginBottom: 6 }}>If they should still get them, add them before confirming. Ignore any that truly stopped.</div>
+                  <Table size="small" rowKey="empNo" pagination={{ pageSize: 5, hideOnSinglePage: true }} dataSource={review.possiblyMissing}
+                    columns={[
+                      { title: "Employee", key: "e", render: (_: any, r: any) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
+                      { title: "Had last month", dataIndex: "items", key: "items" },
+                    ]} />
+                </>
+              )} />
+          )}
+        </div>
+  );
+
   const renderFinalize = (s: StepView) => (
     <>
       {progressBar(s)}
       {s.message && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={s.message} />}
+      {renderReview(s)}
       <Button type="primary" icon={<SafetyCertificateOutlined />}
         disabled={!canFinalize || s.status === "LOCKED" || s.status === "DONE" || frozen} loading={busy === "finalize"}
         onClick={() => Modal.confirm({
@@ -282,27 +319,7 @@ const PayrollProcessBatch: React.FC = () => {
           message={`${s.status === "DONE" ? "Confirmed" : "Marked not applicable"} by ${s.completedBy || "-"}`}
           description={s.remark || undefined} />
       ) : null}
-      {REVIEW_STEPS.includes(s.key) && (
-        <div style={{ marginBottom: 16 }}>
-          <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
-            <Text type="secondary">{review ? review.summary : "Loading what is in this step..."}</Text>
-            <Button size="small" icon={<ReloadOutlined />} loading={reviewLoading} onClick={() => loadReview(s.key)}>Refresh</Button>
-          </Flex>
-          {review && review.rows.length > 0 ? (
-            <Table size="small" rowKey="empNo" pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={review.rows}
-              columns={[
-                { title: "Employee", key: "e", render: (_: any, r: any) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
-                ...review.columns.map((c) => ({
-                  title: c.title, dataIndex: c.key, key: c.key, align: c.money ? ("right" as const) : undefined,
-                  render: (v: any) => v == null || v === "" ? "-" : c.money
-                    ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : String(v),
-                })),
-              ]} />
-          ) : review ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing recorded for this batch this month" />
-          ) : <Spin />}
-        </div>
-      )}
+      {REVIEW_STEPS.includes(s.key) && renderReview(s)}
       <Space wrap>
         {s.openPath && <Button icon={<ExportOutlined />} onClick={() => openAfterConfirm(s.openPath)}>
           {REVIEW_STEPS.includes(s.key) ? "Add or change in " : "Open "}{s.title.toLowerCase()} page</Button>}
@@ -539,11 +556,23 @@ const PayrollProcessBatch: React.FC = () => {
           children: <Table<MemberView> size="small" rowKey="empNo" columns={memberColumns} dataSource={members} pagination={{ pageSize: 25, hideOnSinglePage: true }} /> },
         { key: "activity", label: "Activity",
           children: events.length === 0 ? <Empty description="Nothing yet" /> : (
-            <Timeline items={events.map((e) => ({
-              children: <div><b>{e.action.replace(/_/g, " ").toLowerCase()}</b>{e.stepKey ? <Text type="secondary"> - {e.stepKey}</Text> : null}
-                {e.detail ? <div>{e.detail}</div> : null}
-                <Text type="secondary" style={{ fontSize: 12 }}>{e.actor} - {e.at ? new Date(e.at).toLocaleString() : ""}</Text></div>,
-            }))} />
+            <Table<BatchEvent> size="small" rowKey={(e) => `${e.at}-${e.action}-${e.stepKey}`} dataSource={events}
+              pagination={{ pageSize: 20, hideOnSinglePage: true }}
+              columns={[
+                { title: "When", key: "at", width: 130, render: (_: any, e) => e.at
+                    ? new Date(e.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-" },
+                { title: "Who", key: "actor", width: 150, ellipsis: true, render: (_: any, e) => <Tooltip title={e.actor}>{(e.actor || "-").split("@")[0]}</Tooltip> },
+                { title: "Step", key: "step", width: 190, ellipsis: true,
+                  render: (_: any, e) => e.stepKey ? batch.steps.find((x) => x.key === e.stepKey)?.title || e.stepKey : <Text type="secondary">Batch</Text> },
+                { title: "What happened", key: "action", width: 190,
+                  render: (_: any, e) => {
+                    const t = e.action.replace(/_/g, " ").toLowerCase();
+                    const bad = /fail|refus|cancel/.test(t + " " + (e.detail || "").toLowerCase().replace(/0 (failed|refused)/g, ""));
+                    return <Tag color={bad ? "orange" : /final|confirm|publish|finish|creat|approve/.test(t) ? "green" : "blue"}>{t.charAt(0).toUpperCase() + t.slice(1)}</Tag>;
+                  } },
+                { title: "Detail", key: "detail", ellipsis: { showTitle: false },
+                  render: (_: any, e) => e.detail ? <Tooltip title={e.detail}>{e.detail}</Tooltip> : <Text type="secondary">-</Text> },
+              ]} />
           ) },
       ]} />
 
