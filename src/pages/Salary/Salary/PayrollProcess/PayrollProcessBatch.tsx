@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Breadcrumb, Button, Card, Col, Descriptions, Empty, Flex, Input, Modal, Popconfirm, Progress, Row, Space,
+  Alert, Breadcrumb, Button, Card, Col, Descriptions, Empty, Flex, Input, InputNumber, Modal, Popconfirm, Progress, Row, Select, Space,
   Spin, Steps, Table, Tabs, Tag, Timeline, Tooltip, Typography,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
-  ArrowLeftOutlined, CheckOutlined, ExportOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
+  ArrowLeftOutlined, CheckOutlined, DeleteOutlined, ExportOutlined, HomeOutlined, PauseCircleOutlined, PlusOutlined, ReloadOutlined,
   RocketOutlined, SafetyCertificateOutlined, SyncOutlined,
 } from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -14,7 +14,7 @@ import { usePermissions } from "../../../../hooks/usePermission";
 import { useAuth } from "../../../../route/AppContext";
 import {
   BatchEvent, BatchView, FinalizeResult, MemberView, payrollProcessService, ReadinessEmployee, ReadinessReport,
-  StepReview, StepView,
+  StepReview, StepView, VariableOption,
 } from "../../../../services/payrollProcess.service";
 import { batchStatusTag, runStatusColor, stepIcon, stepStatusText } from "./processUi";
 
@@ -45,6 +45,13 @@ const PayrollProcessBatch: React.FC = () => {
   const [tab, setTab] = useState("steps");
   const [review, setReview] = useState<StepReview | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const canEditItems = hasPermission("ALLOWANCE_DEDUCTION:CREATE");
+  const canRemoveItems = hasPermission("ALLOWANCE_DEDUCTION:DELETE");
+  const [addFor, setAddFor] = useState<string | null>(null);
+  const [variables, setVariables] = useState<VariableOption[]>([]);
+  const [addVar, setAddVar] = useState<number | null>(null);
+  const [addAmount, setAddAmount] = useState<number | null>(null);
+  const [addEmps, setAddEmps] = useState<string[]>([]);
   const selectedFollowsProgress = useRef(true);
 
   const loadBatch = useCallback(async (silent = false) => {
@@ -129,6 +136,19 @@ const PayrollProcessBatch: React.FC = () => {
     } finally {
       setBusy(null);
     }
+  };
+
+  const openAdd = async (key: string) => {
+    setAddFor(key); setAddVar(null); setAddAmount(null); setAddEmps([]); setVariables([]);
+    try { setVariables((await payrollProcessService.getStepVariables(id, key)).data || []); }
+    catch (e: any) { toastService.error(String(e)); }
+  };
+  const submitAdd = async () => {
+    if (!addFor || !addVar || !addAmount || addAmount <= 0 || addEmps.length === 0) {
+      toastService.error("Choose the item, an amount above 0 and at least one employee"); return;
+    }
+    const r = await act("add-item", () => payrollProcessService.addStepItems(id, addFor, { variableId: addVar, amount: addAmount, empNos: addEmps }), "Added");
+    if (r) { setAddFor(null); loadReview(addFor); }
   };
 
   const step = useMemo(() => batch?.steps.find((s) => s.key === selectedKey) || null, [batch, selectedKey]);
@@ -235,7 +255,9 @@ const PayrollProcessBatch: React.FC = () => {
     </>
   );
 
-  const renderManual = (s: StepView) => (
+  const renderManual = (s: StepView) => {
+    const editable = canAct && !frozen && s.status !== "LOCKED" && s.status !== "DONE" && s.status !== "NOT_APPLICABLE";
+    return (
     <>
       {s.message && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={s.message} />}
       {s.status === "DONE" || s.status === "NOT_APPLICABLE" ? (
@@ -249,7 +271,25 @@ const PayrollProcessBatch: React.FC = () => {
             <Text type="secondary">{review ? review.summary : "Loading what is in this step..."}</Text>
             <Button size="small" icon={<ReloadOutlined />} loading={reviewLoading} onClick={() => loadReview(s.key)}>Refresh</Button>
           </Flex>
-          {review && review.rows.length > 0 ? (
+          {review && review.items ? (
+            review.items.length > 0 ? (
+              <Table size="small" rowKey={(r) => `${r.assignId}-${r.empNo}`} pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={review.items}
+                columns={[
+                  { title: "Employee", key: "e", render: (_: any, r: any) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
+                  { title: "Item", dataIndex: "name", key: "name" },
+                  { title: "Amount", dataIndex: "amount", key: "amount", align: "right" as const, render: (v: any) => Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }) },
+                  {
+                    title: "", key: "x", width: 110,
+                    render: (_: any, r: any) => r.recurring ? <Tag>Recurring</Tag> : (editable && canRemoveItems && (
+                      <Popconfirm title="Remove this line?" okText="Remove" onConfirm={async () => {
+                        const res = await act("rm-item", () => payrollProcessService.removeStepItem(id, s.key, r.assignId, r.empNo), "Removed");
+                        if (res) loadReview(s.key);
+                      }}><Button size="small" danger icon={<DeleteOutlined />}>Remove</Button></Popconfirm>
+                    )),
+                  },
+                ]} />
+            ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing recorded for this batch this month" />
+          ) : review && review.rows.length > 0 ? (
             <Table size="small" rowKey="empNo" pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={review.rows}
               columns={[
                 { title: "Employee", key: "e", render: (_: any, r: any) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
@@ -262,6 +302,21 @@ const PayrollProcessBatch: React.FC = () => {
           ) : review ? (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing recorded for this batch this month" />
           ) : <Spin />}
+          {editable && (s.key === "OVERTIME" || s.key === "INCENTIVES" || s.key === "ALLOWANCE_DEDUCTION") && (
+            <Space style={{ marginTop: 12 }}>
+              {s.key === "OVERTIME" ? (
+                <Popconfirm title="Calculate and save overtime for every employee in this batch?"
+                  description="It reads attendance and approved overtime requests, and replaces any earlier calculation for these employees this month."
+                  okText="Calculate" onConfirm={async () => { const r = await act("ot-calc", () => payrollProcessService.calculateOvertime(id)); if (r) loadReview(s.key); }}>
+                  <Button type="primary" icon={<SyncOutlined />} loading={busy === "ot-calc"}>Calculate &amp; save overtime</Button>
+                </Popconfirm>
+              ) : canEditItems && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => openAdd(s.key)}>
+                  {s.key === "INCENTIVES" ? "Add incentive" : "Add allowance / deduction"}
+                </Button>
+              )}
+            </Space>
+          )}
         </div>
       )}
       <Space wrap>
@@ -285,7 +340,8 @@ const PayrollProcessBatch: React.FC = () => {
       </Space>
       {!s.mandatory && <Paragraph type="secondary" style={{ marginTop: 12 }}>Optional: skip it only if it truly does not apply this month.</Paragraph>}
     </>
-  );
+    );
+  };
 
   const askReason = (title: string, run: (reason: string) => Promise<any>) => { setReasonText(""); setReasonModal({ title, run }); };
 
@@ -498,6 +554,31 @@ const PayrollProcessBatch: React.FC = () => {
         }}>
         <Paragraph type="secondary">They leave this batch and can go into another one this month once the problem is fixed.</Paragraph>
         <Input.TextArea rows={3} placeholder="Why? (required)" value={holdReason} onChange={(e) => setHoldReason(e.target.value)} />
+      </Modal>
+
+      <Modal title={addFor === "INCENTIVES" ? "Add incentive" : "Add allowance / deduction"} open={!!addFor}
+        onCancel={() => setAddFor(null)} onOk={submitAdd} okText="Add" confirmLoading={busy === "add-item"} destroyOnClose>
+        <Space direction="vertical" style={{ width: "100%" }} size={12}>
+          <div>
+            <div style={{ marginBottom: 4 }}>Item</div>
+            <Select style={{ width: "100%" }} showSearch optionFilterProp="label" placeholder="Choose" value={addVar ?? undefined}
+              onChange={setAddVar} options={variables.map((v) => ({ value: v.id, label: v.name }))} />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4 }}>Amount (each employee)</div>
+            <InputNumber style={{ width: "100%" }} min={0.01} precision={2} value={addAmount} onChange={(v) => setAddAmount(v as number | null)} />
+          </div>
+          <div>
+            <Flex justify="space-between" style={{ marginBottom: 4 }}>
+              <span>Employees</span>
+              <a onClick={() => setAddEmps(members.filter((m) => m.state === "IN").map((m) => m.empNo))}>All {members.filter((m) => m.state === "IN").length} in this batch</a>
+            </Flex>
+            <Select mode="multiple" style={{ width: "100%" }} optionFilterProp="label" placeholder="Search by number or name"
+              value={addEmps} onChange={setAddEmps} maxTagCount={4}
+              options={members.filter((m) => m.state === "IN").map((m) => ({ value: m.empNo, label: `${m.empNo} ${m.empName}` }))} />
+          </div>
+          <Text type="secondary">Applies to {batch?.payMonth} only. Attendance must already be finalized.</Text>
+        </Space>
       </Modal>
 
       <Modal title={reasonModal?.title} open={!!reasonModal} onCancel={() => setReasonModal(null)} okText="Confirm"
