@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { readLinkedContext } from "../../../utils/linkedContext";
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 import { useNavigate } from "react-router-dom";
 import {
     CheckOutlined,
@@ -193,6 +194,18 @@ const OvertimeApprovals: React.FC = () => {
     const [selectedAccommodation, setSelectedAccommodation] = useState<number | null>(null);
 
     // Row selection and delete state
+    // Where a filter has only one choice, pick it (no extra requests).
+    const asOpts = (l: { id?: any }[]) => l.map((x) => ({ value: x.id }));
+    useAutoSelectSingleState([
+        { value: selectedBranch, options: asOpts(branches), set: setSelectedBranch },
+        { value: selectedDivision, options: asOpts(divisions), set: setSelectedDivision },
+        { value: selectedDept, options: asOpts(departments), set: setSelectedDept },
+        { value: selectedDesig, options: asOpts(designations), set: setSelectedDesig },
+        { value: selectedCategory, options: asOpts(categories), set: setSelectedCategory },
+        { value: selectedGender, options: genders.map((g) => ({ value: g.name })), set: setSelectedGender },
+        { value: selectedAccommodation, options: asOpts(accommodations), set: setSelectedAccommodation },
+    ]);
+
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [singleDeletingId, setSingleDeletingId] = useState<number | null>(null);

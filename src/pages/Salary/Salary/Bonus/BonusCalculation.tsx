@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 import {
   Table,
   Button,
@@ -263,6 +264,7 @@ const BonusCalculation: React.FC = () => {
 
   const handleReset = () => {
     filterForm.resetFields();
+    setTimeout(() => autoSelectSingle(), 0);
     fetchBonusRecords(1, pagination.pageSize);
   };
 
@@ -503,6 +505,17 @@ const BonusCalculation: React.FC = () => {
   }));
   const genderOptions = genders.map(g => ({ label: g.lookupValue || g.name, value: g.lookupValue || g.name }));
   const accommodationOptions = mapOptions(accommodations);
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  const autoSelectSingle = useAutoSelectSingle(filterForm, [
+    { name: "branchId", options: branchOptions },
+    { name: "divisionId", options: divisionOptions },
+    { name: "departmentId", options: departmentOptions },
+    { name: "designationId", options: designationOptions },
+    { name: "salaryCategoryId", options: salaryCategoryOptions },
+    { name: "gender", options: genderOptions },
+    { name: "accommodation", options: accommodationOptions },
+  ]);
 
   return (
     <div className="bonus-calc-container" style={{ padding: isMobile ? 16 : 24 }}>
