@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Breadcrumb, Button, Card, Col, Descriptions, Empty, Flex, Input, Modal, Popconfirm, Progress, Row, Space,
-  Spin, Steps, Table, Tabs, Tag, Timeline, Tooltip, Typography,
+  Alert, Breadcrumb, Button, Card, Col, Descriptions, Empty, Flex, Input, Modal, Popconfirm, Progress, Row, Select, Space,
+  Spin, Steps, Table, Tabs, Tag, Tooltip, Typography,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
-  ArrowLeftOutlined, CheckOutlined, ExportOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
+  ArrowLeftOutlined, CheckOutlined, ExportOutlined, EyeOutlined, SearchOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
   RocketOutlined, SafetyCertificateOutlined, SyncOutlined,
 } from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -33,6 +33,8 @@ const PayrollProcessBatch: React.FC = () => {
   const [batch, setBatch] = useState<BatchView | null>(null);
   const [members, setMembers] = useState<MemberView[]>([]);
   const [events, setEvents] = useState<BatchEvent[]>([]);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberFilter, setMemberFilter] = useState<"ALL" | "NOT_FINAL" | "FINAL" | "HELD">("ALL");
   const [readiness, setReadiness] = useState<ReadinessReport | null>(null);
   const [readinessLoading, setReadinessLoading] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -458,16 +460,33 @@ const PayrollProcessBatch: React.FC = () => {
         </Space>
       ),
     },
-    { title: "Reason held", dataIndex: "holdReason", render: (r: string, m) => r ? `${r} (${m.heldBy || ""})` : "" },
+    ...(members.some((m) => m.state !== "IN") ? [{
+      title: "Reason held", dataIndex: "holdReason", ellipsis: true,
+      render: (r: string, m: MemberView) => r ? `${r} (${m.heldBy || ""})` : "",
+    }] : []),
     {
-      title: "", key: "act", width: 200,
-      render: (_: any, m) => m.state === "IN" && canAct && !frozen
-        ? <Space size={4}>
-            <Link to={`/salary/employee-month?emp=${m.empNo}&month=${batch?.payMonth}`}>View month</Link>
-            <Button size="small" onClick={() => { setHoldTarget(m); setHoldReason(""); }}>Hold back</Button>
-          </Space> : null,
+      title: "Actions", key: "act", width: 230, align: "right" as const, fixed: "right" as const,
+      render: (_: any, m) => m.state !== "IN" ? null : (
+        <Space size={8}>
+          <Link to={`/salary/employee-month?emp=${m.empNo}&month=${batch?.payMonth}`}>
+            <Button size="small" icon={<EyeOutlined />}>View month</Button>
+          </Link>
+          {canAct && !frozen && (
+            <Button size="small" danger icon={<PauseCircleOutlined />} onClick={() => { setHoldTarget(m); setHoldReason(""); }}>Hold back</Button>
+          )}
+        </Space>
+      ),
     },
   ];
+
+  const visibleMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    return members.filter((m) =>
+      (!q || m.empNo.toLowerCase().includes(q) || (m.empName || "").toLowerCase().includes(q)) &&
+      (memberFilter === "ALL" ||
+        (memberFilter === "NOT_FINAL" ? m.state === "IN" && m.attendanceStatus !== "FINALIZED"
+          : memberFilter === "HELD" ? m.state !== "IN" : m.state === "IN" && m.attendanceStatus === "FINALIZED")));
+  }, [members, memberSearch, memberFilter]);
 
   if (!batch) return <div style={{ padding: 48, textAlign: "center" }}><Spin size="large" /></div>;
 
@@ -553,7 +572,20 @@ const PayrollProcessBatch: React.FC = () => {
           ),
         },
         { key: "members", label: `Employees (${batch.memberCount + batch.heldCount})`,
-          children: <Table<MemberView> size="small" rowKey="empNo" columns={memberColumns} dataSource={members} pagination={{ pageSize: 25, hideOnSinglePage: true }} /> },
+          children: (
+            <>
+              <Flex gap={8} wrap="wrap" style={{ marginBottom: 12 }}>
+                <Input allowClear prefix={<SearchOutlined />} placeholder="Search employee no. or name" style={{ width: 280 }}
+                  value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} />
+                <Select value={memberFilter} onChange={setMemberFilter} style={{ width: 220 }} options={[
+                  { value: "ALL", label: "All employees" }, { value: "NOT_FINAL", label: "Attendance not finalized" },
+                  { value: "FINAL", label: "Attendance finalized" }, { value: "HELD", label: "Held back" }]} />
+                <Text type="secondary" style={{ alignSelf: "center" }}>{visibleMembers.length} of {members.length}</Text>
+              </Flex>
+              <Table<MemberView> size="middle" rowKey="empNo" columns={memberColumns} dataSource={visibleMembers} scroll={{ x: 800 }}
+                pagination={{ pageSize: 25, showSizeChanger: true, pageSizeOptions: [25, 50, 100], hideOnSinglePage: true }} />
+            </>
+          ) },
         { key: "activity", label: "Activity",
           children: events.length === 0 ? <Empty description="Nothing yet" /> : (
             <Table<BatchEvent> size="small" rowKey={(e) => `${e.at}-${e.action}-${e.stepKey}`} dataSource={events}
