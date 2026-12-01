@@ -19,6 +19,7 @@ import { useAuth } from "../../../route/AppContext";
 import type { ManualPunchRequest, ManualPunchSummary } from "../../../types";
 import { ManualPunchStatusTag } from "./ManualPunchStatusTag";
 import "./ManualPunchApproval.css";
+import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -410,6 +411,13 @@ const ManualPunchApproval: React.FC = () => {
             </div>
         </Flex>
     );
+
+
+    // Where a filter has only one choice, pick it (no extra requests).
+    useAutoSelectSingleState([
+      { value: branchId, options: branches.map((b: any) => ({ value: b.id })), set: setBranchId },
+      { value: departmentId, options: departments.map((d: any) => ({ value: d.id })), set: setDepartmentId },
+    ]);
 
     return (
         <div className="manual-punch-approval-container">

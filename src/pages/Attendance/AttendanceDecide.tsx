@@ -51,6 +51,7 @@ import WorkSessionsPanel from "./components/WorkSessionsPanel";
 import IrregularityRanking from "./components/IrregularityRanking";
 import MissingCorrectionsCheck from "./components/MissingCorrectionsCheck";
 import { formatMins } from "../../utils/workSessions";
+import { useAutoSelectSingleState } from "../../hooks/useAutoSelectSingle";
 
 dayjs.extend(customParseFormat);
 
@@ -1055,6 +1056,15 @@ export const AttendanceDecide: React.FC = () => {
   const pendingCount = activeTab === "PENDING" ? displayedRecords.length : pendingTotal;
   const otCount = displayedRecords.filter(r => (r.originalOtMins || 0) >= 60).length;
   const anomalyCount = displayedRecords.filter(r => r.hasMissedPunch).length;
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: selectedBranch, options: branches.map((b: any) => ({ value: b.id })), set: setSelectedBranch },
+    { value: selectedDivision, options: divisions.map((d: any) => ({ value: d.id })), set: setSelectedDivision },
+    { value: selectedDepartment, options: departments.map((d: any) => ({ value: d.id })), set: setSelectedDepartment },
+    { value: selectedCategory, options: categories.map((c: any) => ({ value: c.id })), set: setSelectedCategory },
+  ]);
 
   return (
     <div className="decide-container">

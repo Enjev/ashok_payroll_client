@@ -52,6 +52,7 @@ import "./SalaryCalculation.css";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
 import toastService from "../../../../utils/toastService";
+import { useAutoSelectSingleState } from "../../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 
@@ -968,6 +969,18 @@ const SalaryCalculation: React.FC = () => {
       </>
     );
   };
+
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: selectedBranch, options: branches.map((b: any) => ({ value: b.id })), set: setSelectedBranch },
+    { value: selectedDivision, options: divisions.map((d: any) => ({ value: d.id })), set: setSelectedDivision },
+    { value: selectedDept, options: departments.map((d: any) => ({ value: d.id })), set: setSelectedDept },
+    { value: selectedDesignation, options: designations.map((d: any) => ({ value: d.id })), set: setSelectedDesignation },
+    { value: selectedCategory, options: categories.map((c: any) => ({ value: c.id })), set: setSelectedCategory },
+    { value: selectedGender, options: genders.map((g: any) => ({ value: g.name })), set: setSelectedGender },
+    { value: selectedAccommodation, options: accommodations.map((a: any) => ({ value: a.id })), set: setSelectedAccommodation },
+  ]);
 
   return (
     <div style={{ padding: 24 }}>

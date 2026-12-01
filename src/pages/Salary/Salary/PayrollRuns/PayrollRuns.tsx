@@ -51,6 +51,7 @@ import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
 import { useAuth } from "../../../../route/AppContext";
 import "./PayrollRuns.css";
+import { useAutoSelectSingleState } from "../../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -836,6 +837,18 @@ const PayrollRuns: React.FC = () => {
   // ──────────────────────────────────────────────────────────────────────────
   // Render
   // ──────────────────────────────────────────────────────────────────────────
+
+  // Where a filter has only one choice, pick it (no extra requests).
+  useAutoSelectSingleState([
+    { value: selectedBranch, options: branches.map((b: any) => ({ value: b.id })), set: setSelectedBranch },
+    { value: selectedDivision, options: divisions.map((d: any) => ({ value: d.id })), set: setSelectedDivision },
+    { value: selectedDept, options: filteredDepartments.map((d: any) => ({ value: d.id })), set: setSelectedDept },
+    { value: selectedDesig, options: designations.map((d: any) => ({ value: d.id })), set: setSelectedDesig },
+    { value: selectedSalaryCategory, options: salaryCategories.map((c: any) => ({ value: c.id })), set: setSelectedSalaryCategory },
+    { value: selectedGender, options: genders.map((g: any) => ({ value: g.name })), set: setSelectedGender },
+    { value: selectedAccommodation, options: accommodations.map((a: any) => ({ value: a.id })), set: setSelectedAccommodation },
+  ]);
+
   return (
     <div style={{ padding: isMobile ? 16 : 24 }}>
       {/* ── Header ── */}
