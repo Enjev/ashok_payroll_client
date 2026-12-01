@@ -85,21 +85,7 @@ export interface StepReview {
   columns: ReviewColumn[];
   rows: Record<string, any>[];
   editPath?: string | null;
-  /** Line-level rows for the incentive / allowance & deduction steps, so each can be removed. */
-  items?: StepItem[] | null;
 }
-
-export interface StepItem {
-  assignId: number;
-  empNo: string;
-  empName: string;
-  name: string;
-  type: string;
-  amount: number;
-  recurring: boolean;
-}
-
-export interface VariableOption { id: number; name: string }
 
 export interface ReadinessReport {
   payMonth: string;
@@ -176,18 +162,6 @@ export const payrollProcessService = {
 
   getStepReview: (id: number, key: string) =>
     call<StepReview>(() => api.get(`${BASE}/batches/${id}/steps/${key}/review`), "Failed to load this step's details"),
-
-  getStepVariables: (id: number, key: string) =>
-    call<VariableOption[]>(() => api.get(`${BASE}/batches/${id}/steps/${key}/variables`), "Failed to load the list"),
-
-  addStepItems: (id: number, key: string, payload: { variableId: number; amount: number; empNos: string[] }) =>
-    call<any>(() => api.post(`${BASE}/batches/${id}/steps/${key}/items`, payload), "Failed to add"),
-
-  removeStepItem: (id: number, key: string, assignId: number, empNo: string) =>
-    call<any>(() => api.delete(`${BASE}/batches/${id}/steps/${key}/items/${assignId}/${encodeURIComponent(empNo)}`), "Failed to remove"),
-
-  calculateOvertime: (id: number) =>
-    call<number>(() => api.post(`${BASE}/batches/${id}/steps/OVERTIME/calculate`, {}), "Failed to calculate overtime"),
 
   getEvents: (id: number) =>
     call<BatchEvent[]>(() => api.get(`${BASE}/batches/${id}/events`), "Failed to load the activity log"),
