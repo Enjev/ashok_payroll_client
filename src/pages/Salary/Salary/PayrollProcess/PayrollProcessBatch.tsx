@@ -5,7 +5,7 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
-  ArrowLeftOutlined, CheckOutlined, ExportOutlined, EyeOutlined, SearchOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
+  ArrowLeftOutlined, CheckOutlined, ExportOutlined, EyeOutlined, FileDoneOutlined, SearchOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
   RocketOutlined, SafetyCertificateOutlined, SyncOutlined,
 } from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -144,6 +144,13 @@ const PayrollProcessBatch: React.FC = () => {
     const extra = path === "/salary/payment-distribution" ? `type=SALARY&period=${month}` : `month=${month}`;
     window.open(month ? `${path}?${extra}` : path, "_blank", "noopener");
   };
+
+  // The bank, ESI and PF files for exactly this batch's run.
+  const documentsButton = hasPermission("REPORT_PAYROLL_DOCS:VIEW_ALL") && batch?.run && (
+    <Link to={`/reports/payroll-documents?month=${batch.payMonth}&runId=${batch.run.id}`}>
+      <Button icon={<FileDoneOutlined />}>Bank, ESI &amp; PF files</Button>
+    </Link>
+  );
 
   // ── step bodies ──────────────────────────────────────────────────────────
 
@@ -411,6 +418,7 @@ const PayrollProcessBatch: React.FC = () => {
         </Popconfirm>
       )}
       {s.status === "DONE" && <Alert type="success" showIcon message="Payslips published." />}
+      {s.status === "DONE" && documentsButton}
     </Space>
   );
 
@@ -420,6 +428,7 @@ const PayrollProcessBatch: React.FC = () => {
       {s.message && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={s.message} />}
       <Space wrap>
         <Button icon={<ExportOutlined />} onClick={() => openAfterConfirm("/salary/payment-distribution")}>Open Payment Distribution</Button>
+        {documentsButton}
         {canAct && s.status === "DONE" && batch?.status !== "CLOSED" && (
           <Popconfirm title="Close this batch? It is finished." okText="Close batch"
             onConfirm={() => act("close", () => payrollProcessService.close(id))}>

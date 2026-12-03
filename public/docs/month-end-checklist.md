@@ -21,6 +21,7 @@ Work through these in order. Each item links to the page.
 - **Run payroll**.
 - A different person **reviews and approves**.
 - **Publish** payslips.
+- Download the [bank, ESI and PF files](/reports/payroll-documents).
 - Record **payments** in Payment Distribution.
 
 ## After

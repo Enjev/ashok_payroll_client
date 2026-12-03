@@ -63,6 +63,15 @@ const ReportsOverview: React.FC = () => {
         },
         {
             section: 'salary',
+            title: 'Payroll Documents',
+            description: 'Download the monthly bank NEFT and transfer statements, ESI and PF upload files, and the PF & ESI abstract.',
+            icon: <FileDoneOutlined />,
+            color: '#2f54eb',
+            bgColor: '#f0f5ff',
+            path: '/reports/payroll-documents',
+        },
+        {
+            section: 'salary',
             title: 'Salary Abstract',
             description: 'View and export the monthly wage bill grouped by division, designation, or category, with incentives, deductions, employer PF/ESI and cost to company.',
             icon: <BarChartOutlined />,
