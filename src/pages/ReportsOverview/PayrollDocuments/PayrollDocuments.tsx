@@ -1,0 +1,273 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Alert, Breadcrumb, Button, Card, DatePicker, Flex, InputNumber, Select, Space, Switch, Table, Tabs, Tag, Typography,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { ArrowLeftOutlined, FileExcelOutlined, FilePdfOutlined, HomeOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import dayjs, { Dayjs } from "dayjs";
+import { superAdmin } from "../../../services/api.services";
+import {
+  BankRow, DocumentFilters, DocumentIssue, DocumentKey, EsiRow, PayrollDocuments as Documents,
+  payrollDocumentsService, PfRow,
+} from "../../../services/payrollDocuments.service";
+import toastService from "../../../utils/toastService";
+import { usePermissions } from "../../../hooks/usePermission";
+import { usePageTitle } from "../../../hooks/usePageTitle";
+import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { formatMoney } from "../../../utils/formatMoney";
+
+const { Title, Text } = Typography;
+
+interface DocumentLine {
+  key: DocumentKey;
+  name: string;
+  summary: string;
+  count: number;
+  excel: boolean;
+}
+
+const bankColumns = (neft: boolean): ColumnsType<BankRow> => [
+  { title: "S.No", dataIndex: "serialNo", width: 70 },
+  { title: "E.No", dataIndex: "empNo", width: 90 },
+  {
+    title: "Receiver", dataIndex: "receiver",
+    render: (v: string, r) => <Space size={4}>{v}{r.draft && <Tag color="orange">Draft</Tag>}</Space>,
+  },
+  { title: "Account number", dataIndex: "accountNumber" },
+  { title: "Payment", dataIndex: "payment", align: "right", render: (v: number) => formatMoney(v) },
+  ...(neft ? [{ title: "IFSC", dataIndex: "ifscCode" }] : []),
+  { title: "Bank", dataIndex: "bankName" },
+];
+
+const esiColumns: ColumnsType<EsiRow> = [
+  { title: "S.No", dataIndex: "serialNo", width: 70 },
+  { title: "ESI number", dataIndex: "esiNo" },
+  { title: "Insured person", dataIndex: "insuredPerson" },
+  { title: "Paid days", dataIndex: "paidDays", align: "right" },
+  { title: "Total wages", dataIndex: "totalWages", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "Reason", dataIndex: "reason", align: "center" },
+  { title: "Last working day", dataIndex: "lastWorkingDay" },
+];
+
+const pfColumns: ColumnsType<PfRow> = [
+  { title: "UAN", dataIndex: "uan" },
+  { title: "Member name", dataIndex: "memberName" },
+  { title: "Gross wages", dataIndex: "grossWages", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "PF wages", dataIndex: "epfWages", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "Pension wages", dataIndex: "epsWages", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "Employee", dataIndex: "employeeContribution", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "Pension", dataIndex: "epsContribution", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "Employer", dataIndex: "epfDifference", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "NCP days", dataIndex: "ncpDays", align: "right" },
+];
+
+const issueColumns: ColumnsType<DocumentIssue> = [
+  { title: "E.No", dataIndex: "empNo", width: 90, render: (v) => v || "-" },
+  {
+    title: "Name", dataIndex: "empName",
+    render: (v, r) => (r.empNo ? <Link to={`/employee/view/${r.empNo}`}>{v}</Link> : "-"),
+  },
+  { title: "Amount", dataIndex: "amount", align: "right", width: 130, render: (v) => (v == null ? "-" : formatMoney(v)) },
+  { title: "What to check", dataIndex: "message" },
+];
+
+/**
+ * Payroll Documents: the bank, ESI and PF files for a pay month, optionally narrowed to one payroll
+ * run (batch) or branch. The server builds both the preview here and the downloaded files.
+ */
+const PayrollDocuments: React.FC = () => {
+  usePageTitle("Payroll Documents");
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { hasPermission } = usePermissions();
+  const canExport = hasPermission("REPORT_PAYROLL_DOCS:EXPORT");
+
+  // Payroll Process links here with ?month=2026-11&runId=12.
+  const [month, setMonth] = useState<Dayjs>(() => {
+    const asked = params.get("month");
+    return asked && /^\d{4}-\d{2}$/.test(asked) ? dayjs(`${asked}-01`) : dayjs().subtract(1, "month");
+  });
+  const [runId, setRunId] = useState<number | undefined>(() => Number(params.get("runId")) || undefined);
+  const [branchId, setBranchId] = useState<number | undefined>();
+  const [includeDraft, setIncludeDraft] = useState(false);
+  const [salaryDays, setSalaryDays] = useState(26);
+  const [branches, setBranches] = useState<{ label: string; value: number }[]>([]);
+  const [data, setData] = useState<Documents | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const latestRequest = useRef(0);
+
+  const payMonth = month.format("YYYY-MM");
+  const filters: DocumentFilters = { payMonth, runId, branchId, includeDraft, standardDays: salaryDays };
+
+  useEffect(() => {
+    superAdmin.getActiveBranches()
+      .then((res: any) => {
+        const list = Array.isArray(res?.data) ? res.data : res?.data?.content || [];
+        setBranches(list.map((b: any) => ({ label: b.branchName || b.name, value: b.branchId ?? b.id })));
+      })
+      .catch(() => toastService.warning("Failed to load the branch filter"));
+  }, []);
+
+  const load = useCallback(async () => {
+    const request = ++latestRequest.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await payrollDocumentsService.preview(
+        { payMonth, runId, branchId, includeDraft, standardDays: salaryDays });
+      if (request === latestRequest.current) setData(result);
+    } catch (err: any) {
+      if (request === latestRequest.current) {
+        setData(null);
+        setError(typeof err === "string" ? err : "Failed to load the payroll documents");
+      }
+    } finally {
+      if (request === latestRequest.current) setLoading(false);
+    }
+  }, [payMonth, runId, branchId, includeDraft, salaryDays]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const download = async (key: DocumentKey, format: "pdf" | "xlsx") => {
+    setDownloading(`${key}-${format}`);
+    try {
+      const response = await payrollDocumentsService.download(key, format, filters);
+      downloadBlobResponse(response, `${key}_${payMonth}.${format}`);
+    } catch (err: any) {
+      toastService.error(typeof err === "string" ? err : "Download failed");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const people = (n: number) => `${n} employee${n === 1 ? "" : "s"}`;
+  const lines: DocumentLine[] = data ? [
+    { key: "bank-neft", name: "Bank NEFT", excel: true, count: data.neft.rows.length,
+      summary: `${people(data.neft.rows.length)} · ₹${formatMoney(data.neft.total)} to other banks` },
+    { key: "bank-transfer", name: "Bank Transfer", excel: true, count: data.transfer.rows.length,
+      summary: `${people(data.transfer.rows.length)} · ₹${formatMoney(data.transfer.total)} within ${data.transferIfscPrefix}` },
+    { key: "esi-upload", name: "ESI Upload", excel: true, count: data.esiRows.length,
+      summary: people(data.esiRows.length) },
+    { key: "pf-upload", name: "PF Upload (ECR)", excel: true, count: data.pfRows.length,
+      summary: people(data.pfRows.length) },
+    { key: "pf-esi-abstract", name: "PF & ESI Abstract", excel: false,
+      count: data.pfAbstract.persons + data.esiAbstract.persons,
+      summary: `PF ₹${formatMoney(data.pfAbstract.total)} · ESI ₹${formatMoney(data.esiAbstract.total)}` },
+  ] : [];
+
+  const documentColumns: ColumnsType<DocumentLine> = [
+    { title: "Document", dataIndex: "name", render: (v) => <Text strong>{v}</Text> },
+    { title: "Contents", dataIndex: "summary" },
+    {
+      title: "Download", key: "download", width: 220,
+      render: (_, line) => (
+        <Space>
+          <Button icon={<FilePdfOutlined />} disabled={!canExport || !line.count || loading}
+            loading={downloading === `${line.key}-pdf`} onClick={() => download(line.key, "pdf")}>PDF</Button>
+          {line.excel && (
+            <Button icon={<FileExcelOutlined />} disabled={!canExport || !line.count || loading}
+              loading={downloading === `${line.key}-xlsx`} onClick={() => download(line.key, "xlsx")}>Excel</Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  const preview = <T extends object>(rows: T[], columns: ColumnsType<T>, rowKey: string) => (
+    <Table<T> size="small" rowKey={rowKey} columns={columns} dataSource={rows}
+      pagination={{ pageSize: 25, showSizeChanger: false }} scroll={{ x: "max-content" }} />
+  );
+
+  const nothing = !!data && lines.every((l) => !l.count);
+
+  return (
+    <div style={{ padding: 24 }}>
+      <Flex align="center" gap="large" style={{ marginBottom: 24 }}>
+        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>Back</Button>
+        <div>
+          <Title level={2} style={{ margin: 0 }}>Payroll Documents</Title>
+          <Breadcrumb style={{ marginTop: 4 }} items={[
+            { title: <Link to="/"><HomeOutlined /></Link> },
+            { title: <Link to="/reports">Reports</Link> },
+            { title: "Payroll Documents" },
+          ]} />
+        </div>
+      </Flex>
+
+      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: 16 } }}>
+        <Flex wrap="wrap" gap={16} align="end">
+          <label>
+            <div>Pay month</div>
+            <DatePicker picker="month" format="MMMM YYYY" allowClear={false} value={month}
+              onChange={(v) => { if (v) { setMonth(v); setRunId(undefined); } }} style={{ width: 180 }} />
+          </label>
+          <label>
+            <div>Payroll batch (run)</div>
+            <Select allowClear placeholder="All runs of the month" style={{ width: 280 }} value={runId} onChange={setRunId}
+              options={(data?.runs || []).map((r) => ({
+                value: r.runId,
+                label: `Run #${r.runId} · ${r.status}${r.remarks ? ` · ${r.remarks}` : ""}`,
+              }))} />
+          </label>
+          <label>
+            <div>Branch</div>
+            <Select allowClear showSearch optionFilterProp="label" placeholder="All branches" style={{ width: 200 }}
+              value={branchId} onChange={setBranchId} options={branches} />
+          </label>
+          <label>
+            <div>Salary days (ESI / PF)</div>
+            <InputNumber min={1} max={month.daysInMonth()} precision={0} value={salaryDays} style={{ width: 150 }}
+              onChange={(v) => v && setSalaryDays(v)} />
+          </label>
+          <label>
+            <div>Include unpublished</div>
+            <Switch checked={includeDraft} onChange={setIncludeDraft} />
+          </label>
+          <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>Refresh</Button>
+        </Flex>
+      </Card>
+
+      {error && <Alert type="error" showIcon style={{ marginBottom: 16 }} message={error} />}
+      {data?.hasDraft && (
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+          message="Sample: includes payroll that is not published"
+          description="Do not send these files to the bank or upload them to ESI or PF. They are marked SAMPLE." />
+      )}
+      {nothing && (
+        <Alert type="info" showIcon style={{ marginBottom: 16 }}
+          message={`No published payroll for ${data?.payMonthLabel}`}
+          description="Publish the payroll run first, or switch on Include unpublished to preview the figures." />
+      )}
+      {!!data?.issues.length && (
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+          message={`${data.issues.length} item(s) to check before sending: see the Check these tab`} />
+      )}
+
+      <Card title={data ? `${data.companyName} — ${data.payMonthLabel}` : "Documents"} style={{ marginBottom: 16 }}>
+        <Table size="small" rowKey="key" loading={loading} columns={documentColumns} dataSource={lines}
+          pagination={false} scroll={{ x: "max-content" }} />
+        {!canExport && <Text type="secondary">You can view this page but not download the files.</Text>}
+      </Card>
+
+      {data && (
+        <Card>
+          <Tabs items={[
+            { key: "neft", label: `NEFT (${data.neft.rows.length})`, children: preview(data.neft.rows, bankColumns(true), "empNo") },
+            { key: "transfer", label: `Transfer (${data.transfer.rows.length})`, children: preview(data.transfer.rows, bankColumns(false), "empNo") },
+            { key: "esi", label: `ESI (${data.esiRows.length})`, children: preview(data.esiRows, esiColumns, "empNo") },
+            { key: "pf", label: `PF (${data.pfRows.length})`, children: preview(data.pfRows, pfColumns, "empNo") },
+            {
+              key: "issues", label: `Check these (${data.issues.length})`,
+              children: preview(data.issues.map((i, n) => ({ ...i, id: n })), issueColumns, "id"),
+            },
+          ]} />
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default PayrollDocuments;

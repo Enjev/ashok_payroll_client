@@ -42,6 +42,12 @@
     "file": "payroll-process.md"
   },
   {
+    "slug": "payroll-documents",
+    "title": "Bank, ESI and PF files",
+    "summary": "Downloading the monthly bank, ESI and PF documents.",
+    "file": "payroll-documents.md"
+  },
+  {
     "slug": "earned-leave",
     "title": "Earned leave (EL)",
     "summary": "How EL builds up, and how it is paid.",
