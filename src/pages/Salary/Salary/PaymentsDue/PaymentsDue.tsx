@@ -57,6 +57,13 @@ const PaymentsDue: React.FC = () => {
 
   const totalOverdue = summary.reduce((n, s) => n + s.overdueCount, 0);
 
+  // Deep-link Payment Distribution to the selected track and its oldest due period, so the rows
+  // listed here are on screen when it opens. Bonus is distributed per year, the rest per month.
+  const oldestPeriod = items.map((i) => i.period).filter((p) => /^\d{4}-\d{2}$/.test(p)).sort()[0];
+  const distributionLink = oldestPeriod
+    ? `/salary/payment-distribution?type=${selected}&period=${selected === "BONUS" ? oldestPeriod.slice(0, 4) : oldestPeriod}`
+    : `/salary/payment-distribution?type=${selected}`;
+
   const columns: ColumnsType<DueItem> = [
     { title: "Employee", key: "e", render: (_: any, r) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
     { title: "Period", dataIndex: "period", width: 110 },
@@ -109,7 +116,7 @@ const PaymentsDue: React.FC = () => {
       </Row>
 
       <Card title={TRACKS.find((t) => t.key === selected)?.label}
-        extra={<Link to="/salary/payment-distribution"><Button type="primary" icon={<ExportOutlined />}>Open Payment Distribution</Button></Link>}>
+        extra={<Link to={distributionLink}><Button type="primary" icon={<ExportOutlined />}>Open Payment Distribution</Button></Link>}>
         <Table<DueItem> size="small" rowKey={(r) => `${r.empNo}-${r.period}`} columns={columns} dataSource={items}
           loading={loading} pagination={{ pageSize: 25, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty description="Nothing is waiting to be paid in this track" /> }} />
