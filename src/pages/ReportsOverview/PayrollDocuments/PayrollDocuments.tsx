@@ -75,14 +75,53 @@ const pfColumns: ColumnsType<PfRow> = [
   { title: "NCP days", dataIndex: "ncpDays", align: "right" },
 ];
 
-const issueColumns: ColumnsType<DocumentIssue> = [
+/** One row per employee: someone with neither a UAN nor an ESI number is one thing to fix, not two. */
+interface CheckRow {
+  id: string;
+  empNo?: string | null;
+  empName?: string | null;
+  netPay?: number | null;
+  pf?: number | null;
+  esi?: number | null;
+  types: string[];
+  messages: string[];
+}
+
+const checkRows = (issues: DocumentIssue[]): CheckRow[] => {
+  const rows = new Map<string, CheckRow>();
+  issues.forEach((issue, index) => {
+    // Issues about the month as a whole have no employee and stay on their own rows.
+    const id = issue.empNo || `month-${index}`;
+    const row = rows.get(id)
+      || { id, empNo: issue.empNo, empName: issue.empName, types: [], messages: [] };
+    if (issue.type === "NOTHING_TO_PAY") row.netPay = issue.amount;
+    if (issue.type === "NO_UAN" || issue.type === "NO_PF_WAGES") row.pf = issue.amount;
+    if (issue.type === "NO_ESI_NO") row.esi = issue.amount;
+    row.types.push(issue.type);
+    row.messages.push(issue.message);
+    rows.set(id, row);
+  });
+  return Array.from(rows.values());
+};
+
+const checkText = (row: CheckRow): string => {
+  const both = row.types.includes("NO_UAN") && row.types.includes("NO_ESI_NO");
+  const rest = row.messages.filter((_, i) => !both || !["NO_UAN", "NO_ESI_NO"].includes(row.types[i]));
+  return [...(both ? ["No UAN and no ESI number, so not in the PF or ESI upload files"] : []), ...rest].join("; ");
+};
+
+const amount = (v?: number | null) => (v == null ? "-" : formatMoney(v));
+
+const checkColumns: ColumnsType<CheckRow> = [
   { title: "E.No", dataIndex: "empNo", width: 90, render: (v) => v || "-" },
   {
     title: "Name", dataIndex: "empName",
     render: (v, r) => (r.empNo ? <Link to={`/employee/view/${r.empNo}`}>{v}</Link> : "-"),
   },
-  { title: "Amount", dataIndex: "amount", align: "right", width: 130, render: (v) => (v == null ? "-" : formatMoney(v)) },
-  { title: "What to check", dataIndex: "message" },
+  { title: "Net pay", dataIndex: "netPay", align: "right", width: 120, render: amount },
+  { title: "PF deducted", dataIndex: "pf", align: "right", width: 130, render: amount },
+  { title: "ESI deducted", dataIndex: "esi", align: "right", width: 130, render: amount },
+  { title: "What to check", key: "check", render: (_, r) => checkText(r) },
 ];
 
 /**
@@ -196,6 +235,7 @@ const PayrollDocuments: React.FC = () => {
       pagination={{ pageSize: 25, showSizeChanger: false }} scroll={{ x: "max-content" }} />
   );
 
+  const toCheck = checkRows(data?.issues || []);
   const nothing = !!data && lines.every((l) => !l.count);
 
   return (
@@ -256,9 +296,9 @@ const PayrollDocuments: React.FC = () => {
           message={`No published payroll for ${data?.payMonthLabel}`}
           description="Publish the payroll run first, or switch on Include unpublished to preview the figures." />
       )}
-      {!!data?.issues.length && (
+      {!!toCheck.length && (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }}
-          message={`${data.issues.length} item(s) to check before sending: see the Check these tab`} />
+          message={`${toCheck.length} to check before sending: see the Check these tab`} />
       )}
 
       <Card title={data ? `${data.companyName} — ${data.payMonthLabel}` : "Documents"} style={{ marginBottom: 16 }}>
@@ -276,8 +316,8 @@ const PayrollDocuments: React.FC = () => {
             { key: "esi", label: `ESI (${data.esiRows.length})`, children: preview(data.esiRows, esiColumns, "empNo") },
             { key: "pf", label: `PF (${data.pfRows.length})`, children: preview(data.pfRows, pfColumns, "empNo") },
             {
-              key: "issues", label: `Check these (${data.issues.length})`,
-              children: preview(data.issues.map((i, n) => ({ ...i, id: n })), issueColumns, "id"),
+              key: "issues", label: `Check these (${toCheck.length})`,
+              children: preview(toCheck, checkColumns, "id"),
             },
           ]} />
         </Card>
