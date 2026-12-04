@@ -43,8 +43,8 @@
   },
   {
     "slug": "payroll-documents",
-    "title": "Bank, ESI and PF files",
-    "summary": "Downloading the monthly bank, ESI and PF documents.",
+    "title": "Bank, cash, ESI and PF files",
+    "summary": "Downloading the monthly bank, cash, ESI and PF documents.",
     "file": "payroll-documents.md"
   },
   {

@@ -8,7 +8,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import dayjs, { Dayjs } from "dayjs";
 import { superAdmin } from "../../../services/api.services";
 import {
-  BankRow, DocumentFilters, DocumentIssue, DocumentKey, EsiRow, PayrollDocuments as Documents,
+  BankRow, CashRow, DocumentFilters, DocumentIssue, DocumentKey, EsiRow, PayrollDocuments as Documents,
   payrollDocumentsService, PfRow,
 } from "../../../services/payrollDocuments.service";
 import toastService from "../../../utils/toastService";
@@ -38,6 +38,19 @@ const bankColumns = (neft: boolean): ColumnsType<BankRow> => [
   { title: "Payment", dataIndex: "payment", align: "right", render: (v: number) => formatMoney(v) },
   ...(neft ? [{ title: "IFSC", dataIndex: "ifscCode" }] : []),
   { title: "Bank", dataIndex: "bankName" },
+];
+
+const cashColumns: ColumnsType<CashRow> = [
+  { title: "S.No", dataIndex: "serialNo", width: 70 },
+  { title: "E.No", dataIndex: "empNo", width: 90 },
+  {
+    title: "Name", dataIndex: "empName",
+    render: (v: string, r) => (
+      <Space size={4}><Link to={`/employee/view/${r.empNo}`}>{v}</Link>{r.draft && <Tag color="orange">Draft</Tag>}</Space>
+    ),
+  },
+  { title: "Amount", dataIndex: "amount", align: "right", render: (v: number) => formatMoney(v) },
+  { title: "Why cash", dataIndex: "reason" },
 ];
 
 const esiColumns: ColumnsType<EsiRow> = [
@@ -73,7 +86,7 @@ const issueColumns: ColumnsType<DocumentIssue> = [
 ];
 
 /**
- * Payroll Documents: the bank, ESI and PF files for a pay month, optionally narrowed to one payroll
+ * Payroll Documents: the bank, cash, ESI and PF files for a pay month, optionally narrowed to one payroll
  * run (batch) or branch. The server builds both the preview here and the downloaded files.
  */
 const PayrollDocuments: React.FC = () => {
@@ -149,6 +162,8 @@ const PayrollDocuments: React.FC = () => {
       summary: `${people(data.neft.rows.length)} · ₹${formatMoney(data.neft.total)} to other banks` },
     { key: "bank-transfer", name: "Bank Transfer", excel: true, count: data.transfer.rows.length,
       summary: `${people(data.transfer.rows.length)} · ₹${formatMoney(data.transfer.total)} within ${data.transferIfscPrefix}` },
+    { key: "cash-payment", name: "Cash Payment", excel: true, count: data.cash.rows.length,
+      summary: `${people(data.cash.rows.length)} · ₹${formatMoney(data.cash.total)} without a usable primary account` },
     { key: "esi-upload", name: "ESI Upload", excel: true, count: data.esiRows.length,
       summary: people(data.esiRows.length) },
     { key: "pf-upload", name: "PF Upload (ECR)", excel: true, count: data.pfRows.length,
@@ -257,6 +272,7 @@ const PayrollDocuments: React.FC = () => {
           <Tabs items={[
             { key: "neft", label: `NEFT (${data.neft.rows.length})`, children: preview(data.neft.rows, bankColumns(true), "empNo") },
             { key: "transfer", label: `Transfer (${data.transfer.rows.length})`, children: preview(data.transfer.rows, bankColumns(false), "empNo") },
+            { key: "cash", label: `Cash (${data.cash.rows.length})`, children: preview(data.cash.rows, cashColumns, "empNo") },
             { key: "esi", label: `ESI (${data.esiRows.length})`, children: preview(data.esiRows, esiColumns, "empNo") },
             { key: "pf", label: `PF (${data.pfRows.length})`, children: preview(data.pfRows, pfColumns, "empNo") },
             {
