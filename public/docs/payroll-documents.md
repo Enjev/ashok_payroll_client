@@ -32,6 +32,18 @@ Another account on the same employee is not used in place of the primary one. NE
 3. Open the **Check these** tab. It lists anyone left out: no UAN, no ESI number, or nothing to pay. Check the **Cash** tab too: if someone should be paid by bank, add or fix their primary account. Fix the employee record and press Refresh.
 4. Download each file.
 
+## Marking salary as paid
+
+1. Choose **Paying from**, the company account the money leaves. It also decides who is in Transfer, so choose it **before** downloading the bank files.
+2. Send the files to the bank and pay the cash list.
+3. Press **Mark as paid**, set the paid date, and tick NEFT, Transfer and Cash as they are paid. Cash can be marked later.
+
+This saves each payment in [Payment Distribution](/salary/payment-distribution) with the amount, date, payment type, company account and employee account. Nobody is recorded twice. The **Paid** tab shows the totals for each company account and every payment.
+
+Once recorded, the month keeps showing the accounts that were paid, even if an employee changes bank later. Payments saved from Payment Distribution also appear on the Paid tab, without a payment type.
+
+To correct a record, delete it under History in Payment Distribution and mark it again.
+
 ## Before publishing
 
 Switch on **Include unpublished** to check figures early. Those files are marked SAMPLE and must not be sent to the bank or uploaded.
