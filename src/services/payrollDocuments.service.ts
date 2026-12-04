@@ -10,6 +10,44 @@ export interface DocumentFilters {
   branchId?: number;
   includeDraft: boolean;
   standardDays: number;
+  /** The company account salary is paid from; it decides what counts as Transfer. */
+  companyBankAccountId?: number;
+}
+
+export type PaymentMode = "NEFT" | "TRANSFER" | "CASH";
+
+export interface MarkPaidRequest {
+  payMonth: string;
+  runId?: number;
+  branchId?: number;
+  companyBankAccountId: number;
+  paidDate: string;
+  modes: PaymentMode[];
+  expectedCount: number;
+  expectedTotal: number;
+}
+
+export interface CompanyAccount {
+  bankAccountId: number;
+  bankName: string;
+  accountNumber: string;
+  ifscCode: string;
+  purpose: string;
+}
+
+export interface PaidRow {
+  empNo: string;
+  empName: string;
+  paymentMode: PaymentMode | "";
+  amount: number;
+  paidDate: string;
+  status: string;
+  accountNumber: string;
+  ifscCode: string;
+  bankName: string;
+  companyBankName: string;
+  companyAccountNumber: string;
+  companyIfscCode: string;
 }
 
 export interface BankRow {
@@ -23,6 +61,7 @@ export interface BankRow {
   bankName: string;
   mailId: string;
   draft: boolean;
+  paid: boolean;
 }
 
 export interface CashRow {
@@ -32,6 +71,7 @@ export interface CashRow {
   amount: number;
   reason: string;
   draft: boolean;
+  paid: boolean;
 }
 
 export interface EsiRow {
@@ -84,6 +124,9 @@ export interface PayrollDocuments {
   standardWorkingDays: number;
   hasDraft: boolean;
   runs: RunOption[];
+  companyAccounts: CompanyAccount[];
+  companyBankAccountId?: number | null;
+  paid: PaidRow[];
   neft: { rows: BankRow[]; total: number };
   transfer: { rows: BankRow[]; total: number };
   cash: { rows: CashRow[]; total: number };
@@ -124,6 +167,15 @@ export const payrollDocumentsService = {
       return response.data?.data ?? response.data;
     } catch (error: any) {
       throw await messageFrom(error, "Failed to load the payroll documents");
+    }
+  },
+
+  markPaid: async (request: MarkPaidRequest): Promise<number> => {
+    try {
+      const response = await api.post("reports/payroll-documents/mark-paid", request);
+      return response.data?.data ?? response.data;
+    } catch (error: any) {
+      throw await messageFrom(error, "Failed to record the payments");
     }
   },
 
