@@ -6550,30 +6550,20 @@ const employeeTabsService = {
   },
 
   // ─── 3. Payslips & Forms ──────────────────────────────────────────────────────
-  getPayslips: async (page: number = 0, size: number = 10, search?: string) => {
+  // One employee's payslips for the financial year starting April of `startYear`.
+  getPayslipsForYear: async (empNo: string, startYear: number) => {
     try {
-      const response = await api.get("salary/payslips", { params: { page, size, search } });
-      return response.data;
+      const response = await api.get(`salary/payslips/history/${empNo}/year/${startYear}`);
+      return response.data?.data ?? [];
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch payslips";
     }
   },
-  getSinglePayslip: async (empNo: string, month: string) => {
-    try {
-      const response = await api.get(`salary/payslips/${empNo}/${month}`);
-      return response.data;
-    } catch (error: any) {
-      if (error.response?.status === 404 || error.response?.status === 400) {
-        return null;
-      }
-      throw error.response?.data?.message || "Failed to fetch payslip";
-    }
-  },
 
-  getLoans: async (page: number = 0, size: number = 10, search?: string) => {
+  getLoans: async (empNo: string, page: number = 0, size: number = 10) => {
     try {
-      const response = await api.get("salary/loans", { params: { page, size, search } });
-      return response.data;
+      const response = await api.get("salary/loans", { params: { empNo, page, size } });
+      return response.data?.data?.content ?? [];
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch loans";
     }
