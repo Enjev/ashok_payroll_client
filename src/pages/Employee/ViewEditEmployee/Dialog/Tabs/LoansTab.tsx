@@ -3,7 +3,7 @@ import { Card, Spin, Empty, Typography, Row, Col, Alert, Table, Tag, Progress } 
 import { employeeTabsService } from "../../../../../services/api.services";
 import dayjs from "dayjs";
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
 
 interface LoansTabProps {
   empNo: string;
@@ -24,11 +24,11 @@ const LoansTab: React.FC<LoansTabProps> = ({ empNo }) => {
     try {
       setLoading(true);
       setError(null);
-      // Backend expects search as empNo
-      const data = await employeeTabsService.getLoans(0, 50, empNo);
-      setLoans(data?.content || Array.isArray(data) ? data : []);
+      const rows: any[] = await employeeTabsService.getLoans(empNo, 0, 50);
+      // A viewer limited to their own loans gets those back whichever employee was asked for.
+      setLoans(rows.filter((l) => l.empNo === empNo));
     } catch (err: any) {
-      setError("Failed to fetch loans");
+      setError(typeof err === "string" ? err : "Failed to fetch loans");
     } finally {
       setLoading(false);
     }
@@ -38,21 +38,26 @@ const LoansTab: React.FC<LoansTabProps> = ({ empNo }) => {
     return <div style={{ textAlign: "center", padding: "40px" }}><Spin size="large" /></div>;
   }
 
-  const activeLoans = loans.filter((l: any) => l.status === "APPROVED" || l.status === "DISBURSED");
-  const closedLoans = loans.filter((l: any) => l.status === "CLOSED");
+  const isClosed = (l: any) => l.status === "CLOSED" || l.status === "REPAID";
+  const activeLoans = loans.filter((l: any) => !isClosed(l));
+  const closedLoans = loans.filter(isClosed);
+
+  const money = (v?: number) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
 
   const columns = [
     { title: "Loan Type", dataIndex: "loanType", key: "loanType" },
-    { title: "Amount", dataIndex: "principalAmount", key: "principalAmount", render: (v: number) => `₹${v?.toLocaleString() || 0}` },
-    { title: "EMI", dataIndex: "emiAmount", key: "emiAmount", render: (v: number) => `₹${v?.toLocaleString() || 0}` },
-    { title: "Tenure", dataIndex: "tenureMonths", key: "tenureMonths", render: (v: number) => `${v} months` },
+    { title: "Sanctioned", dataIndex: "sanctionedDate", key: "sanctionedDate", render: (v: string) => (v ? dayjs(v).format("DD MMM YYYY") : "-") },
+    { title: "Amount", dataIndex: "principal", key: "principal", render: money },
+    { title: "EMI", dataIndex: "emiAmount", key: "emiAmount", render: money },
+    { title: "Tenure", dataIndex: "totalInstallments", key: "totalInstallments", render: (v: number) => `${v} months` },
+    { title: "Outstanding", dataIndex: "outstandingBalance", key: "outstandingBalance", render: money },
     {
       title: "Repayment Progress",
       key: "progress",
       render: (_: any, record: any) => {
-        const paid = record.paidAmount || 0;
-        const total = record.principalAmount || 1;
-        const percent = Math.min(100, Math.round((paid / total) * 100));
+        const total = Number(record.principal) || 1;
+        const paid = total - Number(record.outstandingBalance ?? total);
+        const percent = Math.max(0, Math.min(100, Math.round((paid / total) * 100)));
         return (
           <div style={{ width: 120 }}>
             <Progress percent={percent} size="small" status={percent === 100 ? "success" : "active"} />
@@ -66,7 +71,7 @@ const LoansTab: React.FC<LoansTabProps> = ({ empNo }) => {
       key: "status",
       render: (status: string) => {
         let color = "default";
-        if (status === "APPROVED" || status === "DISBURSED") color = "success";
+        if (status === "ACTIVE" || status === "APPROVED" || status === "DISBURSED") color = "success";
         if (status === "PENDING") color = "processing";
         if (status === "REJECTED") color = "error";
         if (status === "CLOSED") color = "default";
@@ -93,6 +98,7 @@ const LoansTab: React.FC<LoansTabProps> = ({ empNo }) => {
               rowKey="id"
               pagination={false}
               size="small"
+              scroll={{ x: "max-content" }}
             />
           ) : (
             <Empty description="No active loans found." />
@@ -110,6 +116,7 @@ const LoansTab: React.FC<LoansTabProps> = ({ empNo }) => {
               rowKey="id"
               pagination={false}
               size="small"
+              scroll={{ x: "max-content" }}
             />
           ) : (
             <Empty description="No closed loans." />
