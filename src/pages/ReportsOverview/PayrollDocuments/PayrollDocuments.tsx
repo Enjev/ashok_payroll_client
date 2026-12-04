@@ -3,7 +3,7 @@ import {
   Alert, Breadcrumb, Button, Card, DatePicker, Flex, InputNumber, Select, Space, Switch, Table, Tabs, Tag, Typography,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ArrowLeftOutlined, FileExcelOutlined, FilePdfOutlined, HomeOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CheckCircleOutlined, FileExcelOutlined, FilePdfOutlined, HomeOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import dayjs, { Dayjs } from "dayjs";
 import { superAdmin } from "../../../services/api.services";
@@ -16,6 +16,8 @@ import { usePermissions } from "../../../hooks/usePermission";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { formatMoney } from "../../../utils/formatMoney";
+import MarkPaidModal, { unpaid } from "./MarkPaidModal";
+import PaidPayments from "./PaidPayments";
 
 const { Title, Text } = Typography;
 
@@ -32,7 +34,9 @@ const bankColumns = (neft: boolean): ColumnsType<BankRow> => [
   { title: "E.No", dataIndex: "empNo", width: 90 },
   {
     title: "Receiver", dataIndex: "receiver",
-    render: (v: string, r) => <Space size={4}>{v}{r.draft && <Tag color="orange">Draft</Tag>}</Space>,
+    render: (v: string, r) => (
+      <Space size={4}>{v}{r.draft && <Tag color="orange">Draft</Tag>}{r.paid && <Tag color="green">Paid</Tag>}</Space>
+    ),
   },
   { title: "Account number", dataIndex: "accountNumber" },
   { title: "Payment", dataIndex: "payment", align: "right", render: (v: number) => formatMoney(v) },
@@ -46,7 +50,10 @@ const cashColumns: ColumnsType<CashRow> = [
   {
     title: "Name", dataIndex: "empName",
     render: (v: string, r) => (
-      <Space size={4}><Link to={`/employee/view/${r.empNo}`}>{v}</Link>{r.draft && <Tag color="orange">Draft</Tag>}</Space>
+      <Space size={4}>
+        <Link to={`/employee/view/${r.empNo}`}>{v}</Link>
+        {r.draft && <Tag color="orange">Draft</Tag>}{r.paid && <Tag color="green">Paid</Tag>}
+      </Space>
     ),
   },
   { title: "Amount", dataIndex: "amount", align: "right", render: (v: number) => formatMoney(v) },
@@ -134,6 +141,7 @@ const PayrollDocuments: React.FC = () => {
   const [params] = useSearchParams();
   const { hasPermission } = usePermissions();
   const canExport = hasPermission("REPORT_PAYROLL_DOCS:EXPORT");
+  const canRecord = hasPermission("PAYMENT_DISTRIBUTION:CREATE");
 
   // Payroll Process links here with ?month=2026-11&runId=12.
   const [month, setMonth] = useState<Dayjs>(() => {
@@ -144,6 +152,9 @@ const PayrollDocuments: React.FC = () => {
   const [branchId, setBranchId] = useState<number | undefined>();
   const [includeDraft, setIncludeDraft] = useState(false);
   const [salaryDays, setSalaryDays] = useState(26);
+  // Unset until chosen: the server then picks the company account marked for salary.
+  const [accountId, setAccountId] = useState<number | undefined>();
+  const [marking, setMarking] = useState(false);
   const [branches, setBranches] = useState<{ label: string; value: number }[]>([]);
   const [data, setData] = useState<Documents | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +163,9 @@ const PayrollDocuments: React.FC = () => {
   const latestRequest = useRef(0);
 
   const payMonth = month.format("YYYY-MM");
-  const filters: DocumentFilters = { payMonth, runId, branchId, includeDraft, standardDays: salaryDays };
+  const filters: DocumentFilters = {
+    payMonth, runId, branchId, includeDraft, standardDays: salaryDays, companyBankAccountId: accountId,
+  };
 
   useEffect(() => {
     superAdmin.getActiveBranches()
@@ -169,7 +182,7 @@ const PayrollDocuments: React.FC = () => {
     setError(null);
     try {
       const result = await payrollDocumentsService.preview(
-        { payMonth, runId, branchId, includeDraft, standardDays: salaryDays });
+        { payMonth, runId, branchId, includeDraft, standardDays: salaryDays, companyBankAccountId: accountId });
       if (request === latestRequest.current) setData(result);
     } catch (err: any) {
       if (request === latestRequest.current) {
@@ -179,7 +192,7 @@ const PayrollDocuments: React.FC = () => {
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
-  }, [payMonth, runId, branchId, includeDraft, salaryDays]);
+  }, [payMonth, runId, branchId, includeDraft, salaryDays, accountId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -236,6 +249,15 @@ const PayrollDocuments: React.FC = () => {
   );
 
   const toCheck = checkRows(data?.issues || []);
+  const account = data?.companyAccounts.find((a) => a.bankAccountId === (accountId ?? data.companyBankAccountId));
+  const toRecord = data
+    ? (["NEFT", "TRANSFER", "CASH"] as const).reduce((n, m) => n + unpaid(data, m).people, 0)
+    : 0;
+  // Why Mark as paid is unavailable, shown beside the button.
+  const blocked = includeDraft ? "Switch off Include unpublished to mark salary as paid"
+    : !account ? "Choose the company account you are paying from"
+      : !toRecord ? (data?.paid.length ? "Everyone listed is already recorded as paid" : "Nothing to pay")
+        : "";
   const nothing = !!data && lines.every((l) => !l.count);
 
   return (
@@ -273,6 +295,14 @@ const PayrollDocuments: React.FC = () => {
               value={branchId} onChange={setBranchId} options={branches} />
           </label>
           <label>
+            <div>Paying from (company account)</div>
+            <Select placeholder="Choose the account" style={{ width: 300 }}
+              value={accountId ?? data?.companyBankAccountId ?? undefined} onChange={setAccountId}
+              options={(data?.companyAccounts || []).map((a) => ({
+                value: a.bankAccountId, label: `${a.bankName} · ${a.accountNumber}`,
+              }))} />
+          </label>
+          <label>
             <div>Salary days (ESI / PF)</div>
             <InputNumber min={1} max={month.daysInMonth()} precision={0} value={salaryDays} style={{ width: 150 }}
               onChange={(v) => v && setSalaryDays(v)} />
@@ -301,7 +331,14 @@ const PayrollDocuments: React.FC = () => {
           message={`${toCheck.length} to check before sending: see the Check these tab`} />
       )}
 
-      <Card title={data ? `${data.companyName} — ${data.payMonthLabel}` : "Documents"} style={{ marginBottom: 16 }}>
+      <Card title={data ? `${data.companyName} — ${data.payMonthLabel}` : "Documents"} style={{ marginBottom: 16 }}
+        extra={data && canRecord && (
+          <Space>
+            {blocked && <Text type="secondary">{blocked}</Text>}
+            <Button type="primary" icon={<CheckCircleOutlined />} disabled={!!blocked || loading || !!error}
+              onClick={() => setMarking(true)}>Mark as paid</Button>
+          </Space>
+        )}>
         <Table size="small" rowKey="key" loading={loading} columns={documentColumns} dataSource={lines}
           pagination={false} scroll={{ x: "max-content" }} />
         {!canExport && <Text type="secondary">You can view this page but not download the files.</Text>}
@@ -319,8 +356,14 @@ const PayrollDocuments: React.FC = () => {
               key: "issues", label: `Check these (${toCheck.length})`,
               children: preview(toCheck, checkColumns, "id"),
             },
+            { key: "paid", label: `Paid (${data.paid.length})`, children: <PaidPayments rows={data.paid} /> },
           ]} />
         </Card>
+      )}
+
+      {data && (
+        <MarkPaidModal open={marking} data={data} account={account} runId={runId} branchId={branchId}
+          onClose={() => setMarking(false)} onDone={() => { setMarking(false); load(); }} />
       )}
     </div>
   );
