@@ -64,7 +64,7 @@ const ReportsOverview: React.FC = () => {
         {
             section: 'salary',
             title: 'Payroll Documents',
-            description: 'Download the monthly bank NEFT and transfer statements, ESI and PF upload files, and the PF & ESI abstract.',
+            description: 'Download the monthly bank NEFT and transfer statements, cash payment list, ESI and PF upload files, and the PF & ESI abstract.',
             icon: <FileDoneOutlined />,
             color: '#2f54eb',
             bgColor: '#f0f5ff',

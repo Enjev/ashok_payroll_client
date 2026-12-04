@@ -1,8 +1,8 @@
 import { api } from "./api.client";
 
-/** Monthly bank, ESI and PF documents. Calls reject with a readable message string. */
+/** Monthly bank, cash, ESI and PF documents. Calls reject with a readable message string. */
 
-export type DocumentKey = "bank-neft" | "bank-transfer" | "esi-upload" | "pf-upload" | "pf-esi-abstract";
+export type DocumentKey = "bank-neft" | "bank-transfer" | "cash-payment" | "esi-upload" | "pf-upload" | "pf-esi-abstract";
 
 export interface DocumentFilters {
   payMonth: string;
@@ -22,6 +22,15 @@ export interface BankRow {
   ifscCode: string;
   bankName: string;
   mailId: string;
+  draft: boolean;
+}
+
+export interface CashRow {
+  serialNo: number;
+  empNo: string;
+  empName: string;
+  amount: number;
+  reason: string;
   draft: boolean;
 }
 
@@ -77,6 +86,7 @@ export interface PayrollDocuments {
   runs: RunOption[];
   neft: { rows: BankRow[]; total: number };
   transfer: { rows: BankRow[]; total: number };
+  cash: { rows: CashRow[]; total: number };
   esiRows: EsiRow[];
   pfRows: PfRow[];
   pfAbstract: {
