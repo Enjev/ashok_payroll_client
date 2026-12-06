@@ -49,11 +49,12 @@ const DocumentViewerHost: React.FC = () => {
       open
       zIndex={2100}
       title={doc.filename}
-      width="min(1100px, 96vw)"
+      width="min(1600px, 97vw)"
+      style={{ top: 12 }}
       destroyOnHidden
       maskClosable={false}
       onCancel={closeDocumentViewer}
-      styles={{ body: { padding: 0, height: "calc(100dvh - 190px)", overflow: "hidden" } }}
+      styles={{ body: { padding: 0, height: "calc(100dvh - 125px)", overflow: "hidden" } }}
       footer={
         <Space>
           <Button icon={<PrinterOutlined />} loading={printing} onClick={handlePrint}>
@@ -73,7 +74,8 @@ const DocumentViewerHost: React.FC = () => {
       {kind === "pdf" && canShowPdf && (
         <iframe
           title={doc.filename}
-          src={objectUrl}
+          // Fit to width and hide the thumbnail sidebar so the page uses the whole viewer.
+          src={`${objectUrl}#view=FitH&navpanes=0`}
           style={{ width: "100%", height: "100%", border: 0, display: "block" }}
         />
       )}
