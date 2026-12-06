@@ -59,6 +59,7 @@ const REPORT_VIEWS = [
   "REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL",
   "REPORT_SALARY:VIEW_ALL",
   "REPORT_PAYROLL_DOCS:VIEW_ALL",
+  "PAYSLIP:VIEW_ALL",
   "SALARY_ABSTRACT:VIEW_ALL",
   "OVERTIME_REPORT:VIEW_ALL",
   "LEAVE_REPORT:VIEW_ALL",
@@ -86,6 +87,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "reports/work-grade-report": [["REPORT_WORK_VALIDATION:VIEW_ALL"]],
   "reports/salary-report": [["REPORT_SALARY:VIEW_ALL"]],
   "reports/payroll-documents": [["REPORT_PAYROLL_DOCS:VIEW_ALL"]],
+  "reports/payslip-print": [["PAYSLIP:VIEW_ALL"]],
 
   // ── Employee ────────────────────────────────────────────────────────────
   employee: [EMPLOYEE_VIEWS],

@@ -6,6 +6,7 @@ import {
     ClockCircleOutlined,
     CalendarOutlined,
     FileDoneOutlined,
+    PrinterOutlined,
     BarChartOutlined,
     HomeOutlined,
     LineChartOutlined,
@@ -69,6 +70,15 @@ const ReportsOverview: React.FC = () => {
             color: '#2f54eb',
             bgColor: '#f0f5ff',
             path: '/reports/payroll-documents',
+        },
+        {
+            section: 'salary',
+            title: 'Payslip Print',
+            description: 'Download the whole month\'s wage slips as one PDF, grouped by division, salary category or accommodation, two per A4 sheet with a cut line.',
+            icon: <PrinterOutlined />,
+            color: '#eb2f96',
+            bgColor: '#fff0f6',
+            path: '/reports/payslip-print',
         },
         {
             section: 'salary',
