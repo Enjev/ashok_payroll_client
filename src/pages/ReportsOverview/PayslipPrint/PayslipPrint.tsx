@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Breadcrumb, Button, Card, Collapse, DatePicker, Flex, Input, Progress, Segmented, Select, Space, Table,
+  Alert, Breadcrumb, Button, Card, Collapse, DatePicker, Flex, Progress, Segmented, Space, Table,
   Typography,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ArrowLeftOutlined, DownloadOutlined, HomeOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Link, useNavigate } from "react-router-dom";
 import dayjs, { Dayjs } from "dayjs";
-import { superAdmin } from "../../../services/api.services";
 import {
   PayslipGrouping, PayslipPrintFilters, PayslipPrintJob, PayslipPrintPlan, PayslipPrintRow, payslipPrintService,
 } from "../../../services/payslipPrint.service";
@@ -18,8 +17,6 @@ import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
 import { formatMoney } from "../../../utils/formatMoney";
 
 const { Title, Text } = Typography;
-
-type Option = { label: string; value: number };
 
 const POLL_MS = 2000;
 
@@ -32,11 +29,6 @@ const columns: ColumnsType<PayslipPrintRow> = [
   { title: "Deductions", dataIndex: "deductions", align: "right", render: (v) => formatMoney(v) },
   { title: "Net pay", dataIndex: "net", align: "right", render: (v) => <Text strong>{formatMoney(v)}</Text> },
 ];
-
-const lookupOptions = (res: any, label: (i: any) => string, value: (i: any) => number): Option[] => {
-  const list = Array.isArray(res?.data) ? res.data : res?.data?.content || [];
-  return list.map((i: any) => ({ label: label(i), value: value(i) }));
-};
 
 /**
  * Payslip Print: a month's wage slips grouped by division, salary category or accommodation, in
@@ -52,17 +44,6 @@ const PayslipPrint: React.FC = () => {
 
   const [month, setMonth] = useState<Dayjs>(() => dayjs().subtract(1, "month"));
   const [groupBy, setGroupBy] = useState<PayslipGrouping>("DIVISION");
-  const [branchId, setBranchId] = useState<number | undefined>();
-  const [divisionId, setDivisionId] = useState<number | undefined>();
-  const [salaryCategoryId, setSalaryCategoryId] = useState<number | undefined>();
-  const [accommodationId, setAccommodationId] = useState<number | undefined>();
-  const [search, setSearch] = useState("");
-  const [typed, setTyped] = useState("");
-
-  const [branches, setBranches] = useState<Option[]>([]);
-  const [divisions, setDivisions] = useState<Option[]>([]);
-  const [categories, setCategories] = useState<Option[]>([]);
-  const [accommodations, setAccommodations] = useState<Option[]>([]);
 
   const [plan, setPlan] = useState<PayslipPrintPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,35 +55,17 @@ const PayslipPrint: React.FC = () => {
   const unmounted = useRef(false);
 
   const filters: PayslipPrintFilters = {
-    payMonth: month.format("YYYY-MM"), groupBy, branchId, divisionId, salaryCategoryId, accommodationId,
-    search: search.trim() || undefined,
+    payMonth: month.format("YYYY-MM"), groupBy,
   };
 
   useEffect(() => () => { unmounted.current = true; }, []);
-
-  useEffect(() => {
-    Promise.all([
-      superAdmin.getActiveBranches(),
-      superAdmin.getCommonLookups("DIV"),
-      superAdmin.getAllCategories(),
-      superAdmin.getCommonLookups("ACCOMMODATION"),
-    ]).then(([b, d, c, a]) => {
-      setBranches(lookupOptions(b, (i) => i.branchName || i.name, (i) => i.branchId ?? i.id));
-      setDivisions(lookupOptions(d, (i) => i.lookupValue || i.name, (i) => i.lookupId || i.id));
-      setCategories(lookupOptions(c, (i) => i.categoryName || i.name, (i) => i.id));
-      setAccommodations(lookupOptions(a, (i) => i.lookupValue || i.name, (i) => i.lookupId || i.id));
-    }).catch(() => toastService.warning("Failed to load some filter options"));
-  }, []);
 
   const load = useCallback(async () => {
     const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const result = await payslipPrintService.preview({
-        payMonth: month.format("YYYY-MM"), groupBy, branchId, divisionId, salaryCategoryId, accommodationId,
-        search: search.trim() || undefined,
-      });
+      const result = await payslipPrintService.preview({ payMonth: month.format("YYYY-MM"), groupBy });
       if (request === latestRequest.current) setPlan(result);
     } catch (err: any) {
       if (request === latestRequest.current) {
@@ -112,7 +75,7 @@ const PayslipPrint: React.FC = () => {
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
-  }, [month, groupBy, branchId, divisionId, salaryCategoryId, accommodationId, search]);
+  }, [month, groupBy]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -174,32 +137,6 @@ const PayslipPrint: React.FC = () => {
               { label: "Accommodation", value: "ACCOMMODATION" },
             ]} />
           </label>
-          <label>
-            <div>Branch</div>
-            <Select allowClear showSearch optionFilterProp="label" placeholder="All branches" style={{ width: 170 }}
-              value={branchId} onChange={setBranchId} options={branches} disabled={running} />
-          </label>
-          <label>
-            <div>Division</div>
-            <Select allowClear showSearch optionFilterProp="label" placeholder="All divisions" style={{ width: 170 }}
-              value={divisionId} onChange={setDivisionId} options={divisions} disabled={running} />
-          </label>
-          <label>
-            <div>Salary category</div>
-            <Select allowClear showSearch optionFilterProp="label" placeholder="All categories" style={{ width: 170 }}
-              value={salaryCategoryId} onChange={setSalaryCategoryId} options={categories} disabled={running} />
-          </label>
-          <label>
-            <div>Accommodation</div>
-            <Select allowClear showSearch optionFilterProp="label" placeholder="All" style={{ width: 170 }}
-              value={accommodationId} onChange={setAccommodationId} options={accommodations} disabled={running} />
-          </label>
-          <label>
-            <div>Employee</div>
-            <Input.Search allowClear placeholder="Number or name" style={{ width: 200 }} value={typed}
-              onChange={(e) => { setTyped(e.target.value); if (!e.target.value) setSearch(""); }}
-              onSearch={setSearch} disabled={running} />
-          </label>
           <Button icon={<ReloadOutlined />} onClick={load} loading={loading} disabled={running}>Refresh</Button>
         </Flex>
       </Card>
@@ -213,7 +150,7 @@ const PayslipPrint: React.FC = () => {
       {plan && !plan.total && !error && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }}
           message={`No published payslips for ${plan.payMonthLabel}`}
-          description="Publish the payroll run first, or change the filters." />
+          description="Publish the payroll run first." />
       )}
 
       {job && (
