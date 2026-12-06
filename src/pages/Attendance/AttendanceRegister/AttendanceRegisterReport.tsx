@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import { payrollCalculationService } from "../../../services/api.services";
-import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../utils/viewBlobResponse";
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -145,8 +145,8 @@ const AttendanceRegisterReport: React.FC = () => {
         from(), to(), empNos(), format,
       );
       const who = empNos()?.length === 1 ? empNos()![0] : "All";
-      downloadBlobResponse(response, `Attendance-Register_${who}_${from()}_to_${to()}.${format}`);
-      toastService.success(`Attendance register downloaded (${format.toUpperCase()})`);
+      viewBlobResponse(response, `Attendance-Register_${who}_${from()}_to_${to()}.${format}`);
+      toastService.success(`Attendance register ready (${format.toUpperCase()})`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
     } finally {
@@ -394,12 +394,12 @@ const AttendanceRegisterReport: React.FC = () => {
               >
                 Generate
               </Button>
-              <Tooltip title="Download as PDF — the paper muster grid, one row per employee">
+              <Tooltip title="View as PDF — the paper muster grid, one row per employee">
                 <Button
                   icon={<FilePdfOutlined />}
                   loading={downloading === "pdf"}
                   onClick={() => download("pdf")}
-                  aria-label="Download the attendance register as PDF"
+                  aria-label="View the attendance register as PDF"
                 >
                   {compactExports ? null : "PDF"}
                 </Button>

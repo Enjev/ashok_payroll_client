@@ -56,6 +56,7 @@ import autoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import { formatWireTime } from "../../utils/timeFormat";
+import { viewJsPdf } from "../../utils/viewJsPdf";
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -831,7 +832,7 @@ const AttendanceRegister: React.FC = () => {
         doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
         doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
-        doc.save(`Attendance_Register_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+        viewJsPdf(doc, `Attendance_Register_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
     };
 
     const exportToExcel = async () => {

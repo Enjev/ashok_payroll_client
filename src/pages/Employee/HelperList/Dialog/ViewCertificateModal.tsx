@@ -22,6 +22,7 @@ import {
   ExclamationCircleOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { viewStoredDocument } from "../../../../utils/viewStoredDocument";
 import { HelperEmployeeRecord } from "../HelperList";
 
 const { Text } = Typography;
@@ -88,7 +89,7 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
 
   const handleDownload = () => {
     if (!employee.certificateUploadUrl) return;
-    window.open(employee.certificateUploadUrl, "_blank");
+    viewStoredDocument(employee.certificateUploadUrl, "Certificate");
   };
 
   const hasCertificate = !!employee.certificateNumber;
@@ -277,7 +278,7 @@ export const ViewCertificateModal: React.FC<ViewCertificateModalProps> = ({
                     icon={<DownloadOutlined />}
                     onClick={handleDownload}
                   >
-                    View / Download
+                    View
                   </Button>
                 </Space>
               </div>

@@ -479,7 +479,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
         orientation: "landscape", emphasisRows, centerFromColumn: 4,
       });
     }
-    toastService.success(`Manpower report downloaded (${format.toUpperCase()})`);
+    toastService.success(`Manpower report ready (${format.toUpperCase()})`);
   };
 
   // Table columns with row-spanning department heading support
@@ -685,7 +685,7 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           <Dropdown
             menu={{
               items: [
-                { key: "pdf", label: "Download PDF", icon: <FilePdfOutlined /> },
+                { key: "pdf", label: "View / Print PDF", icon: <FilePdfOutlined /> },
                 { key: "csv", label: "Download CSV", icon: <FileExcelOutlined /> },
               ],
               onClick: ({ key }) => exportReport(key as "pdf" | "csv"),

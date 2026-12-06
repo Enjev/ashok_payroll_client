@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
+import { openDocumentViewer } from '../../../utils/documentViewerStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './AbsenteeismReport.css';
@@ -256,19 +257,8 @@ const AbsenteeismReport: React.FC = () => {
             const monthYear = appliedFilters.from.format('MMMM-YYYY');
             const fileName = `${queryLabel.replace(/\s+/g, '_')}_${selectedReportType}_${monthYear}.pdf`;
 
-            // Trigger the download
-            const url = window.URL.createObjectURL(new Blob([pdfBlob]));
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', fileName);
-            document.body.appendChild(link);
-            link.click();
-            
-            // Clean up
-            link.parentNode?.removeChild(link);
-            window.URL.revokeObjectURL(url);
-
-            toastService.success('Report downloaded successfully!');
+            openDocumentViewer({ blob: new Blob([pdfBlob], { type: 'application/pdf' }), filename: fileName });
+            toastService.success('Report ready');
         } catch (error) {
             console.error('Failed to generate PDF:', error);
             toastService.error('Failed to generate report PDF');
@@ -412,7 +402,7 @@ const AbsenteeismReport: React.FC = () => {
                                         loading={exportingPdf}
                                         disabled={!canExport}
                                     >
-                                        Export PDF
+                                        View / Print PDF
                                     </Button>
                                 </Flex>
                             )}
@@ -569,7 +559,7 @@ const AbsenteeismReport: React.FC = () => {
                                     ]}
                                 />
                                 <Button size="small" type="primary" ghost icon={<FilePdfOutlined />} onClick={handleDownload} loading={exportingPdf} disabled={!canExport}>
-                                    Export PDF
+                                    View / Print PDF
                                 </Button>
                             </Flex>
                         )}

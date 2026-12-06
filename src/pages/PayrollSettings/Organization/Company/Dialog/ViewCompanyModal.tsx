@@ -1,6 +1,8 @@
+import RefreshableImg from "../../../../../components/RefreshableImg";
+import { viewStoredDocument } from "../../../../../utils/viewStoredDocument";
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Modal, Descriptions, Tag, Button, Image, Tabs, Table, Spin } from "antd";
+import { Modal, Descriptions, Tag, Button, Tabs, Table, Spin } from "antd";
 import { BankOutlined, InfoCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { CompanyData } from "../Company";
@@ -167,11 +169,12 @@ const ViewCompanyModal: React.FC<ViewCompanyModalProps> = ({
 
                     {companyData.logo && (
                         <Descriptions.Item label="Logo" span={2}>
-                            <Image
-                                width={100}
+                            <RefreshableImg
                                 src={companyData.logo}
-                                fallback="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
                                 alt="Company Logo"
+                                title="Click to view"
+                                style={{ width: 100, cursor: "zoom-in" }}
+                                onClick={() => viewStoredDocument(companyData.logo, "Company logo")}
                             />
                         </Descriptions.Item>
                     )}

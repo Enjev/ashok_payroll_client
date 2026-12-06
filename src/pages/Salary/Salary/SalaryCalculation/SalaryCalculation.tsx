@@ -50,7 +50,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import "./SalaryCalculation.css";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
-import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../../utils/viewBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { useAutoSelectSingleState } from "../../../../hooks/useAutoSelectSingle";
 
@@ -194,8 +194,8 @@ const SalaryCalculation: React.FC = () => {
     setDownloadingSlip(empNo);
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, payMonth);
-      downloadBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
-      toastService.success(`Wage slip downloaded for ${empNo}`);
+      viewBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
+      toastService.success(`Wage slip ready for ${empNo}`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : "Failed to download the payslip");
     } finally {
@@ -1578,7 +1578,7 @@ const SalaryCalculation: React.FC = () => {
                     loading={downloadingSlip === selectedEmp.empNo}
                     onClick={() => handleDownloadPayslip(selectedEmp.empNo)}
                   >
-                    Download Payslip
+                    View Payslip
                   </Button>
                 </Tooltip>
               </Flex>

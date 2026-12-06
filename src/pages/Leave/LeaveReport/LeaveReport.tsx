@@ -21,6 +21,7 @@ import advancedFormat from "dayjs/plugin/advancedFormat";
 
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -663,7 +664,7 @@ const LeaveReport: React.FC = () => {
       doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
       doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
-      doc.save(`Leave_Full_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
+      viewJsPdf(doc, `Leave_Full_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
       toastService.success("Full PDF report exported successfully");
     } catch (error) {
       console.error("Full PDF Export failed:", error);

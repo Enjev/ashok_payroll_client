@@ -69,6 +69,7 @@ import {
 import type { BankOption } from "./employeeFormUtils";
 import { toProperCase } from "../../../utils/stringUtils";
 import { getErrorMessage } from '../../../utils/errorMessage';
+import ViewFileButton from '../../../components/DocumentViewer/ViewFileButton';
 const { TextArea } = Input;
 const { Option } = Select;
 const { useBreakpoint } = Grid;
@@ -5292,6 +5293,12 @@ export const AddEmployeeModal: React.FC = () => {
                                   onClick={() => handleIdProofPhotoRemove(name, 'front')}
                                   className="id-proof-photo-remove-button"
                                 />
+                                <ViewFileButton
+                                  file={idProofPhotos[name]?.front?.file}
+                                  src={idProofPhotos[name]?.front?.preview}
+                                  name={idProofPhotos[name]?.front?.file?.name}
+                                  style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(255,255,255,0.8)', borderRadius: '50%' }}
+                                />
                               </div>
                             )}
                           </Upload>
@@ -5338,6 +5345,12 @@ export const AddEmployeeModal: React.FC = () => {
                                   icon={<MinusCircleOutlined />}
                                   onClick={() => handleIdProofPhotoRemove(name, 'back')}
                                   className="id-proof-photo-remove-button"
+                                />
+                                <ViewFileButton
+                                  file={idProofPhotos[name]?.back?.file}
+                                  src={idProofPhotos[name]?.back?.preview}
+                                  name={idProofPhotos[name]?.back?.file?.name}
+                                  style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(255,255,255,0.8)', borderRadius: '50%' }}
                                 />
                               </div>
                             )}
@@ -5513,6 +5526,11 @@ export const AddEmployeeModal: React.FC = () => {
                                       style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}
                                     />
                                   )}
+                                  <ViewFileButton
+                                    file={passbookPhotos[name]?.file}
+                                    src={passbookPhotos[name]?.preview}
+                                    name={passbookPhotos[name]?.file?.name || 'Passbook'}
+                                  />
                                 </div>
                               )}
                             </div>

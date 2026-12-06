@@ -1,3 +1,4 @@
+import { previewUploadFile } from "../../utils/previewUploadFile";
 import React, { useEffect, useState } from "react";
 import { Drawer, Form, InputNumber, Button, Row, Col, Typography, Space, Spin, Select, Input, Upload, Table, Divider } from "antd";
 import { UploadOutlined, DeleteOutlined } from "@ant-design/icons";
@@ -141,7 +142,7 @@ const ReleasePoiDrawer: React.FC<ReleasePoiDrawerProps> = ({ visible, onClose, e
             <Row gutter={16}>
               <Col span={16}>
                 <Form.Item label="Proof Document" required>
-                  <Upload {...uploadProps}>
+                  <Upload {...uploadProps} onPreview={previewUploadFile}>
                     <Button icon={<UploadOutlined />}>Select File</Button>
                   </Upload>
                   <Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>Max size 5MB. PDF, JPG, PNG only.</Text>

@@ -46,6 +46,7 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './AutomaticReport.css';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -612,8 +613,8 @@ const AutomaticReport: React.FC = () => {
                 );
             }
 
-            doc.save(`Biometric_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
-            toastService.success('Biometric report PDF downloaded successfully');
+            viewJsPdf(doc, `Biometric_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+            toastService.success('Biometric report PDF ready');
         } catch (error) {
             console.error('Failed to generate PDF:', error);
             toastService.error('Failed to generate PDF');
@@ -776,7 +777,7 @@ const AutomaticReport: React.FC = () => {
                                     loading={exportingPdf}
                                     disabled={data.length === 0 || !canExport}
                                 >
-                                    Export PDF
+                                    View / Print PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}

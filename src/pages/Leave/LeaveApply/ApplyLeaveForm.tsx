@@ -30,6 +30,7 @@ import toastService from "../../../utils/toastService";
 import { leaveService, superAdmin, fileUploadService } from "../../../services/api.services";
 import { useAuth } from "../../../route/AppContext";
 import "../LeaveApply/LeaveApply.css";
+import { previewUploadFile } from "../../../utils/previewUploadFile";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -583,7 +584,7 @@ const ApplyLeaveForm: React.FC = () => {
                   name="attachment"
                   label="Attachment (Required)"
                 >
-                  <Upload beforeUpload={() => false} maxCount={1}>
+                  <Upload beforeUpload={() => false} maxCount={1} onPreview={previewUploadFile}>
                     <Button icon={<UploadOutlined />}>Upload Document</Button>
                   </Upload>
                 </Form.Item>
