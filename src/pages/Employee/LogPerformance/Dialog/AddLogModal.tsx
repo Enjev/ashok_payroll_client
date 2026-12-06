@@ -1,3 +1,4 @@
+import ViewFileButton from "../../../../components/DocumentViewer/ViewFileButton";
 import React, { useState, useEffect } from 'react';
 import { Modal, Form, Input, Select, DatePicker, Upload, Button, message, Spin, Row, Col, Typography } from 'antd';
 import { UploadOutlined, PictureOutlined } from '@ant-design/icons';
@@ -265,6 +266,12 @@ const AddLogModal: React.FC<AddLogModalProps> = ({ visible, onCancel, onSuccess,
                       src={photoPreview}
                       alt="Proof"
                       style={{ maxWidth: '100%', maxHeight: '200px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '8px' }}
+                    />
+                    <ViewFileButton
+                      file={photoFile}
+                      src={photoPreview}
+                      name="Proof"
+                      style={{ position: 'absolute', bottom: 5, right: 5, background: 'rgba(255,255,255,0.85)' }}
                     />
                     <Button
                       type="primary"

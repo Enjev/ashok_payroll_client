@@ -40,6 +40,7 @@ import type { ColumnsType } from "antd/es/table";
 import "./Employee.css";
 import { superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
+import { openDocumentViewer } from "../../utils/documentViewerStore";
 import { usePermissions } from "../../hooks/usePermission";
 
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -363,16 +364,8 @@ const Employee: React.FC = () => {
       toastService.info(`Generating Relieving Order for ${empNo}...`);
       const blob = await superAdmin.downloadRelievingOrder(empNo);
       
-      const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `Relieving_Order_${empNo}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode?.removeChild(link);
-      window.URL.revokeObjectURL(url);
-
-      toastService.success("Relieving Order downloaded successfully");
+      openDocumentViewer({ blob: new Blob([blob], { type: "application/pdf" }), filename: `Relieving_Order_${empNo}.pdf` });
+      toastService.success("Relieving Order ready");
     } catch (error: any) {
       console.error("Error downloading relieving order:", error);
       toastService.error(typeof error === "string" ? error : "Failed to download Relieving Order");
@@ -774,7 +767,7 @@ const Employee: React.FC = () => {
               </Tooltip>
             )}
             {isInactiveOrResigned && canExportEmployees && (
-              <Tooltip title="Download Relieving Order">
+              <Tooltip title="View or print Relieving Order">
                 <Button
                   type="primary"
                   size="small"
@@ -1257,7 +1250,7 @@ const Employee: React.FC = () => {
                       emp.status === "RESIGNED" ||
                       emp.status === "EXITED") &&
                       canExportEmployees && (
-                        <Tooltip title="Download Relieving Order" key="download">
+                        <Tooltip title="View or print Relieving Order" key="download">
                           <Button
                             type="text"
                             icon={<DownloadOutlined />}

@@ -13,7 +13,7 @@ import dayjs from "dayjs";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
 import toastService from "../../../../utils/toastService";
 import { usePermissions } from "../../../../hooks/usePermission";
-import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../../utils/viewBlobResponse";
 import { useAutoSelectSingle } from "../../../../hooks/useAutoSelectSingle";
 
 const { Title, Text } = Typography;
@@ -179,8 +179,8 @@ const SalaryAbstract: React.FC = () => {
       const response = await payrollCalculationService.downloadSalaryAbstract(
         monthStr(), dim, format, filters
       );
-      downloadBlobResponse(response, `Salary-Abstract_${dim}_${monthStr()}.${format}`);
-      toastService.success(`Salary abstract downloaded (${format.toUpperCase()})`);
+      viewBlobResponse(response, `Salary-Abstract_${dim}_${monthStr()}.${format}`);
+      toastService.success(`Salary abstract ready (${format.toUpperCase()})`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : `Failed to download the ${format.toUpperCase()}`);
     } finally {
@@ -315,7 +315,7 @@ const SalaryAbstract: React.FC = () => {
                     disabled={!data?.rows?.length || !canExport}
                     onClick={() => download(downloadFormat)}
                   >
-                    Download
+                    View / Download
                   </Button>
                 </Space>
               </Flex>
@@ -360,7 +360,7 @@ const SalaryAbstract: React.FC = () => {
                   disabled={!data?.rows?.length || !canExport}
                   onClick={() => download(downloadFormat)}
                 >
-                  Download
+                  View / Download
                 </Button>
               </Space>
             </Flex>

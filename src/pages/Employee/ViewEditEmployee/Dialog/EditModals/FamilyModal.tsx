@@ -22,6 +22,7 @@ import dayjs from "dayjs";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
 import RefreshableImg from "../../../../../components/RefreshableImg";
+import ViewFileButton from "../../../../../components/DocumentViewer/ViewFileButton";
 
 const { Text } = Typography;
 
@@ -197,6 +198,14 @@ export function FamilyModal({
                     )}
                   </div>
                 </Upload>
+                {familyPhoto && (
+                  <ViewFileButton
+                    file={(familyPhoto as any).file}
+                    src={(familyPhoto as any).preview}
+                    name="Family photo"
+                    style={{ position: 'absolute', bottom: -6, right: -6, zIndex: 10, background: 'rgba(255,255,255,0.9)', borderRadius: '50%' }}
+                  />
+                )}
                 {familyPhoto && (
                   <Button
                     type="primary"

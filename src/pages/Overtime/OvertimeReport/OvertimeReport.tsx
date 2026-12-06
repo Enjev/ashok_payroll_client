@@ -50,6 +50,7 @@ import advancedFormat from "dayjs/plugin/advancedFormat";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -672,7 +673,7 @@ const OvertimeReport: React.FC = () => {
       doc.text("General Manager", pageWidth - 36, finalY, { align: "center" });
       doc.line(pageWidth - 56, lineY, pageWidth - 16, lineY);
 
-      doc.save(`Overtime_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
+      viewJsPdf(doc, `Overtime_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
       toastService.success("Overtime report PDF exported successfully");
     } catch (error) {
       console.error("PDF Export failed:", error);

@@ -15,6 +15,7 @@ import autoTable from "jspdf-autotable";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
+import { viewJsPdf } from "../../../utils/viewJsPdf";
 
 dayjs.extend(quarterOfYear);
 
@@ -481,8 +482,8 @@ const HrOverview: React.FC = () => {
       doc.text("General Manager", pageWidth - 40, finalY, { align: "center" });
       doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
-      doc.save(`Custom_HR_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`);
-      toastService.success("PDF report downloaded successfully!");
+      viewJsPdf(doc, `Custom_HR_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`);
+      toastService.success("PDF report ready");
     }
   };
 

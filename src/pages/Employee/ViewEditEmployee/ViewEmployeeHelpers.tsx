@@ -18,6 +18,7 @@ import {
 import dayjs from "dayjs";
 import { EditOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { superAdmin } from "../../../services/api.services";
+import { viewStoredDocument } from "../../../utils/viewStoredDocument";
 
 const { Title, Text } = Typography;
 
@@ -75,7 +76,7 @@ export const StatutoryDocRow = ({ label, url }: { label: string; url?: string })
           size="small"
           icon={<FilePdfOutlined />}
           style={{ padding: 0, height: 'auto' }}
-          onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+          onClick={() => viewStoredDocument(url, label)}
         >
           View PDF
         </Button>

@@ -46,6 +46,7 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './ManualAttendanceReport.css';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -492,8 +493,8 @@ const ManualAttendanceReport: React.FC = () => {
             doc.setTextColor(90, 90, 90);
             doc.text(doc.splitTextToSize(`Status legend: ${STATUS_LEGEND}`, doc.internal.pageSize.getWidth() - 28), 14, legendY);
 
-            doc.save(`Manual_Attendance_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
-            toastService.success('Manual attendance report PDF downloaded successfully');
+            viewJsPdf(doc, `Manual_Attendance_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+            toastService.success('Manual attendance report PDF ready');
         } catch (error) {
             console.error('Failed to generate PDF:', error);
             toastService.error('Failed to generate PDF');
@@ -787,7 +788,7 @@ const ManualAttendanceReport: React.FC = () => {
                                     loading={exportingPdf}
                                     disabled={data.length === 0 || !canExport}
                                 >
-                                    Export PDF
+                                    View / Print PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}

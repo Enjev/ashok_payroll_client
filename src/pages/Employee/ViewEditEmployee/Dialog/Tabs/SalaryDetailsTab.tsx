@@ -7,6 +7,7 @@ import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
 import { employeeTabsService } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
+import { openDocumentViewer } from "../../../../../utils/documentViewerStore";
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
@@ -63,15 +64,8 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
     try {
       setDownloading(true);
       const blob = await employeeTabsService.downloadSalaryCertificate(empNo);
-      const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `Salary_Certificate_${empNo}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      toastService.resolve(toastId, "Salary certificate downloaded successfully");
+      openDocumentViewer({ blob: new Blob([blob], { type: "application/pdf" }), filename: `Salary_Certificate_${empNo}.pdf` });
+      toastService.resolve(toastId, "Salary certificate ready");
     } catch (err: any) {
       toastService.reject(toastId, err?.message || err || "Failed to download salary certificate");
     } finally {
@@ -193,7 +187,7 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
             />
           </div>
 
-          <Tooltip title="Download Salary Certificate">
+          <Tooltip title="View or print Salary Certificate">
             <Button
               icon={<DownloadOutlined />}
               loading={downloading}
@@ -206,7 +200,7 @@ const SalaryDetailsTab: React.FC<SalaryDetailsTabProps> = ({ empNo, isProfileVie
                 alignItems: "center",
               }}
             >
-              Download
+              View
             </Button>
           </Tooltip>
 

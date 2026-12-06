@@ -13,6 +13,7 @@ import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
 import { ApiGroup, GroupedResult, GroupedView, collectGroupKeys, levelTitle } from '../../Dashboard/PerformanceDashboard/PerformanceGroups';
 import './WorkValidationReport.css';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -683,8 +684,8 @@ const WorkValidationReport: React.FC = () => {
                 );
             }
 
-            doc.save(`Work_Validation_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
-            toastService.success("Report downloaded successfully");
+            viewJsPdf(doc, `Work_Validation_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+            toastService.success("Report ready");
         } catch (error) {
             console.error("Failed to generate PDF:", error);
             toastService.error("Failed to generate PDF");
@@ -734,7 +735,7 @@ const WorkValidationReport: React.FC = () => {
                         loading={exportingPdf}
                         disabled={!canExport || !hasSearched}
                     >
-                        Export PDF
+                        View / Print PDF
                     </Button>
                 </Flex>
             </div>

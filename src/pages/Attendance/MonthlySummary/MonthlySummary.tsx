@@ -41,7 +41,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { attendanceService, superAdmin, payrollCalculationService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
-import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../utils/viewBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./MonthlySummary.css";
 import "../../Shift/Shift.css";
@@ -573,14 +573,14 @@ export const MonthlySummary: React.FC = () => {
       );
       const who = empNos?.length === 1 ? empNos[0] : "All";
       const shape = layout === "DETAILED" ? "Detailed" : "Muster";
-      downloadBlobResponse(
+      viewBlobResponse(
         response,
         `Attendance-Register-${shape}_${who}_${from}_to_${to}.${format}`,
       );
       toastService.success(
         layout === "DETAILED"
-          ? "Detailed register downloaded (one page per employee)"
-          : "Muster grid downloaded",
+          ? "Detailed register ready (one page per employee)"
+          : "Muster grid ready",
       );
     } catch (err: any) {
       toastService.error(getErrorMessage(err, "Failed to download the register PDF"));
@@ -871,7 +871,7 @@ export const MonthlySummary: React.FC = () => {
                     allowClear={false}
                   />
                 </div>
-                <Tooltip title="Download this month's register as a printable A4 PDF">
+                <Tooltip title="View or print this month's register as an A4 PDF">
                   <Button
                     icon={<DownloadOutlined />}
                     loading={exporting !== null}

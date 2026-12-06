@@ -1,3 +1,5 @@
+import ViewFileButton from "../../../../components/DocumentViewer/ViewFileButton";
+import { previewUploadFile } from "../../../../utils/previewUploadFile";
 import React, { useEffect, useState } from "react";
 import {
   Modal,
@@ -318,6 +320,7 @@ export const EditCertificateModal: React.FC<EditCertificateModalProps> = ({
         {/* Certificate Upload */}
         <Form.Item label="Certificate Upload">
           <Upload.Dragger
+            onPreview={previewUploadFile}
             name="certificateFile"
             multiple={false}
             fileList={fileList}
@@ -367,6 +370,11 @@ export const EditCertificateModal: React.FC<EditCertificateModalProps> = ({
                   )}
                 </div>
               </div>
+              <ViewFileButton
+                file={fileList[0]?.originFileObj}
+                src={fileUrl}
+                name={fileName}
+              />
               <Button
                 type="text"
                 danger

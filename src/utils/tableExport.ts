@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { saveAs } from "file-saver";
+import { viewJsPdf } from "./viewJsPdf";
 
 export type ExportCell = string | number | null | undefined;
 
@@ -77,5 +78,5 @@ export const downloadPdfTable = (o: PdfTableOptions) => {
     doc.setPage(i);
     doc.text(`Page ${i} of ${pages}`, w - 14, h - 8, { align: "right" });
   }
-  doc.save(o.filename);
+  viewJsPdf(doc, o.filename);
 };

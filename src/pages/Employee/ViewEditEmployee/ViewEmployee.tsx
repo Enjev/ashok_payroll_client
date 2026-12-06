@@ -66,7 +66,7 @@ import AttendanceTab from "./Dialog/Tabs/AttendanceTab";
 import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow, ActiveTag, formatBenefitWindow } from "./ViewEmployeeHelpers";
 import { usePermissions } from "../../../hooks/usePermission";
 import toastService from "../../../utils/toastService";
-import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../utils/viewBlobResponse";
 import { AddEditReportingTo } from "../AddEmployee/Dialog/ReportingtoModal/AddEditReportingTo";
 import { BasicInfoModal } from "./Dialog/EditModals/BasicInfoModal";
 import { JobInfoModal } from "./Dialog/EditModals/JobInfoModal";
@@ -1403,7 +1403,7 @@ export default function ViewEmployee() {
   // encoding them into headers on a binary response.
   const saveReport = async (lang: ExportLang) => {
     const response = await superAdmin.downloadPersonalFileReport(empNo as string, lang);
-    downloadBlobResponse(response, `PersonalFile_${empNo}.pdf`);
+    viewBlobResponse(response, `PersonalFile_${empNo}.pdf`);
   };
 
   const handleExportReport = async (lang: ExportLang) => {
@@ -1412,7 +1412,7 @@ export default function ViewEmployee() {
       const result = await superAdmin.getPersonalFileReport(empNo as string, lang);
       noteReportResult(result);
       await saveReport(lang);
-      toastService.success(result?.regenerated ? "Report generated" : "Report downloaded");
+      toastService.success(result?.regenerated ? "Report generated" : "Report ready");
     } catch (error: any) {
       toastService.error(typeof error === "string" ? error : "Failed to load report");
     } finally {

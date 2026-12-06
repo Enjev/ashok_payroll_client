@@ -45,7 +45,7 @@ import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { payrollCalculationService, superAdmin } from "../../../../services/api.services";
-import { downloadBlobResponse } from "../../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../../utils/viewBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
@@ -395,8 +395,8 @@ const PayrollRuns: React.FC = () => {
     setDownloadingSlip(empNo);
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, selectedRun.payMonth);
-      downloadBlobResponse(response, `Wage-Slip_${empNo}_${selectedRun.payMonth}.pdf`);
-      toastService.success(`Wage slip downloaded for ${empNo}`);
+      viewBlobResponse(response, `Wage-Slip_${empNo}_${selectedRun.payMonth}.pdf`);
+      toastService.success(`Wage slip ready for ${empNo}`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : "Failed to download the payslip");
     } finally {
@@ -807,7 +807,7 @@ const PayrollRuns: React.FC = () => {
           <Tooltip
             title={
               published
-                ? "Download the statutory wage slip (Form 25-B) as PDF"
+                ? "View or print the statutory wage slip (Form 25-B)"
                 : "Available once this run is published — the slip is generated from the published payslip."
             }
           >

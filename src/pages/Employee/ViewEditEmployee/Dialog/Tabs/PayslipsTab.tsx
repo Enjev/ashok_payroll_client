@@ -4,7 +4,7 @@ import { DownloadOutlined } from "@ant-design/icons";
 import { employeeTabsService, payrollCalculationService } from "../../../../../services/api.services";
 import dayjs from "dayjs";
 import toastService from "../../../../../utils/toastService";
-import { downloadBlobResponse } from "../../../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../../../utils/viewBlobResponse";
 import { usePermissions } from "../../../../../hooks/usePermission";
 
 const { Title } = Typography;
@@ -63,8 +63,8 @@ const PayslipsTab: React.FC<PayslipsTabProps> = ({ empNo }) => {
     const toastId = toastService.loading("Generating wage slip...");
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, payMonth);
-      downloadBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
-      toastService.resolve(toastId, "Wage slip downloaded");
+      viewBlobResponse(response, `Wage-Slip_${empNo}_${payMonth}.pdf`);
+      toastService.resolve(toastId, "Wage slip ready");
     } catch (err: any) {
       toastService.reject(toastId, typeof err === "string" ? err : "Failed to download the wage slip");
     } finally {
@@ -116,7 +116,7 @@ const PayslipsTab: React.FC<PayslipsTabProps> = ({ empNo }) => {
             disabled={downloading !== null}
             onClick={() => handleDownload(row.payMonth)}
           >
-            Download
+            View
           </Button>
         ) : null,
     },

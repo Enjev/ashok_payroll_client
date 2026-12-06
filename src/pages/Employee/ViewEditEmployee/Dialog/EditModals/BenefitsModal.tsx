@@ -24,6 +24,8 @@ import {
 } from "@ant-design/icons";
 import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
+import { viewStoredDocument } from "../../../../../utils/viewStoredDocument";
+import { openDocumentViewer } from "../../../../../utils/documentViewerStore";
 import { ActiveTag } from "../../ViewEmployeeHelpers";
 
 const { Text } = Typography;
@@ -153,13 +155,17 @@ export function BenefitsModal({
               {hasNew && <Text type="secondary" style={{ fontSize: 11 }}>(not saved yet)</Text>}
             </Space>
             <Space size={4}>
-              {hasExisting && !hasNew && (
-                <Tooltip title="Open PDF">
+              {(hasNew || hasExisting) && (
+                <Tooltip title="View PDF">
                   <Button
                     type="text"
                     size="small"
                     icon={<EyeOutlined />}
-                    onClick={() => window.open(state!.url, "_blank", "noopener,noreferrer")}
+                    onClick={() =>
+                      hasNew
+                        ? openDocumentViewer({ blob: state!.file as File, filename: state!.file!.name })
+                        : viewStoredDocument(state!.url, label)
+                    }
                   />
                 </Tooltip>
               )}

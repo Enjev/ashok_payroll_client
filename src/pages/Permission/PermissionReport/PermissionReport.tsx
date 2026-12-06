@@ -20,6 +20,7 @@ import advancedFormat from "dayjs/plugin/advancedFormat";
 
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -453,7 +454,7 @@ const PermissionReport: React.FC = () => {
     pdf.text("General Manager", pageWidth - 40, finalY, { align: "center" });
     pdf.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
-    pdf.save(`Permission_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
+    viewJsPdf(pdf, `Permission_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
     toastService.success('PDF exported successfully');
   };
 
