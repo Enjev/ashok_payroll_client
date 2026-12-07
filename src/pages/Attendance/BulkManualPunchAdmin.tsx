@@ -16,6 +16,7 @@ import { attendanceService, superAdmin } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
 import "../Shift/Shift.css";
+import { useBranchHolidays, HOLIDAY_STATUSES } from "../../hooks/useBranchHolidays";
 
 // Typed cast so TypeScript knows about the new getEmployeesForBulkSelect method
 const bulkSelectApi = superAdmin as typeof superAdmin & {
@@ -82,6 +83,29 @@ const BulkManualPunchAdmin: React.FC = () => {
     const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
     const [loading, setLoading] = useState(false);
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+    const punchDateValue = Form.useWatch("punchDate", form);
+    const { ensure: ensureHolidays, isHoliday } = useBranchHolidays();
+    const punchDateStr = punchDateValue ? dayjs(punchDateValue).format("YYYY-MM-DD") : null;
+    // Holiday statuses apply only if the date is a holiday for every branch in the chosen group
+    const targetBranchIds = Array.from(new Set(
+        (selectedRowKeys.length > 0
+            ? employees.filter((e: any) => selectedRowKeys.includes(e.empNo))
+            : employees
+        ).map((e: any) => e.branchId)
+    ));
+    const holidayOk = targetBranchIds.length > 0 && targetBranchIds.every((b: any) => isHoliday(b, punchDateStr));
+
+    useEffect(() => {
+        targetBranchIds.forEach((b: any) => ensureHolidays(b, punchDateStr));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [targetBranchIds.join(","), punchDateStr]);
+
+    useEffect(() => {
+        if (!holidayOk && HOLIDAY_STATUSES.includes(attendanceStatus) && targetBranchIds.length > 0) {
+            form.setFieldValue("status", undefined);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [holidayOk, attendanceStatus]);
 
     // Submission state
     const [confirmVisible, setConfirmVisible] = useState(false);
@@ -487,7 +511,7 @@ const BulkManualPunchAdmin: React.FC = () => {
                                         { value: "LEAVE", label: "Leave" },
                                         { value: "WEEK_OFF", label: "Week Off" },
                                         { value: "ON_DUTY", label: "On Duty (Full Day)" },
-                                    ]}
+                                    ].filter((o) => holidayOk || !HOLIDAY_STATUSES.includes(o.value))}
                                 />
                             </Form.Item>
                             <Form.Item name="shiftId" label="Shift" tooltip="Selecting a shift automatically populates the IN Time and OUT Time">

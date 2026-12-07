@@ -52,6 +52,7 @@ import IrregularityRanking from "./components/IrregularityRanking";
 import MissingCorrectionsCheck from "./components/MissingCorrectionsCheck";
 import { formatMins } from "../../utils/workSessions";
 import { useAutoSelectSingleState } from "../../hooks/useAutoSelectSingle";
+import { useBranchHolidays, HOLIDAY_STATUSES } from "../../hooks/useBranchHolidays";
 
 dayjs.extend(customParseFormat);
 
@@ -151,6 +152,21 @@ export const AttendanceDecide: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [records, setRecords] = useState<any[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const { ensure: ensureHolidays, isHoliday } = useBranchHolidays();
+
+  /** Holiday / Holiday Worked are offered only on dates on the branch's holiday calendar. */
+  const statusOptions = (holidayOk: boolean, current?: string) =>
+    [
+      { value: "PRESENT", label: "Present" },
+      { value: "HALF_DAY", label: "Half Day" },
+      { value: "HALF_DAY_ON_DUTY", label: "Half Day — On Duty" },
+      { value: "ABSENT", label: "Absent" },
+      { value: "LEAVE", label: "Leave" },
+      { value: "HOLIDAY", label: "Holiday" },
+      { value: "HOLIDAY_WORKED", label: "Holiday Worked (2x)" },
+      { value: "WEEK_OFF", label: "Week Off" },
+      { value: "ON_DUTY", label: "On Duty" },
+    ].filter((o) => holidayOk || !HOLIDAY_STATUSES.includes(o.value) || o.value === current);
   const [filteredFlags, setFilteredFlags] = useState<string[]>([]);
   
   // Filters
@@ -490,6 +506,7 @@ export const AttendanceDecide: React.FC = () => {
   // Edit Modal Handlers
   const openEditModal = (record: any, mode: "EDIT" | "APPROVE" = "EDIT") => {
     setEditingRecord(record);
+    ensureHolidays(record.branchId, record.attendDate);
     setModalMode(mode);
     setSettledWorkMins(null);
     // Pre-fill with previously decided values if record was already EDITED,
@@ -606,6 +623,7 @@ export const AttendanceDecide: React.FC = () => {
   const openBulkEditModal = () => {
     if (!selectedRowKeys.length) return;
     bulkForm.resetFields();
+    selectedGroups().forEach((g) => ensureHolidays(g.branchId, g.attendDate));
     setIsBulkEditModalVisible(true);
   };
 
@@ -1572,17 +1590,13 @@ export const AttendanceDecide: React.FC = () => {
                     extra="Worked out from the punch in and out; change it only if needed."
                     rules={[{ required: true, message: "Enter the punch in and out, or choose a status" }]}
                   >
-                    <Select placeholder="Set from punch times">
-                      <Select.Option value="PRESENT">Present</Select.Option>
-                      <Select.Option value="HALF_DAY">Half Day</Select.Option>
-                      <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
-                      <Select.Option value="ABSENT">Absent</Select.Option>
-                      <Select.Option value="LEAVE">Leave</Select.Option>
-                      <Select.Option value="HOLIDAY">Holiday</Select.Option>
-                      <Select.Option value="HOLIDAY_WORKED">Holiday Worked (2x)</Select.Option>
-                      <Select.Option value="WEEK_OFF">Week Off</Select.Option>
-                      <Select.Option value="ON_DUTY">On Duty</Select.Option>
-                    </Select>
+                    <Select
+                      placeholder="Set from punch times"
+                      options={statusOptions(
+                        isHoliday(editingRecord?.branchId, editingRecord?.attendDate),
+                        form.getFieldValue("decidedStatus"),
+                      )}
+                    />
                   </Form.Item>
                 </Col>
               </Row>
@@ -1662,17 +1676,14 @@ export const AttendanceDecide: React.FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item name="decidedStatus" label="Status Override">
-                <Select allowClear placeholder="Select to override">
-                  <Select.Option value="PRESENT">Present</Select.Option>
-                  <Select.Option value="HALF_DAY">Half Day</Select.Option>
-                  <Select.Option value="HALF_DAY_ON_DUTY">Half Day &mdash; On Duty</Select.Option>
-                  <Select.Option value="ABSENT">Absent</Select.Option>
-                  <Select.Option value="LEAVE">Leave</Select.Option>
-                  <Select.Option value="HOLIDAY">Holiday</Select.Option>
-                  <Select.Option value="HOLIDAY_WORKED">Holiday Worked (2x)</Select.Option>
-                  <Select.Option value="WEEK_OFF">Week Off</Select.Option>
-                  <Select.Option value="ON_DUTY">On Duty</Select.Option>
-                </Select>
+                <Select
+                  allowClear
+                  placeholder="Select to override"
+                  options={statusOptions(
+                    selectedGroups().length > 0 &&
+                      selectedGroups().every((g) => isHoliday(g.branchId, g.attendDate)),
+                  )}
+                />
               </Form.Item>
             </Col>
           </Row>
