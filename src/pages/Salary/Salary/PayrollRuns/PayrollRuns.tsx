@@ -134,7 +134,7 @@ const PayrollRuns: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
-  usePageTitle("Payroll Runs");
+  usePageTitle("Payroll History");
 
   // The page opens with PAYROLL_RUN:VIEW_ALL; these gate the buttons and match the API, which
   // requires PAYROLL_RUN:CREATE for every run action.
@@ -877,14 +877,14 @@ const PayrollRuns: React.FC = () => {
                   </span>
                   <div>
                     <Title level={3} style={{ margin: 0 }}>
-                      Payroll Runs
+                      Payroll History
                     </Title>
                     <Breadcrumb
                       style={{ marginTop: 4 }}
                       items={[
                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                         { title: "Salary", onClick: () => navigate("/salary") },
-                        { title: "Payroll Runs" },
+                        { title: "Payroll History" },
                       ]}
                     />
                   </div>
@@ -922,14 +922,14 @@ const PayrollRuns: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
-                    Payroll Runs
+                    Payroll History
                   </Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Salary", onClick: () => navigate("/salary") },
-                      { title: "Payroll Runs" },
+                      { title: "Payroll History" },
                     ]}
                   />
                 </div>

@@ -425,14 +425,14 @@ const SalaryAssignment: React.FC = () => {
                   </span>
                   <div>
                     <Title level={3} style={{ margin: 0 }}>
-                      Salary Apply
+                      Salary Assignments
                     </Title>
                     <Breadcrumb
                       style={{ marginTop: 4 }}
                       items={[
                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                         { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
-                        { title: "Salary Apply" },
+                        { title: "Salary Assignments" },
                       ]}
                     />
                   </div>
@@ -492,14 +492,14 @@ const SalaryAssignment: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
-                    Salary Apply
+                    Salary Assignments
                   </Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: <span style={{ cursor: 'pointer' }} onClick={() => navigate("/salary")}>Salary</span> },
-                      { title: "Salary Apply" },
+                      { title: "Salary Assignments" },
                     ]}
                   />
                 </div>

@@ -134,7 +134,7 @@ const PermissionApprovals: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
-  usePageTitle("Attendance Approvals");
+  usePageTitle("Permission & OD Approvals");
 
   const [approvals, setApprovals] = useState<PermissionApprovalRow[]>([]);
   const [historyApprovals, setHistoryApprovals] = useState<PermissionApprovalRow[]>([]);

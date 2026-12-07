@@ -61,12 +61,12 @@ const Attendance: React.FC = () => {
                                 </Space>
                             </Flex>
                             <div>
-                                <Title level={3} style={{ margin: 0 }}>Attendance</Title>
+                                <Title level={3} style={{ margin: 0 }}>My Attendance</Title>
                                 <Breadcrumb
                                     style={{ marginTop: 4 }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                        { title: "Attendance" },
+                                        { title: "My Attendance" },
                                     ]}
                                 />
                             </div>
@@ -81,12 +81,12 @@ const Attendance: React.FC = () => {
                                   <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
-                                    <Title level={2} style={{ margin: 0 }}>Attendance</Title>
+                                    <Title level={2} style={{ margin: 0 }}>My Attendance</Title>
                                     <Breadcrumb
                                         style={{ marginTop: "4px" }}
                                         items={[
                                             { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                            { title: "Attendance" },
+                                            { title: "My Attendance" },
                                         ]}
                                     />
                                 </div>

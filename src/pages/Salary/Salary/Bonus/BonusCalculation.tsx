@@ -77,7 +77,7 @@ export interface BonusCalculationRow {
 const BonusCalculation: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
-  usePageTitle("Employee Bonus");
+  usePageTitle("Bonus");
   const navigate = useNavigate();
 
   const currentYear = new Date().getFullYear();
@@ -534,7 +534,7 @@ const BonusCalculation: React.FC = () => {
                   </span>
                   <div>
                     <Title level={3} style={{ margin: 0 }}>
-                      Salary Bonus Calculation
+                      Bonus
                     </Title>
                     <Breadcrumb
                       style={{ marginTop: 4 }}
@@ -582,7 +582,7 @@ const BonusCalculation: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
-                    Salary Bonus Calculation
+                    Bonus
                   </Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}

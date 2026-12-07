@@ -59,13 +59,13 @@ const PermissionManagement: React.FC = () => {
                   </span>
                   <div>
                                   <Title level={3} className="shift-title">
-                                    Permission / On-Duty Management
+                                    My Permission / OD
                                   </Title>
                                   <Breadcrumb
                                     className="shift-breadcrumb-pointer"
                                     items={[
                                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                      { title: "Permission Management" },
+                                      { title: "My Permission / OD" },
                                     ]}
                                   />
                                 </div>
@@ -95,13 +95,13 @@ const PermissionManagement: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} className="shift-title">
-                    Permission / On-Duty Management
+                    My Permission / OD
                   </Title>
                   <Breadcrumb
                     className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Permission Management" },
+                      { title: "My Permission / OD" },
                     ]}
                   />
                 </div>

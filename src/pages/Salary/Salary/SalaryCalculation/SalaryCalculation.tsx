@@ -96,7 +96,7 @@ const numOrNull = (v: any): number | null =>
  * A payroll run computes in the background on the server and can take minutes. Previously the
  * progress lived only in component state, so closing the page or navigating away lost all trace of
  * it — the run kept going server-side but the user had no way back to it except hunting through
- * Payroll Runs. Persisting the run id means we can pick the progress back up on return.
+ * Payroll History. Persisting the run id means we can pick the progress back up on return.
  *
  * Scoped per pay month so two months in progress cannot overwrite each other.
  */
@@ -289,7 +289,7 @@ const SalaryCalculation: React.FC = () => {
           stopPolling();
           toastService.warning(
             `Payroll run #${runId} is still processing after 10 minutes. It is safe to leave this ` +
-            `page — check Salary > Payroll Runs for the outcome.`
+            `page — check Salary > Payroll History for the outcome.`
           );
           return;
         }
@@ -308,7 +308,7 @@ const SalaryCalculation: React.FC = () => {
               fetchProcessedStatus();
             } else if (run.status === "FAILED") {
               toastService.error(
-                `Payroll run #${runId} failed. Open Salary > Payroll Runs to see the reason.`
+                `Payroll run #${runId} failed. Open Salary > Payroll History to see the reason.`
               );
             }
           }
@@ -1015,7 +1015,7 @@ const SalaryCalculation: React.FC = () => {
                     onClick={() => navigate("/salary/payroll-runs")}
                     size="small"
                   >
-                    Payroll Runs
+                    Payroll History
                   </Button>
                   <Space>
                     <TableOutlined />
@@ -1056,7 +1056,7 @@ const SalaryCalculation: React.FC = () => {
                   icon={<UnorderedListOutlined />}
                   onClick={() => navigate("/salary/payroll-runs")}
                 >
-                  View Payroll Runs
+                  View Payroll History
                 </Button>
                 <TableOutlined />
                 <Switch
@@ -1171,7 +1171,7 @@ const SalaryCalculation: React.FC = () => {
                 type="success"
                 showIcon
                 message="Computation complete"
-                description="Review the figures, then approve and publish from Salary > Payroll Runs. Note the approver must be someone other than whoever started the run."
+                description="Review the figures, then approve and publish from Salary > Payroll History. Note the approver must be someone other than whoever started the run."
               />
             )}
             {runResult.status === "FAILED" && (
@@ -1179,12 +1179,12 @@ const SalaryCalculation: React.FC = () => {
                 type="error"
                 showIcon
                 message="Computation failed"
-                description="Open this run in Salary > Payroll Runs — its remarks carry the reason. The most common causes are attendance not being finalized and missing PF/ESI benefit norms. Fix the cause, then start a new attempt for this month."
+                description="Open this run in Salary > Payroll History — its remarks carry the reason. The most common causes are attendance not being finalized and missing PF/ESI benefit norms. Fix the cause, then start a new attempt for this month."
               />
             )}
             {["APPROVED", "PUBLISHED", "REVERTED", "DISCARDED"].includes(runResult.status) && (
               <Text type="secondary">
-                Manage this run from Salary &gt; Payroll Runs.
+                Manage this run from Salary &gt; Payroll History.
               </Text>
             )}
           </div>

@@ -432,7 +432,7 @@ const ShiftRoster: React.FC = () => {
                                         }}>Assign Shift</Button>
                                     )}
                                     {canCreate && (
-                                        <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")}>Bulk Assign Shift</Button>
+                                        <Button type="default" icon={<PlusOutlined />} onClick={() => navigate("/shift/bulk-assign")}>Shift Assign</Button>
                                     )}
                                 </Space>
                             </Flex>

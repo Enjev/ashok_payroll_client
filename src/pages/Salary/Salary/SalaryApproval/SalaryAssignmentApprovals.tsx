@@ -476,14 +476,14 @@ const SalaryAssignmentApprovals: React.FC = () => {
                   </span>
                   <div>
                     <Title level={3} style={{ margin: 0 }}>
-                      Pending Approvals
+                      Assignment Approvals
                     </Title>
                     <Breadcrumb
                       style={{ marginTop: 4 }}
                       items={[
                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                         { title: "Salary", onClick: () => navigate("/salary") },
-                        { title: "Salary Assignment Approvals" },
+                        { title: "Assignment Approvals" },
                       ]}
                     />
                   </div>
@@ -511,14 +511,14 @@ const SalaryAssignmentApprovals: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
-                    Pending Approvals
+                    Assignment Approvals
                   </Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Salary", onClick: () => navigate("/salary") },
-                      { title: "Salary Assignment Approvals" },
+                      { title: "Assignment Approvals" },
                     ]}
                   />
                 </div>

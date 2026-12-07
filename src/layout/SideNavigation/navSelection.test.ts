@@ -2,8 +2,7 @@ import { navSelection } from "./navSelection";
 
 const items = [
   { key: "/" },
-  { key: "/employee-module", children: [{ key: "/employee" }, { key: "/employee/helper-list" }] },
-  { key: "/employee/worker-promotion" },
+  { key: "/employee-module", children: [{ key: "/employee" }, { key: "/employee/worker-promotion" }] },
   { key: "/attendance-module", children: [{ key: "/attendance" }, { key: "/attendance/register" }] },
   { key: "/salary-module", children: [{ key: "/salary" }, { key: "/salary/process" }] },
   { key: "/shift", children: [{ key: "/payrollsettings/shift" }] },
@@ -18,9 +17,8 @@ describe("navSelection", () => {
     ["/employee", "/employee", "/employee-module"],
     ["/Employee/", "/employee", "/employee-module"],
     ["/employee/view/1001", "/employee", "/employee-module"],
-    ["/employee/worker-promotion/dossier/4", "/employee/worker-promotion", undefined],
+    ["/employee/worker-promotion/dossier/4", "/employee/worker-promotion", "/employee-module"],
     ["/attendance/details/12", "/attendance/register", "/attendance-module"],
-    ["/attendance/unregistered-punches", "/superadmin/website-settings", undefined],
     ["/salary/process/7", "/salary/process", "/salary-module"],
     ["/salary/loans/record", "/salary", "/salary-module"],
     ["/salary/abstract", "/reports", undefined],

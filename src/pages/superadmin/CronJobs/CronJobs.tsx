@@ -576,7 +576,7 @@ const CronJobs: React.FC = () => {
           <span 
             onClick={() => navigate("/superadmin/website-settings")} 
             style={{ cursor: "pointer", color: "black", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 500 }}
-            title="Back to Website Settings"
+            title="Back to Web Settings"
           >
             <ArrowLeftOutlined /> Back
           </span>
@@ -589,7 +589,7 @@ const CronJobs: React.FC = () => {
               style={{ marginTop: "4px" }}
               items={[
                 { title: <HomeOutlined />, onClick: () => navigate("/") },
-                { title: <a onClick={() => navigate("/superadmin/website-settings")}>Website Settings</a> },
+                { title: <a onClick={() => navigate("/superadmin/website-settings")}>Web Settings</a> },
                 { title: "Cron Job Runner" },
               ]}
             />

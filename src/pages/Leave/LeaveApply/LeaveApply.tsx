@@ -57,13 +57,13 @@ const LeaveApplyPage: React.FC = () => {
                   </span>
                   <div>
                                   <Title level={3} className="shift-title">
-                                    Leave Management
+                                    Leave Apply
                                   </Title>
                                   <Breadcrumb
                                     className="shift-breadcrumb-pointer"
                                     items={[
                                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                                      { title: "Leave Management" },
+                                      { title: "Leave Apply" },
                                     ]}
                                   />
                                 </div>
@@ -93,13 +93,13 @@ const LeaveApplyPage: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} className="shift-title">
-                    Leave Management
+                    Leave Apply
                   </Title>
                   <Breadcrumb
                     className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Leave Management" },
+                      { title: "Leave Apply" },
                     ]}
                   />
                 </div>
