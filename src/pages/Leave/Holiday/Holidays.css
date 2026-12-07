@@ -105,9 +105,9 @@
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  color: #cf1322;
-  background: #fff1f0;
-  border: 1px solid #ffccc7;
+  color: #b4403c;
+  background: #fff5f4;
+  border: 1px solid #ffdcda;
 }
 
 .hol-count-chip.empty {
@@ -130,7 +130,7 @@
 }
 
 .hol-calendar .ant-picker-content th:first-child {
-  color: #cf1322;
+  color: #d9534f;
 }
 
 .hol-calendar .ant-picker-cell .ant-picker-calendar-date {
@@ -197,19 +197,19 @@
 
 /* Cell that contains a holiday: tinted + accent bar + bold red number */
 .hol-calendar .ant-picker-cell:has(.hol-has-holiday) .ant-picker-calendar-date {
-  background: linear-gradient(180deg, #fff1f0 0%, #fff7f6 100%);
-  border-color: #ffa39e;
-  box-shadow: inset 0 3px 0 #ff4d4f;
+  background: #fffafa;
+  border-color: #ffd6d6;
+  box-shadow: none;
 }
 
 .hol-calendar .ant-picker-cell:has(.hol-has-holiday) .ant-picker-calendar-date-value {
-  color: #cf1322;
-  font-weight: 800;
+  color: #d9534f;
+  font-weight: 700;
 }
 
 .hol-calendar .ant-picker-cell:has(.hol-has-holiday):hover .ant-picker-calendar-date {
-  border-color: #ff4d4f;
-  box-shadow: inset 0 3px 0 #ff4d4f, 0 4px 14px rgba(255, 77, 79, 0.2);
+  border-color: #ffb3b0;
+  box-shadow: 0 2px 10px rgba(255, 120, 117, 0.15);
 }
 
 .hol-events {
@@ -225,10 +225,11 @@
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
-  color: #fff;
-  background: #ff4d4f;
+  color: #b4403c;
+  background: #fff0ef;
+  border-left: 3px solid #ff9c98;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -236,13 +237,15 @@
 }
 
 .hol-pill.inactive {
-  background: #bfbfbf;
+  background: #f5f5f5;
+  color: #8c8c8c;
+  border-left-color: #d9d9d9;
 }
 
 .hol-month-count {
   font-size: 11px;
-  font-weight: 700;
-  color: #cf1322;
+  font-weight: 600;
+  color: #d9534f;
   text-align: left;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -279,15 +282,15 @@
   align-items: center;
   gap: 10px;
   padding: 6px 14px 6px 6px;
-  border: 1px solid #ffccc7;
+  border: 1px solid #ffe1df;
   border-radius: 10px;
-  background: #fff7f6;
+  background: #fffafa;
   cursor: pointer;
   transition: box-shadow 0.2s, transform 0.2s;
 }
 
 .hol-chip:hover {
-  box-shadow: 0 4px 12px rgba(255, 77, 79, 0.2);
+  box-shadow: 0 4px 12px rgba(255, 120, 117, 0.15);
   transform: translateY(-1px);
 }
 
@@ -298,8 +301,8 @@
   min-width: 44px;
   padding: 4px 6px;
   border-radius: 8px;
-  background: #ff4d4f;
-  color: #fff;
+  background: #fff0ef;
+  color: #b4403c;
   font-size: 11px;
   line-height: 1.1;
 }
@@ -320,7 +323,8 @@
 }
 
 .hol-chip.inactive .hol-chip-date {
-  background: #bfbfbf;
+  background: #f0f0f0;
+  color: #8c8c8c;
 }
 
 /* Year view: month tiles */
