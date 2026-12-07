@@ -232,7 +232,7 @@ export const AddEmployeeModal: React.FC = () => {
   const handleConfirmCancel = () => {
     setIsCancelModalOpen(false);
     isSubmitting.current = true;
-    navigate('/Employee');
+    navigate('/employee');
   };
   const { modal } = App.useApp();
   const screens = useBreakpoint();
@@ -3453,7 +3453,7 @@ export const AddEmployeeModal: React.FC = () => {
       if (response && response.status === "success") {
         toastService.success(response.message || "Employee saved successfully!");
         form.resetFields();
-        navigate('/Employee');
+        navigate('/employee');
       } else {
         toastService.error(response?.errmessage || response?.message || "Failed to save employee");
       }
@@ -5966,7 +5966,7 @@ export const AddEmployeeModal: React.FC = () => {
               style={{ marginTop: 4 }}
               items={[
                 { title: <span onClick={() => navigate('/')} className="breadcrumb-link"><HomeOutlined /> </span> },
-                { title: <span onClick={() => navigate('/Employee')} className="breadcrumb-link">Employee</span> },
+                { title: <span onClick={() => navigate('/employee')} className="breadcrumb-link">Employee</span> },
                 { title: 'Add Employee' },
               ]}
             />

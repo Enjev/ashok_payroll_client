@@ -49,6 +49,8 @@ import { viewBlobResponse } from "../../../../utils/viewBlobResponse";
 import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import { usePermissions } from "../../../../hooks/usePermission";
+import { usePayrollProcessConfig } from "../../../../hooks/usePayrollProcessConfig";
+import { accessForPath, satisfiesAccess } from "../../../../constants/pageAccess";
 import { useAuth } from "../../../../route/AppContext";
 import "./PayrollRuns.css";
 import { useAutoSelectSingleState } from "../../../../hooks/useAutoSelectSingle";
@@ -139,6 +141,15 @@ const PayrollRuns: React.FC = () => {
   const { user } = useAuth();
   const canApprove = hasPermission("PAYROLL_RUN:CREATE");
   const canProcess = hasPermission("PAYROLL_RUN:CREATE");
+
+  // Same rule as the side menu: the old Run Payroll page is offered only while the server lists it,
+  // otherwise runs start from Payroll Process.
+  const processConfig = usePayrollProcessConfig();
+  const showLegacyRun = !!processConfig?.legacyPagesVisible
+    && satisfiesAccess(accessForPath("salary/calculation"), hasPermission);
+  const runTarget = showLegacyRun
+    ? "/salary/calculation"
+    : processConfig && !processConfig.legacyPagesVisible ? "/salary/process" : null;
 
   // ── state ──
   const [runs, setRuns] = useState<PayrollRun[]>([]);
@@ -879,14 +890,16 @@ const PayrollRuns: React.FC = () => {
                   </div>
                 </Flex>
                 <Space>
-                  <Button
-                    type="primary"
-                    icon={<FundOutlined />}
-                    onClick={() => navigate("/salary/calculation")}
-                    size="small"
-                  >
-                    New Run
-                  </Button>
+                  {runTarget && (
+                    <Button
+                      type="primary"
+                      icon={<FundOutlined />}
+                      onClick={() => navigate(runTarget)}
+                      size="small"
+                    >
+                      {showLegacyRun ? "New Run" : "Payroll Process"}
+                    </Button>
+                  )}
                   <Button
                     icon={<ReloadOutlined />}
                     onClick={() => fetchRuns()}
@@ -922,14 +935,16 @@ const PayrollRuns: React.FC = () => {
                 </div>
               </Flex>
               <Space>
-                <Button
-                  type="primary"
-                  icon={<FundOutlined />}
-                  onClick={() => navigate("/salary/calculation")}
-                  style={{ height: 32 }}
-                >
-                  New Payroll Run
-                </Button>
+                {runTarget && (
+                  <Button
+                    type="primary"
+                    icon={<FundOutlined />}
+                    onClick={() => navigate(runTarget)}
+                    style={{ height: 32 }}
+                  >
+                    {showLegacyRun ? "New Payroll Run" : "Payroll Process"}
+                  </Button>
+                )}
                 <Button
                   icon={<ReloadOutlined />}
                   onClick={() => fetchRuns()}

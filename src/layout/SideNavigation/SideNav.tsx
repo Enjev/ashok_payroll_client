@@ -24,6 +24,7 @@ import {
   RiseOutlined,
   QuestionCircleOutlined,
 } from "@ant-design/icons";
+import { navSelection } from "./navSelection";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/logo/ashok_logo_landscape.png";
 const { Sider } = Layout;
@@ -434,6 +435,20 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
   };
 
   const menuItems = getMenuItems();
+  const { selected, parent } = navSelection(location.pathname, menuItems);
+  const selectedKeys = selected ? [selected] : [];
+
+  // Open the current page's section on load and on navigation; other open sections stay as they are.
+  useEffect(() => {
+    if (parent) {
+      setOpenKeys((keys) => (keys.includes(parent) ? keys : [...keys, parent]));
+    }
+  }, [location.pathname, parent]);
+
+  // A collapsed sidebar shows sections as hover pop-ups, which must not start out open.
+  const isIconOnly = collapsed && !isMobile;
+  const [popupKeys, setPopupKeys] = useState<string[]>([]);
+
   return (
     <>
       {isMobile ? (
@@ -449,8 +464,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
           <Menu
             theme="light"
             mode="inline"
+            openKeys={openKeys}
             onOpenChange={(keys) => setOpenKeys(keys)}
-            selectedKeys={[location.pathname]}
+            selectedKeys={selectedKeys}
             items={menuItems.map(item => {
               if (item.children) {
                 return {
@@ -539,8 +555,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
           <Menu
             theme="light"
             mode="inline"
-            onOpenChange={(keys) => setOpenKeys(keys)}
-            selectedKeys={[location.pathname]}
+            openKeys={isIconOnly ? popupKeys : openKeys}
+            onOpenChange={(keys) => (isIconOnly ? setPopupKeys(keys) : setOpenKeys(keys))}
+            selectedKeys={selectedKeys}
             items={menuItems.map(item => {
               if (item.children) {
                 return {

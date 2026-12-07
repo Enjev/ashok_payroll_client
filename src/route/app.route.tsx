@@ -1069,7 +1069,9 @@ export function AppRoutes() {
             {
               path: "attendance",
               element: (
-                <PermissionRoute page="attendance">
+                // The "Attendance" breadcrumb on every attendance page points here, so someone
+                // without their own attendance view goes on to the register (which has its own guard).
+                <PermissionRoute page="attendance" redirectTo="/attendance/register">
                   <Attendance />
                 </PermissionRoute>
               ),

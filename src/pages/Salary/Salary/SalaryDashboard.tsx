@@ -4,6 +4,7 @@ import { BankOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, Hom
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermission";
 import { accessForPath, satisfiesAccess } from "../../../constants/pageAccess";
+import { usePayrollProcessConfig } from "../../../hooks/usePayrollProcessConfig";
 import "./SalaryDashboard.css";
 
 const { Title, Text } = Typography;
@@ -13,6 +14,8 @@ const SalaryDashboard: React.FC = () => {
   const { hasPermission } = usePermissions();
   // A tile shows only when the page behind it would open (same registry as the route guard).
   const can = (path: string) => satisfiesAccess(accessForPath(path), hasPermission);
+  // Same rule as the side menu for the old Run Payroll page; Payroll Process replaces it.
+  const processConfig = usePayrollProcessConfig();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
@@ -55,7 +58,17 @@ const SalaryDashboard: React.FC = () => {
       icon: <ControlOutlined />,
       color: "#eb2f96",
       bgColor: "#fff0f6",
-      allow: can("/salary/calculation"),
+      allow: !!processConfig?.legacyPagesVisible && can("/salary/calculation"),
+    },
+    {
+      key: "process",
+      title: "Payroll Process",
+      description: "Run monthly payroll step by step, batch by batch.",
+      path: "/salary/process",
+      icon: <ControlOutlined />,
+      color: "#eb2f96",
+      bgColor: "#fff0f6",
+      allow: !!processConfig && !processConfig.legacyPagesVisible && can("/salary/process"),
     },
     {
       key: "payslips",
