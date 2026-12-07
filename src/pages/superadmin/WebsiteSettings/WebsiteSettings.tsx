@@ -46,6 +46,15 @@ const modules = [
     description: "Set permissions for each role",
   },
   {
+    name: "Access Roles",
+    title: "Access Roles",
+    path: "/superadmin/access-roles",
+    color: "#722ed1",
+    bgColor: "#f9f0ff",
+    icon: <SafetyCertificateOutlined />,
+    description: "Manage access roles and the role each one uses",
+  },
+  {
     name: "Cron Jobs",
     title: "Cron Job Runner",
     path: "/superadmin/cron-jobs",

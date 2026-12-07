@@ -27,7 +27,6 @@ import {
   DeleteOutlined,
   HomeOutlined,
   PlusOutlined,
-  EditOutlined,
   EyeOutlined,
   SearchOutlined,
   ReloadOutlined,
@@ -92,7 +91,6 @@ const SalaryAssignment: React.FC = () => {
 
   const canCreate = hasPermission("SALARY_ASSIGNMENT:CREATE");
   const canDelete = hasPermission("SALARY_ASSIGNMENT:DELETE");
-  const canEdit = hasPermission("SALARY_ASSIGNMENT:UPDATE");
   const canView = hasPermission("SALARY_ASSIGNMENT:VIEW_ALL") || hasPermission("SALARY_ASSIGNMENT:VIEW_OWN");
 
   // Fetch lookup data (departments, designations, etc.)
@@ -325,15 +323,6 @@ const SalaryAssignment: React.FC = () => {
             onClick={() => handleViewDetails(record)}
             title="View Details"
           />
-          {canEdit && (record.status === "PENDING" || record.status === "PENDING_APPROVAL") && (
-            <Button
-              type="text"
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => navigate(`/salary/assignment/edit/${record.id}`)}
-              title="Edit Pending Request"
-            />
-          )}
           {canDelete && (record.status === "PENDING" || record.status === "PENDING_APPROVAL") && (
             <Button
               type="text"
@@ -387,16 +376,6 @@ const SalaryAssignment: React.FC = () => {
               extra={<Tag color="green">{record.status || "ACTIVE"}</Tag>}
               style={{ borderRadius: 8, border: '1px solid #f0f0f0' }}
               actions={[
-                canEdit && (
-                  <Button
-                    key="edit"
-                    type="text"
-                    icon={<EditOutlined style={{ color: "#1890ff" }} />}
-                    onClick={() => navigate(`/salary/assignment/edit/${record.id}`)}
-                  >
-                    Edit
-                  </Button>
-                ),
                 canView && (
                   <Button
                     key="view"

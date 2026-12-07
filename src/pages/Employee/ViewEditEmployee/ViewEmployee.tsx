@@ -1660,7 +1660,7 @@ export default function ViewEmployee() {
                     className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Employee", onClick: () => navigate("/Employee") },
+                      { title: "Employee", onClick: () => navigate("/employee") },
                       { title: fullName || "Employee Details" },
                     ]}
                   />
@@ -1716,7 +1716,7 @@ export default function ViewEmployee() {
                     className="shift-breadcrumb-pointer"
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Employee", onClick: () => navigate("/Employee") },
+                      { title: "Employee", onClick: () => navigate("/employee") },
                       { title: fullName || "Employee Details" },
                     ]}
                   />
