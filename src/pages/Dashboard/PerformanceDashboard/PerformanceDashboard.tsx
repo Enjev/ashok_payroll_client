@@ -16,6 +16,7 @@ import { superAdmin } from '../../../services/api.services';
 import type { PerformanceFilterRequest } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import './PerformanceDashboard.css';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -901,8 +902,8 @@ const PerformanceDashboard: React.FC = () => {
       doc.line(pageWidth - 65, lineY, pageWidth - 15, lineY);
 
       const fileName = `Work_Performance_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.pdf`;
-      doc.save(fileName);
-      toastService.success("PDF report downloaded successfully!");
+      viewJsPdf(doc, fileName);
+      toastService.success("PDF report ready");
     } catch (err) {
       console.error("Error generating PDF:", err);
       toastService.error("Failed to generate PDF report.");
@@ -1325,7 +1326,7 @@ const PerformanceDashboard: React.FC = () => {
               loading={exportingPdf}
               size="small"
             >
-              Export PDF
+              View / Print PDF
             </Button>
           </Flex>
         }

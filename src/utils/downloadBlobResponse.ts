@@ -20,7 +20,12 @@ export const downloadBlobResponse = (
   const matched = disposition ? /filename\s*=\s*"?([^";]+)"?/i.exec(disposition) : null;
   const filename = matched?.[1]?.trim() || fallbackName;
 
-  const objectUrl = window.URL.createObjectURL(response.data as Blob);
+  saveBlob(response.data as Blob, filename);
+};
+
+/** Hands a blob to the browser as a saved file. */
+export const saveBlob = (blob: Blob, filename: string): void => {
+  const objectUrl = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;
   link.download = filename;

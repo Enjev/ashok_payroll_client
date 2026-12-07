@@ -1020,7 +1020,7 @@ const PaymentDistribution: React.FC = () => {
                     fontWeight: 600,
                   }}
                 >
-                  Download PDF
+                  View / Print PDF
                 </Button>
               </Flex>
             </Flex>
@@ -1107,7 +1107,7 @@ const PaymentDistribution: React.FC = () => {
                     boxShadow: "0 2px 8px rgba(22, 119, 255, 0.25)",
                   }}
                 >
-                  Download PDF
+                  View / Print PDF
                 </Button>
               </Flex>
             </Flex>

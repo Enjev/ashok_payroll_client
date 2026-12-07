@@ -12,7 +12,7 @@ import dayjs from "dayjs";
 import { payrollCalculationService, superAdmin } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { usePermissions } from "../../../hooks/usePermission";
-import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../utils/viewBlobResponse";
 import { formatMoney } from "../../../utils/formatMoney";
 import "./SalaryReport.css";
 
@@ -143,8 +143,8 @@ const SalaryReport: React.FC = () => {
     try {
       const response = await payrollCalculationService.downloadSalaryReport(
         monthStr(), downloadFormat, cleanFilters());
-      downloadBlobResponse(response, `Salary-Report_${monthStr()}.${downloadFormat}`);
-      toastService.success(`Salary report downloaded (${downloadFormat.toUpperCase()})`);
+      viewBlobResponse(response, `Salary-Report_${monthStr()}.${downloadFormat}`);
+      toastService.success(`Salary report ready (${downloadFormat.toUpperCase()})`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : `Failed to download the ${downloadFormat.toUpperCase()}`);
     } finally {
@@ -277,7 +277,7 @@ const SalaryReport: React.FC = () => {
             disabled={!data?.rows?.length || !canExport}
             onClick={download}
           >
-            Download
+            View / Download
           </Button>
         </Space>
       </Flex>

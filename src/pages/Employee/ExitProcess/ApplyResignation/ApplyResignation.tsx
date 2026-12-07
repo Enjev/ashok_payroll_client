@@ -1,3 +1,4 @@
+import { previewUploadFile } from "../../../../utils/previewUploadFile";
 import React, { useState, useEffect } from 'react';
 import { Form, Input, Button, DatePicker, Select, Card, Typography, Row, Col, Avatar, Divider, Checkbox, Upload, Spin, Steps, Tag, Timeline, Modal, Table, Tooltip, Space, Grid, Breadcrumb, Flex } from 'antd';
 import { ArrowLeftOutlined, CheckCircleOutlined, UserOutlined, UploadOutlined, ClockCircleOutlined, CheckOutlined, CloseOutlined, StopOutlined, FileTextOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, HomeOutlined } from '@ant-design/icons';
@@ -658,6 +659,7 @@ const ApplyResignation: React.FC = () => {
                                                 getValueFromEvent={(e) => Array.isArray(e) ? e : e?.fileList}
                                             >
                                                 <Upload
+                                                    onPreview={previewUploadFile}
                                                     beforeUpload={(file) => {
                                                         setResignationLetter(file);
                                                         return false;

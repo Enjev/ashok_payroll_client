@@ -22,6 +22,7 @@ import toastService from "../../../../../utils/toastService";
 import RefreshableImg from "../../../../../components/RefreshableImg";
 import { superAdmin } from "../../../../../services/api.services";
 import { getErrorMessage } from '../../../../../utils/errorMessage';
+import ViewFileButton from "../../../../../components/DocumentViewer/ViewFileButton";
 
 interface BankModalProps {
   open: boolean;
@@ -462,6 +463,11 @@ export function BankModal({
                                         style={{ width: '24px', height: '24px', objectFit: 'contain', marginLeft: '8px', borderRadius: '4px' }}
                                       />
                                     )}
+                                    <ViewFileButton
+                                      file={passbookPhotos[name]?.file}
+                                      src={passbookPhotos[name]?.preview}
+                                      name={passbookPhotos[name]?.file?.name || 'Passbook'}
+                                    />
                                   </div>
                                 )}
                               </div>

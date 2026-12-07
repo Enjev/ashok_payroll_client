@@ -22,7 +22,6 @@ import {
 } from "antd";
 import {
   SearchOutlined,
-  PrinterOutlined,
   EyeOutlined,
   DownloadOutlined,
   ArrowLeftOutlined,
@@ -33,7 +32,7 @@ import { useNavigate } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import dayjs from "dayjs";
 import { superAdmin, api, payrollCalculationService } from "../../../services/api.services";
-import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../utils/viewBlobResponse";
 import { usePermissions } from "../../../hooks/usePermission";
 import { useAutoSelectSingle } from "../../../hooks/useAutoSelectSingle";
 
@@ -231,8 +230,8 @@ const Payslips: React.FC = () => {
     const toastId = toastService.loading("Generating wage slip...");
     try {
       const response = await payrollCalculationService.downloadPayslipPdf(empNo, month);
-      downloadBlobResponse(response, `Wage-Slip_${empNo}_${month}.pdf`);
-      toastService.resolve(toastId, "Wage slip downloaded");
+      viewBlobResponse(response, `Wage-Slip_${empNo}_${month}.pdf`);
+      toastService.resolve(toastId, "Wage slip ready");
     } catch (err: any) {
       toastService.reject(
         toastId,
@@ -321,7 +320,7 @@ const Payslips: React.FC = () => {
               onClick={() => handleViewPayslip(record)}
             />
           </Tooltip>
-          <Tooltip title="Download Payslip">
+          <Tooltip title="View / print payslip PDF">
             {canDownloadPayslip && (
             <Button
               type="text"
@@ -492,7 +491,6 @@ const Payslips: React.FC = () => {
         onClose={() => setDrawerVisible(false)}
         extra={
           <Space>
-            <Button icon={<PrinterOutlined />} onClick={() => window.print()}>Print</Button>
             {canDownloadPayslip && (
             <Button
               type="primary"
@@ -500,7 +498,7 @@ const Payslips: React.FC = () => {
               loading={downloading === selectedPayslip?.employee?.empNo}
               onClick={() => handleDownloadWageSlip(selectedPayslip?.employee?.empNo, selectedPayslip?.payMonth)}
             >
-              Download PDF
+              View / Print PDF
             </Button>
             )}
           </Space>

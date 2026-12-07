@@ -14,7 +14,7 @@ import {
 import toastService from "../../../utils/toastService";
 import { usePermissions } from "../../../hooks/usePermission";
 import { usePageTitle } from "../../../hooks/usePageTitle";
-import { downloadBlobResponse } from "../../../utils/downloadBlobResponse";
+import { viewBlobResponse } from "../../../utils/viewBlobResponse";
 import { formatMoney } from "../../../utils/formatMoney";
 import MarkPaidModal, { unpaid } from "./MarkPaidModal";
 import PaidPayments from "./PaidPayments";
@@ -200,7 +200,7 @@ const PayrollDocuments: React.FC = () => {
     setDownloading(`${key}-${format}`);
     try {
       const response = await payrollDocumentsService.download(key, format, filters);
-      downloadBlobResponse(response, `${key}_${payMonth}.${format}`);
+      viewBlobResponse(response, `${key}_${payMonth}.${format}`);
     } catch (err: any) {
       toastService.error(typeof err === "string" ? err : "Download failed");
     } finally {
@@ -229,7 +229,7 @@ const PayrollDocuments: React.FC = () => {
     { title: "Document", dataIndex: "name", render: (v) => <Text strong>{v}</Text> },
     { title: "Contents", dataIndex: "summary" },
     {
-      title: "Download", key: "download", width: 220,
+      title: "View / Download", key: "download", width: 220,
       render: (_, line) => (
         <Space>
           <Button icon={<FilePdfOutlined />} disabled={!canExport || !line.count || loading}

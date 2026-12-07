@@ -4250,6 +4250,26 @@ const fileUploadService = {
   },
 
   /**
+   * Fetch a stored document through the API as a blob, for the in-app viewer. Same route and
+   * same reasoning as fetchAssetObjectUrl, but the caller gets the whole response so the
+   * content-type and filename survive.
+   *
+   * @param value the object key or any URL previously issued for it
+   * @returns the blob response, or null on failure
+   */
+  fetchAssetBlob: async (value: string) => {
+    try {
+      const response = await api.get("assets/content", {
+        params: { key: value },
+        responseType: "blob",
+      });
+      return response.data ? response : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
    * Fetch a stored image/document through the API and return a blob: URL for it.
    *
    * Presigned storage URLs cannot be loaded by the browser on this deployment: storage

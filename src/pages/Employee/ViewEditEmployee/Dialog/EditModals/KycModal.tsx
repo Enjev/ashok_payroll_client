@@ -17,6 +17,7 @@ import type { FormInstance } from "antd";
 import toastService from "../../../../../utils/toastService";
 import { superAdmin } from "../../../../../services/api.services";
 import RefreshableImg from "../../../../../components/RefreshableImg";
+import ViewFileButton from "../../../../../components/DocumentViewer/ViewFileButton";
 
 interface KycModalProps {
   open: boolean;
@@ -372,6 +373,12 @@ export function KycModal({
                                   onClick={() => handleIdProofPhotoRemove(name, 'front')}
                                   className="id-proof-photo-remove-button"
                                 />
+                                <ViewFileButton
+                                  file={idProofPhotos[name]?.front?.file}
+                                  src={idProofPhotos[name]?.front?.preview}
+                                  name={idProofPhotos[name]?.front?.file?.name || 'ID proof'}
+                                  style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(255,255,255,0.8)', borderRadius: '50%' }}
+                                />
                               </div>
                             )}
                           </Upload>
@@ -408,6 +415,12 @@ export function KycModal({
                                   icon={<MinusCircleOutlined />}
                                   onClick={() => handleIdProofPhotoRemove(name, 'back')}
                                   className="id-proof-photo-remove-button"
+                                />
+                                <ViewFileButton
+                                  file={idProofPhotos[name]?.back?.file}
+                                  src={idProofPhotos[name]?.back?.preview}
+                                  name={idProofPhotos[name]?.back?.file?.name || 'ID proof'}
+                                  style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(255,255,255,0.8)', borderRadius: '50%' }}
                                 />
                               </div>
                             )}

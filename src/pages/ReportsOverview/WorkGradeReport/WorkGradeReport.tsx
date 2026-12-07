@@ -9,6 +9,7 @@ import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
 import { fetchAllPages } from '../../../utils/fetchAllPages';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -371,8 +372,8 @@ const WorkGradeReport: React.FC = () => {
                 );
             }
 
-            doc.save(`Company_Grade_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
-            toastService.success("Report downloaded successfully");
+            viewJsPdf(doc, `Company_Grade_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+            toastService.success("Report ready");
         } catch (error) {
             console.error("Failed to generate PDF:", error);
             toastService.error("Failed to generate PDF");
@@ -421,7 +422,7 @@ const WorkGradeReport: React.FC = () => {
                         onClick={() => handleDownloadPDF(selectedReportType)}
                         loading={exportingPdf}
                     >
-                        Export PDF
+                        View / Print PDF
                     </Button>
                 </Flex>
             </div>

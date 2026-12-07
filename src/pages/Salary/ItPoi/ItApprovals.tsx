@@ -5,6 +5,7 @@ import { employeeTabsService, superAdmin } from "../../../services/api.services"
 import { CheckOutlined, CloseOutlined, ArrowLeftOutlined, HomeOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, BarsOutlined, TableOutlined, EyeOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import "./ItApprovals.css";
+import { viewStoredDocument } from "../../../utils/viewStoredDocument";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -218,7 +219,7 @@ const ItApprovals: React.FC = () => {
             <Button
               type="text"
               icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-              onClick={() => window.open(record.fileUrl, '_blank')}
+              onClick={() => viewStoredDocument(record.fileUrl, 'IT proof')}
             />
           </Tooltip>
           <Button className="btn-approve" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>
@@ -297,7 +298,7 @@ const ItApprovals: React.FC = () => {
                       size="small"
                       type="text"
                       icon={<EyeOutlined style={{ color: "#1890ff", fontSize: 16 }} />}
-                      onClick={() => window.open(record.fileUrl, '_blank')}
+                      onClick={() => viewStoredDocument(record.fileUrl, 'IT proof')}
                     />
                   </Tooltip>
                   <Button size="small" type="primary" icon={<CheckOutlined />} disabled={record.status === "VERIFIED"} onClick={() => handleVerifyPoi(record.id)}>Verify</Button>

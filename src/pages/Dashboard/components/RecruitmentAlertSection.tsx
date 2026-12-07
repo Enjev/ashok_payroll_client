@@ -399,7 +399,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
         filename: `${file}.pdf`, title, subtitle: scope, head, body, foot, centerFromColumn: 1,
       });
     }
-    toastService.success(`Recruitment alert downloaded (${format.toUpperCase()})`);
+    toastService.success(`Recruitment alert ready (${format.toUpperCase()})`);
   };
 
   return (
@@ -512,7 +512,7 @@ const RecruitmentAlertSection: React.FC<RecruitmentAlertSectionProps> = ({ enabl
           <Dropdown
             menu={{
               items: [
-                { key: "pdf", label: "Download PDF", icon: <FilePdfOutlined /> },
+                { key: "pdf", label: "View / Print PDF", icon: <FilePdfOutlined /> },
                 { key: "csv", label: "Download CSV", icon: <FileExcelOutlined /> },
               ],
               onClick: ({ key }) => exportReport(key as "pdf" | "csv"),

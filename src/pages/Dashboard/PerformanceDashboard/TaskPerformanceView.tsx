@@ -8,6 +8,7 @@ import toastService from "../../../utils/toastService";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { EMPTY_RESULT, GroupedResult, GroupedView, collectGroupKeys, flattenRows } from "./PerformanceGroups";
+import { viewJsPdf } from "../../../utils/viewJsPdf";
 
 const { Text } = Typography;
 
@@ -124,7 +125,7 @@ const TaskPerformanceView: React.FC<Props> = ({ request }) => {
       styles: { fontSize: 7 },
       columnStyles: { 15: { cellWidth: 40 } },
     });
-    doc.save(`task-work-report_${request.startDate}_${request.endDate}.pdf`);
+    viewJsPdf(doc, `task-work-report_${request.startDate}_${request.endDate}.pdf`);
   };
 
   const exportExcel = async () => {

@@ -137,6 +137,7 @@ import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductio
 import WorkGradeReport from "../pages/ReportsOverview/WorkGradeReport/WorkGradeReport";
 import SalaryReport from "../pages/ReportsOverview/SalaryReport/SalaryReport";
 import PayrollDocuments from "../pages/ReportsOverview/PayrollDocuments/PayrollDocuments";
+import PayslipPrint from "../pages/ReportsOverview/PayslipPrint/PayslipPrint";
 
 import { LoginScreen } from "../pages/Auth/Login/Login";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -281,6 +282,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="reports/payroll-documents">
                   <PayrollDocuments />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/payslip-print",
+              element: (
+                <PermissionRoute page="reports/payslip-print">
+                  <PayslipPrint />
                 </PermissionRoute>
               ),
             },

@@ -19,6 +19,7 @@ import toastService from "../../utils/toastService";
 import { formatWireTime } from "../../utils/timeFormat";
 import type { ManualPunchRequest } from "../../types";
 import { ManualPunchStatusTag } from "./ManualPunchApproval/ManualPunchStatusTag";
+import { useBranchHolidays, HOLIDAY_STATUSES } from "../../hooks/useBranchHolidays";
 
 dayjs.extend(customParseFormat);
 
@@ -39,6 +40,7 @@ interface EmployeeOption {
     shiftStart?: string;
     shiftEnd?: string;
     categoryName?: string;
+    branchId?: number;
 }
 
 interface ShiftItem {
@@ -118,6 +120,7 @@ const ManualPunchAdmin: React.FC = () => {
     const hasPermission = Form.useWatch("hasPermission", form);
     const hasOnDuty = Form.useWatch("hasOnDuty", form);
     const punchDateValue = Form.useWatch("punchDate", form);
+    const { ensure: ensureHolidays, isHoliday } = useBranchHolidays();
     const otFrom = Form.useWatch("otInTime", form);
     const otTo = Form.useWatch("otOutTime", form);
 
@@ -276,6 +279,21 @@ const ManualPunchAdmin: React.FC = () => {
         return () => { cancelled = true; };
     }, [attendanceStatus, selectedEmployee?.empNo, punchDateValue]);
 
+    // Holiday / Holiday Worked only apply on the employee's branch holiday calendar
+    const punchDateStr = punchDateValue ? dayjs(punchDateValue).format("YYYY-MM-DD") : null;
+    const holidayOk = isHoliday(selectedEmployee?.branchId, punchDateStr);
+
+    useEffect(() => {
+        ensureHolidays(selectedEmployee?.branchId, punchDateStr);
+    }, [selectedEmployee?.branchId, punchDateStr, ensureHolidays]);
+
+    useEffect(() => {
+        if (!holidayOk && HOLIDAY_STATUSES.includes(attendanceStatus)) {
+            // Only clear once the calendar has loaded for this branch and date
+            if (selectedEmployee?.branchId && punchDateStr) form.setFieldValue("status", undefined);
+        }
+    }, [holidayOk, attendanceStatus]);
+
     // ── Search Employees ──────────────────────────────────────────
     const searchEmployees = useCallback(async (query: string) => {
         if (!query || query.length < 2) return;
@@ -321,6 +339,7 @@ const ManualPunchAdmin: React.FC = () => {
                             ...prev,
                             empName: r.empName || prev.empName,
                             department: r.branchName || prev.department,
+                            branchId: r.branchId ?? prev.branchId,
                             phone: r.mobileNo || r.mobile,
                             shiftId: r.shiftId,
                             shiftName: r.shiftName,
@@ -1069,7 +1088,7 @@ const ManualPunchAdmin: React.FC = () => {
                                                 { value: "WEEK_OFF", label: "Week Off" },
                                                 { value: "ON_DUTY", label: "On Duty (Full Day)" },
                                                 { value: "OVERTIME", label: "Overtime" },
-                                            ]}
+                                            ].filter((o) => holidayOk || !HOLIDAY_STATUSES.includes(o.value))}
                                         />
                                     </Form.Item>
                                 </Col>

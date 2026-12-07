@@ -44,6 +44,7 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './AllowanceDeductionReport.css';
 import { fetchAllPages } from '../../../utils/fetchAllPages';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -391,8 +392,8 @@ const AllowanceDeductionReport: React.FC = () => {
                 margin: { left: 10, right: 10 },
             });
 
-            doc.save(`Incentive_Deduction_Report_${selectedMonth.format('YYYY_MM')}.pdf`);
-            toastService.success('Report PDF downloaded successfully');
+            viewJsPdf(doc, `Incentive_Deduction_Report_${selectedMonth.format('YYYY_MM')}.pdf`);
+            toastService.success('Report PDF ready');
         } catch (error) {
             console.error('Failed to generate PDF:', error);
             toastService.error('Failed to generate PDF');
@@ -666,7 +667,7 @@ const AllowanceDeductionReport: React.FC = () => {
                                     loading={exportingPdf}
                                     disabled={data.length === 0 || !canExport}
                                 >
-                                    Export PDF
+                                    View / Print PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}

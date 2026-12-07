@@ -41,6 +41,7 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
 import './CurrentSalaryReport.css';
 import { fetchAllPages } from '../../../utils/fetchAllPages';
+import { viewJsPdf } from '../../../utils/viewJsPdf';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -366,8 +367,8 @@ const CurrentSalaryReport: React.FC = () => {
                 });
             });
 
-            doc.save(`Current_Salary_Detail_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
-            toastService.success('Current salary report PDF downloaded successfully');
+            viewJsPdf(doc, `Current_Salary_Detail_Report_${dayjs().format('YYYYMMDD_HHmm')}.pdf`);
+            toastService.success('Current salary report PDF ready');
         } catch (error) {
             console.error('Failed to generate PDF:', error);
             toastService.error('Failed to generate PDF');
@@ -701,7 +702,7 @@ const CurrentSalaryReport: React.FC = () => {
                                     loading={exportingPdf}
                                     disabled={data.length === 0 || !canExport}
                                 >
-                                    Export PDF
+                                    View / Print PDF
                                 </Button>
                                 <Button
                                     icon={<DownloadOutlined />}

@@ -1,3 +1,4 @@
+import { previewUploadFile } from "../../../utils/previewUploadFile";
 import React, { useEffect, useState } from "react";
 import {
   Card,
@@ -441,6 +442,7 @@ export const ExitProcess: React.FC = () => {
                 getValueFromEvent={(e) => Array.isArray(e) ? e : e?.fileList}
               >
                 <Upload
+                  onPreview={previewUploadFile}
                   beforeUpload={(file) => {
                     setResignationFile(file);
                     return false;

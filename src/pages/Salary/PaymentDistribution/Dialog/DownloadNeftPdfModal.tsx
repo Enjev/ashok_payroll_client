@@ -32,6 +32,7 @@ import { superAdmin } from "../../../../services/api.services";
 import { CompanyBankAccountData } from "../../../../types";
 import { PaymentDistributionRow } from "../PaymentDistribution";
 import toastService from "../../../../utils/toastService";
+import { viewJsPdf } from "../../../../utils/viewJsPdf";
 
 const { Text } = Typography;
 
@@ -592,8 +593,8 @@ const DownloadNeftPdfModal: React.FC<DownloadNeftPdfModalProps> = ({
       const cleanType = (earningsType || "SALARY").toUpperCase();
       const fileName = `Online_Transfer_Report_${cleanType}_${cleanMonth}.pdf`;
 
-      doc.save(fileName);
-      toastService.success(`Report downloaded successfully as "${fileName}"`);
+      viewJsPdf(doc, fileName);
+      toastService.success(`Report ready: ${fileName}`);
       onClose();
     } catch (error: any) {
       console.error("Failed to generate PDF", error);
