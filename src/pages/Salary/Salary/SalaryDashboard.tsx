@@ -42,7 +42,7 @@ const SalaryDashboard: React.FC = () => {
     },
     {
       key: "assignment",
-      title: "Salary Assignment",
+      title: "Salary Assignments",
       description: "Create contract salary, revisions, and one-off adjustments.",
       path: "/salary/assignment",
       icon: <CalculatorOutlined />,
@@ -92,7 +92,7 @@ const SalaryDashboard: React.FC = () => {
     },
     {
       key: "loans",
-      title: "Loans",
+      title: "Loans & Advances",
       description: "Manage employee loans and view auto-generated EMI schedules.",
       path: "/salary/loans",
       icon: <BankOutlined />,
@@ -102,7 +102,7 @@ const SalaryDashboard: React.FC = () => {
     },
     {
       key: "it-approvals",
-      title: "IT Approvals",
+      title: "IT & POI Approvals",
       description: "Manage and approve employee Income Tax declarations.",
       path: "/salary/it-declaration-approvals",
       icon: <CheckSquareOutlined />,
@@ -126,7 +126,7 @@ const SalaryDashboard: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={3} style={{ margin: 0 }}>Salary Module</Title>
+                  <Title level={3} style={{ margin: 0 }}>Salary Overview</Title>
                   <Breadcrumb
                     style={{ marginTop: 8 }}
                     items={[
@@ -147,7 +147,7 @@ const SalaryDashboard: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0 }}>Salary Module</Title>
+                  <Title level={2} style={{ margin: 0 }}>Salary Overview</Title>
                   <Breadcrumb
                     style={{ marginTop: 8 }}
                     items={[

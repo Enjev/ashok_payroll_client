@@ -9,7 +9,6 @@ import {
   ArrowLeftOutlined,
   HomeOutlined,
   FieldTimeOutlined,
-  UserSwitchOutlined,
 } from "@ant-design/icons";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./WebsiteSettings.css";
@@ -63,15 +62,6 @@ const modules = [
     icon: <FieldTimeOutlined />,
     description: "Execute, monitor & view health of background cron jobs",
   },
-  {
-    name: "Unregistered Punches",
-    title: "Unregistered Punches",
-    path: "/attendance/unregistered-punches",
-    color: "#fa541c",
-    bgColor: "#fff2e8",
-    icon: <UserSwitchOutlined />,
-    description: "Review, map, and reconcile biometric punches from unregistered employee codes",
-  },
 ];
 
 const WebsiteSettings: React.FC = () => {
@@ -104,12 +94,12 @@ const WebsiteSettings: React.FC = () => {
                 </span>
               </Flex>
               <div>
-                <Title level={3} style={{ margin: 0 }}>Website Settings</Title>
+                <Title level={3} style={{ margin: 0 }}>Web Settings</Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Website Settings" },
+                    { title: "Web Settings" },
                   ]}
                 />
               </div>
@@ -124,12 +114,12 @@ const WebsiteSettings: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0 }}>Website Settings</Title>
+                  <Title level={2} style={{ margin: 0 }}>Web Settings</Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Website Settings" },
+                      { title: "Web Settings" },
                     ]}
                   />
                 </div>

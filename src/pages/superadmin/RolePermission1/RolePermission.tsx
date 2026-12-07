@@ -450,7 +450,7 @@ const RolePermission: React.FC = () => {
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
                     {
-                      title: "Website Settings",
+                      title: "Web Settings",
                       onClick: () => navigate("/superadmin/website-settings"),
                     },
                     { title: "Role Permissions" },

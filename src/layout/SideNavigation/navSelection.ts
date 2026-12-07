@@ -8,10 +8,8 @@ const OWNERS: Array<[RegExp, string]> = [
   [/^\/dashboard\//, "/"],
   [/^\/(hr-overview|performance-dashboard|leave\/report|permission\/report|overtime\/report|salary\/abstract)$/, "/reports"],
   [/^\/(leave\/settings|permission\/settings|salary\/calculation-settings|attendance\/devices)$/, "/payrollsettings"],
-  [/^\/attendance\/unregistered-punches$/, "/superadmin/website-settings"],
   [/^\/superadmin\//, "/superadmin/website-settings"],
   [/^\/attendance\/details\//, "/attendance/register"],
-  [/^\/leave\/balances$/, "/leave/apply"],
   [/^\/worker-promotion$/, "/employee/worker-promotion"],
   [/^\/work-management$/, "/attendance/work-management"],
 ];

@@ -269,7 +269,7 @@ const Roles: React.FC = () => {
                       onClick: () => navigate("/"),
                     },
                     {
-                      title: "Website Settings",
+                      title: "Web Settings",
                       onClick: () => navigate("/superadmin/website-settings"),
                     },
                     {

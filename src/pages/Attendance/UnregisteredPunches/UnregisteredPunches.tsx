@@ -477,7 +477,7 @@ const UnregisteredPunches: React.FC = () => {
               </Flex>
               <div>
                                 <Title level={3} style={{ margin: 0 }}>
-                  Unregistered Employee Punches
+                  Unregistered Punches
                 </Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
@@ -513,13 +513,13 @@ const UnregisteredPunches: React.FC = () => {
                 </span>
                 <div>
                   <Title level={2} style={{ margin: 0 }}>
-                    Unregistered Employee Punches
+                    Unregistered Punches
                   </Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Website Settings", onClick: () => navigate("/superadmin/website-settings") },
+                      { title: "Attendance", onClick: () => navigate("/attendance") },
                       { title: "Unregistered Punches" },
                     ]}
                   />
