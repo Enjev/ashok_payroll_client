@@ -29,6 +29,7 @@ import {
   SaveOutlined,
   UndoOutlined,
   InfoCircleOutlined,
+  FilePdfOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -40,6 +41,10 @@ import WarningDialog from "../../../components/WarningDialog";
 import "../ApprovalOvertime/OvertimeApprovals.css";
 import "./OvertimePayment.css";
 import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
+import { useAuth } from "../../../route/AppContext";
+import { fetchAllPages } from "../../../utils/fetchAllPages";
+import { viewJsPdf } from "../../../utils/viewJsPdf";
+import { buildOvertimePaySheet, pickPaySheetRows } from "./overtimePaySheet";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -49,6 +54,7 @@ export interface OvertimeCalculationRow {
   id: number;
   empNo: string;
   empName: string;
+  division?: string;
   department: string;
   designation: string;
   branchName: string;
@@ -95,6 +101,8 @@ const OvertimePayment: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasPermission } = useAuth();
+  const canExport = hasPermission("OVERTIME_PAYMENT:EXPORT") || hasPermission("OVERTIME:EXPORT");
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -113,6 +121,9 @@ const OvertimePayment: React.FC = () => {
   const [resetting, setResetting] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [records, setRecords] = useState<OvertimeCalculationRow[]>([]);
+  const [exporting, setExporting] = useState<boolean>(false);
+  // The filters behind the rows on screen, so the PDF is not affected by a filter not yet applied.
+  const appliedParamsRef = useRef<any>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
   // Filters
@@ -291,6 +302,7 @@ const OvertimePayment: React.FC = () => {
         sortDir: "asc",
       };
 
+      appliedParamsRef.current = params;
       const res = await overtimeCalculationService.getOvertimeList(params);
       if (res?.status === "success" && res.data) {
         setRecords(res.data.content || []);
@@ -396,8 +408,9 @@ const OvertimePayment: React.FC = () => {
 
     const currentRequestId = ++calculationRequestIdRef.current;
 
+    // Saved payments are locked until reset, so ticking them (e.g. to print) calculates nothing.
     const selectedEmpNos = records
-      .filter((r) => keys.includes(r.id))
+      .filter((r) => keys.includes(r.id) && !r.isSaved)
       .map((r) => r.empNo);
 
     if (selectedEmpNos.length === 0) {
@@ -454,6 +467,11 @@ const OvertimePayment: React.FC = () => {
       setSelectedRowKeys(keysToCalculate);
     }
 
+    if (records.every((r) => !keysToCalculate.includes(r.id) || r.isSaved)) {
+      toastService.info("These overtime payments are already saved. Reset them to calculate again.");
+      return;
+    }
+
     await performCalculation(keysToCalculate);
   };
 
@@ -463,10 +481,9 @@ const OvertimePayment: React.FC = () => {
       return;
     }
 
-    const selectedEmpNos =
-      selectedRowKeys.length > 0
-        ? records.filter((r) => selectedRowKeys.includes(r.id)).map((r) => r.empNo)
-        : records.map((r) => r.empNo);
+    const selectedEmpNos = records
+      .filter((r) => (selectedRowKeys.length === 0 || selectedRowKeys.includes(r.id)) && !r.isSaved)
+      .map((r) => r.empNo);
 
     if (selectedEmpNos.length === 0) {
       toastService.warning("No employees available to save");
@@ -520,6 +537,46 @@ const OvertimePayment: React.FC = () => {
       toastService.error(err || "Failed to reset overtime payout");
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    const params = appliedParamsRef.current;
+    if (!params) return;
+
+    setExporting(true);
+    try {
+      const res = await fetchAllPages((page, size) =>
+        overtimeCalculationService.getOvertimeList({ ...params, page, size })
+      );
+      const rows = pickPaySheetRows<OvertimeCalculationRow>(res?.data?.content || [], selectedRowKeys);
+
+      if (rows.length === 0) {
+        toastService.warning(
+          selectedRowKeys.length > 0
+            ? "The selected employees have no calculated overtime to print"
+            : "No saved overtime payments match these filters. Calculate and Save first, or tick the employees to print."
+        );
+        return;
+      }
+      if (selectedRowKeys.length > rows.length) {
+        toastService.warning(
+          `${selectedRowKeys.length - rows.length} selected employee(s) were left out because their overtime is not calculated`
+        );
+      }
+
+      const company = companies.find((c) => (c.companyId || c.id) === params.companyId);
+      const monthLabel = monthsList.find((m) => m.value === params.month)?.label;
+      const doc = buildOvertimePaySheet(
+        rows,
+        company?.companyName || company?.name || "",
+        `${monthLabel} ${params.year}`
+      );
+      viewJsPdf(doc, `Overtime_Payment_${params.year}-${String(params.month).padStart(2, "0")}.pdf`);
+    } catch (err: any) {
+      toastService.error(typeof err === "string" ? err : "Failed to create the overtime PDF");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -1160,6 +1217,17 @@ const OvertimePayment: React.FC = () => {
 
           {/* Action Buttons: Calculate OR Save, Reset, Delete */}
           <Space wrap size="small">
+            {canExport && (
+              <Button
+                icon={<FilePdfOutlined />}
+                loading={exporting}
+                disabled={loading || calculating || saving}
+                onClick={handleDownloadPdf}
+                style={{ height: "32px", fontWeight: 500 }}
+              >
+                Download PDF {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+              </Button>
+            )}
             {isCalculated ? (
               <Button
                 type="primary"
