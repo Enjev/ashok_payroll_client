@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeftOutlined,
@@ -11,6 +11,8 @@ import {
   CalendarOutlined,
   DeleteOutlined,
   TableOutlined,
+  LeftOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 import {
   Breadcrumb,
@@ -28,10 +30,9 @@ import {
   Typography,
   Select,
   Calendar,
-  Badge,
   Modal,
   Flex,
-  Radio,
+  Segmented,
 } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
@@ -44,10 +45,15 @@ import "./Holidays.css";
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
 
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
+const yearOptions = (selectedYear: number | null) => {
+  const base = dayjs().year();
+  const years = new Set<number>();
+  for (let y = base - 2; y <= base + 3; y++) years.add(y);
+  if (selectedYear) years.add(selectedYear);
+  return Array.from(years)
+    .sort((a, b) => a - b)
+    .map((y) => ({ label: String(y), value: y }));
+};
 
 const Holidays: React.FC = () => {
   const navigate = useNavigate();
@@ -63,15 +69,29 @@ const Holidays: React.FC = () => {
   const [selected, setSelected] = useState<HolidayRow | null>(null);
   const [searchText, setSearchText] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [selectedYear, setSelectedYear] = useState<number | null>(dayjs().year());
+  const [calendarDate, setCalendarDate] = useState<Dayjs>(dayjs());
+  const [calendarMode, setCalendarMode] = useState<"month" | "year">("month");
   const [viewMode, setViewMode] = useState<"table" | "calendar">("calendar");
 
   useEffect(() => {
     fetchBranches();
   }, []);
 
-  // Removed auto-fetch useEffect to allow manual 'Apply' only
+  // Auto-select the first branch once branches are loaded
+  useEffect(() => {
+    if (selectedBranch === null && branches.length > 0) {
+      setSelectedBranch(branches[0].branchId);
+    }
+  }, [branches, selectedBranch]);
+
+  // Auto-load holidays whenever the branch or year changes
+  useEffect(() => {
+    if (selectedBranch && selectedYear) {
+      fetchHolidays();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBranch, selectedYear]);
 
   const fetchBranches = async () => {
     try {
@@ -97,10 +117,10 @@ const Holidays: React.FC = () => {
 
     setLoading(true);
     try {
+      // Always load the whole year so month/year navigation in the calendar needs no refetch
       const resp = await leaveService.searchHolidays({
         branchId: selectedBranch,
         year: selectedYear,
-        month: selectedMonth,
         search: searchText.trim() || undefined,
       });
 
@@ -134,10 +154,20 @@ const Holidays: React.FC = () => {
 
   const handleResetClick = () => {
     setSearchText("");
-    setSelectedBranch(null);
-    setSelectedYear(null);
-    setSelectedMonth(null);
-    setHolidays([]);
+    setSelectedBranch(branches.length > 0 ? branches[0].branchId : null);
+    setSelectedYear(dayjs().year());
+    setCalendarDate(dayjs());
+    setCalendarMode("month");
+  };
+
+  const handleCalendarChange = (date: Dayjs) => {
+    setCalendarDate(date);
+    if (date.year() !== selectedYear) setSelectedYear(date.year());
+  };
+
+  const handleYearSelect = (year: number) => {
+    setSelectedYear(year);
+    setCalendarDate((d) => d.year(year));
   };
 
   const handleDelete = async (holidayId: number) => {
@@ -224,21 +254,107 @@ const Holidays: React.FC = () => {
     },
   ];
 
-  const getListData = (value: Dayjs) => {
-    const dateStr = value.format("YYYY-MM-DD");
-    return filteredHolidays.filter((h) => h.holidayDate === dateStr);
+  const holidaysByDate = useMemo(() => {
+    const map = new Map<string, HolidayRow[]>();
+    filteredHolidays.forEach((h) => {
+      const key = String(h.holidayDate).slice(0, 10);
+      map.set(key, [...(map.get(key) ?? []), h]);
+    });
+    return map;
+  }, [filteredHolidays]);
+
+  const holidaysInMonth = (d: Dayjs) =>
+    filteredHolidays
+      .filter((h) => String(h.holidayDate).slice(0, 7) === d.format("YYYY-MM"))
+      .sort((a, b) => String(a.holidayDate).localeCompare(String(b.holidayDate)));
+
+  const monthHolidays = useMemo(
+    () => holidaysInMonth(calendarDate),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredHolidays, calendarDate.format("YYYY-MM")]
+  );
+
+  const openEdit = (holiday: HolidayRow) => {
+    setSelected(holiday);
+    setModalMode("edit");
+    setModalOpen(true);
   };
 
-  const dateCellRender = (value: Dayjs) => {
-    const listData = getListData(value);
-    return (
-      <ul className="events">
-        {listData.map((item) => (
-          <li key={item.key}>
-            <Badge status="success" text={item.holidayName} />
+  const cellRender = (current: Dayjs, info: any) => {
+    if (info.type === "date") {
+      const list = holidaysByDate.get(current.format("YYYY-MM-DD")) ?? [];
+      if (!list.length) return null;
+      return (
+        <ul className="hol-events hol-has-holiday">
+          {list.map((item) => (
+            <li
+              key={item.key}
+              className={`hol-pill${item.isActive === false ? " inactive" : ""}`}
+              title={item.holidayName}
+            >
+              {item.holidayName}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    if (info.type === "month") {
+      const list = holidaysInMonth(current);
+      if (!list.length) return null;
+      return (
+        <ul className="hol-events hol-has-holiday">
+          <li className="hol-month-count">
+            {list.length} {list.length === 1 ? "holiday" : "holidays"}
           </li>
-        ))}
-      </ul>
+          {list.slice(0, 3).map((item) => (
+            <li
+              key={item.key}
+              className={`hol-pill${item.isActive === false ? " inactive" : ""}`}
+              title={item.holidayName}
+            >
+              <b>{dayjs(item.holidayDate).format("DD")}</b> {item.holidayName}
+            </li>
+          ))}
+          {list.length > 3 && <li className="hol-more">+{list.length - 3} more</li>}
+        </ul>
+      );
+    }
+    return null;
+  };
+
+  const stepCalendar = (dir: 1 | -1) =>
+    handleCalendarChange(calendarDate.add(dir, calendarMode));
+
+  const renderCalendarHeader = () => {
+    const yearTotal = filteredHolidays.length;
+    const countLabel =
+      calendarMode === "month"
+        ? `${monthHolidays.length} ${monthHolidays.length === 1 ? "holiday" : "holidays"} in ${calendarDate.format("MMMM")}`
+        : `${yearTotal} ${yearTotal === 1 ? "holiday" : "holidays"} in ${calendarDate.year()}`;
+    const hasAny = calendarMode === "month" ? monthHolidays.length > 0 : yearTotal > 0;
+
+    return (
+      <div className="hol-cal-header">
+        <div className="hol-cal-nav">
+          <Button shape="circle" icon={<LeftOutlined />} onClick={() => stepCalendar(-1)} />
+          <div className="hol-cal-title">
+            {calendarMode === "month" ? calendarDate.format("MMMM YYYY") : calendarDate.format("YYYY")}
+          </div>
+          <Button shape="circle" icon={<RightOutlined />} onClick={() => stepCalendar(1)} />
+          <Button onClick={() => handleCalendarChange(dayjs())}>Today</Button>
+        </div>
+        <div className="hol-cal-actions">
+          <span className={`hol-count-chip${hasAny ? "" : " empty"}`}>{countLabel}</span>
+          <Segmented
+            value={calendarMode}
+            onChange={(v) => setCalendarMode(v as "month" | "year")}
+            options={[
+              { label: "Month", value: "month" },
+              { label: "Year", value: "year" },
+            ]}
+          />
+        </div>
+      </div>
     );
   };
 
@@ -377,35 +493,11 @@ const Holidays: React.FC = () => {
                 <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: '#595959' }}>Year</div>
                 <Select
                   value={selectedYear}
-                  onChange={setSelectedYear}
+                  onChange={handleYearSelect}
                   style={{ width: '100%' }}
                   placeholder="Select Year"
-                >
-                  {[...Array(5)].map((_, i) => {
-                    const year = dayjs().year() - 1 + i;
-                    return (
-                      <Select.Option key={year} value={year}>
-                        {year}
-                      </Select.Option>
-                    );
-                  })}
-                </Select>
-              </div>
-              <div>
-                <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: '#595959' }}>Month</div>
-                <Select
-                  value={selectedMonth}
-                  onChange={setSelectedMonth}
-                  style={{ width: '100%' }}
-                  placeholder="Select Month"
-                  allowClear
-                >
-                  {MONTHS.map((month, index) => (
-                    <Select.Option key={index} value={index}>
-                      {month}
-                    </Select.Option>
-                  ))}
-                </Select>
+                  options={yearOptions(selectedYear)}
+                />
               </div>
               {viewMode === "table" && (
                 <div>
@@ -459,36 +551,11 @@ const Holidays: React.FC = () => {
                 <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Year</div>
                 <Select
                   value={selectedYear}
-                  onChange={setSelectedYear}
+                  onChange={handleYearSelect}
                   style={{ width: '100%' }}
                   placeholder="Select Year"
-                >
-                  {[...Array(5)].map((_, i) => {
-                    const year = dayjs().year() - 1 + i;
-                    return (
-                      <Select.Option key={year} value={year}>
-                        {year}
-                      </Select.Option>
-                    );
-                  })}
-                </Select>
-              </div>
-
-              <div style={{ width: 150, flex: '0 0 auto' }}>
-                <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: '#595959' }}>Month</div>
-                <Select
-                  value={selectedMonth}
-                  onChange={setSelectedMonth}
-                  style={{ width: '100%' }}
-                  placeholder="Select Month"
-                  allowClear
-                >
-                  {MONTHS.map((month, index) => (
-                    <Select.Option key={index} value={index}>
-                      {month}
-                    </Select.Option>
-                  ))}
-                </Select>
+                  options={yearOptions(selectedYear)}
+                />
               </div>
 
               {viewMode === "table" && (
@@ -543,40 +610,48 @@ const Holidays: React.FC = () => {
             scroll={{ x: "max-content" }}
           />
         ) : (
-          <Card>
+          <Card className="hol-cal-card" styles={{ body: { padding: isMobile ? 12 : 24 } }}>
             <Calendar
-              headerRender={({ type, onTypeChange }) => (
-                <div style={{ padding: '16px', display: 'flex', justifyContent: 'flex-end' }}>
-                  <Space>
-                    <div className="ant-picker-calendar-mode-switch">
-                      <Radio.Group
-                        size="small"
-                        onChange={(e) => onTypeChange(e.target.value)}
-                        value={type}
-                      >
-                        <Radio.Button value="month">Month</Radio.Button>
-                        <Radio.Button value="year">Year</Radio.Button>
-                      </Radio.Group>
-                    </div>
-                  </Space>
-                </div>
-              )}
-              value={
-                selectedYear 
-                  ? dayjs().year(selectedYear).month(selectedMonth ?? dayjs().month()) 
-                  : undefined
-              }
-              cellRender={dateCellRender}
-              onSelect={(date) => {
-                const dateStr = date.format("YYYY-MM-DD");
-                const holiday = filteredHolidays.find((h) => h.holidayDate === dateStr);
-                if (holiday) {
-                  setSelected(holiday);
-                  setModalMode("edit");
-                  setModalOpen(true);
+              className="hol-calendar"
+              headerRender={renderCalendarHeader}
+              value={calendarDate}
+              mode={calendarMode}
+              cellRender={cellRender}
+              onSelect={(date, { source }) => {
+                if (source === "month") {
+                  // Year view: drill into the clicked month
+                  setCalendarDate(date);
+                  setCalendarMode("month");
+                  return;
                 }
+                if (source !== "date") return;
+                const holiday = (holidaysByDate.get(date.format("YYYY-MM-DD")) ?? [])[0];
+                if (holiday) openEdit(holiday);
+                else handleCalendarChange(date);
               }}
             />
+
+            {calendarMode === "month" && monthHolidays.length > 0 && (
+              <div className="hol-month-list">
+                <div className="hol-month-list-title">Holidays in {calendarDate.format("MMMM YYYY")}</div>
+                <div className="hol-month-list-items">
+                  {monthHolidays.map((h) => (
+                    <button
+                      type="button"
+                      key={h.key}
+                      className={`hol-chip${h.isActive === false ? " inactive" : ""}`}
+                      onClick={() => openEdit(h)}
+                    >
+                      <span className="hol-chip-date">
+                        <b>{dayjs(h.holidayDate).format("DD")}</b>
+                        {dayjs(h.holidayDate).format("ddd")}
+                      </span>
+                      <span className="hol-chip-name">{h.holidayName}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </Card>
         )}
 
