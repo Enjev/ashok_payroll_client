@@ -292,7 +292,7 @@ const ManualPunchAdmin: React.FC = () => {
             // Only clear once the calendar has loaded for this branch and date
             if (selectedEmployee?.branchId && punchDateStr) form.setFieldValue("status", undefined);
         }
-    }, [holidayOk, attendanceStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [holidayOk, attendanceStatus]);
 
     // ── Search Employees ──────────────────────────────────────────
     const searchEmployees = useCallback(async (query: string) => {
