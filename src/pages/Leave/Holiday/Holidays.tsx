@@ -90,7 +90,6 @@ const Holidays: React.FC = () => {
     if (selectedBranch && selectedYear) {
       fetchHolidays();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBranch, selectedYear]);
 
   const fetchBranches = async () => {
@@ -270,7 +269,6 @@ const Holidays: React.FC = () => {
 
   const monthHolidays = useMemo(
     () => holidaysInMonth(calendarDate),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [filteredHolidays, calendarDate.format("YYYY-MM")]
   );
 

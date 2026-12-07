@@ -97,14 +97,12 @@ const BulkManualPunchAdmin: React.FC = () => {
 
     useEffect(() => {
         targetBranchIds.forEach((b: any) => ensureHolidays(b, punchDateStr));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [targetBranchIds.join(","), punchDateStr]);
 
     useEffect(() => {
         if (!holidayOk && HOLIDAY_STATUSES.includes(attendanceStatus) && targetBranchIds.length > 0) {
             form.setFieldValue("status", undefined);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [holidayOk, attendanceStatus]);
 
     // Submission state
