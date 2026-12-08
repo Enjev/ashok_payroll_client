@@ -9,7 +9,13 @@ import {
   ArrowLeftOutlined,
   HomeOutlined,
   FieldTimeOutlined,
+  HistoryOutlined,
+  TeamOutlined,
+  UnlockOutlined,
 } from "@ant-design/icons";
+import { useAuth } from "../../../route/AppContext";
+import { canViewChangeHistory, isFullSupport } from "../../../utils/account";
+import { PAGE_ACCESS, satisfiesAccess } from "../../../constants/pageAccess";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./WebsiteSettings.css";
 
@@ -64,11 +70,48 @@ const modules = [
   },
 ];
 
+const changeHistory = {
+  name: "Change History",
+  title: "Change History",
+  path: "/superadmin/change-history",
+  color: "#2f54eb",
+  bgColor: "#f0f5ff",
+  icon: <HistoryOutlined />,
+  description: "See who changed what, and every sign-in",
+};
+
+const lockedSignIns = {
+  name: "Locked Sign-ins",
+  title: "Locked Sign-ins",
+  path: "/superadmin/locked-sign-ins",
+  color: "#d48806",
+  bgColor: "#fffbe6",
+  icon: <UnlockOutlined />,
+  description: "Unlock people blocked after wrong one-time codes",
+};
+
+const supportAccounts = {
+  name: "Support Accounts",
+  title: "Support Accounts",
+  path: "/superadmin/support-accounts",
+  color: "#531dab",
+  bgColor: "#f9f0ff",
+  icon: <TeamOutlined />,
+  description: "Add, change and switch off support logins",
+};
+
 const WebsiteSettings: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
+  const { user } = useAuth();
+  const cards = [
+    ...modules,
+    ...(canViewChangeHistory(user) ? [changeHistory] : []),
+    ...(satisfiesAccess(PAGE_ACCESS["superadmin/locked-sign-ins"], hasPermission) ? [lockedSignIns] : []),
+    ...(isFullSupport(user) ? [supportAccounts] : []),
+  ];
 
   if (!hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
     return (
@@ -130,7 +173,7 @@ const WebsiteSettings: React.FC = () => {
       </Row>
 
       <Row gutter={[24, 24]}>
-        {modules.map((mod, index) => (
+        {cards.map((mod, index) => (
           <Col xs={24} sm={12} lg={8} xl={6} key={index}>
             <Card
               className="website-settings-card"

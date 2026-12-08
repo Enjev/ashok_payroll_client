@@ -3,7 +3,8 @@ import { Navigate } from "react-router-dom";
 import { Spin } from "antd";
 import { useAuth } from "./AppContext";
 import { usePermissions } from "../hooks/usePermission";
-import { PAGE_ACCESS, satisfiesAccess } from "../constants/pageAccess";
+import { canOpenPage } from "../constants/pageAccess";
+import { isSupport } from "../utils/account";
 
 /**
  * The first route a session may land on, picked from its permissions in the same
@@ -16,7 +17,7 @@ import { PAGE_ACCESS, satisfiesAccess } from "../constants/pageAccess";
  * open. Both the root route and the post-login redirect ask this helper instead,
  * so a session always ends up on a page its permissions actually allow.
  */
-export const pickHomeRoute = (permissions: string[] | null | undefined): string | null => {
+export const pickHomeRoute = (permissions: string[] | null | undefined, support = false): string | null => {
   const perms = Array.isArray(permissions) ? permissions : [];
   const has = (p: string) => perms.includes(p);
 
@@ -39,7 +40,7 @@ export const pickHomeRoute = (permissions: string[] | null | undefined): string 
     ["employee/log-performance", "/employee/log-performance"],
   ];
   for (const [page, route] of candidates) {
-    if (satisfiesAccess(PAGE_ACCESS[page], has)) return route;
+    if (canOpenPage(page, has, support)) return route;
   }
   return null;
 };
@@ -55,7 +56,7 @@ interface HomeRouteProps {
  * instead of /unauthorized. Unauthenticated sessions go to /login.
  */
 export const HomeRoute: React.FC<HomeRouteProps> = ({ children }) => {
-  const { isAuthenticated, permissions, isLoadingPermissions } = useAuth();
+  const { isAuthenticated, permissions, isLoadingPermissions, user } = useAuth();
   const { hasPermission } = usePermissions();
 
   if (!isAuthenticated) {
@@ -74,6 +75,6 @@ export const HomeRoute: React.FC<HomeRouteProps> = ({ children }) => {
     return <>{children}</>;
   }
 
-  const target = pickHomeRoute(permissions);
+  const target = pickHomeRoute(permissions, isSupport(user));
   return <Navigate to={target ?? "/unauthorized"} replace />;
 };

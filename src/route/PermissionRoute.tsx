@@ -3,7 +3,8 @@ import { Navigate } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermission';
 import { Spin, Alert } from 'antd';
 import { useAuth } from '../route/AppContext';
-import { PAGE_ACCESS, satisfiesAccess } from '../constants/pageAccess';
+import { canOpenPage } from '../constants/pageAccess';
+import { isSupport } from '../utils/account';
 import './PermissionRoute.css';
 
 interface PermissionRouteProps {
@@ -25,7 +26,7 @@ export const PermissionRoute: React.FC<PermissionRouteProps> = ({
   showError = false
 }) => {
   const { hasPermission, isLoading, error } = usePermissions();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -53,7 +54,7 @@ export const PermissionRoute: React.FC<PermissionRouteProps> = ({
 
   let hasAccess: boolean;
   if (page !== undefined) {
-    hasAccess = satisfiesAccess(PAGE_ACCESS[page], hasPermission);
+    hasAccess = canOpenPage(page, hasPermission, isSupport(user));
   } else if (permissionsAny && permissionsAny.length > 0) {
     hasAccess = permissionsAny.some((perm) => hasPermission(perm));
   } else {

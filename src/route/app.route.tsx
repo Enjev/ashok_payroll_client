@@ -151,6 +151,11 @@ import EntityOperationSetup from "../pages/superadmin/EntityOperationSetup/Entit
 import RolePermission from "../pages/superadmin/RolePermission1/RolePermission";
 import AccessRoles from "../pages/superadmin/AccessRoles/AccessRoles";
 import CronJobs from "../pages/superadmin/CronJobs/CronJobs";
+import ChangeHistory from "../pages/superadmin/ChangeHistory/ChangeHistory";
+import SupportAccounts from "../pages/superadmin/SupportAccounts/SupportAccounts";
+import LockedSignIns from "../pages/superadmin/LockedSignIns/LockedSignIns";
+import { AccountRoute } from "./AccountRoute";
+import { canViewChangeHistory, isFullSupport, isSupport } from "../utils/account";
 
 
 export function AppRoutes() {
@@ -203,7 +208,38 @@ export function AppRoutes() {
                 </PermissionRoute>
               ),
             },
-            { path: "profile", element: <Profile /> },
+            {
+              path: "profile",
+              element: (
+                <AccountRoute allow={(user) => !isSupport(user)}>
+                  <Profile />
+                </AccountRoute>
+              ),
+            },
+            {
+              path: "superadmin/change-history",
+              element: (
+                <AccountRoute allow={canViewChangeHistory}>
+                  <ChangeHistory />
+                </AccountRoute>
+              ),
+            },
+            {
+              path: "superadmin/support-accounts",
+              element: (
+                <AccountRoute allow={isFullSupport}>
+                  <SupportAccounts />
+                </AccountRoute>
+              ),
+            },
+            {
+              path: "superadmin/locked-sign-ins",
+              element: (
+                <PermissionRoute page="superadmin/locked-sign-ins">
+                  <LockedSignIns />
+                </PermissionRoute>
+              ),
+            },
             { path: "change-password", element: <ChangePassword /> },
             {
               path: "reports",
