@@ -121,6 +121,9 @@ const OvertimePayment: React.FC = () => {
   const [exporting, setExporting] = useState<boolean>(false);
   // The filters behind the rows on screen, so the PDF is not affected by a filter not yet applied.
   const appliedParamsRef = useRef<any>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [selectingAll, setSelectingAll] = useState<boolean>(false);
+  const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -290,6 +293,11 @@ const OvertimePayment: React.FC = () => {
         sortDir: "asc",
       };
 
+      // Ticks carry across pages, but not to a different set of filters.
+      const filtersOf = (query: any) => JSON.stringify({ ...query, page: 0, size: 0 });
+      if (appliedParamsRef.current && filtersOf(appliedParamsRef.current) !== filtersOf(params)) {
+        setSelectedRowKeys([]);
+      }
       appliedParamsRef.current = params;
       const res = await overtimeCalculationService.getOvertimeList(params);
       if (res?.status === "success" && res.data) {
@@ -376,6 +384,7 @@ const OvertimePayment: React.FC = () => {
         calculationMonth: selectedMonth,
       });
       toastService.success("Overtime records synced successfully from attendance logs");
+      setSelectedRowKeys([]);
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
       toastService.error(err || "Failed to sync overtime");
@@ -422,9 +431,49 @@ const OvertimePayment: React.FC = () => {
     try {
       await overtimeCalculationService.deleteOvertime(record.id);
       toastService.success(`Deleted overtime record for ${record.empName} (${record.empNo})`);
+      setSelectedRowKeys((prev) => prev.filter((k) => k !== record.id));
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
       toastService.error(err || "Failed to delete overtime record");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleSelectAll = async () => {
+    const params = appliedParamsRef.current;
+    if (!params) return;
+
+    setSelectingAll(true);
+    try {
+      const res = await fetchAllPages((page, size) =>
+        overtimeCalculationService.getOvertimeList({ ...params, page, size })
+      );
+      const rows: OvertimeCalculationRow[] = res?.data?.content || [];
+      setSelectedRowKeys(rows.filter((r) => !r.isSaved).map((r) => r.id));
+    } catch (err: any) {
+      toastService.error(typeof err === "string" ? err : "Failed to select all employees");
+    } finally {
+      setSelectingAll(false);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedRowKeys.length === 0 || !selectedCompany) return;
+
+    setDeleting(true);
+    try {
+      await overtimeCalculationService.deleteOvertimeBatch({
+        companyId: selectedCompany,
+        calculationYear: selectedYear,
+        calculationMonth: selectedMonth,
+        ids: selectedRowKeys.map(Number),
+      });
+      toastService.success(`Deleted overtime records for ${selectedRowKeys.length} employee(s)`);
+      setSelectedRowKeys([]);
+      fetchOvertimeRecords(1, pagination.pageSize);
+    } catch (err: any) {
+      toastService.error(err || "Failed to delete overtime records");
     } finally {
       setDeleting(false);
     }
@@ -1009,28 +1058,63 @@ const OvertimePayment: React.FC = () => {
       <Card variant="borderless" className="ot-table-card">
         {/* Card Toolbar */}
         <div className="ot-table-card-toolbar">
-          <Flex align="center" gap="small">
+          <Flex align="center" gap="small" wrap="wrap">
             <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
               Employee Overtime Register ({selectedMonthLabel} {selectedYear})
             </Text>
+            {selectedRowKeys.length > 0 && (
+              <>
+                <Tag color="blue" style={{ marginLeft: 8 }}>
+                  {selectedRowKeys.length} selected
+                </Tag>
+                {/* The header checkbox ticks one page only. */}
+                {selectedRowKeys.length < pagination.total && (
+                  <Button type="link" size="small" loading={selectingAll} onClick={handleSelectAll}>
+                    Select all {pagination.total}
+                  </Button>
+                )}
+                <Button type="link" size="small" onClick={() => setSelectedRowKeys([])}>
+                  Clear
+                </Button>
+              </>
+            )}
           </Flex>
 
-          {canExport && (
+          <Space wrap size="small">
+            {canExport && (
+              <Button
+                icon={<FilePdfOutlined />}
+                loading={exporting}
+                disabled={loading || syncing}
+                onClick={handleDownloadPdf}
+                style={{ height: "32px", fontWeight: 500 }}
+              >
+                Download PDF
+              </Button>
+            )}
             <Button
-              icon={<FilePdfOutlined />}
-              loading={exporting}
-              disabled={loading || syncing}
-              onClick={handleDownloadPdf}
-              style={{ height: "32px", fontWeight: 500 }}
+              danger
+              icon={<DeleteOutlined />}
+              loading={deleting}
+              disabled={selectedRowKeys.length === 0}
+              onClick={() => setBulkDeleteModalOpen(true)}
+              style={{ height: "32px", fontWeight: 600 }}
             >
-              Download PDF
+              Delete {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
             </Button>
-          )}
+          </Space>
         </div>
 
         <Table
           className="ot-table"
           rowKey="id"
+          rowSelection={{
+            selectedRowKeys,
+            onChange: setSelectedRowKeys,
+            preserveSelectedRowKeys: true,
+            // A payment saved earlier cannot be deleted.
+            getCheckboxProps: (r: OvertimeCalculationRow) => ({ disabled: r.isSaved }),
+          }}
           columns={columns}
           dataSource={records.map((r) => toPayable(r, rateMultiplierFilter, roundOff))}
           loading={loading || syncing}
@@ -1078,7 +1162,7 @@ const OvertimePayment: React.FC = () => {
         title="Confirm Delete"
         content={
           recordToDelete
-            ? `Are you sure you want to delete the overtime record for ${recordToDelete.empName} (${recordToDelete.empNo})?`
+            ? `Delete ${recordToDelete.empName} (${recordToDelete.empNo}) from this month's overtime list? Sync & Recalculate brings them back.`
             : "Are you sure you want to delete this overtime record?"
         }
         cancelButtonLabel="Cancel"
@@ -1093,6 +1177,20 @@ const OvertimePayment: React.FC = () => {
           }
           setSingleDeleteModalOpen(false);
           setRecordToDelete(null);
+        }}
+      />
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <WarningDialog
+        open={bulkDeleteModalOpen}
+        title="Confirm Delete"
+        content={`Delete ${selectedRowKeys.length} employee(s) from this month's overtime list? Sync & Recalculate brings them back.`}
+        cancelButtonLabel="Cancel"
+        proceedButtonLabel="Delete"
+        onCancel={() => setBulkDeleteModalOpen(false)}
+        onProceed={() => {
+          setBulkDeleteModalOpen(false);
+          handleDeleteSelected();
         }}
       />
     </div>
