@@ -8,23 +8,36 @@ export interface PaySheetRow {
   division?: string;
   department?: string;
   overtimeHours: number;
+  hourlySalary: number;
   dailySalary: number;
+  rateMultiplier: string;
   overtimeAmount: number;
-  status: string;
   isSaved: boolean;
 }
 
 /**
- * Who goes on the sheet. Ticked employees go on it once their amount has been calculated; with
- * nothing ticked, only saved payments do. Ordered by division, department, then employee ID.
+ * The row as it is paid: at the override multiplier if one is chosen, then rounded up to the next
+ * multiple of roundTo rupees (0 = no round off). A payment saved earlier stays as it was saved.
  */
-export const pickPaySheetRows = <T extends PaySheetRow>(rows: T[], selectedIds: unknown[]): T[] => {
-  const picked = selectedIds.length > 0
-    ? rows.filter((r) => selectedIds.includes(r.id) && (r.isSaved || r.status === "CALCULATED"))
-    : rows.filter((r) => r.isSaved);
+export const toPayable = <T extends PaySheetRow>(row: T, override: string | undefined, roundTo: number): T => {
+  if (row.isSaved) return row;
 
+  // Whole paise, so that 170.00 is not pushed up to 175 by a floating point remainder.
+  const paise = override
+    ? Math.round((Math.round(row.hourlySalary * 100) * Math.round(row.overtimeHours * 100) * parseFloat(override)) / 100)
+    : Math.round(Number(row.overtimeAmount || 0) * 100);
+
+  return {
+    ...row,
+    rateMultiplier: override || row.rateMultiplier,
+    overtimeAmount: roundTo > 0 ? Math.ceil(paise / (roundTo * 100)) * roundTo : paise / 100,
+  };
+};
+
+/** Ordered by division, department, then employee ID. */
+export const sortPaySheetRows = <T extends PaySheetRow>(rows: T[]): T[] => {
   const compare = (a?: string, b?: string) => (a || "").localeCompare(b || "", undefined, { numeric: true });
-  return [...picked].sort(
+  return [...rows].sort(
     (a, b) => compare(a.division, b.division) || compare(a.department, b.department) || compare(a.empNo, b.empNo)
   );
 };

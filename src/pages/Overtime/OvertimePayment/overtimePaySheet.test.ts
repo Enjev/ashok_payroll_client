@@ -1,6 +1,6 @@
-import { pickPaySheetRows, PaySheetRow } from "./overtimePaySheet";
+import { sortPaySheetRows, toPayable, PaySheetRow } from "./overtimePaySheet";
 
-// jsPDF does not load under jsdom, and picking the rows does not draw anything.
+// jsPDF does not load under jsdom, and working out the rows does not draw anything.
 jest.mock("jspdf", () => ({ jsPDF: jest.fn() }));
 jest.mock("jspdf-autotable", () => jest.fn());
 
@@ -10,30 +10,42 @@ const row = (id: number, extra: Partial<PaySheetRow> = {}): PaySheetRow => ({
   empName: `Employee ${id}`,
   division: "Spinning",
   department: "Ring",
-  overtimeHours: 2,
-  dailySalary: 500,
-  overtimeAmount: 125,
-  status: "SAVED",
-  isSaved: true,
+  overtimeHours: 1.08,
+  hourlySalary: 53.13,
+  dailySalary: 425,
+  rateMultiplier: "1X",
+  overtimeAmount: 57.38,
+  isSaved: false,
   ...extra,
 });
 
-const pending = { status: "PENDING", isSaved: false };
-const calculated = { status: "CALCULATED", isSaved: false };
+describe("toPayable", () => {
+  it("rounds up to the next multiple of the chosen rupees", () => {
+    const amounts = [0, 1, 5, 10].map((to) => toPayable(row(1), undefined, to).overtimeAmount);
 
-describe("pickPaySheetRows", () => {
-  it("takes only saved payments when nothing is ticked", () => {
-    const rows = [row(1), row(2, calculated), row(3, pending), row(4, { status: "CALCULATED" })];
-
-    expect(pickPaySheetRows(rows, []).map((r) => r.id)).toEqual([1, 4]);
+    expect(amounts).toEqual([57.38, 58, 60, 60]);
   });
 
-  it("takes the ticked employees that have a calculated amount", () => {
-    const rows = [row(1), row(2, calculated), row(3, pending), row(4)];
-
-    expect(pickPaySheetRows(rows, [2, 3, 4]).map((r) => r.id)).toEqual([2, 4]);
+  it("leaves an exact multiple, and nothing, as they are", () => {
+    expect(toPayable(row(1, { overtimeAmount: 170 }), undefined, 5).overtimeAmount).toBe(170);
+    expect(toPayable(row(1, { overtimeAmount: 0 }), undefined, 5).overtimeAmount).toBe(0);
   });
 
+  it("works the amount out again at the override multiplier before rounding", () => {
+    const paid = toPayable(row(1), "2X", 0);
+
+    expect(paid.rateMultiplier).toBe("2X");
+    expect(paid.overtimeAmount).toBe(114.76);
+  });
+
+  it("does not change a payment saved earlier", () => {
+    const saved = row(1, { isSaved: true });
+
+    expect(toPayable(saved, "2X", 10)).toBe(saved);
+  });
+});
+
+describe("sortPaySheetRows", () => {
   it("orders by division, department, then employee ID", () => {
     const rows = [
       row(10),
@@ -42,6 +54,6 @@ describe("pickPaySheetRows", () => {
       row(4, { division: "Admin" }),
     ];
 
-    expect(pickPaySheetRows(rows, []).map((r) => r.empNo)).toEqual(["E4", "E3", "E2", "E10"]);
+    expect(sortPaySheetRows(rows).map((r) => r.empNo)).toEqual(["E4", "E3", "E2", "E10"]);
   });
 });
