@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { PAGE_ACCESS, satisfiesAccess, accessForPath, EMPLOYEE_VIEWS } from "./pageAccess";
+import { PAGE_ACCESS, satisfiesAccess, accessForPath, EMPLOYEE_VIEWS, SELF_SERVICE_PAGES, canOpenPage } from "./pageAccess";
 
 const operationOf = (permission: string) => permission.split(":")[1];
 const isViewOperation = (permission: string) => operationOf(permission).startsWith("VIEW");
@@ -71,5 +71,22 @@ describe("satisfiesAccess", () => {
 
   it("looks a page up with or without a leading slash", () => {
     expect(accessForPath("/attendance/register")).toBe(PAGE_ACCESS["attendance/register"]);
+  });
+});
+
+describe("support logins", () => {
+  const everything = () => true;
+
+  it("never open a person's own records", () => {
+    SELF_SERVICE_PAGES.forEach((page) => {
+      expect(PAGE_ACCESS[page]).toBeDefined();
+      expect(canOpenPage(page, everything, true)).toBe(false);
+      expect(canOpenPage(`/${page}`, everything, false)).toBe(true);
+    });
+  });
+
+  it("still open the pages their permissions allow", () => {
+    expect(canOpenPage("employee", everything, true)).toBe(true);
+    expect(canOpenPage("employee", () => false, true)).toBe(false);
   });
 });

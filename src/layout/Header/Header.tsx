@@ -9,6 +9,7 @@ import {
   Modal,
   Form,
   Input,
+  Tag,
 } from "antd";
 import {
   BellOutlined,
@@ -19,6 +20,7 @@ import {
 import { authService } from "../../services/api.services";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../route/AppContext";
+import { isSupport } from "../../utils/account";
 import "./Header.css";
 import WarningDialog from "../../components/WarningDialog";
 import logo from "../../assets/logo/ashok_logo_landscape.png";
@@ -116,13 +118,15 @@ const Header: React.FC<HeaderProps> = ({
     navigate("/login");
   };
 
+  const support = isSupport(user);
+
   const userMenuItems = [
     {
       key: "profile",
       icon: <UserOutlined />,
       label: (
-        <Link to="/profile" className="header-dropdown-link">
-          My Profile
+        <Link to={support ? "/change-password" : "/profile"} className="header-dropdown-link">
+          {support ? "Change Password" : "My Profile"}
         </Link>
       ),
     },
@@ -204,9 +208,10 @@ const Header: React.FC<HeaderProps> = ({
               />
               {!isMobile && (
                 <Text className="header-user-text">
-                  {user?.first_name} {user?.last_name}
+                  {support ? user?.fullName || user?.username : `${user?.first_name ?? ""} ${user?.last_name ?? ""}`}
                 </Text>
               )}
+              {support && <Tag color="purple">Support</Tag>}
             </Button>
           </Dropdown>
         </Space>

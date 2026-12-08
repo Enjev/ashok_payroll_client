@@ -141,7 +141,7 @@ const ResignationApprovals: React.FC = () => {
       if (userData) {
         try {
           const userObj = JSON.parse(userData);
-          empNo = userObj?.empNo;
+          empNo = userObj?.empNo || (userObj?.userType === 'SUPPORT' ? userObj?.username : null);
         } catch (e) {
           console.error('Failed to parse user data:', e);
         }

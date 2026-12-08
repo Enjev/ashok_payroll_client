@@ -5,12 +5,15 @@ import { useNavigate } from "react-router-dom";
 import { authService } from "../../../services/api.services";
 import { passwordRules } from "../../../utils/passwordPolicy";
 import toastService from "../../../utils/toastService";
+import { useAuth } from "../../../route/AppContext";
+import { isSupport } from "../../../utils/account";
 import "./ChangePassword.css";
 
 const { Title, Text } = Typography;
 
 const ChangePassword: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
 
@@ -45,7 +48,7 @@ const ChangePassword: React.FC = () => {
           <Button
             type="text"
             icon={<ArrowLeftOutlined />}
-            onClick={() => navigate("/profile")}
+            onClick={() => navigate(isSupport(user) ? "/" : "/profile")}
             className="back-btn"
           />
           <Title level={4} style={{ margin: 0 }}>Change Password</Title>

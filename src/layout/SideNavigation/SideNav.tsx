@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePermissions } from "../../hooks/usePermission"; // Import usePermissions
-import { accessForPath, satisfiesAccess } from "../../constants/pageAccess";
+import { canOpenPage } from "../../constants/pageAccess";
+import { useAuth } from "../../route/AppContext";
+import { isSupport } from "../../utils/account";
 import { Layout, Menu, Button, Badge } from "antd";
 import { useApprovalBadges } from "../../contexts/ApprovalBadgeContext";
 import { usePayrollProcessConfig } from "../../hooks/usePayrollProcessConfig";
@@ -89,7 +91,8 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
   const { hasPermission } = usePermissions();
   // One registry (constants/pageAccess.ts) decides both the menu link and the route guard.
-  const can = (path: string) => satisfiesAccess(accessForPath(path), hasPermission);
+  const { user } = useAuth();
+  const can = (path: string) => canOpenPage(path, hasPermission, isSupport(user));
   const { leaveCount, permissionCount } = useApprovalBadges();
   const processConfig = usePayrollProcessConfig();
 
