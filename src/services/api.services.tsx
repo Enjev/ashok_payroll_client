@@ -2946,6 +2946,24 @@ const superAdmin = {
       throw error.response?.data?.message || error.message || "Failed to remove employee assignment";
     }
   },
+  endTravelDeductionAssignment: async (id: number, assignmentId: number, lastTravelDate: string) => {
+    try {
+      const response = await api.put(`master/travel-deduction/${id}/assignments/${assignmentId}/end`, null, {
+        params: { lastTravelDate },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to save travel till date";
+    }
+  },
+  getEmployeeTravelHistory: async (empNo: string) => {
+    try {
+      const response = await api.get(`master/travel-deduction/employee-history/${empNo}`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || error.message || "Failed to fetch travel history";
+    }
+  },
   getAssignedEmpNosForTravelDeduction: async (id: number) => {
     try {
       const response = await api.get(`master/travel-deduction/${id}/assigned-emp-nos`);
