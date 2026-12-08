@@ -17,7 +17,10 @@ import {
   Space,
   Popconfirm,
   Tooltip,
+  Modal,
+  DatePicker,
 } from "antd";
+import dayjs, { Dayjs } from "dayjs";
 import {
   ArrowLeftOutlined,
   HomeOutlined,
@@ -25,7 +28,10 @@ import {
   DeleteOutlined,
   SearchOutlined,
   ReloadOutlined,
+  StopOutlined,
+  EditOutlined,
 } from "@ant-design/icons";
+import { formatTravelDate, travelPeriodTag } from "../travelPeriod";
 import type { ColumnsType } from "antd/es/table";
 import { superAdmin } from "../../../../../services/api.services";
 import toastService from "../../../../../utils/toastService";
@@ -72,6 +78,12 @@ const TravelDeductionEmployees: React.FC = () => {
   const { hasPermission } = usePermissions();
   const canCreate = hasPermission("PAYROLL_SETTINGS:CREATE");
   const canDelete = hasPermission("PAYROLL_SETTINGS:DELETE");
+  const canEnd = canDelete || hasPermission("PAYROLL_SETTINGS:UPDATE");
+
+  // "Stop travel" dialog: the record being ended and its last travel date
+  const [ending, setEnding] = useState<AssignedEmployeeRecord | null>(null);
+  const [lastTravelDate, setLastTravelDate] = useState<Dayjs | null>(null);
+  const [savingEnd, setSavingEnd] = useState(false);
 
   const [assignments, setAssignments] = useState<AssignedEmployeeRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -201,10 +213,30 @@ const TravelDeductionEmployees: React.FC = () => {
     if (!id) return;
     try {
       await superAdmin.removeEmployeeFromTravelDeduction(Number(id), assignmentId);
-      toastService.success("Employee removed from travel deduction successfully");
+      toastService.success("Travel entry deleted");
       fetchAssignments(pagination.current, pagination.pageSize);
     } catch (error: any) {
-      toastService.error(error?.response?.data?.message || error?.message || "Failed to remove employee");
+      toastService.error(typeof error === "string" ? error : "Failed to delete travel entry");
+    }
+  };
+
+  const openEndDialog = (record: AssignedEmployeeRecord) => {
+    setEnding(record);
+    setLastTravelDate(record.effectiveTo ? dayjs(record.effectiveTo) : dayjs());
+  };
+
+  const handleEndTravel = async () => {
+    if (!id || !ending || !lastTravelDate) return;
+    setSavingEnd(true);
+    try {
+      await superAdmin.endTravelDeductionAssignment(Number(id), ending.id, lastTravelDate.format("YYYY-MM-DD"));
+      toastService.success("Travel till date saved");
+      setEnding(null);
+      fetchAssignments(pagination.current, pagination.pageSize);
+    } catch (error: any) {
+      toastService.error(typeof error === "string" ? error : "Failed to save travel till date");
+    } finally {
+      setSavingEnd(false);
     }
   };
 
@@ -247,43 +279,61 @@ const TravelDeductionEmployees: React.FC = () => {
       render: (branch: string) => branch || "—",
     },
     {
+      title: "TRAVEL FROM",
+      dataIndex: "effectiveFrom",
+      key: "effectiveFrom",
+      width: 130,
+      render: formatTravelDate,
+    },
+    {
+      title: "TRAVEL TILL",
+      dataIndex: "effectiveTo",
+      key: "effectiveTo",
+      width: 130,
+      render: (till?: string) => (till ? formatTravelDate(till) : "Continuing"),
+    },
+    {
       title: "STATUS",
-      dataIndex: "status",
       key: "status",
       width: 110,
-      render: (status: string) => {
-        const isActive = status?.toUpperCase() === "ACTIVE";
-        return (
-          <Tag color={isActive ? "success" : "error"} style={{ fontWeight: 500 }}>
-            {isActive ? "Active" : "Inactive"}
-          </Tag>
-        );
-      },
+      render: (_, record) => travelPeriodTag(record),
     },
     {
       title: "ACTION",
       key: "action",
-      width: 90,
+      width: 100,
       align: "center",
       render: (_, record) => (
-        canDelete ? (
-          <Popconfirm
-            title="Unassign Employee"
-            description={`Are you sure you want to remove ${record.empName} (${record.empNo}) from this travel deduction rule?`}
-            onConfirm={() => handleRemove(record.id)}
-            okText="Yes, Remove"
-            cancelText="Cancel"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Remove Employee">
+        <Space size={0}>
+          {canEnd && (
+            <Tooltip title={record.effectiveTo ? "Change travel till date" : "Stop travel"}>
               <Button
                 type="text"
-                danger
-                icon={<DeleteOutlined style={{ fontSize: 16 }} />}
+                icon={record.effectiveTo ? <EditOutlined /> : <StopOutlined />}
+                onClick={() => openEndDialog(record)}
               />
             </Tooltip>
-          </Popconfirm>
-        ) : null
+          )}
+          {canDelete && (
+            <Popconfirm
+              title="Delete this entry?"
+              description={
+                <div style={{ maxWidth: 280 }}>
+                  Use only for an entry added by mistake. {record.empName} will not be charged for it. If they
+                  stopped using the bus, use "Stop travel" instead.
+                </div>
+              }
+              onConfirm={() => handleRemove(record.id)}
+              okText="Delete"
+              cancelText="Cancel"
+              okButtonProps={{ danger: true }}
+            >
+              <Tooltip title="Delete wrong entry">
+                <Button type="text" danger icon={<DeleteOutlined style={{ fontSize: 16 }} />} />
+              </Tooltip>
+            </Popconfirm>
+          )}
+        </Space>
       ),
     },
   ];
@@ -389,6 +439,7 @@ const TravelDeductionEmployees: React.FC = () => {
               style={{ width: "100%" }}
             >
               <Option value="ACTIVE">Active</Option>
+              <Option value="ENDED">Ended</Option>
               <Option value="INACTIVE">Inactive</Option>
             </Select>
           </Col>
@@ -429,6 +480,38 @@ const TravelDeductionEmployees: React.FC = () => {
           />
         </Card>
       )}
+
+      <Modal
+        title="Stop bus travel"
+        open={!!ending}
+        onCancel={() => setEnding(null)}
+        onOk={handleEndTravel}
+        okText="Save"
+        okButtonProps={{ disabled: !lastTravelDate }}
+        confirmLoading={savingEnd}
+        destroyOnHidden
+      >
+        {ending && (
+          <>
+            <p>
+              {ending.empName} ({ending.empNo}), travelling from {formatTravelDate(ending.effectiveFrom)}
+            </p>
+            <Space>
+              <Text strong>Travel till (last day on the bus):</Text>
+              <DatePicker
+                value={lastTravelDate}
+                onChange={setLastTravelDate}
+                format="DD/MM/YYYY"
+                disabledDate={(d) => !!ending.effectiveFrom && d.isBefore(dayjs(ending.effectiveFrom), "day")}
+              />
+            </Space>
+            <p style={{ marginTop: 12, color: "#64748b" }}>
+              The bus fee is charged for worked days up to and including this date. Salary already processed is
+              not changed.
+            </p>
+          </>
+        )}
+      </Modal>
 
       {/* Assign Employees Modal - Matching Image 3 */}
       <AssignEmployeesModal
