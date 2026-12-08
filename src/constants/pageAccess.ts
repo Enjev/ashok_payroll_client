@@ -224,12 +224,29 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "superadmin/access-roles": WEB_SETTINGS,
   "superadmin/role-permissions-again": WEB_SETTINGS,
   "superadmin/cron-jobs": WEB_SETTINGS,
+  "superadmin/locked-sign-ins": [["WEBSITE_SETTINGS:VIEW_ALL"], ["LOGIN_UNLOCK:UPDATE", "WEBSITE_SETTINGS:UPDATE"]],
 };
 
 /** True when `has` satisfies every group of the rule. An unknown or empty rule denies. */
 export const satisfiesAccess = (access: Access | undefined, has: (permission: string) => boolean): boolean => {
   if (!access || access.length === 0) return false;
   return access.every((group) => group.some((permission) => has(permission)));
+};
+
+/** A person's own records. Support logins have no employee record, so these never open for them. */
+export const SELF_SERVICE_PAGES = [
+  "attendance",
+  "leave/apply",
+  "leave/calendar",
+  "permission",
+  "employee/exitprocess/apply-resignation",
+];
+
+/** The page check used by the routes, the menu and the landing page. */
+export const canOpenPage = (page: string, has: (permission: string) => boolean, support: boolean): boolean => {
+  const key = page.replace(/^\//, "");
+  if (support && SELF_SERVICE_PAGES.includes(key)) return false;
+  return satisfiesAccess(PAGE_ACCESS[key], has);
 };
 
 /** Look a page up by route path; a leading slash is ignored, so links and routes share keys. */

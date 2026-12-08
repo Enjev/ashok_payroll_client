@@ -9,8 +9,13 @@ import {
   ArrowLeftOutlined,
   HomeOutlined,
   FieldTimeOutlined,
-  UserSwitchOutlined,
+  HistoryOutlined,
+  TeamOutlined,
+  UnlockOutlined,
 } from "@ant-design/icons";
+import { useAuth } from "../../../route/AppContext";
+import { canViewChangeHistory, isFullSupport } from "../../../utils/account";
+import { PAGE_ACCESS, satisfiesAccess } from "../../../constants/pageAccess";
 import { usePermissions } from "../../../hooks/usePermission";
 import "./WebsiteSettings.css";
 
@@ -46,6 +51,15 @@ const modules = [
     description: "Set permissions for each role",
   },
   {
+    name: "Access Roles",
+    title: "Access Roles",
+    path: "/superadmin/access-roles",
+    color: "#722ed1",
+    bgColor: "#f9f0ff",
+    icon: <SafetyCertificateOutlined />,
+    description: "Manage access roles and the role each one uses",
+  },
+  {
     name: "Cron Jobs",
     title: "Cron Job Runner",
     path: "/superadmin/cron-jobs",
@@ -54,22 +68,50 @@ const modules = [
     icon: <FieldTimeOutlined />,
     description: "Execute, monitor & view health of background cron jobs",
   },
-  {
-    name: "Unregistered Punches",
-    title: "Unregistered Punches",
-    path: "/attendance/unregistered-punches",
-    color: "#fa541c",
-    bgColor: "#fff2e8",
-    icon: <UserSwitchOutlined />,
-    description: "Review, map, and reconcile biometric punches from unregistered employee codes",
-  },
 ];
+
+const changeHistory = {
+  name: "Change History",
+  title: "Change History",
+  path: "/superadmin/change-history",
+  color: "#2f54eb",
+  bgColor: "#f0f5ff",
+  icon: <HistoryOutlined />,
+  description: "See who changed what, and every sign-in",
+};
+
+const lockedSignIns = {
+  name: "Locked Sign-ins",
+  title: "Locked Sign-ins",
+  path: "/superadmin/locked-sign-ins",
+  color: "#d48806",
+  bgColor: "#fffbe6",
+  icon: <UnlockOutlined />,
+  description: "Unlock people blocked after wrong one-time codes",
+};
+
+const supportAccounts = {
+  name: "Support Accounts",
+  title: "Support Accounts",
+  path: "/superadmin/support-accounts",
+  color: "#531dab",
+  bgColor: "#f9f0ff",
+  icon: <TeamOutlined />,
+  description: "Add, change and switch off support logins",
+};
 
 const WebsiteSettings: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
+  const { user } = useAuth();
+  const cards = [
+    ...modules,
+    ...(canViewChangeHistory(user) ? [changeHistory] : []),
+    ...(satisfiesAccess(PAGE_ACCESS["superadmin/locked-sign-ins"], hasPermission) ? [lockedSignIns] : []),
+    ...(isFullSupport(user) ? [supportAccounts] : []),
+  ];
 
   if (!hasPermission('WEBSITE_SETTINGS:VIEW_ALL')) {
     return (
@@ -95,12 +137,12 @@ const WebsiteSettings: React.FC = () => {
                 </span>
               </Flex>
               <div>
-                <Title level={3} style={{ margin: 0 }}>Website Settings</Title>
+                <Title level={3} style={{ margin: 0 }}>Web Settings</Title>
                 <Breadcrumb
                   style={{ marginTop: 4 }}
                   items={[
                     { title: <HomeOutlined />, onClick: () => navigate("/") },
-                    { title: "Website Settings" },
+                    { title: "Web Settings" },
                   ]}
                 />
               </div>
@@ -115,12 +157,12 @@ const WebsiteSettings: React.FC = () => {
                   <ArrowLeftOutlined /> Back
                 </span>
                 <div>
-                  <Title level={2} style={{ margin: 0 }}>Website Settings</Title>
+                  <Title level={2} style={{ margin: 0 }}>Web Settings</Title>
                   <Breadcrumb
                     style={{ marginTop: 4 }}
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
-                      { title: "Website Settings" },
+                      { title: "Web Settings" },
                     ]}
                   />
                 </div>
@@ -131,7 +173,7 @@ const WebsiteSettings: React.FC = () => {
       </Row>
 
       <Row gutter={[24, 24]}>
-        {modules.map((mod, index) => (
+        {cards.map((mod, index) => (
           <Col xs={24} sm={12} lg={8} xl={6} key={index}>
             <Card
               className="website-settings-card"

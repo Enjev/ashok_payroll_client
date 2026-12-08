@@ -20,6 +20,7 @@ import { authService, userService } from "../../../services/api.services";
 import { permissionService } from "../../../services/permission.services";
 import { useAuth } from "../../../route/AppContext";
 import { pickHomeRoute } from "../../../route/HomeRoute";
+import { accountFields, isSupport } from "../../../utils/account";
 import { useNavigate, useLocation } from "react-router-dom";
 import toastService from "../../../utils/toastService";
 import { usePageTitle } from "../../../hooks/usePageTitle";
@@ -147,6 +148,7 @@ const LoginScreen: React.FC = () => {
             email: userInfo.username || values.email,
             empNo: userInfo.empNo,
             employeePhotoId: userInfo.employeePhotoId,
+            ...accountFields(userInfo),
           };
           login(userDetails as any);
 
@@ -190,7 +192,7 @@ const LoginScreen: React.FC = () => {
         // Same first-accessible-page priority as the root route (HomeRoute), so a
         // session without dashboard permission lands on a page it may open instead
         // of being bounced to /unauthorized.
-        const redirectRoute = pickHomeRoute(permissions) ?? "/unauthorized";
+        const redirectRoute = pickHomeRoute(permissions, isSupport(userInfo)) ?? "/unauthorized";
 
         // Wait for permissions to finish loading before navigating
         // (avoids the unauthorized page flash caused by the race condition)
@@ -262,6 +264,7 @@ const LoginScreen: React.FC = () => {
             email: userInfo.username || userInfo.email,
             empNo: userInfo.empNo,
             employeePhotoId: userInfo.employeePhotoId,
+            ...accountFields(userInfo),
           };
           login(userDetails as any);
 
@@ -290,7 +293,7 @@ const LoginScreen: React.FC = () => {
         }
 
         toastService.success("Login successful!");
-        const redirectRoute = pickHomeRoute(permissions) ?? "/unauthorized";
+        const redirectRoute = pickHomeRoute(permissions, isSupport(userInfo)) ?? "/unauthorized";
 
         setTimeout(() => setPendingRedirect(redirectRoute), 3000);
       } else {

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePermissions } from "../../hooks/usePermission"; // Import usePermissions
-import { accessForPath, satisfiesAccess } from "../../constants/pageAccess";
+import { canOpenPage } from "../../constants/pageAccess";
+import { useAuth } from "../../route/AppContext";
+import { isSupport } from "../../utils/account";
 import { Layout, Menu, Button, Badge } from "antd";
 import { useApprovalBadges } from "../../contexts/ApprovalBadgeContext";
 import { usePayrollProcessConfig } from "../../hooks/usePayrollProcessConfig";
@@ -21,9 +23,9 @@ import {
   LayoutOutlined,
   CustomerServiceOutlined,
   AppstoreOutlined,
-  RiseOutlined,
   QuestionCircleOutlined,
 } from "@ant-design/icons";
+import { navSelection } from "./navSelection";
 import "./SideNav.css"; // Import styles
 import logo from "../../assets/logo/ashok_logo_landscape.png";
 const { Sider } = Layout;
@@ -53,7 +55,7 @@ const orderBy = <T extends { key: string }>(items: T[], order: string[]): T[] =>
 
 /** Top level: identity and people first, then the working day, then money, then reports and setup. */
 const TOP_ORDER = [
-  "/", "/employee", "/employee-module", "/employee/worker-promotion",
+  "/", "/employee", "/employee-module",
   "/attendance-module", "/shift", "/attendance/work-management", "/overtime-module",
   "/leave", "/permission-module", "/permission", "/permission/approvals",
   "/salary-module", "/reports", "/payrollsettings", "/superadmin/website-settings", "/help",
@@ -62,18 +64,20 @@ const TOP_ORDER = [
 /** Employee: the list, then records about people, then approvals. */
 const EMPLOYEE_ORDER = [
   "/employee", "/employee/helper-list", "/employee/grade-assignment", "/employee/log-performance",
-  "/employee/promotion-approvals", "/employee/exitprocess/resignation-approvals",
+  "/employee/worker-promotion", "/employee/promotion-approvals", "/employee/exitprocess/resignation-approvals",
 ];
 
 /** Attendance: my own, the register and summary, manual entry, then corrections. */
 const ATTENDANCE_ORDER = [
   "/attendance", "/attendance/register", "/attendance/monthly-summary",
   "/attendance/manual-punch", "/attendance/manual-punch/approvals", "/attendance/decide",
+  "/attendance/unregistered-punches",
 ];
 
 /** Salary: set up pay, run it, then what comes out of a run (payslips, payment, bonus). */
 const SALARY_ORDER = [
   "/salary", "/salary/process", "/salary/assignment", "/salary/assignment/approvals", "/salary/allowance-deduction",
+  "/salary/loans", "/salary/it-declaration-approvals",
   "/salary/calculation", "/salary/payroll-runs", "/salary/employee-month", "/salary/payslips",
   "/salary/payment-distribution", "/salary/payments-due", "/salary/bonus",
 ];
@@ -87,7 +91,8 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
 
   const { hasPermission } = usePermissions();
   // One registry (constants/pageAccess.ts) decides both the menu link and the route guard.
-  const can = (path: string) => satisfiesAccess(accessForPath(path), hasPermission);
+  const { user } = useAuth();
+  const can = (path: string) => canOpenPage(path, hasPermission, isSupport(user));
   const { leaveCount, permissionCount } = useApprovalBadges();
   const processConfig = usePayrollProcessConfig();
 
@@ -150,6 +155,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       employeeChildren.push({ key: "/employee/log-performance", label: "Log Performance", path: "/employee/log-performance" });
     }
 
+    if (can("employee/worker-promotion")) {
+      employeeChildren.push({ key: "/employee/worker-promotion", label: "Worker Promotion", path: "/employee/worker-promotion" });
+    }
+
     if (employeeChildren.length > 0) {
       if (employeeChildren.length === 1 && employeeChildren[0].key === '/employee') {
         baseItems.push({
@@ -166,16 +175,6 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
           children: orderBy(employeeChildren, EMPLOYEE_ORDER),
         });
       }
-    }
-
-    // Worker Promotion Module
-    if (can("employee/worker-promotion")) {
-      baseItems.push({
-        key: "/employee/worker-promotion",
-        icon: <RiseOutlined />,
-        label: "Worker Promotion",
-        path: "/employee/worker-promotion",
-      });
     }
 
     // Attendance Module — every link is decided by constants/pageAccess.ts
@@ -197,6 +196,10 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (can("attendance/manual-punch/approvals")) {
       attendanceChildren.push({ key: "/attendance/manual-punch/approvals", label: "Manual Punch Approvals", path: "/attendance/manual-punch/approvals" });
+    }
+
+    if (can("attendance/unregistered-punches")) {
+      attendanceChildren.push({ key: "/attendance/unregistered-punches", label: "Unregistered Punches", path: "/attendance/unregistered-punches" });
     }
 
     if (attendanceChildren.length > 0) {
@@ -254,6 +257,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     const leaveChildren = [];
     if (can("leave/apply")) {
       leaveChildren.push({ key: "/leave/apply", label: "Leave Apply", path: "/leave/apply" });
+    }
+    if (can("leave/balances")) {
+      leaveChildren.push({ key: "/leave/balances", label: "Leave Balances", path: "/leave/balances" });
     }
     if (can("leave/approvals")) {
       leaveChildren.push({
@@ -371,7 +377,7 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
       salaryChildren.push({ key: "/salary/bonus", label: "Bonus", path: "/salary/bonus" });
     }
     if (can("salary/assignment")) {
-      salaryChildren.push({ key: "/salary/assignment", label: "View Salary Assignment", path: "/salary/assignment" });
+      salaryChildren.push({ key: "/salary/assignment", label: "Salary Assignments", path: "/salary/assignment" });
     }
     if (can("salary/assignment/approvals")) {
       salaryChildren.push({ key: "/salary/assignment/approvals", label: "Assignment Approvals", path: "/salary/assignment/approvals" });
@@ -381,6 +387,13 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
     }
     if (can("salary/allowance-deduction")) {
       salaryChildren.push({ key: "/salary/allowance-deduction", label: "Allowance & Deductions", path: "/salary/allowance-deduction" });
+    }
+
+    if (can("salary/loans")) {
+      salaryChildren.push({ key: "/salary/loans", label: "Loans & Advances", path: "/salary/loans" });
+    }
+    if (can("salary/it-declaration-approvals")) {
+      salaryChildren.push({ key: "/salary/it-declaration-approvals", label: "IT & POI Approvals", path: "/salary/it-declaration-approvals" });
     }
 
     if (salaryChildren.length > 0) {
@@ -434,6 +447,20 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
   };
 
   const menuItems = getMenuItems();
+  const { selected, parent } = navSelection(location.pathname, menuItems);
+  const selectedKeys = selected ? [selected] : [];
+
+  // Open the current page's section on load and on navigation; other open sections stay as they are.
+  useEffect(() => {
+    if (parent) {
+      setOpenKeys((keys) => (keys.includes(parent) ? keys : [...keys, parent]));
+    }
+  }, [location.pathname, parent]);
+
+  // A collapsed sidebar shows sections as hover pop-ups, which must not start out open.
+  const isIconOnly = collapsed && !isMobile;
+  const [popupKeys, setPopupKeys] = useState<string[]>([]);
+
   return (
     <>
       {isMobile ? (
@@ -449,8 +476,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
           <Menu
             theme="light"
             mode="inline"
+            openKeys={openKeys}
             onOpenChange={(keys) => setOpenKeys(keys)}
-            selectedKeys={[location.pathname]}
+            selectedKeys={selectedKeys}
             items={menuItems.map(item => {
               if (item.children) {
                 return {
@@ -539,8 +567,9 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle, isMobile, onNavi
           <Menu
             theme="light"
             mode="inline"
-            onOpenChange={(keys) => setOpenKeys(keys)}
-            selectedKeys={[location.pathname]}
+            openKeys={isIconOnly ? popupKeys : openKeys}
+            onOpenChange={(keys) => (isIconOnly ? setPopupKeys(keys) : setOpenKeys(keys))}
+            selectedKeys={selectedKeys}
             items={menuItems.map(item => {
               if (item.children) {
                 return {

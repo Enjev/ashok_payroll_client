@@ -25,10 +25,8 @@ import {
   EyeOutlined,
   DeleteOutlined,
   SyncOutlined,
-  CalculatorOutlined,
-  SaveOutlined,
-  UndoOutlined,
   InfoCircleOutlined,
+  FilePdfOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router-dom";
@@ -40,6 +38,10 @@ import WarningDialog from "../../../components/WarningDialog";
 import "../ApprovalOvertime/OvertimeApprovals.css";
 import "./OvertimePayment.css";
 import { useAutoSelectSingleState } from "../../../hooks/useAutoSelectSingle";
+import { useAuth } from "../../../route/AppContext";
+import { fetchAllPages } from "../../../utils/fetchAllPages";
+import { viewJsPdf } from "../../../utils/viewJsPdf";
+import { buildOvertimePaySheet, sortPaySheetRows, toPayable } from "./overtimePaySheet";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -49,6 +51,7 @@ export interface OvertimeCalculationRow {
   id: number;
   empNo: string;
   empName: string;
+  division?: string;
   department: string;
   designation: string;
   branchName: string;
@@ -95,6 +98,8 @@ const OvertimePayment: React.FC = () => {
   const navigate = useNavigate();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
+  const { hasPermission } = useAuth();
+  const canExport = hasPermission("OVERTIME_PAYMENT:EXPORT") || hasPermission("OVERTIME:EXPORT");
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -107,13 +112,18 @@ const OvertimePayment: React.FC = () => {
   const [rateMultiplierFilter, setRateMultiplierFilter] = useState<string | undefined>(undefined);
   const [minOvertimeHours, setMinOvertimeHours] = useState<number | undefined>(1.0);
 
+  const [roundOff, setRoundOff] = useState<number>(5);
+
   const [loading, setLoading] = useState<boolean>(false);
-  const [calculating, setCalculating] = useState<boolean>(false);
-  const [saving, setSaving] = useState<boolean>(false);
-  const [resetting, setResetting] = useState<boolean>(false);
+  const [syncing, setSyncing] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [records, setRecords] = useState<OvertimeCalculationRow[]>([]);
+  const [exporting, setExporting] = useState<boolean>(false);
+  // The filters behind the rows on screen, so the PDF is not affected by a filter not yet applied.
+  const appliedParamsRef = useRef<any>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [selectingAll, setSelectingAll] = useState<boolean>(false);
+  const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -150,12 +160,6 @@ const OvertimePayment: React.FC = () => {
   // Warning Dialog States
   const [singleDeleteModalOpen, setSingleDeleteModalOpen] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<OvertimeCalculationRow | null>(null);
-  const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
-  const [bulkResetModalOpen, setBulkResetModalOpen] = useState(false);
-
-  // Calculation state: when calculated, display Save button; otherwise display Calculate button
-  const [isCalculated, setIsCalculated] = useState<boolean>(false);
-  const calculationRequestIdRef = useRef(0);
 
   useEffect(() => {
     loadLookups();
@@ -163,8 +167,6 @@ const OvertimePayment: React.FC = () => {
 
   useEffect(() => {
     if (selectedCompany != null) {
-      setSelectedRowKeys([]);
-      setIsCalculated(false);
       fetchOvertimeRecords(1, pagination.pageSize);
     }
   }, [selectedCompany, selectedYear, selectedMonth, minOvertimeHours]);
@@ -291,6 +293,12 @@ const OvertimePayment: React.FC = () => {
         sortDir: "asc",
       };
 
+      // Ticks carry across pages, but not to a different set of filters.
+      const filtersOf = (query: any) => JSON.stringify({ ...query, page: 0, size: 0 });
+      if (appliedParamsRef.current && filtersOf(appliedParamsRef.current) !== filtersOf(params)) {
+        setSelectedRowKeys([]);
+      }
+      appliedParamsRef.current = params;
       const res = await overtimeCalculationService.getOvertimeList(params);
       if (res?.status === "success" && res.data) {
         setRecords(res.data.content || []);
@@ -343,8 +351,7 @@ const OvertimePayment: React.FC = () => {
     setSelectedStatus(undefined);
     setRateMultiplierFilter(undefined);
     setMinOvertimeHours(1.0);
-    setSelectedRowKeys([]);
-    setIsCalculated(false);
+    setRoundOff(5);
     fetchOvertimeRecords(
       1,
       pagination.pageSize,
@@ -369,157 +376,53 @@ const OvertimePayment: React.FC = () => {
       toastService.warning("Please select a company to sync overtime");
       return;
     }
-    setCalculating(true);
+    setSyncing(true);
     try {
       await overtimeCalculationService.syncOvertime({
         companyId: selectedCompany,
         calculationYear: selectedYear,
         calculationMonth: selectedMonth,
-        rateMultiplierOverride: rateMultiplierFilter,
       });
       toastService.success("Overtime records synced successfully from attendance logs");
       setSelectedRowKeys([]);
-      setIsCalculated(false);
       fetchOvertimeRecords(pagination.current, pagination.pageSize);
     } catch (err: any) {
       toastService.error(err || "Failed to sync overtime");
     } finally {
-      setCalculating(false);
+      setSyncing(false);
     }
   };
 
-  const performCalculation = async (keys: React.Key[]) => {
-    if (!selectedCompany || keys.length === 0) {
-      setIsCalculated(false);
-      return;
-    }
+  const handleDownloadPdf = async () => {
+    const params = appliedParamsRef.current;
+    if (!params) return;
 
-    const currentRequestId = ++calculationRequestIdRef.current;
-
-    const selectedEmpNos = records
-      .filter((r) => keys.includes(r.id))
-      .map((r) => r.empNo);
-
-    if (selectedEmpNos.length === 0) {
-      setIsCalculated(false);
-      return;
-    }
-
-    setCalculating(true);
+    setExporting(true);
     try {
-      await overtimeCalculationService.calculatePayout({
-        companyId: selectedCompany,
-        calculationYear: selectedYear,
-        calculationMonth: selectedMonth,
-        empNos: selectedEmpNos,
-        rateMultiplier: rateMultiplierFilter,
-      });
+      const res = await fetchAllPages((page, size) =>
+        overtimeCalculationService.getOvertimeList({ ...params, page, size })
+      );
+      const rows = sortPaySheetRows<OvertimeCalculationRow>(res?.data?.content || []).map((r) =>
+        toPayable(r, rateMultiplierFilter, roundOff)
+      );
 
-      if (currentRequestId !== calculationRequestIdRef.current) {
+      if (rows.length === 0) {
+        toastService.warning("No employees match these filters");
         return;
       }
 
-      toastService.success(`Calculated overtime for ${selectedEmpNos.length} employee(s)`);
-      setIsCalculated(true);
-      await fetchOvertimeRecords(pagination.current, pagination.pageSize);
+      const company = companies.find((c) => (c.companyId || c.id) === params.companyId);
+      const monthLabel = monthsList.find((m) => m.value === params.month)?.label;
+      const doc = buildOvertimePaySheet(
+        rows,
+        company?.companyName || company?.name || "",
+        `${monthLabel} ${params.year}`
+      );
+      viewJsPdf(doc, `Overtime_Payment_${params.year}-${String(params.month).padStart(2, "0")}.pdf`);
     } catch (err: any) {
-      if (currentRequestId === calculationRequestIdRef.current) {
-        toastService.error(err || "Failed to calculate overtime payment");
-        setIsCalculated(false);
-      }
+      toastService.error(typeof err === "string" ? err : "Failed to create the overtime PDF");
     } finally {
-      if (currentRequestId === calculationRequestIdRef.current) {
-        setCalculating(false);
-      }
-    }
-  };
-
-  const handleCalculateSelected = async () => {
-    if (!selectedCompany) {
-      toastService.warning("Please select a company to calculate overtime");
-      return;
-    }
-
-    const keysToCalculate =
-      selectedRowKeys.length > 0
-        ? selectedRowKeys
-        : records.map((r) => r.id);
-
-    if (keysToCalculate.length === 0) {
-      toastService.warning("No employees available to calculate");
-      return;
-    }
-
-    if (selectedRowKeys.length === 0) {
-      setSelectedRowKeys(keysToCalculate);
-    }
-
-    await performCalculation(keysToCalculate);
-  };
-
-  const handleSaveSelected = async () => {
-    if (!selectedCompany) {
-      toastService.warning("Please select a company to save overtime");
-      return;
-    }
-
-    const selectedEmpNos =
-      selectedRowKeys.length > 0
-        ? records.filter((r) => selectedRowKeys.includes(r.id)).map((r) => r.empNo)
-        : records.map((r) => r.empNo);
-
-    if (selectedEmpNos.length === 0) {
-      toastService.warning("No employees available to save");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await overtimeCalculationService.savePayout({
-        companyId: selectedCompany,
-        calculationYear: selectedYear,
-        calculationMonth: selectedMonth,
-        empNos: selectedEmpNos,
-      });
-
-      toastService.success(`Saved overtime payment for ${selectedEmpNos.length} employee(s)`);
-      setIsCalculated(false);
-      setSelectedRowKeys([]);
-      fetchOvertimeRecords(pagination.current, pagination.pageSize);
-    } catch (err: any) {
-      toastService.error(err || "Failed to save overtime payment");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleResetPayoutSelected = async () => {
-    if (selectedRowKeys.length === 0 || !selectedCompany) {
-      toastService.warning("Please select at least one employee to reset");
-      return;
-    }
-
-    setResetting(true);
-    try {
-      const selectedEmpNos = records
-        .filter((r) => selectedRowKeys.includes(r.id))
-        .map((r) => r.empNo);
-
-      await overtimeCalculationService.resetPayout({
-        companyId: selectedCompany,
-        calculationYear: selectedYear,
-        calculationMonth: selectedMonth,
-        empNos: selectedEmpNos,
-      });
-
-      toastService.success(`Reset overtime calculation for ${selectedEmpNos.length} employee(s)`);
-      setIsCalculated(false);
-      setSelectedRowKeys([]);
-      fetchOvertimeRecords(pagination.current, pagination.pageSize);
-    } catch (err: any) {
-      toastService.error(err || "Failed to reset overtime payout");
-    } finally {
-      setResetting(false);
+      setExporting(false);
     }
   };
 
@@ -537,31 +440,38 @@ const OvertimePayment: React.FC = () => {
     }
   };
 
-  const handleDeleteSelected = async () => {
-    if (selectedRowKeys.length === 0 || !selectedCompany) {
-      toastService.warning("Please select at least one employee to delete");
-      return;
+  const handleSelectAll = async () => {
+    const params = appliedParamsRef.current;
+    if (!params) return;
+
+    setSelectingAll(true);
+    try {
+      const res = await fetchAllPages((page, size) =>
+        overtimeCalculationService.getOvertimeList({ ...params, page, size })
+      );
+      const rows: OvertimeCalculationRow[] = res?.data?.content || [];
+      setSelectedRowKeys(rows.filter((r) => !r.isSaved).map((r) => r.id));
+    } catch (err: any) {
+      toastService.error(typeof err === "string" ? err : "Failed to select all employees");
+    } finally {
+      setSelectingAll(false);
     }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedRowKeys.length === 0 || !selectedCompany) return;
 
     setDeleting(true);
     try {
-      const selectedIds = selectedRowKeys.map((k) => Number(k));
-      const selectedEmpNos = records
-        .filter((r) => selectedRowKeys.includes(r.id))
-        .map((r) => r.empNo);
-
       await overtimeCalculationService.deleteOvertimeBatch({
         companyId: selectedCompany,
         calculationYear: selectedYear,
         calculationMonth: selectedMonth,
-        ids: selectedIds,
-        empNos: selectedEmpNos,
+        ids: selectedRowKeys.map(Number),
       });
-
-      toastService.success(`Deleted overtime records for ${selectedIds.length} employee(s)`);
-      setIsCalculated(false);
+      toastService.success(`Deleted overtime records for ${selectedRowKeys.length} employee(s)`);
       setSelectedRowKeys([]);
-      fetchOvertimeRecords(pagination.current, pagination.pageSize);
+      fetchOvertimeRecords(1, pagination.pageSize);
     } catch (err: any) {
       toastService.error(err || "Failed to delete overtime records");
     } finally {
@@ -705,16 +615,14 @@ const OvertimePayment: React.FC = () => {
       key: "overtimeAmount",
       align: "right",
       width: 140,
-      render: (val, record) => {
-        const isComputed =
-          record.isSaved || record.status === "CALCULATED" || record.status === "SAVED";
-        const amt = isComputed ? Number(val || 0) : 0;
+      render: (val) => {
+        const amt = Number(val || 0);
         return (
           <span
             style={{
               fontWeight: 700,
               fontSize: 14,
-              color: isComputed && amt > 0 ? "#16a34a" : "#94a3b8",
+              color: amt > 0 ? "#16a34a" : "#94a3b8",
             }}
           >
             ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
@@ -756,18 +664,6 @@ const OvertimePayment: React.FC = () => {
       ),
     },
   ];
-
-  const rowSelection = {
-    selectedRowKeys,
-    onChange: (keys: React.Key[]) => {
-      setSelectedRowKeys(keys);
-      if (keys.length > 0) {
-        performCalculation(keys);
-      } else {
-        setIsCalculated(false);
-      }
-    },
-  };
 
   const yearOptions = [];
   for (let y = currentYear - 3; y <= currentYear + 1; y++) {
@@ -822,9 +718,9 @@ const OvertimePayment: React.FC = () => {
                 <Button
                                   type="primary"
                                   className="apply-btn"
-                                  icon={<SyncOutlined spin={calculating} />}
+                                  icon={<SyncOutlined spin={syncing} />}
                                   onClick={handleSyncAll}
-                                  loading={calculating}
+                                  loading={syncing}
                                   size="small"
                                 >
                                   Sync
@@ -857,9 +753,9 @@ const OvertimePayment: React.FC = () => {
               <Button
                 type="primary"
                 className="apply-btn"
-                icon={<SyncOutlined spin={calculating} />}
+                icon={<SyncOutlined spin={syncing} />}
                 onClick={handleSyncAll}
-                loading={calculating}
+                loading={syncing}
               >
                 Sync & Recalculate
               </Button>
@@ -1074,6 +970,21 @@ const OvertimePayment: React.FC = () => {
             />
           </div>
 
+          <div style={{ width: 150 }}>
+            <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Round Off (Up)</div>
+            <Select
+              value={roundOff}
+              onChange={setRoundOff}
+              style={{ width: "100%" }}
+              options={[
+                { value: 0, label: "No round off" },
+                { value: 1, label: "Next ₹1" },
+                { value: 5, label: "Next ₹5" },
+                { value: 10, label: "Next ₹10" },
+              ]}
+            />
+          </div>
+
           <div style={{ width: 160 }}>
             <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500, color: "#595959" }}>Overtime Filter</div>
             <Select
@@ -1147,86 +1058,47 @@ const OvertimePayment: React.FC = () => {
       <Card variant="borderless" className="ot-table-card">
         {/* Card Toolbar */}
         <div className="ot-table-card-toolbar">
-          <Flex align="center" gap="small">
+          <Flex align="center" gap="small" wrap="wrap">
             <Text strong style={{ fontSize: 15, color: "#0f172a" }}>
               Employee Overtime Register ({selectedMonthLabel} {selectedYear})
             </Text>
             {selectedRowKeys.length > 0 && (
-              <Tag color="blue" style={{ marginLeft: 8 }}>
-                {selectedRowKeys.length} selected
-              </Tag>
+              <>
+                <Tag color="blue" style={{ marginLeft: 8 }}>
+                  {selectedRowKeys.length} selected
+                </Tag>
+                {/* The header checkbox ticks one page only. */}
+                {selectedRowKeys.length < pagination.total && (
+                  <Button type="link" size="small" loading={selectingAll} onClick={handleSelectAll}>
+                    Select all {pagination.total}
+                  </Button>
+                )}
+                <Button type="link" size="small" onClick={() => setSelectedRowKeys([])}>
+                  Clear
+                </Button>
+              </>
             )}
           </Flex>
 
-          {/* Action Buttons: Calculate OR Save, Reset, Delete */}
           <Space wrap size="small">
-            {isCalculated ? (
+            {canExport && (
               <Button
-                type="primary"
-                icon={<SaveOutlined />}
-                loading={saving}
-                onClick={handleSaveSelected}
-                style={{
-                  background: "#1677ff",
-                  borderColor: "#1677ff",
-                  color: "#ffffff",
-                  fontWeight: 600,
-                }}
+                icon={<FilePdfOutlined />}
+                loading={exporting}
+                disabled={loading || syncing}
+                onClick={handleDownloadPdf}
+                style={{ height: "32px", fontWeight: 500 }}
               >
-                Save {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-              </Button>
-            ) : (
-              <Button
-                type="primary"
-                icon={<CalculatorOutlined />}
-                loading={calculating}
-                onClick={handleCalculateSelected}
-                style={{
-                  background: "#1677ff",
-                  borderColor: "#1677ff",
-                  color: "#ffffff",
-                  fontWeight: 600,
-                }}
-              >
-                Calculate {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
+                Download PDF
               </Button>
             )}
-
             <Button
-              className="reset-btn"
-              icon={<ReloadOutlined />}
-              loading={resetting}
-              onClick={() => {
-                if (selectedRowKeys.length === 0) {
-                  toastService.warning("Please select at least one employee to reset");
-                  return;
-                }
-                setBulkResetModalOpen(true);
-              }}
-              style={{
-                height: "32px",
-                fontWeight: 500,
-              }}
-            >
-              Reset {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
-            </Button>
-
-            <Button
-              type="default"
               danger
               icon={<DeleteOutlined />}
               loading={deleting}
-              onClick={() => {
-                if (selectedRowKeys.length === 0) {
-                  toastService.warning("Please select at least one employee to delete");
-                  return;
-                }
-                setBulkDeleteModalOpen(true);
-              }}
-              style={{
-                height: "32px",
-                fontWeight: 600,
-              }}
+              disabled={selectedRowKeys.length === 0}
+              onClick={() => setBulkDeleteModalOpen(true)}
+              style={{ height: "32px", fontWeight: 600 }}
             >
               Delete {selectedRowKeys.length > 0 ? `(${selectedRowKeys.length})` : ""}
             </Button>
@@ -1236,10 +1108,16 @@ const OvertimePayment: React.FC = () => {
         <Table
           className="ot-table"
           rowKey="id"
-          rowSelection={rowSelection}
+          rowSelection={{
+            selectedRowKeys,
+            onChange: setSelectedRowKeys,
+            preserveSelectedRowKeys: true,
+            // A payment saved earlier cannot be deleted.
+            getCheckboxProps: (r: OvertimeCalculationRow) => ({ disabled: r.isSaved }),
+          }}
           columns={columns}
-          dataSource={records}
-          loading={loading || calculating}
+          dataSource={records.map((r) => toPayable(r, rateMultiplierFilter, roundOff))}
+          loading={loading || syncing}
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,
@@ -1284,7 +1162,7 @@ const OvertimePayment: React.FC = () => {
         title="Confirm Delete"
         content={
           recordToDelete
-            ? `Are you sure you want to delete the overtime record for ${recordToDelete.empName} (${recordToDelete.empNo})?`
+            ? `Delete ${recordToDelete.empName} (${recordToDelete.empNo}) from this month's overtime list? Sync & Recalculate brings them back.`
             : "Are you sure you want to delete this overtime record?"
         }
         cancelButtonLabel="Cancel"
@@ -1306,27 +1184,13 @@ const OvertimePayment: React.FC = () => {
       <WarningDialog
         open={bulkDeleteModalOpen}
         title="Confirm Delete"
-        content={`Are you sure you want to delete overtime records for ${selectedRowKeys.length} selected employee(s)? This action cannot be undone.`}
+        content={`Delete ${selectedRowKeys.length} employee(s) from this month's overtime list? Sync & Recalculate brings them back.`}
         cancelButtonLabel="Cancel"
         proceedButtonLabel="Delete"
         onCancel={() => setBulkDeleteModalOpen(false)}
         onProceed={() => {
           setBulkDeleteModalOpen(false);
           handleDeleteSelected();
-        }}
-      />
-
-      {/* Bulk Reset Confirmation Dialog */}
-      <WarningDialog
-        open={bulkResetModalOpen}
-        title="Confirm Reset"
-        content={`Are you sure you want to reset overtime calculation for ${selectedRowKeys.length} selected employee(s)? Overtime amount will be set back to ₹0.00.`}
-        cancelButtonLabel="Cancel"
-        proceedButtonLabel="Reset"
-        onCancel={() => setBulkResetModalOpen(false)}
-        onProceed={() => {
-          setBulkResetModalOpen(false);
-          handleResetPayoutSelected();
         }}
       />
     </div>

@@ -784,7 +784,7 @@ const AddSalaryAssignment: React.FC = () => {
                       items={[
                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                         { title: "Salary", onClick: () => navigate("/salary") },
-                        { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                        { title: "Salary Assignments", onClick: () => navigate("/salary/assignment") },
                       ]}
                     />
                   </div>
@@ -823,7 +823,7 @@ const AddSalaryAssignment: React.FC = () => {
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: "Salary", onClick: () => navigate("/salary") },
-                      { title: "Salary Assignment", onClick: () => navigate("/salary/assignment") },
+                      { title: "Salary Assignments", onClick: () => navigate("/salary/assignment") },
                     ]}
                   />
                 </div>

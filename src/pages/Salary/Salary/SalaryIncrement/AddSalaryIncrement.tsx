@@ -615,7 +615,7 @@ const AddSalaryIncrement: React.FC = () => {
                       items={[
                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                         { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary")}>Salary</span> },
-                        { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary/assignment")}>Salary Apply</span> },
+                        { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary/assignment")}>Salary Assignments</span> },
                         { title: "Salary Increment" },
                       ]}
                     />
@@ -661,7 +661,7 @@ const AddSalaryIncrement: React.FC = () => {
                     items={[
                       { title: <HomeOutlined />, onClick: () => navigate("/") },
                       { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary")}>Salary</span> },
-                      { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary/assignment")}>Salary Apply</span> },
+                      { title: <span style={{ cursor: "pointer" }} onClick={() => navigate("/salary/assignment")}>Salary Assignments</span> },
                       { title: "Salary Increment" },
                     ]}
                   />

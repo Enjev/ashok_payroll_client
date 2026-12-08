@@ -3,16 +3,16 @@ import { permissionService } from "../services/permission.services";
 import { userService, authService } from "../services/api.services";
 import toastService from "../utils/toastService";
 import config from "../config.json";
+import { Account, isSupport } from "../utils/account";
 
 // Define types for authentication state
-interface User {
+interface User extends Account {
     org_id: number;
     user_id: number;
     first_name: string;
     last_name: string;
     middle_name?: string;
     email: string;
-    empNo?: string;
     employeePhotoId?: string;
 }
 
@@ -157,7 +157,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Global profile check - ensure empNo is stored in state and localStorage
     useEffect(() => {
         const ensureUserProfileInLocalStorage = async () => {
-            if (user && !user.empNo) {
+            if (user && !user.empNo && !isSupport(user)) {
                 try {
                     let updatedUser = { ...user };
                     let changed = false;

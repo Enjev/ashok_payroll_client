@@ -275,14 +275,14 @@ const BulkAssignShift: React.FC = () => {
                             </span>
                             <div>
                                 <Title level={2} style={{ margin: 0 }}>
-                                    Bulk Assign Shift
+                                    Shift Assign
                                 </Title>
                                 <Breadcrumb
                                     style={{ marginTop: 4 }}
                                     items={[
                                         { title: <HomeOutlined />, onClick: () => navigate("/") },
                                         { title: "Shift Roster", onClick: () => navigate("/shift/roster"), className: "cursor-pointer" },
-                                        { title: "Bulk Assign" },
+                                        { title: "Shift Assign" },
                                     ]}
                                 />
                             </div>

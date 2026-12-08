@@ -354,11 +354,11 @@ const AbsenteeismReport: React.FC = () => {
                                     <ArrowLeftOutlined /> Back
                                 </span>
                                 <div>
-                                    <Title level={3} style={{ margin: 0 }}>Absenteeism Report</Title>
+                                    <Title level={3} style={{ margin: 0 }}>Attendance & Exception Report</Title>
                                     <Breadcrumb style={{ marginTop: 4 }} items={[
                                         { title: <HomeOutlined />, onClick: () => navigate('/') },
                                         { title: 'Reports', onClick: () => navigate('/reports') },
-                                        { title: 'Absenteeism Report' },
+                                        { title: 'Attendance & Exception Report' },
                                     ]} />
                                 </div>
                             </Flex>
