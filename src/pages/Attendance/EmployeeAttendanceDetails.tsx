@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -29,6 +29,7 @@ import {
     TimePicker,
     Checkbox,
     Grid,
+    Select,
 } from 'antd';
 import {
     CheckCircleOutlined,
@@ -160,6 +161,58 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
     const [actionModalVisible, setActionModalVisible] = useState(false);
     const [actionModalData, setActionModalData] = useState<any>(null);
     const [selectedPunchesToDelete, setSelectedPunchesToDelete] = useState<number[]>([]);
+
+    // Employee switcher (page header only)
+    const [empOptions, setEmpOptions] = useState<{ label: string; value: string }[]>([]);
+    const [empSearching, setEmpSearching] = useState(false);
+    const searchSeq = useRef(0);
+
+    const searchEmployees = useCallback((query: string) => {
+        const text = query.trim();
+        if (text.length === 1) return;
+        const seq = ++searchSeq.current;
+        setEmpSearching(true);
+        superAdmin.searchEmployeesQuick(text, null, null, null, 30)
+            .then((res: any) => {
+                if (seq !== searchSeq.current) return; // a newer search superseded this one
+                const rows = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.content) ? res.data.content : (Array.isArray(res) ? res : []));
+                setEmpOptions(rows.map((e: any) => {
+                    const no = String(e.empNo || e.employeeNo || e.id);
+                    const name = e.empName || `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || '';
+                    return { label: `${no} - ${name}`, value: no };
+                }));
+            })
+            .catch(() => { if (seq === searchSeq.current) setEmpOptions([]); })
+            .finally(() => { if (seq === searchSeq.current) setEmpSearching(false); });
+    }, []);
+
+    const switchEmployee = (empNo: string) => {
+        if (!empNo || empNo === currentEmpNo) return;
+        // Clear the previous employee so their data is not shown while the next one loads.
+        setEmpJobDetails(null);
+        setCurrentRoster(null);
+        setRosterHistory([]);
+        setAttendanceList([]);
+        setMonthData({});
+        // replace: the Back button should still return to the register, not step through employees.
+        navigate(`/attendance/details/${empNo}`, { replace: true, state: { date: selectedMonth.format() } });
+    };
+
+    const employeeSwitcher = (
+        <Select
+            showSearch
+            filterOption={false}
+            placeholder="Switch employee (ID or name)"
+            style={{ width: isMobile ? '100%' : 320 }}
+            loading={empSearching}
+            value={null}
+            options={empOptions}
+            onFocus={() => { if (empOptions.length === 0) searchEmployees(''); }}
+            onSearch={searchEmployees}
+            onSelect={(v) => switchEmployee(String(v))}
+            notFoundContent={empSearching ? <Spin size="small" /> : 'No employees found'}
+        />
+    );
 
     // ── Resolve empNo from prop, URL, or localStorage ─────────────────
     useEffect(() => {
@@ -632,6 +685,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                                         ]}
                                     />
                                 </div>
+                                {employeeSwitcher}
                             </Flex>
                         ) : (
                             <Flex justify="space-between" align="center" wrap="wrap" gap="middle">
@@ -654,6 +708,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                                         />
                                     </div>
                                 </Flex>
+                                {employeeSwitcher}
                             </Flex>
                         )}
                     </Col>
