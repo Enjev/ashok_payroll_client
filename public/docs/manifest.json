@@ -36,6 +36,18 @@
     "file": "allowances-deductions.md"
   },
   {
+    "slug": "salary-assignment",
+    "title": "Salary assignment and increments",
+    "summary": "Setting a salary, giving increments and approving them.",
+    "file": "salary-assignment.md"
+  },
+  {
+    "slug": "loans",
+    "title": "Loans and advances",
+    "summary": "Recording loans, how salary repays them, and manual payments.",
+    "file": "loans.md"
+  },
+  {
     "slug": "payroll-process",
     "title": "Payroll Process",
     "summary": "The guided monthly payroll: batches and steps.",
