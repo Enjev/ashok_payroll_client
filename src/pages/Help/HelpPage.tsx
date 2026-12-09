@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Breadcrumb, Card, Col, Empty, Input, Menu, Row, Spin, Typography } from "antd";
 import { HomeOutlined, SearchOutlined } from "@ant-design/icons";
 import SimpleMarkdown, { extractHeadings } from "../../components/help/SimpleMarkdown";
+import { useAuth } from "../../route/AppContext";
+import { isSupport } from "../../utils/account";
 
 const { Title, Text } = Typography;
 
-interface Topic { slug: string; title: string; summary: string; file: string }
+interface Topic { slug: string; title: string; summary: string; file: string; audience?: "support" }
 
 const base = `${process.env.PUBLIC_URL || ""}/docs`;
 
@@ -25,16 +27,23 @@ const loadText = (file: string): Promise<string> => {
 const HelpPage: React.FC = () => {
   const { topic } = useParams<{ topic?: string }>();
   const navigate = useNavigate();
-  const [topics, setTopics] = useState<Topic[] | null>(null);
+  const { user } = useAuth();
+  const [allTopics, setAllTopics] = useState<Topic[] | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [allText, setAllText] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch(`${base}/manifest.json`).then((r) => r.json()).then(setTopics)
+    fetch(`${base}/manifest.json`).then((r) => r.json()).then(setAllTopics)
       .catch(() => setError("The guide could not be loaded. Please try again later."));
   }, []);
+
+  /** Topics marked for support are not shown to anyone else, in the menu, search or by link. */
+  const topics = useMemo(
+    () => allTopics && allTopics.filter((t) => t.audience !== "support" || isSupport(user)),
+    [allTopics, user],
+  );
 
   const current = useMemo(
     () => topics?.find((t) => t.slug === topic) ?? topics?.[0] ?? null,
