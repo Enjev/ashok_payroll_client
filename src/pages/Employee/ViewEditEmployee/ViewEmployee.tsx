@@ -61,7 +61,6 @@ import SalaryDetailsTab from "./Dialog/Tabs/SalaryDetailsTab";
 import InvestmentsTab from "./Dialog/Tabs/InvestmentsTab";
 import PayslipsTab from "./Dialog/Tabs/PayslipsTab";
 import LoansTab from "./Dialog/Tabs/LoansTab";
-import TravelTab from "./Dialog/Tabs/TravelTab";
 import LogPerformanceTab from "./Dialog/Tabs/LogPerformanceTab";
 import AttendanceTab from "./Dialog/Tabs/AttendanceTab";
 import { InfoRow, SectionCard, EditableTitle, AddressEditForm, StatutoryDocRow, ActiveTag, formatBenefitWindow } from "./ViewEmployeeHelpers";
@@ -2358,15 +2357,6 @@ export default function ViewEmployee() {
             children: (
               <div className="tab-content-wrapper">
                 <LoansTab empNo={empNo || ""} />
-              </div>
-            ),
-          },
-          {
-            key: "travel",
-            label: "Bus Travel",
-            children: (
-              <div className="tab-content-wrapper">
-                <TravelTab empNo={empNo || ""} />
               </div>
             ),
           },

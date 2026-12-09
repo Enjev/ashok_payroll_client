@@ -57,6 +57,7 @@ const REPORT_VIEWS = [
   "REPORT_MANUAL_ATTENDANCE:VIEW_ALL",
   "REPORT_CURRENT_SALARY:VIEW_ALL",
   "REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL",
+  "PAYROLL_SETTINGS:VIEW_ALL",
   "REPORT_SALARY:VIEW_ALL",
   "REPORT_PAYROLL_DOCS:VIEW_ALL",
   "PAYSLIP:VIEW_ALL",
@@ -85,6 +86,8 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "reports/current-salary-detail-report": [["REPORT_CURRENT_SALARY:VIEW_ALL"]],
   "reports/allowance-deduction-report": [["REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL"]],
   "reports/work-grade-report": [["REPORT_WORK_VALIDATION:VIEW_ALL"]],
+  // Bus travel history sits with the other salary reports; Payroll Settings viewers (who manage the travel rules) may open it too.
+  "reports/bus-travel-report": [["REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL", "PAYROLL_SETTINGS:VIEW_ALL"]],
   "reports/salary-report": [["REPORT_SALARY:VIEW_ALL"]],
   "reports/payroll-documents": [["REPORT_PAYROLL_DOCS:VIEW_ALL"]],
   "reports/payslip-print": [["PAYSLIP:VIEW_ALL"]],
