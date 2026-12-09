@@ -81,6 +81,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   "reports/task-work": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
   "reports/automatic-report": [["REPORT_AUTOMATIC:VIEW_ALL"]],
   "reports/absenteeism-report": [["REPORT_ABSENTEEISM:VIEW_ALL"]],
+  "reports/week-off-report": [["REPORT_ABSENTEEISM:VIEW_ALL"]],
   "reports/manual-attendance-report": [["REPORT_MANUAL_ATTENDANCE:VIEW_ALL"]],
   "reports/current-salary-detail-report": [["REPORT_CURRENT_SALARY:VIEW_ALL"]],
   "reports/allowance-deduction-report": [["REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL"]],

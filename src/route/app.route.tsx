@@ -135,6 +135,7 @@ import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceRep
 import CurrentSalaryReport from "../pages/ReportsOverview/CurrentSalaryReport/CurrentSalaryReport";
 import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductionReport/AllowanceDeductionReport";
 import WorkGradeReport from "../pages/ReportsOverview/WorkGradeReport/WorkGradeReport";
+import WeekOffReport from "../pages/ReportsOverview/WeekOffReport/WeekOffReport";
 import SalaryReport from "../pages/ReportsOverview/SalaryReport/SalaryReport";
 import PayrollDocuments from "../pages/ReportsOverview/PayrollDocuments/PayrollDocuments";
 import PayslipPrint from "../pages/ReportsOverview/PayslipPrint/PayslipPrint";
@@ -302,6 +303,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="reports/allowance-deduction-report">
                   <AllowanceDeductionReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/week-off-report",
+              element: (
+                <PermissionRoute page="reports/week-off-report">
+                  <WeekOffReport />
                 </PermissionRoute>
               ),
             },

@@ -144,6 +144,15 @@ const ReportsOverview: React.FC = () => {
             bgColor: '#fff1f0',
             path: '/reports/absenteeism-report',
         },
+        {
+            section: 'attendance',
+            title: 'Week Off Report',
+            description: 'See how many active employees are assigned each week off day, and who they are.',
+            icon: <CalendarOutlined />,
+            color: '#08979c',
+            bgColor: '#e6fffb',
+            path: '/reports/week-off-report',
+        },
         // ── Leave, Permission & Overtime ──────────────────────────────────────────────────────
         {
             section: 'leave',
