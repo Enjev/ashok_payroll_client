@@ -742,6 +742,7 @@ const superAdmin = {
     branchId?: number;
     divisionId?: number;
     departmentId?: number;
+    salaryCategoryId?: number;
     day?: string;
     searchTerm?: string;
   }) => {

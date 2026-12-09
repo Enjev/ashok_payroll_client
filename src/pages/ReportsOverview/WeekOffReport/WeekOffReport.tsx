@@ -35,6 +35,7 @@ interface WeekOffRow {
   divisionName?: string;
   departmentName?: string;
   designationName?: string;
+  /** Salary category */
   categoryName?: string;
   weekOff?: string;
   weekOffDays: string[];
@@ -52,6 +53,7 @@ interface Filters {
   branchId?: number;
   divisionId?: number;
   departmentId?: number;
+  salaryCategoryId?: number;
   day?: string;
 }
 
@@ -76,6 +78,7 @@ const WeekOffReport: React.FC = () => {
   const [branches, setBranches] = useState<any[]>([]);
   const [divisions, setDivisions] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
 
   const load = useCallback(async (f: Filters) => {
     setLoading(true);
@@ -84,6 +87,7 @@ const WeekOffReport: React.FC = () => {
         branchId: f.branchId,
         divisionId: f.divisionId,
         departmentId: f.departmentId,
+        salaryCategoryId: f.salaryCategoryId,
         day: f.day,
         searchTerm: f.searchTerm.trim() || undefined,
       });
@@ -98,11 +102,16 @@ const WeekOffReport: React.FC = () => {
 
   useEffect(() => {
     load(EMPTY_FILTERS);
-    Promise.all([superAdmin.getActiveBranches(), superAdmin.getCommonLookups("DIV"), superAdmin.getCommonLookups("DEPT")])
-      .then(([branchRes, divRes, deptRes]) => {
+    Promise.all([superAdmin.getActiveBranches(), superAdmin.getCommonLookups("DIV"), superAdmin.getCommonLookups("DEPT"), superAdmin.getAllCategories()])
+      .then(([branchRes, divRes, deptRes, catRes]) => {
         setBranches(asList(branchRes));
         setDivisions(asList(divRes));
         setDepartments(asList(deptRes));
+        setCategories(
+          asList(catRes)
+            .map((c: any) => ({ id: c.id ?? c.lookupId, name: c.categoryName ?? c.name ?? c.lookupValue }))
+            .filter((c) => c.id != null && c.name != null)
+        );
       })
       .catch(() => toastService.error("Error fetching filters"));
   }, [load]);
@@ -123,10 +132,12 @@ const WeekOffReport: React.FC = () => {
     if (division) parts.push(`Division: ${division.lookupValue || division.name}`);
     const department = departments.find((d) => (d.lookupId || d.id) === filters.departmentId);
     if (department) parts.push(`Department: ${department.lookupValue || department.name}`);
+    const category = categories.find((c) => c.id === filters.salaryCategoryId);
+    if (category) parts.push(`Salary Category: ${category.name}`);
     return parts.join("  |  ");
   };
 
-  const tableHead = ["S.No.", "Emp.No", "Employee Name", "Branch", "Division", "Department", "Designation", "Week Off"];
+  const tableHead = ["S.No.", "Emp.No", "Employee Name", "Branch", "Division", "Department", "Designation", "Salary Category", "Week Off"];
   const tableBody = () =>
     data.employees.map((r, i) => [
       i + 1,
@@ -136,6 +147,7 @@ const WeekOffReport: React.FC = () => {
       dash(r.divisionName),
       dash(r.departmentName),
       dash(r.designationName),
+      dash(r.categoryName),
       daysLabel(r),
     ]);
 
@@ -165,7 +177,7 @@ const WeekOffReport: React.FC = () => {
       sheet.addRow(tableHead).font = { bold: true };
       tableBody().forEach((row) => sheet.addRow(row));
 
-      sheet.columns = [{ width: 24 }, { width: 18 }, { width: 28 }, { width: 20 }, { width: 20 }, { width: 22 }, { width: 24 }, { width: 24 }];
+      sheet.columns = [{ width: 24 }, { width: 18 }, { width: 28 }, { width: 20 }, { width: 20 }, { width: 22 }, { width: 24 }, { width: 18 }, { width: 24 }];
 
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -248,6 +260,7 @@ const WeekOffReport: React.FC = () => {
     { title: "DIVISION", dataIndex: "divisionName", render: dash },
     { title: "DEPARTMENT", dataIndex: "departmentName", render: dash },
     { title: "DESIGNATION", dataIndex: "designationName", render: dash },
+    { title: "SALARY CATEGORY", dataIndex: "categoryName", render: dash },
     {
       title: "WEEK OFF",
       key: "weekOff",
@@ -330,6 +343,16 @@ const WeekOffReport: React.FC = () => {
             value={filters.departmentId}
             onChange={(departmentId) => setFilters({ ...filters, departmentId })}
             options={departments.map((d) => ({ value: d.lookupId || d.id, label: d.lookupValue || d.name }))}
+          />
+          <Select
+            style={{ width: 180 }}
+            placeholder="All Salary Categories"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={filters.salaryCategoryId}
+            onChange={(salaryCategoryId) => setFilters({ ...filters, salaryCategoryId })}
+            options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />
           <Button type="primary" icon={<SearchOutlined />} onClick={() => load(filters)}>
             Search
