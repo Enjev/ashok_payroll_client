@@ -161,17 +161,29 @@ const PayrollProcessBatch: React.FC = () => {
     </div>
   );
 
-  const readinessColumns: ColumnsType<ReadinessEmployee> = [
+  // Blockers and warnings are listed apart, so a warning is never mistaken for something that stops the batch.
+  const readinessRows = (severity: "BLOCKER" | "WARNING") => (readiness?.employees || [])
+    .map((e) => ({ ...e, issues: e.issues.filter((i) => i.severity === severity) }))
+    .filter((e) => e.issues.length > 0);
+
+  const readinessColumns = (severity: "BLOCKER" | "WARNING"): ColumnsType<ReadinessEmployee> => [
     { title: "Employee", key: "emp", render: (_: any, r) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
     {
-      title: "Problems", key: "issues",
+      title: severity === "BLOCKER" ? "Problems" : "Warnings", key: "issues",
+      filters: Array.from(new Set(readinessRows(severity).flatMap((e) => e.issues.map((i) => i.area))))
+        .map((a) => ({ text: a, value: a })),
+      onFilter: (value, r) => r.issues.some((i) => i.area === value),
       render: (_: any, r) => (
         <Space direction="vertical" size={2}>
           {r.issues.map((i, k) => (
             <Space key={k} size={6} wrap>
               <Tag color={i.severity === "BLOCKER" ? "red" : "gold"}>{i.area}</Tag>
               <span>{i.message}</span>
-              {i.fixPath && <a href={i.fixPath} target="_blank" rel="noopener noreferrer">Fix <ExportOutlined /></a>}
+              {i.fixPath && (
+                <a href={i.fixPath} target="_blank" rel="noopener noreferrer">
+                  {i.code === "WORKED_OFF_DAY" ? "View calendar" : "Fix"} <ExportOutlined />
+                </a>
+              )}
             </Space>
           ))}
         </Space>
@@ -194,18 +206,28 @@ const PayrollProcessBatch: React.FC = () => {
       {frozen ? (
         <Alert type="success" showIcon message="This batch has already passed the readiness check." />
       ) : readiness ? (
-        readiness.blockerCount === 0 ? (
-          <Alert type="success" showIcon message={`All ${readiness.memberCount} employee(s) are clear.`}
-            description={readiness.warningCount ? `${readiness.warningCount} warning(s) only.` : undefined} />
-        ) : (
-          <>
-            <Alert type="error" showIcon style={{ marginBottom: 12 }}
-              message={`${readiness.blockedEmployees} of ${readiness.memberCount} employee(s) have problems that must be fixed or held back`}
-              description={<Space wrap>{Object.entries(readiness.blockersByArea).map(([a, n]) => <Tag key={a} color="red">{a}: {n}</Tag>)}</Space>} />
-            <Table<ReadinessEmployee> size="small" rowKey="empNo" columns={readinessColumns}
-              dataSource={readiness.employees} pagination={{ pageSize: 20, hideOnSinglePage: true }} />
-          </>
-        )
+        <>
+          {readiness.blockerCount === 0 ? (
+            <Alert type="success" showIcon message={`All ${readiness.memberCount} employee(s) are clear.`} />
+          ) : (
+            <>
+              <Alert type="error" showIcon style={{ marginBottom: 12 }}
+                message={`${readiness.blockedEmployees} of ${readiness.memberCount} employee(s) have problems that must be fixed or held back`}
+                description={<Space wrap>{Object.entries(readiness.blockersByArea).map(([a, n]) => <Tag key={a} color="red">{a}: {n}</Tag>)}</Space>} />
+              <Table<ReadinessEmployee> size="small" rowKey="empNo" columns={readinessColumns("BLOCKER")}
+                dataSource={readinessRows("BLOCKER")} pagination={{ pageSize: 20, hideOnSinglePage: true }} />
+            </>
+          )}
+          {readiness.warningCount > 0 && (
+            <>
+              <Alert type="warning" showIcon style={{ margin: "12px 0" }}
+                message={`${readinessRows("WARNING").length} employee(s) have warnings`}
+                description="For your information only. You can continue without changing anything." />
+              <Table<ReadinessEmployee> size="small" rowKey="empNo" columns={readinessColumns("WARNING")}
+                dataSource={readinessRows("WARNING")} pagination={{ pageSize: 10, hideOnSinglePage: true }} />
+            </>
+          )}
+        </>
       ) : <Spin />}
       {s.status === "DONE" && !frozen && <Alert style={{ marginTop: 12 }} type="success" showIcon message="Step 1 is complete. Continue with attendance sync." />}
     </>
