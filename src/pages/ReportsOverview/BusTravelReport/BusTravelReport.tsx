@@ -80,7 +80,6 @@ const BusTravelReport: React.FC = () => {
         setDepartments(Array.isArray(deptRes?.data) ? deptRes.data : Array.isArray(deptRes) ? deptRes : []);
       })
       .catch(() => toastService.error("Error fetching filters"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reset = () => {
