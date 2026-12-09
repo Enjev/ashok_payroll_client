@@ -13,6 +13,7 @@ Work through these in order. Each item links to the page.
 ## Payroll Process (one batch at a time)
 
 - Create the batch and run the **Readiness check**. Fix problems or hold people back.
+- Look at the **worked week off** and **worked holiday** warnings. They do not block the batch, but check each day is right.
 - **Sync** and **Finalize** attendance.
 - Calculate and save **overtime pay**.
 - Assign **incentives, allowances and deductions**.
