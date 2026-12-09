@@ -5,7 +5,7 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
-  ArrowLeftOutlined, CheckOutlined, ExportOutlined, EyeOutlined, FileDoneOutlined, SearchOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
+  ArrowLeftOutlined, CalendarOutlined, CheckOutlined, ExportOutlined, EyeOutlined, FileDoneOutlined, SearchOutlined, HomeOutlined, PauseCircleOutlined, ReloadOutlined,
   RocketOutlined, SafetyCertificateOutlined, SyncOutlined,
 } from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -13,13 +13,16 @@ import toastService from "../../../../utils/toastService";
 import { usePermissions } from "../../../../hooks/usePermission";
 import { useAuth } from "../../../../route/AppContext";
 import {
-  BatchEvent, BatchView, ClearRevertResult, FinalizeResult, MemberView, payrollProcessService, ReadinessEmployee, ReadinessReport,
+  BatchEvent, BatchView, ClearRevertResult, FinalizeResult, MemberView, payrollProcessService, ReadinessEmployee, ReadinessIssue, ReadinessReport,
   StepReview, StepView,
 } from "../../../../services/payrollProcess.service";
 import { batchStatusTag, runStatusColor, stepIcon, stepStatusText } from "./processUi";
 
 const { Title, Text, Paragraph } = Typography;
 const POLL_MS = 4000;
+type ReadinessTab = "blockers" | "offday" | "other";
+const OFF_DAY_AREA = "Week off & holiday work";
+const OFF_DAY_LABELS: Record<string, string> = { WORKED_WEEK_OFF: "Week off worked", WORKED_HOLIDAY: "Holiday worked" };
 
 const PayrollProcessBatch: React.FC = () => {
   const { batchId } = useParams();
@@ -48,6 +51,11 @@ const PayrollProcessBatch: React.FC = () => {
   const [tab, setTab] = useState("steps");
   const [review, setReview] = useState<StepReview | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [readinessTab, setReadinessTab] = useState<ReadinessTab>("blockers");
+  const [readinessSearch, setReadinessSearch] = useState("");
+  const [readinessType, setReadinessType] = useState<string | undefined>(undefined);
+  const [readinessPage, setReadinessPage] = useState(1);
+  const [readinessPageSize, setReadinessPageSize] = useState(20);
   const selectedFollowsProgress = useRef(true);
 
   const loadBatch = useCallback(async (silent = false) => {
@@ -161,55 +169,103 @@ const PayrollProcessBatch: React.FC = () => {
     </div>
   );
 
-  const readinessColumns: ColumnsType<ReadinessEmployee> = [
-    { title: "Employee", key: "emp", render: (_: any, r) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
-    {
-      title: "Problems", key: "issues",
-      render: (_: any, r) => (
-        <Space direction="vertical" size={2}>
-          {r.issues.map((i, k) => (
-            <Space key={k} size={6} wrap>
-              <Tag color={i.severity === "BLOCKER" ? "red" : "gold"}>{i.area}</Tag>
-              <span>{i.message}</span>
-              {i.fixPath && <a href={i.fixPath} target="_blank" rel="noopener noreferrer">Fix <ExportOutlined /></a>}
-            </Space>
-          ))}
-        </Space>
-      ),
-    },
-    {
-      title: "", key: "act", width: 130,
-      render: (_: any, r) => canAct && !frozen && (
-        <Button size="small" icon={<PauseCircleOutlined />} onClick={() => { setHoldTarget(r); setHoldReason(""); }}>Hold back</Button>
-      ),
-    },
-  ];
+  // ── readiness: three separate lists, so a warning is never mistaken for a problem ──
+  const renderReadiness = (s: StepView) => {
+    const tabLabel = (text: string, n: number) => `${text} (${n})`;
+    const typeOf = (i: ReadinessIssue) => (readinessTab === "offday" ? i.code : i.area);
+    const rows = readinessGroups[readinessTab];
+    const typeCounts = new Map<string, number>();
+    rows.forEach((e) => e.issues.forEach((i) => typeCounts.set(typeOf(i), (typeCounts.get(typeOf(i)) || 0) + 1)));
+    const q = readinessSearch.trim().toLowerCase();
+    const shown = rows
+      .filter((e) => !q || e.empNo.toLowerCase().includes(q) || (e.empName || "").toLowerCase().includes(q))
+      .map((e) => (readinessType ? { ...e, issues: e.issues.filter((i) => typeOf(i) === readinessType) } : e))
+      .filter((e) => e.issues.length > 0);
 
-  const renderReadiness = (s: StepView) => (
-    <>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
-        <Text type="secondary">Everything that would stop this batch later, found now.</Text>
-        <Button icon={<ReloadOutlined />} onClick={loadReadiness} loading={readinessLoading}>Re-check</Button>
-      </Flex>
-      {frozen ? (
-        <Alert type="success" showIcon message="This batch has already passed the readiness check." />
-      ) : readiness ? (
-        readiness.blockerCount === 0 ? (
-          <Alert type="success" showIcon message={`All ${readiness.memberCount} employee(s) are clear.`}
-            description={readiness.warningCount ? `${readiness.warningCount} warning(s) only.` : undefined} />
+    const columns: ColumnsType<ReadinessEmployee> = [
+      { title: "Employee", key: "emp", width: 260, render: (_: any, r) => <><b>{r.empNo}</b> <Text type="secondary">{r.empName}</Text></> },
+      {
+        title: readinessTab === "blockers" ? "Problems" : "Details", key: "issues",
+        render: (_: any, r) => (
+          <Space direction="vertical" size={2}>
+            {r.issues.map((i, k) => (
+              <Space key={k} size={6} wrap>
+                <Tag color={i.severity === "BLOCKER" ? "red" : "gold"}>{OFF_DAY_LABELS[i.code] || i.area}</Tag>
+                <span>{i.message}</span>
+                {i.fixPath && readinessTab !== "offday" && <a href={i.fixPath} target="_blank" rel="noopener noreferrer">Fix <ExportOutlined /></a>}
+              </Space>
+            ))}
+          </Space>
+        ),
+      },
+      {
+        title: "", key: "act", width: 250, align: "right" as const,
+        render: (_: any, r) => (
+          <Space size={8}>
+            {readinessTab === "offday" && r.issues[0]?.fixPath && (
+              <Button size="small" type="primary" ghost icon={<CalendarOutlined />}
+                onClick={() => window.open(r.issues[0].fixPath!, "_blank", "noopener")}>View calendar</Button>
+            )}
+            {canAct && !frozen && (
+              <Button size="small" icon={<PauseCircleOutlined />} onClick={() => { setHoldTarget(r); setHoldReason(""); }}>Hold back</Button>
+            )}
+          </Space>
+        ),
+      },
+    ];
+
+    const changeTab = (k: string) => { setReadinessTab(k as ReadinessTab); setReadinessSearch(""); setReadinessType(undefined); setReadinessPage(1); };
+    const tabBody = (
+      <>
+        <Flex gap={8} wrap="wrap" style={{ marginBottom: 12 }}>
+          <Input allowClear prefix={<SearchOutlined />} placeholder="Search employee no. or name" style={{ width: 260 }}
+            value={readinessSearch} onChange={(e) => { setReadinessSearch(e.target.value); setReadinessPage(1); }} />
+          <Select allowClear placeholder="All types" style={{ width: 260 }} value={readinessType}
+            onChange={(v) => { setReadinessType(v); setReadinessPage(1); }}
+            options={Array.from(typeCounts.entries()).map(([t, n]) => ({ value: t, label: `${OFF_DAY_LABELS[t] || t} (${n})` }))} />
+          <Text type="secondary" style={{ alignSelf: "center" }}>{shown.length} of {rows.length} employee(s)</Text>
+        </Flex>
+        {rows.length === 0 ? (
+          <Alert type="success" showIcon message={readinessTab === "blockers" ? "No problems. Nothing here stops this batch." : "Nothing to show."} />
         ) : (
+          <Table<ReadinessEmployee> size="small" rowKey="empNo" columns={columns} dataSource={shown}
+            pagination={{
+              current: readinessPage, pageSize: readinessPageSize, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100],
+              onChange: (p, size) => { setReadinessPage(p); setReadinessPageSize(size); },
+            }} />
+        )}
+      </>
+    );
+
+    return (
+      <>
+        <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
+          <Text type="secondary">Everything that would stop this batch later, found now.</Text>
+          <Button icon={<ReloadOutlined />} onClick={loadReadiness} loading={readinessLoading}>Re-check</Button>
+        </Flex>
+        {frozen ? (
+          <Alert type="success" showIcon message="This batch has already passed the readiness check." />
+        ) : readiness ? (
           <>
-            <Alert type="error" showIcon style={{ marginBottom: 12 }}
-              message={`${readiness.blockedEmployees} of ${readiness.memberCount} employee(s) have problems that must be fixed or held back`}
-              description={<Space wrap>{Object.entries(readiness.blockersByArea).map(([a, n]) => <Tag key={a} color="red">{a}: {n}</Tag>)}</Space>} />
-            <Table<ReadinessEmployee> size="small" rowKey="empNo" columns={readinessColumns}
-              dataSource={readiness.employees} pagination={{ pageSize: 20, hideOnSinglePage: true }} />
+            {readiness.blockerCount === 0 ? (
+              <Alert type="success" showIcon style={{ marginBottom: 12 }} message={`All ${readiness.memberCount} employee(s) are clear.`}
+                description={readiness.warningCount ? "Warnings below are for your information. You can continue without changing anything." : undefined} />
+            ) : (
+              <Alert type="error" showIcon style={{ marginBottom: 12 }}
+                message={`${readiness.blockedEmployees} of ${readiness.memberCount} employee(s) have problems that must be fixed or held back`}
+                description={<Space wrap>{Object.entries(readiness.blockersByArea).map(([a, n]) => <Tag key={a} color="red">{a}: {n}</Tag>)}</Space>} />
+            )}
+            <Tabs activeKey={readinessTab} onChange={changeTab} items={[
+              { key: "blockers", label: <span style={{ color: readinessGroups.blockers.length ? "#cf1322" : undefined }}>{tabLabel("Must fix", readinessGroups.blockers.length)}</span>, children: tabBody },
+              { key: "offday", label: tabLabel("Week off & holiday work", readinessGroups.offday.length), children: tabBody },
+              { key: "other", label: tabLabel("Other warnings", readinessGroups.other.length), children: tabBody },
+            ]} />
           </>
-        )
-      ) : <Spin />}
-      {s.status === "DONE" && !frozen && <Alert style={{ marginTop: 12 }} type="success" showIcon message="Step 1 is complete. Continue with attendance sync." />}
-    </>
-  );
+        ) : <Spin />}
+        {s.status === "DONE" && !frozen && <Alert style={{ marginTop: 12 }} type="success" showIcon message="Step 1 is complete. Continue with attendance sync." />}
+      </>
+    );
+  };
 
   const renderSync = (s: StepView) => (
     <>
@@ -487,6 +543,17 @@ const PayrollProcessBatch: React.FC = () => {
       ),
     },
   ];
+
+  // Kept stable between renders so the tables do not reset their page while the batch refreshes.
+  const readinessGroups = useMemo(() => {
+    const pick = (pred: (i: ReadinessIssue) => boolean) => (readiness?.employees || [])
+      .map((e) => ({ ...e, issues: e.issues.filter(pred) })).filter((e) => e.issues.length > 0);
+    return {
+      blockers: pick((i) => i.severity === "BLOCKER"),
+      offday: pick((i) => i.severity === "WARNING" && i.area === OFF_DAY_AREA),
+      other: pick((i) => i.severity === "WARNING" && i.area !== OFF_DAY_AREA),
+    };
+  }, [readiness]);
 
   const visibleMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();

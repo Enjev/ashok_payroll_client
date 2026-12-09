@@ -50,6 +50,7 @@ import dayjs from 'dayjs';
 import { attendanceService, superAdmin } from '../../services/api.services';
 import { usePermissions } from '../../hooks/usePermission';
 import { formatWireTime } from "../../utils/timeFormat";
+import { readLinkedContext } from "../../utils/linkedContext";
 import '../Shift/Shift.css';
 
 const { Text, Title } = Typography;
@@ -128,9 +129,12 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
     } | null>(null);
 
     // Monthly attendance
-    const [selectedMonth, setSelectedMonth] = useState<Dayjs>(
-        location.state?.date ? dayjs(location.state.date) : dayjs()
-    );
+    // Opened from the register (state.date) or from a link such as Payroll Process (?month=YYYY-MM).
+    const [selectedMonth, setSelectedMonth] = useState<Dayjs>(() => {
+        if (location.state?.date) return dayjs(location.state.date);
+        const { month } = readLinkedContext(location.search);
+        return month ? dayjs(`${month}-01`) : dayjs();
+    });
     const [monthData, setMonthData] = useState<Record<string, any>>({});
     const [attendanceList, setAttendanceList] = useState<any[]>([]);
     const [attendLoading, setAttendLoading] = useState(false);
@@ -486,7 +490,10 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
             ) : null;
         }
 
-        const meta = getStatusMeta(data.status, data.isLateEntry);
+        const base = getStatusMeta(data.status, data.isLateEntry);
+        // A worked week off or holiday keeps its status, so say that it was worked.
+        const workedOffDay = (data.status === 'WEEK_OFF' || data.status === 'HOLIDAY') && (data.firstInTime || data.lastOutTime);
+        const meta = workedOffDay ? { label: `${base.label} (worked)`, color: '#eb2f96' } : base;
         const tip = (
             <div>
                 <div><strong>{meta.label.toUpperCase()}</strong></div>

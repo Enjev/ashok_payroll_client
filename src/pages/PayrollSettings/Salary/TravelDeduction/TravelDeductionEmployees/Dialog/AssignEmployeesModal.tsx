@@ -267,7 +267,9 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         toastService.error(res?.message || "Failed to assign employees");
       }
     } catch (error: any) {
-      toastService.error(error?.response?.data?.message || error?.message || "Failed to assign employees");
+      toastService.error(
+        typeof error === "string" ? error : error?.response?.data?.message || error?.message || "Failed to assign employees"
+      );
     } finally {
       setSubmitting(false);
     }
@@ -394,7 +396,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
       <Alert
         message={
           <span>
-            <strong>NOTE:</strong> If an employee is already assigned to one Travel Deduction, they should not be displayed in the employee list for any other Travel Deduction.
+            <strong>NOTE:</strong> Employees currently travelling are not listed. To end someone's travel, use "Stop travel" in the assigned employees list.
           </span>
         }
         type="success"
@@ -554,7 +556,7 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         <Col xs={24} sm={12}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ fontWeight: 500, fontSize: 13, color: "#334155" }}>
-              Effective From:
+              Travel From:
             </span>
             <DatePicker
               value={effectiveFrom}
