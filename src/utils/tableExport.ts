@@ -80,3 +80,38 @@ export const downloadPdfTable = (o: PdfTableOptions) => {
   }
   viewJsPdf(doc, o.filename);
 };
+
+export interface ExcelReportOptions {
+  filename: string;
+  sheetName: string;
+  /** Heading lines above the table (company, report name, period, filters, totals). The first two are bold. */
+  titleLines: string[];
+  columns: { head: string; width: number }[];
+  rows: ExportCell[][];
+}
+
+/** Downloads a titled table as an .xlsx sheet with a filterable header row that stays on screen. */
+export const downloadExcelReport = async (o: ExcelReportOptions) => {
+  // Loaded on demand: the library is large and only needed when someone exports.
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(o.sheetName);
+
+  o.titleLines.forEach((line, i) => {
+    const row = ws.addRow([line]);
+    if (i < 2) row.font = { bold: true, size: i === 0 ? 14 : 11 };
+  });
+  ws.addRow([]);
+
+  const header = ws.addRow(o.columns.map((c) => c.head));
+  header.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF182B49" } };
+  });
+  o.rows.forEach((r) => ws.addRow(r.map((c) => c ?? "")));
+  o.columns.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
+  ws.autoFilter = { from: { row: header.number, column: 1 }, to: { row: ws.rowCount, column: o.columns.length } };
+  ws.views = [{ state: "frozen", ySplit: header.number }];
+
+  saveAs(new Blob([await wb.xlsx.writeBuffer()]), o.filename);
+};

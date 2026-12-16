@@ -17,6 +17,7 @@ import {
   Spin,
   Table,
   Tag,
+  Tooltip,
   Typography,
   Form,
 } from "antd";
@@ -47,6 +48,7 @@ interface EmployeeAssignment {
   effectiveFromDate?: string;
   payMonth?: string;
   status: string | number;
+  locked?: boolean;
 }
 
 const AllowanceAndDeduction: React.FC = () => {
@@ -190,6 +192,7 @@ const AllowanceAndDeduction: React.FC = () => {
         effectiveFromDate: emp.effectiveFromDate || emp.effectiveDate || "-",
         payMonth: emp.payMonth || "-",
         status: emp.status || "ACTIVE",
+        locked: Boolean(emp.locked),
       }));
 
       setAssignments(transformedEmployees);
@@ -376,14 +379,17 @@ const AllowanceAndDeduction: React.FC = () => {
       width: "8%",
       render: (_: any, record: EmployeeAssignment) => (
         canDelete ? (
-          <Button
-            type="text"
-            danger
-            size="small"
-            icon={<DeleteOutlined />}
-            onClick={() => handleDeleteEmployee(record.id, record.empNo)}
-            title="Delete"
-          />
+          <Tooltip title={record.locked ? "Locked: this month is already in a payroll run" : "Delete"}>
+            <Button
+              type="text"
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              disabled={record.locked}
+              onClick={() => handleDeleteEmployee(record.id, record.empNo)}
+              aria-label="Delete"
+            />
+          </Tooltip>
         ) : null
       ),
     },

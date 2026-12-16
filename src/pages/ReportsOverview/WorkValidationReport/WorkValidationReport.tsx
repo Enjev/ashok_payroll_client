@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid, Input, Segmented, Empty, Spin } from 'antd';
-import { HomeOutlined, SearchOutlined, FilePdfOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import React, { useState, useEffect, useRef } from 'react';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Breadcrumb, Tag, Grid, Input, Empty, Spin } from 'antd';
+import { HomeOutlined, SearchOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -12,6 +12,8 @@ import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
 import { ApiGroup, GroupedResult, GroupedView, collectGroupKeys, levelTitle } from '../../Dashboard/PerformanceDashboard/PerformanceGroups';
+import ReportToolbar, { ViewType } from '../../Dashboard/PerformanceDashboard/ReportToolbar';
+import { downloadExcelReport } from '../../../utils/tableExport';
 import './WorkValidationReport.css';
 import { viewJsPdf } from '../../../utils/viewJsPdf';
 
@@ -25,6 +27,24 @@ const { Option } = Select;
 const { useBreakpoint } = Grid;
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+
+type GroupBy = 'OVERALL' | 'CATEGORY' | 'SHIFT';
+
+const ORDER_BY_OPTIONS: { value: GroupBy, label: string }[] = [
+    { value: 'OVERALL', label: 'Division, Department & Shift' },
+    { value: 'CATEGORY', label: 'Salary Category' },
+    { value: 'SHIFT', label: 'Shift' },
+];
+
+// The group headers already show these, so the tables under them leave them out.
+const HIDDEN_BY_GROUPING: Record<GroupBy, string[]> = {
+    OVERALL: ['sno', 'machineDivision', 'department', 'categoryName', 'shiftName'],
+    CATEGORY: ['sno', 'categoryName'],
+    SHIFT: ['sno', 'shiftName'],
+};
+
+const machineOrTask = (r: WorkValidationData) =>
+    r.workType === 'TASK' && r.taskRating && r.taskRating !== '-' ? `${r.allocatedMachines} (${r.taskRating}/10)` : r.allocatedMachines;
 
 const getDateRange = (
     mode: ViewMode,
@@ -157,10 +177,14 @@ const WorkValidationReport: React.FC = () => {
     const [appliedSearchTerm, setAppliedSearchTerm] = useState<string>('');
     
     const [exportingPdf, setExportingPdf] = useState(false);
-    const [selectedReportType, setSelectedReportType] = useState<'overall' | 'category' | 'shift'>('overall');
+    const [exportingExcel, setExportingExcel] = useState(false);
+    // How the API groups and orders the report: on screen, in the PDF and in Excel.
+    const [groupBy, setGroupBy] = useState<GroupBy>('OVERALL');
+    // Changing the order quickly can bring replies back out of turn; only the latest one is used.
+    const latestRequest = useRef(0);
 
     // Grouped view: the API arranges Division > Department > Shift and totals each group.
-    const [viewType, setViewType] = useState<'grouped' | 'table'>('grouped');
+    const [viewType, setViewType] = useState<ViewType>('grouped');
     const [grouped, setGrouped] = useState<ValidationGrouped>(EMPTY_GROUPED);
     const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
     
@@ -188,39 +212,47 @@ const WorkValidationReport: React.FC = () => {
         setHasSearched(true);
     };
 
+    const reportParams = (filters: any) => {
+        const { startDate, endDate } = getDateRange(filters.viewMode, filters.selectedDate, filters.dateRange);
+        return {
+            startDate,
+            endDate,
+            includeAbsent: true,
+            branchId: filters.branchId ?? undefined,
+            divisionId: filters.divisionId ?? undefined,
+            departmentId: filters.departmentId ?? undefined,
+            shiftId: filters.shiftId ?? undefined,
+            categoryName: filters.categoryName ?? undefined,
+            status: filters.status ?? undefined,
+            attendanceStatus: filters.attendanceStatus ?? undefined,
+            searchTerm: filters.searchTerm || undefined,
+            groupBy,
+        };
+    };
+
     const fetchGrouped = async (filters: any) => {
+        const request = ++latestRequest.current;
         setLoading(true);
         try {
-            const { startDate, endDate } = getDateRange(filters.viewMode, filters.selectedDate, filters.dateRange);
-            const response = await superAdmin.getWorkValidationGrouped({
-                startDate,
-                endDate,
-                includeAbsent: true,
-                branchId: filters.branchId ?? undefined,
-                divisionId: filters.divisionId ?? undefined,
-                departmentId: filters.departmentId ?? undefined,
-                shiftId: filters.shiftId ?? undefined,
-                categoryName: filters.categoryName ?? undefined,
-                status: filters.status ?? undefined,
-                attendanceStatus: filters.attendanceStatus ?? undefined,
-                searchTerm: filters.searchTerm || undefined,
-            });
+            const response = await superAdmin.getWorkValidationGrouped(reportParams(filters));
+            if (request !== latestRequest.current) return;
             setGrouped(response || EMPTY_GROUPED);
         } catch (error) {
+            if (request !== latestRequest.current) return;
             console.error("Error fetching grouped work validation data", error);
             toastService.error(typeof error === 'string' ? error : "Failed to fetch work validation report data.");
             setGrouped(EMPTY_GROUPED);
         } finally {
-            setLoading(false);
+            if (request === latestRequest.current) setLoading(false);
         }
     };
 
-    // Apply (or switching view) loads what the showing view needs: every group, or one page of rows.
+    // Apply (or switching view or order) loads what the showing view needs: every group, or one page of rows.
     useEffect(() => {
         if (!appliedFilters) return;
         if (viewType === 'grouped') fetchGrouped(appliedFilters);
         else fetchReportData(currentPage, pageSize, appliedFilters);
-    }, [appliedFilters, viewType]);
+    }, [appliedFilters, viewType, groupBy]);
 
     // Open the divisions whenever new groups arrive.
     useEffect(() => {
@@ -229,24 +261,11 @@ const WorkValidationReport: React.FC = () => {
 
     const fetchReportData = async (page: number, size: number, filters: any = appliedFilters) => {
         if (!filters) return;
+        const request = ++latestRequest.current;
         setLoading(true);
         try {
-            const { startDate, endDate } = getDateRange(filters.viewMode, filters.selectedDate, filters.dateRange);
-            const response = await superAdmin.getWorkValidationData({
-                startDate,
-                endDate,
-                includeAbsent: true,
-                branchId: filters.branchId ?? undefined,
-                divisionId: filters.divisionId ?? undefined,
-                departmentId: filters.departmentId ?? undefined,
-                shiftId: filters.shiftId ?? undefined,
-                categoryName: filters.categoryName ?? undefined,
-                status: filters.status ?? undefined,
-                attendanceStatus: filters.attendanceStatus ?? undefined,
-                searchTerm: filters.searchTerm || undefined,
-                page: page - 1,
-                size: size
-            });
+            const response = await superAdmin.getWorkValidationData({ ...reportParams(filters), page: page - 1, size });
+            if (request !== latestRequest.current) return;
             
             if (response && response.content !== undefined) {
                 setData(response.content);
@@ -257,12 +276,13 @@ const WorkValidationReport: React.FC = () => {
                 setTotalRecords(arr.length);
             }
         } catch (error) {
+            if (request !== latestRequest.current) return;
             console.error("Error fetching work validation data", error);
             toastService.error("Failed to fetch work validation report data.");
             setData([]);
             setTotalRecords(0);
         } finally {
-            setLoading(false);
+            if (request === latestRequest.current) setLoading(false);
         }
     };
 
@@ -346,6 +366,18 @@ const WorkValidationReport: React.FC = () => {
             dataIndex: 'empName',
             key: 'empName',
             width: 150,
+        },
+        {
+            title: 'Division',
+            dataIndex: 'division',
+            key: 'machineDivision',
+            width: 130,
+        },
+        {
+            title: 'Department',
+            dataIndex: 'department',
+            key: 'department',
+            width: 140,
         },
         {
             title: 'Salary Category',
@@ -438,10 +470,86 @@ const WorkValidationReport: React.FC = () => {
         },
     ];
 
-    // Under a shift the headers already show the shift; S.No and salary category are left out.
-    const leafColumns = columns.filter(c => !['sno', 'categoryName', 'shiftName'].includes(c.key as string));
+    const leafColumns = columns.filter(c => !HIDDEN_BY_GROUPING[groupBy].includes(c.key as string));
 
-    const handleDownloadPDF = async (reportType: 'overall' | 'category' | 'shift' = 'overall') => {
+    const periodText = () => {
+        const { startDate, endDate } = getDateRange(appliedFilters.viewMode, appliedFilters.selectedDate, appliedFilters.dateRange);
+        return startDate === endDate ? `Date: ${startDate}` : `Date: ${startDate} to ${endDate}`;
+    };
+
+    const describeFilters = () => {
+        const f = appliedFilters;
+        const name = (id: number, list: { id: number, name: string }[]) => list.find(x => x.id === id)?.name ?? id;
+        const parts: string[] = [];
+        if (f.branchId != null) parts.push(`Branch: ${name(f.branchId, branches)}`);
+        if (f.divisionId != null) parts.push(`Division: ${name(f.divisionId, divisions)}`);
+        if (f.departmentId != null) parts.push(`Department: ${name(f.departmentId, departments)}`);
+        if (f.shiftId != null) parts.push(`Shift: ${name(f.shiftId, shifts)}`);
+        if (f.categoryName) parts.push(`Salary Category: ${f.categoryName}`);
+        if (f.attendanceStatus) parts.push(`Attendance: ${f.attendanceStatus}`);
+        if (f.status) parts.push(`Status: ${f.status}`);
+        if (f.searchTerm) parts.push(`Search: "${f.searchTerm}"`);
+        return parts.join(" | ");
+    };
+
+    // One flat sheet, rows in the chosen order, so it can be filtered and totalled in Excel.
+    const handleDownloadExcel = async () => {
+        if (!appliedFilters) return;
+        try {
+            setExportingExcel(true);
+            const rows: WorkValidationData[] = await superAdmin.getWorkValidationDataAll(reportParams(appliedFilters));
+            if (!rows || rows.length === 0) {
+                toastService.warning("No data available to export.");
+                return;
+            }
+
+            const sheetColumns: { head: string, width: number, value: (r: WorkValidationData, i: number) => string | number | undefined }[] = [
+                { head: "S.No", width: 7, value: (_, i) => i + 1 },
+                { head: "Division", width: 18, value: r => r.division },
+                { head: "Department", width: 20, value: r => r.department },
+                { head: "Shift", width: 14, value: r => r.shiftName },
+                { head: "Salary Category", width: 18, value: r => r.categoryName || "-" },
+                { head: "Emp ID", width: 11, value: r => r.empNo },
+                { head: "Emp Name", width: 26, value: r => r.empName },
+                { head: "Date", width: 13, value: r => r.attendDate },
+                { head: "In Time", width: 10, value: r => r.firstInTime },
+                { head: "Out Time", width: 10, value: r => r.lastOutTime },
+                { head: "Machine / Task", width: 30, value: r => (r.workType === 'TASK' ? `Task: ${r.taskNames || r.allocatedMachines}` : r.allocatedMachines) },
+                { head: "Task Rating (own)", width: 17, value: r => (r.workType === 'TASK' ? r.taskRating : "-") },
+                { head: "Task Rating (team)", width: 18, value: r => (r.workType === 'TASK' ? r.taskTeamRating : "-") },
+                { head: "Working Grade", width: 15, value: r => r.workGrade || "-" },
+                { head: "Working Hrs", width: 13, value: r => r.workHours },
+                { head: "Logged Hrs", width: 12, value: r => r.loggedHours },
+                { head: "Attendance", width: 14, value: r => r.attendanceStatus },
+                { head: "Performance", width: 14, value: r => r.performance },
+                { head: "Validation Status", width: 26, value: r => r.assignmentStatus },
+            ];
+            const count = (status: string) => rows.filter(r => r.assignmentStatus === status).length;
+            const filtersText = describeFilters();
+
+            await downloadExcelReport({
+                filename: `Work_Validation_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`,
+                sheetName: "Work Validation",
+                titleLines: [
+                    "Ashok Textile Mills Pvt Ltd",
+                    "Work Validation Report",
+                    `${periodText()}  |  Order by: ${ORDER_BY_OPTIONS.find(o => o.value === groupBy)?.label}`,
+                    ...(filtersText ? [`Filters: ${filtersText}`] : []),
+                    `Total ${rows.length}  |  Worked ${count("Worked")}, Present - No Assignment ${count("Present - No Assignment")}, Assigned - Absent ${count("Assigned - Absent")}, Absent ${count("Absent")}`,
+                ],
+                columns: sheetColumns,
+                rows: rows.map((r, i) => sheetColumns.map(c => c.value(r, i))),
+            });
+            toastService.success("Excel report ready");
+        } catch (error) {
+            console.error("Failed to generate Excel:", error);
+            toastService.error(typeof error === 'string' ? error : "Failed to generate Excel");
+        } finally {
+            setExportingExcel(false);
+        }
+    };
+
+    const handleDownloadPDF = async () => {
         if (!appliedFilters) {
             toastService.warning("Please apply filters before exporting.");
             return;
@@ -449,38 +557,31 @@ const WorkValidationReport: React.FC = () => {
 
         try {
             setExportingPdf(true);
-            const { startDate, endDate } = getDateRange(appliedFilters.viewMode, appliedFilters.selectedDate, appliedFilters.dateRange);
-            const exportParams = {
-                startDate,
-                endDate,
-                includeAbsent: true,
-                branchId: appliedFilters.branchId ?? undefined,
-                divisionId: appliedFilters.divisionId ?? undefined,
-                departmentId: appliedFilters.departmentId ?? undefined,
-                shiftId: appliedFilters.shiftId ?? undefined,
-                categoryName: appliedFilters.categoryName ?? undefined,
-                status: appliedFilters.status ?? undefined,
-                attendanceStatus: appliedFilters.attendanceStatus ?? undefined,
-                searchTerm: appliedFilters.searchTerm || undefined,
-            };
-
-            let allData: WorkValidationData[] = [];
-            let groupedExport: ValidationGrouped | null = null;
-            if (reportType === 'overall') {
-                groupedExport = await superAdmin.getWorkValidationGrouped(exportParams);
-                if (!groupedExport || groupedExport.summary.total === 0) {
-                    toastService.warning("No data available to export.");
-                    setExportingPdf(false);
-                    return;
-                }
-            } else {
-                allData = await superAdmin.getWorkValidationDataAll(exportParams);
-                if (!allData || allData.length === 0) {
-                    toastService.warning("No data available to export.");
-                    setExportingPdf(false);
-                    return;
-                }
+            const groupedExport: ValidationGrouped | null = await superAdmin.getWorkValidationGrouped(reportParams(appliedFilters));
+            if (!groupedExport || groupedExport.summary.total === 0) {
+                toastService.warning("No data available to export.");
+                return;
             }
+
+            // The same columns as the screen: whatever the group headers already say is left out.
+            const pdfColumns: { head: string, value: (r: WorkValidationData, i: number) => string | number, hideIn: GroupBy[] }[] = [
+                { head: "S.No", value: (_, i) => i + 1, hideIn: ['OVERALL'] },
+                { head: "Emp ID", value: r => r.empNo, hideIn: [] },
+                { head: "Emp Name", value: r => r.empName, hideIn: [] },
+                { head: "Salary Category", value: r => r.categoryName || "-", hideIn: ['OVERALL', 'CATEGORY'] },
+                { head: "Date", value: r => r.attendDate, hideIn: [] },
+                { head: "Shift", value: r => r.shiftName, hideIn: ['OVERALL', 'SHIFT'] },
+                { head: "In", value: r => r.firstInTime, hideIn: [] },
+                { head: "Out", value: r => r.lastOutTime, hideIn: [] },
+                { head: "Machine / Task", value: machineOrTask, hideIn: [] },
+                { head: "Grade", value: r => r.workGrade || "-", hideIn: [] },
+                { head: "Work Hrs", value: r => r.workHours, hideIn: [] },
+                { head: "Logged Hrs", value: r => r.loggedHours, hideIn: [] },
+                { head: "Attendance", value: r => r.attendanceStatus, hideIn: [] },
+                { head: "Performance", value: r => r.performance, hideIn: [] },
+                { head: "Validation Status", value: r => r.assignmentStatus, hideIn: [] },
+            ];
+            const shownColumns = pdfColumns.filter(c => !c.hideIn.includes(groupBy));
 
             const doc = new jsPDF({ orientation: "landscape" });
             const pageWidth = doc.internal.pageSize.getWidth();
@@ -499,17 +600,17 @@ const WorkValidationReport: React.FC = () => {
 
             doc.setFontSize(9);
             doc.setTextColor(100, 116, 139);
-            const dateStr = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
-            doc.text(`Date: ${dateStr}`, 14, 32);
+            doc.text(periodText(), 14, 32);
+            const filtersText = describeFilters();
+            if (filtersText) doc.text(`Filters: ${filtersText}`, 14, 37);
 
             let currentY = 45;
-            if (groupedExport) {
-                // Same layout as the screen: Division > Department > Shift as the API grouped them, each
-                // group headed by its own totals, one employee table per shift.
-                const headFont = [[24, 43, 73], [51, 65, 85], [71, 85, 105]];
+            // Same layout as the screen: the groups as the API arranged them, each headed by its own
+            // totals, with one employee table in each innermost group.
+            const headFont = [[24, 43, 73], [51, 65, 85], [71, 85, 105]];
                 const drawGroup = (nodes: ApiGroup<WorkValidationData, WorkValidationStats>[], level: number) => {
                     nodes.forEach(node => {
-                        if (currentY > pageHeight - (node.level === 'SHIFT' ? 45 : 30)) {
+                        if (currentY > pageHeight - (node.children?.length ? 30 : 45)) {
                             doc.addPage();
                             currentY = 20;
                         }
@@ -520,8 +621,9 @@ const WorkValidationReport: React.FC = () => {
                         doc.setFontSize(level === 0 ? 12 : 10.5);
                         doc.setTextColor(c[0], c[1], c[2]);
                         doc.setFont("helvetica", "bold");
-                        const title = `${levelTitle(node.level)}:${node.label}`;
+                        const title = `${levelTitle(node.level)}: ${node.label}`;
                         doc.text(title, x, currentY);
+                        const titleWidth = doc.getTextWidth(title);
 
                         const parts = [`${st.total} ${st.total === 1 ? 'employee' : 'employees'}`];
                         if (st.worked) parts.push(`Worked ${st.worked}`);
@@ -531,7 +633,7 @@ const WorkValidationReport: React.FC = () => {
                         doc.setFont("helvetica", "normal");
                         doc.setFontSize(9);
                         doc.setTextColor(100, 116, 139);
-                        doc.text(parts.join("  |  "), x + doc.getTextWidth(title) + 4, currentY);
+                        doc.text(parts.join("  |  "), x + titleWidth + 4, currentY);
 
                         if (node.children && node.children.length) {
                             currentY += 7;
@@ -541,12 +643,8 @@ const WorkValidationReport: React.FC = () => {
 
                         autoTable(doc, {
                             startY: currentY + 3,
-                            head: [["Emp ID", "Emp Name", "Date", "In", "Out", "Machine / Task", "Grade", "Work Hrs", "Logged Hrs", "Attendance", "Performance", "Validation Status"]],
-                            body: (node.rows || []).map(r => [
-                                r.empNo, r.empName, r.attendDate, r.firstInTime, r.lastOutTime,
-                                (r.workType === 'TASK' && r.taskRating && r.taskRating !== '-' ? `${r.allocatedMachines} (${r.taskRating}/10)` : r.allocatedMachines),
-                                r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
-                            ]),
+                            head: [shownColumns.map(col => col.head)],
+                            body: (node.rows || []).map((r, i) => shownColumns.map(col => col.value(r, i))),
                             styles: { fontSize: 8, cellPadding: 3 },
                             headStyles: { fillColor: [41, 128, 185], textColor: 255 },
                             alternateRowStyles: { fillColor: [245, 247, 250] },
@@ -558,90 +656,6 @@ const WorkValidationReport: React.FC = () => {
                 };
 
                 drawGroup(groupedExport.groups, 0);
-            } else {
-                // Grouping Logic
-                let dataToProcess = [...allData];
-                if (reportType === 'category') {
-                    dataToProcess.sort((a, b) => (a.categoryName || "").localeCompare(b.categoryName || ""));
-                }
-
-                const groupedData = dataToProcess.reduce((acc, curr) => {
-                    let groupKey = "All Employees";
-                    
-                    if (reportType === 'shift') {
-                        groupKey = curr.shiftName || "Unknown Shift";
-                    } else if (reportType === 'category') {
-                        groupKey = curr.categoryName || "Unknown Category";
-                    }
-
-                    if (!acc[groupKey]) {
-                        acc[groupKey] = [];
-                    }
-                    acc[groupKey].push(curr);
-                    return acc;
-                }, {} as Record<string, WorkValidationData[]>);
-
-
-                const tableColumns = [
-                    { header: "S.No", dataKey: "sno" },
-                    { header: "Emp ID", dataKey: "empNo" },
-                    { header: "Emp Name", dataKey: "empName" },
-                    { header: "Salary Category", dataKey: "categoryName" },
-                    { header: "Date", dataKey: "attendDate" },
-                    { header: "Shift", dataKey: "shiftName" },
-                    { header: "In", dataKey: "firstInTime" },
-                    { header: "Out", dataKey: "lastOutTime" },
-                    { header: "Machine / Task", dataKey: "allocatedMachines" },
-                    { header: "Grade", dataKey: "workGrade" },
-                    { header: "Work Hrs", dataKey: "workHours" },
-                    { header: "Logged Hrs", dataKey: "loggedHours" },
-                    { header: "Attendance", dataKey: "attendanceStatus" },
-                    { header: "Performance", dataKey: "performance" },
-                    { header: "Validation Status", dataKey: "assignmentStatus" },
-                ];
-
-                (Object.entries(groupedData) as [string, any[]][]).forEach(([groupName, groupRecords], index) => {
-                    if (index > 0) {
-                        currentY += 15;
-                        if (currentY > pageHeight - 30) {
-                            doc.addPage();
-                            currentY = 20;
-                        }
-                    }
-
-                    doc.setFontSize(12);
-                    doc.setTextColor(24, 43, 73);
-                    doc.setFont("helvetica", "bold");
-                    
-                    let labelPrefix = "";
-                    if (reportType === 'shift') labelPrefix = "Shift: ";
-                    else if (reportType === 'category') labelPrefix = "Salary Category: ";
-
-                    if (reportType === 'overall') {
-                        doc.text("Overall Report", 14, currentY);
-                    } else {
-                        doc.text(`${labelPrefix}${groupName}`, 14, currentY);
-                    }
-                    currentY += 5;
-
-                    autoTable(doc, {
-                        startY: currentY,
-                        head: [tableColumns.map(c => c.header)],
-                        body: (groupRecords as WorkValidationData[]).map((r, i) => [
-                            i + 1, r.empNo, r.empName, r.categoryName || "-", r.attendDate, r.shiftName, r.firstInTime, r.lastOutTime,
-                            (r.workType === 'TASK' && r.taskRating && r.taskRating !== '-' ? `${r.allocatedMachines} (${r.taskRating}/10)` : r.allocatedMachines), r.workGrade || "-", r.workHours, r.loggedHours, r.attendanceStatus, r.performance, r.assignmentStatus
-                        ]),
-                        styles: { fontSize: 8, cellPadding: 3 },
-                        headStyles: { fillColor: [41, 128, 185], textColor: 255 },
-                        alternateRowStyles: { fillColor: [245, 247, 250] },
-                        margin: { left: 14, right: 14 },
-                        didDrawPage: (data) => {
-                            currentY = data.cursor ? data.cursor.y : currentY;
-                        }
-                    });
-                });
-
-            }
 
             // Signatures Section - anchored near the bottom with ample signing space
             if (currentY > pageHeight - 45) {
@@ -715,28 +729,6 @@ const WorkValidationReport: React.FC = () => {
                             ]}
                         />
                     </div>
-                </Flex>
-                <Flex gap="small" align="center">
-                    <Select
-                        value={selectedReportType}
-                        onChange={(value: 'overall' | 'category' | 'shift') => setSelectedReportType(value)}
-                        style={{ width: 250 }}
-                        options={[
-                            { value: "overall", label: "Overall (Division, Dept & Shift)" },
-                            { value: "category", label: "Group by Salary Category" },
-                            { value: "shift", label: "Group by Shift" }
-                        ]}
-                    />
-                    <Button
-                        type="primary"
-                        ghost
-                        icon={<FilePdfOutlined />}
-                        onClick={() => handleDownloadPDF(selectedReportType)}
-                        loading={exportingPdf}
-                        disabled={!canExport || !hasSearched}
-                    >
-                        View / Print PDF
-                    </Button>
                 </Flex>
             </div>
 
@@ -939,24 +931,27 @@ const WorkValidationReport: React.FC = () => {
                     <Title level={4} style={{ margin: 0 }}>
                         Validation Records {(viewType === 'grouped' ? grouped.summary.total : totalRecords) > 0 ? `(${viewType === 'grouped' ? grouped.summary.total : totalRecords})` : ''}
                     </Title>
-                    <Flex align="center" gap="small" wrap="wrap">
-                        <Segmented
-                            size="small"
-                            value={viewType}
-                            onChange={(v) => setViewType(v as 'grouped' | 'table')}
-                            options={[
-                                { label: 'Grouped', value: 'grouped' },
-                                { label: 'Table', value: 'table' },
-                            ]}
-                        />
-                        {viewType === 'grouped' && (
-                            <>
-                                <Button size="small" onClick={() => setExpandedKeys(collectGroupKeys(grouped.groups))}>Expand all</Button>
-                                <Button size="small" onClick={() => setExpandedKeys([])}>Collapse all</Button>
-                            </>
-                        )}
-                    </Flex>
                 </Flex>
+
+                <ReportToolbar
+                    orderBy={{
+                        value: groupBy,
+                        options: ORDER_BY_OPTIONS,
+                        onChange: (value) => {
+                            setGroupBy(value as GroupBy);
+                            setCurrentPage(1);
+                        },
+                    }}
+                    viewType={viewType}
+                    onViewTypeChange={setViewType}
+                    onExpandAll={() => setExpandedKeys(collectGroupKeys(grouped.groups))}
+                    onCollapseAll={() => setExpandedKeys([])}
+                    onExcel={handleDownloadExcel}
+                    onPdf={handleDownloadPDF}
+                    excelLoading={exportingExcel}
+                    pdfLoading={exportingPdf}
+                    exportDisabled={!canExport || !hasSearched}
+                />
 
                 {viewType === 'grouped' && grouped.summary.total > 0 && (
                     <Flex gap={8} wrap="wrap" align="center" style={{ marginBottom: 12 }}>

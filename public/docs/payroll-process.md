@@ -25,6 +25,17 @@ Create a batch for a pay month. Choose branches, divisions, departments or indiv
 
 Steps 4 to 8 are confirmed by hand once you have looked at them. A later step stays locked until the earlier one is done.
 
+## Blockers and warnings
+
+The readiness check shows two kinds of item. A **blocker** stops the employee until you fix it or hold them back. A **warning** is for your attention and does not stop the batch.
+
+Two warnings concern work on a day off. Each opens that employee's attendance calendar for the batch month so you can check the days:
+
+- **Worked a week off**: for example "Took 2 of 4 week off(s), worked on 06 Dec, 13 Dec."
+- **Worked a holiday**: for example "Worked on 1 holiday(s): 25 Dec."
+
+They are listed separately, so an employee who did both has one of each. Look at the days and correct attendance if a punch is wrong. If the work is real, carry on.
+
 ## Holding someone back
 
 If one employee has a problem, **hold them back** with a reason. They leave the batch and can go in a later one. Everyone else carries on.

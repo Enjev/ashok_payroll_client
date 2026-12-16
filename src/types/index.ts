@@ -384,6 +384,8 @@ export interface WorkValidationParams {
   status?: string;
   attendanceStatus?: string;
   searchTerm?: string;
+  /** How the rows are grouped and ordered; the API's default is Division > Department > Shift for the groups. */
+  groupBy?: 'OVERALL' | 'CATEGORY' | 'SHIFT';
   page?: number;
   size?: number;
 }
