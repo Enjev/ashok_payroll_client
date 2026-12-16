@@ -26,3 +26,5 @@ You will see a message saying which one. Finalized attendance can be reverted. A
 ## Before you finalize
 
 Clear anything waiting: pending corrections, pending manual entries, pending overtime and pending leave. The readiness check in [Payroll Process](/salary/process) lists each one and links to the page that fixes it.
+
+The check also warns when an employee **worked a week off or a holiday**. These warnings do not block the batch. Open the employee's attendance calendar from the warning and confirm the days are right. A wrong punch can be fixed with a correction before you finalize.

@@ -88,5 +88,12 @@
     "title": "Month-end checklist",
     "summary": "A one-page list to work through each month.",
     "file": "month-end-checklist.md"
+  },
+  {
+    "slug": "support-staff",
+    "title": "Support staff guide",
+    "summary": "Support logins, Change History and unlocking sign-ins.",
+    "file": "support-staff.md",
+    "audience": "support"
   }
 ]

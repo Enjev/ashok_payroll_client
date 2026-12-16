@@ -2971,12 +2971,12 @@ const superAdmin = {
       throw error.response?.data?.message || error.message || "Failed to save travel till date";
     }
   },
-  getEmployeeTravelHistory: async (empNo: string) => {
+  getBusTravelReport: async (params?: any) => {
     try {
-      const response = await api.get(`master/travel-deduction/employee-history/${empNo}`);
+      const response = await api.get(`master/travel-deduction/report`, { params });
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || error.message || "Failed to fetch travel history";
+      throw error.response?.data?.message || error.message || "Failed to fetch the bus travel report";
     }
   },
   getAssignedEmpNosForTravelDeduction: async (id: number) => {

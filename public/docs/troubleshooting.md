@@ -11,6 +11,7 @@
 | "An employee cannot approve ... their own overtime" | Self-approval is not allowed. | Ask another approver. |
 | "You raised this ..., so it must be approved by someone else." | The person who raises cannot approve. | Ask another approver. |
 | "The person who created PayrollRun ... cannot also approve it" | Two people must handle a run. | Ask a different approver. |
+| "Took n of n week off(s), worked on ..." or "Worked on n holiday(s): ..." | A readiness warning: the employee has attendance on a week off or holiday. It does not block the batch. | Open the attendance calendar from the warning. Correct a wrong punch, or carry on if the work is real. |
 | "Not eligible yet: n of 240 worked days" | The employee has not reached EL eligibility. | Nothing to do until they do. |
 | "Already in a payroll run for ..." | The month is locked for them. | Revert or discard the run. |
 | "There is no bonus amount to pay for ..." | No published payroll for the bonus period yet. | Publish the months, then Sync & Recalculate. |

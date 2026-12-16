@@ -15,7 +15,8 @@ import {
     ScanOutlined,
     WarningOutlined,
     AuditOutlined,
-    DollarOutlined
+    DollarOutlined,
+    CarOutlined
 } from '@ant-design/icons';
 import './Reports.css';
 import { usePageTitle } from '../../hooks/usePageTitle';
@@ -106,6 +107,15 @@ const ReportsOverview: React.FC = () => {
             color: '#fa8c16',
             bgColor: '#fff7e6',
             path: '/reports/allowance-deduction-report',
+        },
+        {
+            section: 'salary',
+            title: 'Bus Travel Report',
+            description: 'View who travelled on the bus, from which date to which date, including stops and rejoins.',
+            icon: <CarOutlined />,
+            color: '#13c2c2',
+            bgColor: '#e6fffb',
+            path: '/reports/bus-travel-report',
         },
         // ── Attendance ────────────────────────────────────────────────────────────────────────
         {
