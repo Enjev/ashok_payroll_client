@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber, Segmented, Empty, Spin } from 'antd';
+import { Card, Col, Row, Typography, DatePicker, Select, Button, Table, Flex, Statistic, Breadcrumb, Input, Tooltip, Divider, Grid, Radio, InputNumber, Empty, Spin } from 'antd';
+import ReportToolbar, { OrderByControl, ViewType } from './ReportToolbar';
 import TaskPerformanceView from './TaskPerformanceView';
 import { ApiGroup, EMPTY_RESULT, GroupedResult, GroupedView, collectGroupKeys, flattenRows, levelTitle } from './PerformanceGroups';
 import { MachineIcon, LabourerIcon } from '../../Employee/MachineAssignment/workModeIcons';
 import { Pie, Column, Line } from '@ant-design/plots';
-import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined, FilePdfOutlined } from '@ant-design/icons';
+import { HomeOutlined, ArrowLeftOutlined, SearchOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, UserOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
@@ -17,6 +18,7 @@ import type { PerformanceFilterRequest } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
 import './PerformanceDashboard.css';
 import { viewJsPdf } from '../../../utils/viewJsPdf';
+import { downloadExcelReport } from '../../../utils/tableExport';
 
 dayjs.extend(quarterOfYear);
 dayjs.extend(weekOfYear);
@@ -373,7 +375,7 @@ const PerformanceDashboard: React.FC = () => {
     setCurrentPage(1);
   }, [flatRows]);
 
-  const [viewType, setViewType] = useState<'table' | 'grouped'>('grouped');
+  const [viewType, setViewType] = useState<ViewType>('grouped');
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
 
   // Open the divisions whenever new data arrives.
@@ -621,6 +623,7 @@ const PerformanceDashboard: React.FC = () => {
     { title: 'Shift', dataIndex: 'shiftName', key: 'shiftName', render: (v: string) => v || '-' },
     { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo' },
     { title: 'Name', dataIndex: 'empName', key: 'empName' },
+    { title: 'Salary Category', dataIndex: 'categoryName', key: 'categoryName', render: (v: string) => v || '-' },
     { title: 'Date', dataIndex: 'attendDate', key: 'attendDate' },
     { title: 'Grade', dataIndex: 'grade', key: 'grade' },
     { title: 'Grade M/C', dataIndex: 'expectedMachineCount', key: 'expectedMachineCount' },
@@ -650,6 +653,100 @@ const PerformanceDashboard: React.FC = () => {
   ];
 
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const orderBy: OrderByControl = {
+    value: reportType,
+    onChange: (value) => setSelectedReportType(value as ReportType),
+    options: [
+      { value: 'overall', label: 'Division, Department & Shift' },
+      ...(workMode === 'machine' ? [
+        { value: 'grade', label: 'Grade' },
+        { value: 'machine', label: 'Machine' },
+      ] : []),
+      { value: 'category', label: 'Salary Category' },
+      { value: 'employee', label: 'Employee & Shift' },
+    ],
+  };
+
+  const periodText = () => {
+    const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
+    return viewMode === "daily"
+      ? `Date: ${startDate}`
+      : `Period: ${startDate} to ${endDate} (${viewMode.toUpperCase()})`;
+  };
+
+  // The filters behind the rows on screen (not ones picked but not yet applied), for the exports.
+  const describeFilters = () => {
+    const f = appliedFilters;
+    const names = (ids: number[], list: any[]) => ids.map(id => list.find(x => x.id === id)?.name ?? id).join(", ");
+    const parts: string[] = [];
+    if (f.branch.length) parts.push(`Branch: ${names(f.branch, branches)}`);
+    if (f.division.length) parts.push(`Division: ${f.division.join(", ")}`);
+    if (f.dept.length) parts.push(`Department: ${f.dept.join(", ")}`);
+    if (f.desig.length) parts.push(`Designation: ${f.desig.join(", ")}`);
+    if (f.category.length) parts.push(`Salary Category: ${names(f.category, categories)}`);
+    if (f.machine.length) parts.push(`Machine: ${f.machine.join(", ")}`);
+    if (f.grade.length) parts.push(`Grade: ${names(f.grade, grades)}`);
+    if (f.workLoad.length) parts.push(`Work Load: ${f.workLoad.join(", ")}`);
+    if (f.shift.length) parts.push(`Shift: ${names(f.shift, shifts)}`);
+    if (f.effMin != null) parts.push(`Efficiency >= ${f.effMin}`);
+    if (f.effMax != null) parts.push(`Efficiency <= ${f.effMax}`);
+    if (f.searchTerm.trim()) parts.push(`Search: "${f.searchTerm.trim()}"`);
+    return parts.join(" | ");
+  };
+
+  // One flat sheet, rows in the chosen order, so it can be filtered and totalled in Excel.
+  const handleDownloadExcel = async () => {
+    if (flatRows.length === 0) {
+      toastService.warning("No data available to export.");
+      return;
+    }
+
+    try {
+      setExportingExcel(true);
+
+      const sheetColumns: { head: string; width: number; value: (e: PerformanceData, i: number) => string | number }[] = [
+        { head: "S.No", width: 7, value: (_, i) => i + 1 },
+        { head: "Division", width: 18, value: e => e.machineDivision || "-" },
+        { head: "Department", width: 20, value: e => e.machineDepartment || "-" },
+        { head: "Shift", width: 14, value: e => e.shiftName || "-" },
+        { head: "Salary Category", width: 18, value: e => e.categoryName || "-" },
+        { head: "Emp ID", width: 11, value: e => e.empNo || "-" },
+        { head: "Name", width: 26, value: e => e.empName || "-" },
+        { head: "Date", width: 13, value: e => e.attendDate || "-" },
+        { head: "Grade", width: 9, value: e => e.grade || "-" },
+        { head: "Grade M/C", width: 11, value: e => e.expectedMachineCount || 0 },
+        { head: "Assigned M/C", width: 13, value: e => e.actualMachineCount || 0 },
+        { head: "Work Load", width: 11, value: e => e.machineCompareStatus || "-" },
+        { head: "Machines", width: 22, value: e => e.machineNo || "-" },
+        { head: "Efficiency", width: 11, value: e => e.efficiencyText || "-" },
+        { head: "Remarks", width: 40, value: e => e.remarks || "-" },
+        { head: "Performance", width: 14, value: e => e.performance || "-" },
+      ];
+
+      const filtersText = describeFilters();
+      await downloadExcelReport({
+        filename: `Work_Performance_Report_${dayjs().format("YYYY-MM-DD_HHmm")}.xlsx`,
+        sheetName: "Work Performance",
+        titleLines: [
+          "Ashok Textile Mills Pvt Ltd",
+          "Work Performance Report",
+          `${periodText()}  |  Order by: ${orderBy.options.find(o => o.value === reportType)?.label}`,
+          ...(filtersText ? [`Filters: ${filtersText}`] : []),
+          `Total ${totalEmployees}  |  Better ${betterCount}, Good ${goodCount}, Bad ${badCount}  |  Load: High ${highCapacityCount}, Equal ${equalCapacityCount}, Low ${lowCapacityCount}`,
+        ],
+        columns: sheetColumns,
+        rows: flatRows.map((e, i) => sheetColumns.map(c => c.value(e, i))),
+      });
+      toastService.success("Excel report ready");
+    } catch (err) {
+      console.error("Error generating Excel:", err);
+      toastService.error("Failed to generate Excel report.");
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const handleDownloadPDF = () => {
     if (filteredData.length === 0) {
@@ -676,37 +773,15 @@ const PerformanceDashboard: React.FC = () => {
 
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
-      const { startDate, endDate } = getDateRange(viewMode, selectedDate, dateRange);
-      const periodText = viewMode === "daily" 
-        ? `Date: ${selectedDate.format("YYYY-MM-DD")}` 
-        : `Period: ${startDate} to ${endDate} (${viewMode.toUpperCase()})`;
-      doc.text(periodText, 14, 33);
+      doc.text(periodText(), 14, 33);
 
       // Active filters line
-      const activeFilterList: string[] = [];
-      if (selectedBranch.length > 0) {
-        const brNames = selectedBranch.map(id => branches.find(b => b.id === id)?.name).filter(Boolean).join(", ");
-        if (brNames) activeFilterList.push(`Branch: ${brNames}`);
-      }
-      if (selectedDivision.length > 0) activeFilterList.push(`Division: ${selectedDivision.join(", ")}`);
-      if (selectedDept.length > 0) activeFilterList.push(`Department: ${selectedDept.join(", ")}`);
-      if (selectedMachine.length > 0) activeFilterList.push(`Machine: ${selectedMachine.join(", ")}`);
-      if (selectedGrade.length > 0) {
-        const grNames = selectedGrade.map(id => grades.find(g => g.id === id)?.name).filter(Boolean).join(", ");
-        if (grNames) activeFilterList.push(`Grade: ${grNames}`);
-      }
-      if (selectedWorkLoad.length > 0) activeFilterList.push(`Work Load: ${selectedWorkLoad.join(", ")}`);
-      if (selectedShift.length > 0) {
-        const shNames = selectedShift.map(id => shifts.find(sh => sh.id === id)?.name).filter(Boolean).join(", ");
-        if (shNames) activeFilterList.push(`Shift: ${shNames}`);
-      }
-      if (searchTerm) activeFilterList.push(`Search: "${searchTerm}"`);
-
-      if (activeFilterList.length > 0) {
-        doc.text(`Filters Applied: ${activeFilterList.join(" | ")}`, 14, 38);
+      const filtersText = describeFilters();
+      if (filtersText) {
+        doc.text(`Filters Applied: ${filtersText}`, 14, 38);
       }
 
-      let nextY = activeFilterList.length > 0 ? 43 : 38;
+      let nextY = filtersText ? 43 : 38;
       const checkPageBreak = (neededHeight: number) => {
         if (nextY + neededHeight > pageHeight - 15) {
           doc.addPage();
@@ -790,6 +865,7 @@ const PerformanceDashboard: React.FC = () => {
           doc.setFont("helvetica", "bold");
           const title = `${levelTitle(node.level)}: ${node.label}`;
           doc.text(title, x, nextY);
+          const titleWidth = doc.getTextWidth(title);
 
           const parts = [`${st.total} ${st.total === 1 ? 'employee' : 'employees'}`];
           if (st.better) parts.push(`Better ${st.better}`);
@@ -802,7 +878,7 @@ const PerformanceDashboard: React.FC = () => {
           doc.setFont("helvetica", "normal");
           doc.setFontSize(9);
           doc.setTextColor(100, 116, 139);
-          doc.text(parts.join("  |  "), x + doc.getTextWidth(title) + 4, nextY);
+          doc.text(parts.join("  |  "), x + titleWidth + 4, nextY);
 
           if (node.children && node.children.length) {
             nextY += 7;
@@ -921,8 +997,9 @@ const PerformanceDashboard: React.FC = () => {
     machine: ['machineNo'],
     category: [],
   };
+  // Salary category is a column of the flat table only.
   const leafColumns = columns.filter(
-    c => c.key !== 'sno' && !hiddenLeafColumns[reportType].includes(c.key as string)
+    c => c.key !== 'sno' && c.key !== 'categoryName' && !hiddenLeafColumns[reportType].includes(c.key as string)
   );
 
   return (
@@ -959,34 +1036,10 @@ const PerformanceDashboard: React.FC = () => {
                 />
               </div>
             </Flex>
-            <Flex align="center" gap="small">
-              <Radio.Group value={workMode} onChange={(e) => setWorkMode(e.target.value)} optionType="button" buttonStyle="solid">
-                <Radio.Button value="machine"><MachineIcon /> Machine Work</Radio.Button>
-                <Radio.Button value="task"><LabourerIcon /> Task Work</Radio.Button>
-              </Radio.Group>
-              <Select
-                value={reportType}
-                onChange={(val) => setSelectedReportType(val)}
-                style={{ width: 220 }}
-                options={[
-                  { value: 'overall', label: 'Overall (Division, Dept & Shift)' },
-                  ...(workMode === 'machine' ? [
-                    { value: 'grade', label: 'Order by Grade' },
-                    { value: 'machine', label: 'Order by Machine' },
-                  ] : []),
-                  { value: 'category', label: 'Order by Salary Category' },
-                  { value: 'employee', label: 'Employee & Shift' },
-                ]}
-              />
-              <Button
-                type="primary"
-                icon={<FilePdfOutlined />}
-                loading={exportingPdf}
-                onClick={handleDownloadPDF}
-              >
-                Export Report
-              </Button>
-            </Flex>
+            <Radio.Group value={workMode} onChange={(e) => setWorkMode(e.target.value)} optionType="button" buttonStyle="solid">
+              <Radio.Button value="machine"><MachineIcon /> Machine Work</Radio.Button>
+              <Radio.Button value="task"><LabourerIcon /> Task Work</Radio.Button>
+            </Radio.Group>
           </Flex>
         </Col>
       </Row>
@@ -1228,7 +1281,7 @@ const PerformanceDashboard: React.FC = () => {
       <Divider style={{ margin: "24px 0" }} />
 
       {workMode === 'task' ? (
-        <TaskPerformanceView request={request} />
+        <TaskPerformanceView request={request} orderBy={orderBy} />
       ) : (<>
       <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
         <Col xs={12} sm={8} md={3} lg={3}>
@@ -1301,36 +1354,19 @@ const PerformanceDashboard: React.FC = () => {
       <Card 
         title="Individual Employee Performance" 
         className="employee-table-card"
-        extra={
-          <Flex align="center" gap="small" wrap="wrap">
-            <Segmented
-              size="small"
-              value={viewType}
-              onChange={(v) => setViewType(v as 'table' | 'grouped')}
-              options={[
-                { label: 'Grouped', value: 'grouped' },
-                { label: 'Table', value: 'table' },
-              ]}
-            />
-            {viewType === 'grouped' && (
-              <>
-                <Button size="small" onClick={() => setExpandedKeys(allGroupKeys)}>Expand all</Button>
-                <Button size="small" onClick={() => setExpandedKeys([])}>Collapse all</Button>
-              </>
-            )}
-            <Button
-              type="primary"
-              ghost
-              icon={<FilePdfOutlined />}
-              onClick={handleDownloadPDF}
-              loading={exportingPdf}
-              size="small"
-            >
-              View / Print PDF
-            </Button>
-          </Flex>
-        }
       >
+        <ReportToolbar
+          orderBy={orderBy}
+          viewType={viewType}
+          onViewTypeChange={setViewType}
+          onExpandAll={() => setExpandedKeys(allGroupKeys)}
+          onCollapseAll={() => setExpandedKeys([])}
+          onExcel={handleDownloadExcel}
+          onPdf={handleDownloadPDF}
+          excelLoading={exportingExcel}
+          pdfLoading={exportingPdf}
+          exportDisabled={loading || flatRows.length === 0}
+        />
         {viewType === 'grouped' ? (
           <Spin spinning={loading}>
             {grouped.groups.length > 0

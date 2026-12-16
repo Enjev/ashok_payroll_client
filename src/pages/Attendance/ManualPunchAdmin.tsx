@@ -490,6 +490,10 @@ const ManualPunchAdmin: React.FC = () => {
         }
     };
 
+    // One attendance per day: a day with both punches takes overtime, not a second entry
+    const dayAlreadyRecorded = !!dayState?.firstInTime && !!dayState?.lastOutTime
+        && attendanceStatus !== "OVERTIME";
+
     // ── Manual overtime: what the entered From/To amounts to, and what is wrong with it ──
     const otMins = windowMins(otFrom, otTo);
     const otShiftStart = parseTimeToDayjs(otContext?.shiftStart);
@@ -1080,7 +1084,6 @@ const ManualPunchAdmin: React.FC = () => {
                                                 { value: "PRESENT", label: "Present" },
                                                 { value: "ABSENT", label: "Absent" },
                                                 { value: "HALF_DAY", label: "Half Day" },
-                                                { value: "HALF_DAY_LEAVE", label: "Half Day \u2014 Leave" },
                                                 { value: "HALF_DAY_ON_DUTY", label: "Half Day \u2014 On Duty" },
                                                 { value: "HOLIDAY", label: "Holiday" },
                                                 { value: "HOLIDAY_WORKED", label: "Holiday Worked (2x)" },
@@ -1272,6 +1275,20 @@ const ManualPunchAdmin: React.FC = () => {
 
 
 
+                            {selectedEmployee && dayAlreadyRecorded && (
+                                <Alert
+                                    type="warning"
+                                    showIcon
+                                    message="Attendance already recorded for this day"
+                                    description={`In ${fmt12(dayState?.firstInTime)}, out ${fmt12(dayState?.lastOutTime)}. For extra work on the same day, add it as overtime.`}
+                                    action={
+                                        <Button size="small" onClick={() => form.setFieldValue("status", "OVERTIME")}>
+                                            Add Overtime
+                                        </Button>
+                                    }
+                                    style={{ marginBottom: 16 }}
+                                />
+                            )}
                             {blockedError && (
                                 <Alert
                                     type="error"
@@ -1289,7 +1306,7 @@ const ManualPunchAdmin: React.FC = () => {
                                 block
                                 icon={<LoginOutlined />}
                                 onClick={handleFormSubmit}
-                                disabled={!selectedEmployee || otSubmitBlocked}
+                                disabled={!selectedEmployee || otSubmitBlocked || dayAlreadyRecorded}
                                 loading={submitting}
                             >
                                 {"Submit For Approval"}

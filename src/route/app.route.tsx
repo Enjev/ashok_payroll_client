@@ -202,13 +202,15 @@ export function AppRoutes() {
               ),
             },
             {
-              path: "performance-dashboard",
+              path: "reports/work-performance",
               element: (
-                <PermissionRoute page="performance-dashboard">
+                <PermissionRoute page="reports/work-performance">
                   <PerformanceDashboard />
                 </PermissionRoute>
               ),
             },
+            // The report's earlier address, kept for bookmarks.
+            { path: "performance-dashboard", element: <Navigate to="/reports/work-performance" replace /> },
             {
               path: "profile",
               element: (

@@ -189,7 +189,7 @@ const ReportsOverview: React.FC = () => {
             icon: <DashboardOutlined />,
             color: '#13c2c2',
             bgColor: '#e6fffb',
-            path: '/performance-dashboard',
+            path: '/reports/work-performance',
         },
         {
             section: 'work',

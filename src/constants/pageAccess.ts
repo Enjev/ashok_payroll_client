@@ -74,7 +74,7 @@ export const PAGE_ACCESS: Record<string, Access> = {
   // ── Dashboards & reports ────────────────────────────────────────────────
   "dashboard/:sectionKey": [["DASHBOARD:VIEW_ALL"]],
   "hr-overview": [["HR_OVERVIEW:VIEW_ALL"]],
-  "performance-dashboard": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
+  "reports/work-performance": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
   reports: [REPORT_VIEWS],
   "reports/work-validation": [["REPORT_WORK_VALIDATION:VIEW_ALL"]],
   // Task work reads through the Work Performance permission: it is the same people and the same ratings.
