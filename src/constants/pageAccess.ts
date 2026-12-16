@@ -75,13 +75,14 @@ export const PAGE_ACCESS: Record<string, Access> = {
   // ── Dashboards & reports ────────────────────────────────────────────────
   "dashboard/:sectionKey": [["DASHBOARD:VIEW_ALL"]],
   "hr-overview": [["HR_OVERVIEW:VIEW_ALL"]],
-  "performance-dashboard": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
+  "reports/work-performance": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
   reports: [REPORT_VIEWS],
   "reports/work-validation": [["REPORT_WORK_VALIDATION:VIEW_ALL"]],
   // Task work reads through the Work Performance permission: it is the same people and the same ratings.
   "reports/task-work": [["PERFORMANCE_DASHBOARD:VIEW_ALL"]],
   "reports/automatic-report": [["REPORT_AUTOMATIC:VIEW_ALL"]],
   "reports/absenteeism-report": [["REPORT_ABSENTEEISM:VIEW_ALL"]],
+  "reports/week-off-report": [["REPORT_ABSENTEEISM:VIEW_ALL"]],
   "reports/manual-attendance-report": [["REPORT_MANUAL_ATTENDANCE:VIEW_ALL"]],
   "reports/current-salary-detail-report": [["REPORT_CURRENT_SALARY:VIEW_ALL"]],
   "reports/allowance-deduction-report": [["REPORT_ALLOWANCE_DEDUCTION:VIEW_ALL"]],

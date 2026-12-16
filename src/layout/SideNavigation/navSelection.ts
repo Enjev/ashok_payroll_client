@@ -6,7 +6,7 @@
  */
 const OWNERS: Array<[RegExp, string]> = [
   [/^\/dashboard\//, "/"],
-  [/^\/(hr-overview|performance-dashboard|leave\/report|permission\/report|overtime\/report|salary\/abstract)$/, "/reports"],
+  [/^\/(hr-overview|leave\/report|permission\/report|overtime\/report|salary\/abstract)$/, "/reports"],
   [/^\/(leave\/settings|permission\/settings|salary\/calculation-settings|attendance\/devices)$/, "/payrollsettings"],
   [/^\/superadmin\//, "/superadmin/website-settings"],
   [/^\/attendance\/details\//, "/attendance/register"],

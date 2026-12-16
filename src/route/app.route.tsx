@@ -135,6 +135,7 @@ import ManualAttendanceReport from "../pages/ReportsOverview/ManualAttendanceRep
 import CurrentSalaryReport from "../pages/ReportsOverview/CurrentSalaryReport/CurrentSalaryReport";
 import AllowanceDeductionReport from "../pages/ReportsOverview/AllowanceDeductionReport/AllowanceDeductionReport";
 import WorkGradeReport from "../pages/ReportsOverview/WorkGradeReport/WorkGradeReport";
+import WeekOffReport from "../pages/ReportsOverview/WeekOffReport/WeekOffReport";
 import BusTravelReport from "../pages/ReportsOverview/BusTravelReport/BusTravelReport";
 import SalaryReport from "../pages/ReportsOverview/SalaryReport/SalaryReport";
 import PayrollDocuments from "../pages/ReportsOverview/PayrollDocuments/PayrollDocuments";
@@ -202,13 +203,15 @@ export function AppRoutes() {
               ),
             },
             {
-              path: "performance-dashboard",
+              path: "reports/work-performance",
               element: (
-                <PermissionRoute page="performance-dashboard">
+                <PermissionRoute page="reports/work-performance">
                   <PerformanceDashboard />
                 </PermissionRoute>
               ),
             },
+            // The report's earlier address, kept for bookmarks.
+            { path: "performance-dashboard", element: <Navigate to="/reports/work-performance" replace /> },
             {
               path: "profile",
               element: (
@@ -303,6 +306,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="reports/allowance-deduction-report">
                   <AllowanceDeductionReport />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "reports/week-off-report",
+              element: (
+                <PermissionRoute page="reports/week-off-report">
+                  <WeekOffReport />
                 </PermissionRoute>
               ),
             },

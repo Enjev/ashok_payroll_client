@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { toast } from 'react-toastify';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
     Switch,
@@ -12,7 +11,6 @@ import {
     Calendar,
     Badge,
     Space,
-    Button,
     Breadcrumb,
     Divider,
     Flex,
@@ -21,13 +19,6 @@ import {
     Tooltip,
     Tabs,
     DatePicker,
-    Dropdown,
-    Modal,
-    List,
-    Form,
-    Input,
-    TimePicker,
-    Checkbox,
     Grid,
     Select,
 } from 'antd';
@@ -41,14 +32,11 @@ import {
     UserOutlined,
     HomeOutlined,
     HistoryOutlined,
-    MoreOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import type { MenuProps } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { attendanceService, superAdmin } from '../../services/api.services';
-import { usePermissions } from '../../hooks/usePermission';
 import { formatWireTime } from "../../utils/timeFormat";
 import { readLinkedContext } from "../../utils/linkedContext";
 import '../Shift/Shift.css';
@@ -113,7 +101,6 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
     const [currentEmpNo, setCurrentEmpNo] = useState<string>(propEmpNo || empId || '');
     const [showCalendar, setShowCalendar] = useState(true);
     const [activeTab, setActiveTab] = useState('attendance');
-    const { hasPermission } = usePermissions();
 
     // Roster & Profile
     const [rosterLoading, setRosterLoading] = useState(false);
@@ -156,11 +143,6 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
         permissionMins: 0,
         onDutyMins: 0,
     });
-
-    // Action modal
-    const [actionModalVisible, setActionModalVisible] = useState(false);
-    const [actionModalData, setActionModalData] = useState<any>(null);
-    const [selectedPunchesToDelete, setSelectedPunchesToDelete] = useState<number[]>([]);
 
     // Employee switcher (page header only)
     const [empOptions, setEmpOptions] = useState<{ label: string; value: string }[]>([]);
@@ -383,83 +365,6 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
         if (currentEmpNo) fetchMonthly(selectedMonth);
     }, [selectedMonth]);
 
-    // ── Handle Context Menu Actions ────────────────────────────────────────────
-    const handleContextMenuClick = (key: string, dateStr: string, data: any) => {
-        if (key === 'delete') {
-            if (!data || !data.punches || data.punches.length === 0) {
-                toast.warn("No punches on this date to delete.");
-                return;
-            }
-            if (data.punches.length === 1) {
-                Modal.confirm({
-                    title: 'Delete Punch',
-                    content: `Are you sure you want to delete the punch at ${fmt12(data.punches[0].punchTime.split('T')[1])}?`,
-                    okText: 'Yes, Delete',
-                    okType: 'danger',
-                    onOk: async () => {
-                        try {
-                            await attendanceService.deletePunch(data.punches[0].punchId);
-                            toast.success("Punch deleted successfully");
-                            fetchMonthly(selectedMonth);
-                        } catch (e: any) {
-                            toast.error(e || "Failed to delete punch");
-                        }
-                    }
-                });
-            } else {
-                setSelectedPunchesToDelete([]);
-                setActionModalData({ dateStr, data, type: 'delete' });
-                setActionModalVisible(true);
-            }
-        } else if (key === 'overwrite') {
-            setActionModalData({ dateStr, data, type: 'overwrite' });
-            setActionModalVisible(true);
-        }
-    };
-
-    const handleOverwriteSubmit = async (values: any) => {
-        if (!actionModalData) return;
-        const { dateStr } = actionModalData;
-        const { inTime, outTime, remarks, reason } = values;
-
-        try {
-            setAttendLoading(true);
-
-            await attendanceService.overwritePunches({
-                empNo: currentEmpNo,
-                attendDate: dateStr,
-                inTime: inTime ? inTime.format('HH:mm:ss') : undefined,
-                outTime: outTime ? outTime.format('HH:mm:ss') : undefined,
-                remarks: remarks || "HR Override",
-                reason: (reason || "").trim()
-            });
-
-            toast.success("Punches overwritten successfully");
-            setActionModalVisible(false);
-            fetchMonthly(selectedMonth);
-        } catch (e: any) {
-            toast.error(e || "Failed to overwrite punches");
-            setAttendLoading(false);
-        }
-    };
-
-    const handleBulkDeleteSubmit = async () => {
-        if (!selectedPunchesToDelete || selectedPunchesToDelete.length === 0) return;
-        try {
-            setAttendLoading(true);
-            for (const punchId of selectedPunchesToDelete) {
-                await attendanceService.deletePunch(punchId);
-            }
-            toast.success(`${selectedPunchesToDelete.length} punch(es) deleted successfully`);
-            fetchMonthly(selectedMonth);
-            setActionModalVisible(false);
-            setSelectedPunchesToDelete([]);
-        } catch (e: any) {
-            toast.error(e || "Failed to delete punches");
-            setAttendLoading(false);
-        }
-    };
-
     // ── Calendar cell renderer ─────────────────────────────────────────────────
     const dateCellRender = (value: Dayjs) => {
         if (value.isAfter(dayjs(), 'day')) return null;
@@ -468,27 +373,7 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
         const dateStr = value.format('YYYY-MM-DD');
         const data = monthData[dateStr];
 
-        const hasPunches = data?.punches && data.punches.length > 0;
-        const menuItems: MenuProps['items'] = [];
-        
-        if (hasPunches && hasPermission('ATTENDANCE:DELETE')) {
-            menuItems.push({ key: 'delete', label: 'Delete', danger: true });
-        }
-
-        if (!data) {
-            return menuItems.length > 0 ? (
-                <div style={{ position: 'absolute', inset: 0 }}>
-                    <Dropdown
-                        menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }}
-                        trigger={['click']}
-                    >
-                        <div style={{ position: 'absolute', bottom: 4, right: 4, cursor: 'pointer', padding: '2px 6px', zIndex: 2 }}>
-                            <MoreOutlined style={{ fontSize: '16px', color: '#aaa' }} />
-                        </div>
-                    </Dropdown>
-                </div>
-            ) : null;
-        }
+        if (!data) return null;
 
         const base = getStatusMeta(data.status, data.isLateEntry);
         // A worked week off or holiday keeps its status, so say that it was worked.
@@ -519,17 +404,6 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                         {data.overtimeMins > 0 && <div style={{ color: '#722ed1', fontSize: '12px', fontWeight: 500, marginLeft: 12 }}>OT: {(data.overtimeMins / 60).toFixed(1)}h</div>}
                     </div>
                 </Tooltip>
-
-                {menuItems.length > 0 && (
-                    <Dropdown
-                        menu={{ items: menuItems, onClick: ({ key }) => handleContextMenuClick(key, dateStr, data) }}
-                        trigger={['click']}
-                    >
-                        <div style={{ position: 'absolute', bottom: 4, right: 4, cursor: 'pointer', padding: '2px 6px', zIndex: 2 }}>
-                            <MoreOutlined style={{ fontSize: '16px', color: '#888' }} />
-                        </div>
-                    </Dropdown>
-                )}
             </div>
         );
     };
@@ -930,97 +804,6 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                     </Card>
                 </Col>
             </Row>
-
-            <Modal
-                title={actionModalData?.type === 'overwrite' ? `Overwrite Punches (${actionModalData?.dateStr})` : `Delete Punches (${actionModalData?.dateStr})`}
-                open={actionModalVisible}
-                onCancel={() => setActionModalVisible(false)}
-                footer={null}
-                destroyOnHidden
-            >
-                {actionModalData?.type === 'overwrite' ? (
-                    <Form
-                        layout="vertical"
-                        onFinish={handleOverwriteSubmit}
-                        initialValues={{
-                            inTime: actionModalData.data?.firstInTime ? dayjs(`2000-01-01T${actionModalData.data.firstInTime}`) : null,
-                            outTime: actionModalData.data?.lastOutTime ? dayjs(`2000-01-01T${actionModalData.data.lastOutTime}`) : null,
-                        }}
-                    >
-                        <p style={{ marginBottom: 16, color: 'gray' }}>This will delete all existing punches for this date and create new IN and/or OUT punches.</p>
-                        <Form.Item label="IN Time" name="inTime">
-                            <TimePicker format="hh:mm A" use12Hours style={{ width: '100%' }} />
-                        </Form.Item>
-                        <Form.Item label="OUT Time" name="outTime">
-                            <TimePicker format="hh:mm A" use12Hours style={{ width: '100%' }} />
-                        </Form.Item>
-                        <Form.Item
-                            label="Reason (recorded in the audit trail)"
-                            name="reason"
-                            rules={[
-                                { required: true, whitespace: true, message: 'Please give a reason for the overwrite' },
-                                { max: 500, message: 'Reason must be at most 500 characters' },
-                            ]}
-                        >
-                            <Input.TextArea rows={3} maxLength={500} showCount placeholder="e.g. Device missed the punch; confirmed with supervisor" />
-                        </Form.Item>
-                        <Form.Item>
-                            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-                                <Button onClick={() => setActionModalVisible(false)}>Cancel</Button>
-                                <Button type="primary" htmlType="submit" loading={attendLoading} danger>
-                                    Overwrite Punches
-                                </Button>
-                            </Space>
-                        </Form.Item>
-                    </Form>
-                ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <Checkbox.Group
-                            style={{ width: '100%' }}
-                            value={selectedPunchesToDelete}
-                            onChange={(checkedValues) => setSelectedPunchesToDelete(checkedValues as number[])}
-                        >
-                            <List
-                                dataSource={actionModalData?.data?.punches || []}
-                                renderItem={(item: any) => (
-                                    <List.Item>
-                                        <Checkbox value={item.punchId} style={{ width: '100%' }}>
-                                            <div style={{ marginLeft: 8 }}>
-                                                <div><Tag color={item.punchDirection === 'IN' ? 'blue' : 'purple'}>{item.punchDirection} PUNCH</Tag></div>
-                                                <div style={{ color: 'gray', marginTop: 4 }}>
-                                                    Time: {fmt12(item.punchTime.split('T')[1])} | Location: {item.punchLocation || 'Unknown'}
-                                                </div>
-                                            </div>
-                                        </Checkbox>
-                                    </List.Item>
-                                )}
-                            />
-                        </Checkbox.Group>
-                        <div style={{ marginTop: 24, textAlign: 'right' }}>
-                            <Space>
-                                <Button onClick={() => setActionModalVisible(false)}>Cancel</Button>
-                                <Button
-                                    danger
-                                    type="primary"
-                                    disabled={selectedPunchesToDelete.length === 0}
-                                    loading={attendLoading}
-                                    onClick={() => {
-                                        Modal.confirm({
-                                            title: 'Delete Selected Punches',
-                                            content: `Are you sure you want to delete ${selectedPunchesToDelete.length} selected punch(es)?`,
-                                            okText: 'Yes, Delete',
-                                            okType: 'danger',
-                                            onOk: handleBulkDeleteSubmit
-                                        });
-                                    }}
-                                >
-                                    Delete Selected
-                                </Button>
-                            </Space>
-                        </div>
-                    </div>
-                )}
-            </Modal>
         </div>
     );
 };

@@ -738,6 +738,21 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch allowance & deduction report data";
     }
   },
+  getWeekOffReport: async (params?: {
+    branchId?: number;
+    divisionId?: number;
+    departmentId?: number;
+    salaryCategoryId?: number;
+    day?: string;
+    searchTerm?: string;
+  }) => {
+    try {
+      const response = await api.get('reports/week-off', { params });
+      return response.data?.data ?? response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch the week off report";
+    }
+  },
   getAbsenteeismReport: async (params: {
     queryType: string;
     startDate: string;

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Card, Col, Empty, Row, Segmented, Space, Spin, Table, Tag, Tooltip, Typography } from "antd";
-import { FileExcelOutlined, FilePdfOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Empty, Row, Spin, Table, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import { superAdmin } from "../../../services/api.services";
 import type { PerformanceFilterRequest } from "../../../services/api.services";
@@ -9,6 +8,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { EMPTY_RESULT, GroupedResult, GroupedView, collectGroupKeys, flattenRows } from "./PerformanceGroups";
 import { viewJsPdf } from "../../../utils/viewJsPdf";
+import ReportToolbar, { OrderByControl, ViewType } from "./ReportToolbar";
 
 const { Text } = Typography;
 
@@ -39,6 +39,7 @@ interface TaskRow {
 interface Props {
   /** The dates and the applied filters; the API filters and groups, this view only draws the result. */
   request: PerformanceFilterRequest;
+  orderBy?: OrderByControl;
 }
 
 const BAND_COLOR: Record<string, string> = { Bad: "error", Good: "warning", Better: "success" };
@@ -58,10 +59,10 @@ const rowKey = (r: TaskRow) => `${r.date}-${r.empNo}-${r.taskNames}`;
  * person's own rating (the team rating unless the supervisor changed it), read as efficiency %
  * and Bad / Good / Better exactly like machine work.
  */
-const TaskPerformanceView: React.FC<Props> = ({ request }) => {
+const TaskPerformanceView: React.FC<Props> = ({ request, orderBy }) => {
   const [result, setResult] = useState<GroupedResult<TaskRow>>(EMPTY_RESULT<TaskRow>());
   const [loading, setLoading] = useState(false);
-  const [viewType, setViewType] = useState<"table" | "grouped">("grouped");
+  const [viewType, setViewType] = useState<ViewType>("grouped");
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
 
   useEffect(() => {
@@ -251,28 +252,17 @@ const TaskPerformanceView: React.FC<Props> = ({ request }) => {
       <Card
         title="Individual Task Performance"
         className="employee-table-card"
-        extra={
-          <Space wrap>
-            <Segmented
-              size="small"
-              value={viewType}
-              onChange={(v) => setViewType(v as "table" | "grouped")}
-              options={[
-                { label: "Grouped", value: "grouped" },
-                { label: "Table", value: "table" },
-              ]}
-            />
-            {viewType === "grouped" && (
-              <>
-                <Button size="small" onClick={() => setExpandedKeys(collectGroupKeys(groups))}>Expand all</Button>
-                <Button size="small" onClick={() => setExpandedKeys([])}>Collapse all</Button>
-              </>
-            )}
-            <Button size="small" icon={<FileExcelOutlined />} onClick={exportExcel} disabled={!rows.length}>Excel</Button>
-            <Button size="small" icon={<FilePdfOutlined />} onClick={exportPdf} disabled={!rows.length}>PDF</Button>
-          </Space>
-        }
       >
+        <ReportToolbar
+          orderBy={orderBy}
+          viewType={viewType}
+          onViewTypeChange={setViewType}
+          onExpandAll={() => setExpandedKeys(collectGroupKeys(groups))}
+          onCollapseAll={() => setExpandedKeys([])}
+          onExcel={exportExcel}
+          onPdf={exportPdf}
+          exportDisabled={loading || !rows.length}
+        />
         {viewType === "grouped" ? (
           <Spin spinning={loading}>
             {groups.length > 0 ? (
