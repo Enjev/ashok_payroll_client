@@ -18,12 +18,14 @@ const success = (message: string) => {
 };
 
 // Error message (uses toastId: message to deduplicate identical toasts)
-const error = (message: string) => {
+// Keep this a function declaration. As `const error = () => ...` the production minifier (terser)
+// compiled it to an empty function, so every error toast was silently dropped on staging.
+function error(message: string) {
     toast.error(message, {
         ...toastConfig,
         toastId: message,
     });
-};
+}
 
 /**
  * Error from a failed API call. Stays up long enough to read — server messages (e.g. which employees
