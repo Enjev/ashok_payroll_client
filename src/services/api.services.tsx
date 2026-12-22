@@ -304,9 +304,15 @@ const superAdmin = {
 
 
   // Task Master
-  searchTask: async (search: string = "", page: number = 0, size: number = 10) => {
+  searchTask: async (
+    search: string = "",
+    page: number = 0,
+    size: number = 10,
+    divisionId?: number,
+    departmentId?: number
+  ) => {
     try {
-      const response = await api.get("master/task/search", { params: { search, page, size } });
+      const response = await api.get("master/task/search", { params: { search, page, size, divisionId, departmentId } });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch tasks";

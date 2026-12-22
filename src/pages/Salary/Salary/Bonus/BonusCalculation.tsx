@@ -39,6 +39,8 @@ import toastService from "../../../../utils/toastService";
 import { usePageTitle } from "../../../../hooks/usePageTitle";
 import ViewBonusHistoryModal from "./Dialog/ViewBonusHistoryModal";
 import EditOpeningSalaryModal from "./Dialog/EditOpeningSalaryModal";
+import { useAuth } from "../../../../route/AppContext";
+import { isFullSupport } from "../../../../utils/account";
 import "./BonusCalculation.css";
 
 const { Title, Text } = Typography;
@@ -79,6 +81,10 @@ const BonusCalculation: React.FC = () => {
   const isMobile = !screens.md;
   usePageTitle("Bonus");
   const navigate = useNavigate();
+  const { user } = useAuth();
+  // An opening salary is entered once; only full support can correct it afterwards.
+  const isOpeningLocked = (record: BonusCalculationRow) =>
+    Number(record.openingEarningSalary || 0) > 0 && !isFullSupport(user);
 
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -458,11 +464,18 @@ const BonusCalculation: React.FC = () => {
               }}
             />
           </Tooltip>
-          <Tooltip title="Edit Opening Salary">
+          <Tooltip
+            title={
+              isOpeningLocked(record)
+                ? "Opening salary is already saved. Contact support to correct it."
+                : "Edit Opening Salary"
+            }
+          >
             <Button
               type="text"
               size="small"
               icon={<EditOutlined />}
+              disabled={isOpeningLocked(record)}
               onClick={() => {
                 setEditRecord(record);
                 setEditModalOpen(true);

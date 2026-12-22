@@ -11,6 +11,10 @@ export interface TaskData {
   taskName: string;
   minPersons: number;
   maxPersons: number;
+  divisionId?: number | null;
+  departmentId?: number | null;
+  divisionName?: string;
+  departmentName?: string;
   isActive: number;
 }
 
@@ -31,6 +35,28 @@ const AddEditTask: React.FC<AddEditTaskProps> = ({
 }) => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    const toLookup = (res: any) =>
+      (res?.data ?? res ?? [])
+        .map((i: any) => ({ id: i.lookupId ?? i.id, name: i.lookupValue ?? i.name }))
+        .filter((i: any) => i.id != null && i.name != null);
+    (async () => {
+      try {
+        const [d, dep] = await Promise.all([
+          superAdmin.getCommonLookups("DIV"),
+          superAdmin.getCommonLookups("DEPT"),
+        ]);
+        setDivisions(toLookup(d));
+        setDepartments(toLookup(dep));
+      } catch (e: any) {
+        toastService.error(typeof e === "string" ? e : "Failed to load divisions and departments");
+      }
+    })();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -39,6 +65,8 @@ const AddEditTask: React.FC<AddEditTaskProps> = ({
         taskName: taskData.taskName,
         minPersons: taskData.minPersons,
         maxPersons: taskData.maxPersons,
+        divisionId: taskData.divisionId ?? undefined,
+        departmentId: taskData.departmentId ?? undefined,
         isActive: taskData.isActive === 1 ? "Active" : "Inactive",
       });
     } else {
@@ -55,6 +83,8 @@ const AddEditTask: React.FC<AddEditTaskProps> = ({
         taskName: values.taskName.trim(),
         minPersons: values.minPersons,
         maxPersons: values.maxPersons,
+        divisionId: values.divisionId,
+        departmentId: values.departmentId,
         isActive: values.isActive === "Active" ? 1 : 0,
       };
 
@@ -89,7 +119,7 @@ const AddEditTask: React.FC<AddEditTaskProps> = ({
       open={open}
       onCancel={handleCancel}
       footer={null}
-      width={500}
+      width={540}
       destroyOnHidden
     >
       <Form
@@ -111,6 +141,35 @@ const AddEditTask: React.FC<AddEditTaskProps> = ({
         >
           <Input placeholder="Enter task name" />
         </Form.Item>
+
+        <Space size="large" align="start" style={{ width: "100%" }}>
+          <Form.Item
+            name="divisionId"
+            label="Division"
+            rules={[{ required: true, message: "Please select division" }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="Select division"
+              style={{ width: 200 }}
+              options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="departmentId"
+            label="Department"
+            rules={[{ required: true, message: "Please select department" }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="Select department"
+              style={{ width: 200 }}
+              options={departments.map((d) => ({ label: d.name, value: d.id }))}
+            />
+          </Form.Item>
+        </Space>
 
         <Space size="large" align="start" style={{ width: "100%" }}>
           <Form.Item
