@@ -74,6 +74,8 @@ export interface BonusCalculationRow {
   calculationDate?: string;
   isManuallyEdited: boolean;
   remarks?: string;
+  openingNotAllowed?: boolean;
+  openingNotAllowedReason?: string;
 }
 
 const BonusCalculation: React.FC = () => {
@@ -83,8 +85,10 @@ const BonusCalculation: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   // An opening salary is entered once; only full support can correct it afterwards.
+  // Nobody can add one for an employee who joined after the opening month.
   const isOpeningLocked = (record: BonusCalculationRow) =>
-    Number(record.openingEarningSalary || 0) > 0 && !isFullSupport(user);
+    !!record.openingNotAllowed ||
+    (Number(record.openingEarningSalary || 0) > 0 && !isFullSupport(user));
 
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -466,7 +470,9 @@ const BonusCalculation: React.FC = () => {
           </Tooltip>
           <Tooltip
             title={
-              isOpeningLocked(record)
+              record.openingNotAllowed
+                ? record.openingNotAllowedReason
+                : isOpeningLocked(record)
                 ? "Opening salary is already saved. Contact support to correct it."
                 : "Edit Opening Salary"
             }
