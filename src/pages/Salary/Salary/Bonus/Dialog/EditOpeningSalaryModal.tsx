@@ -138,6 +138,15 @@ const EditOpeningSalaryModal: React.FC<EditOpeningSalaryModalProps> = ({
             </Flex>
           </Card>
 
+          {Number(record.openingEarningSalary || 0) === 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              message="Check the amount before saving. Once saved, it cannot be changed."
+              style={{ marginBottom: 16 }}
+            />
+          )}
+
           <Form form={form} layout="vertical">
             <Form.Item
               name="openingEarningSalary"

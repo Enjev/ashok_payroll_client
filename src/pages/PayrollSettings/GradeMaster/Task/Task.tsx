@@ -13,6 +13,7 @@ import {
   Input,
   Space,
   Grid,
+  Select,
 } from "antd";
 import {
   EditOutlined,
@@ -46,16 +47,36 @@ const TaskPage: React.FC = () => {
   const [tasks, setTasks] = useState<TaskData[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [divisions, setDivisions] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [divisionId, setDivisionId] = useState<number | undefined>();
+  const [departmentId, setDepartmentId] = useState<number | undefined>();
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
 
   useEffect(() => {
     fetchTasks();
+    const toLookup = (res: any) =>
+      (res?.data ?? res ?? [])
+        .map((i: any) => ({ id: i.lookupId ?? i.id, name: i.lookupValue ?? i.name }))
+        .filter((i: any) => i.id != null && i.name != null);
+    Promise.all([superAdmin.getCommonLookups("DIV"), superAdmin.getCommonLookups("DEPT")])
+      .then(([d, dep]) => {
+        setDivisions(toLookup(d));
+        setDepartments(toLookup(dep));
+      })
+      .catch(() => toastService.error("Failed to load divisions and departments"));
   }, []);
 
-  const fetchTasks = async (page: number = 1, size: number = 10, search: string = "") => {
+  const fetchTasks = async (
+    page: number = 1,
+    size: number = 10,
+    search: string = "",
+    div: number | undefined = divisionId,
+    dept: number | undefined = departmentId
+  ) => {
     setLoading(true);
     try {
-      const response = await superAdmin.searchTask(search, page - 1, size);
+      const response = await superAdmin.searchTask(search, page - 1, size, div, dept);
       if (response && response.data) {
         setTasks(response.data.content || []);
         setPagination({ current: page, pageSize: size, total: response.data.totalElements || 0 });
@@ -71,17 +92,14 @@ const TaskPage: React.FC = () => {
   };
 
   const handleSearch = () => {
-    const trimmed = searchText.trim();
-    if (!trimmed) {
-      toastService.error("Enter at least one character");
-      return;
-    }
-    fetchTasks(1, pagination.pageSize, trimmed);
+    fetchTasks(1, pagination.pageSize, searchText.trim());
   };
 
   const handleReset = () => {
     setSearchText("");
-    fetchTasks(1, pagination.pageSize);
+    setDivisionId(undefined);
+    setDepartmentId(undefined);
+    fetchTasks(1, pagination.pageSize, "", undefined, undefined);
   };
 
   const handleTableChange = (page: number, pageSize?: number) => {
@@ -90,6 +108,8 @@ const TaskPage: React.FC = () => {
 
   const columns: ColumnsType<TaskData> = [
     { title: "Task Name", dataIndex: "taskName", key: "taskName" },
+    { title: "Division", dataIndex: "divisionName", key: "divisionName", render: (v?: string) => v || "-" },
+    { title: "Department", dataIndex: "departmentName", key: "departmentName", render: (v?: string) => v || "-" },
     { title: "Min Persons", dataIndex: "minPersons", key: "minPersons", align: "center" },
     { title: "Max Persons", dataIndex: "maxPersons", key: "maxPersons", align: "center" },
     {
@@ -165,12 +185,32 @@ const TaskPage: React.FC = () => {
 
       <Flex gap="small" style={{ marginBottom: 24, width: "100%" }}>
         <Input
-          placeholder="Search"
+          placeholder="Search by task, division or department"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
           allowClear
           style={{ height: "32px", flex: 1 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="Division"
+          value={divisionId}
+          onChange={setDivisionId}
+          options={divisions.map((d) => ({ label: d.name, value: d.id }))}
+          style={{ width: isMobile ? 120 : 200 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="Department"
+          value={departmentId}
+          onChange={setDepartmentId}
+          options={departments.map((d) => ({ label: d.name, value: d.id }))}
+          style={{ width: isMobile ? 120 : 200 }}
         />
         <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch} style={{ height: "32px" }}>
           {!isMobile && "Apply"}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
     Row, Col, Card, Table, Button, DatePicker, Select, Input,
     Typography, Space, Tag, Breadcrumb, Flex, Grid,
@@ -6,7 +6,7 @@ import {
 } from 'antd';
 import {
     SearchOutlined, ReloadOutlined, HomeOutlined,
-    ArrowLeftOutlined, WarningOutlined, CalendarOutlined, EyeOutlined, FilePdfOutlined
+    ArrowLeftOutlined, WarningOutlined, CalendarOutlined, EyeOutlined
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
@@ -15,6 +15,8 @@ import toastService from '../../../utils/toastService';
 import { openDocumentViewer } from '../../../utils/documentViewerStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
+import ReportToolbar, { ViewType } from '../../Dashboard/PerformanceDashboard/ReportToolbar';
+import { ApiGroup, GroupedView, collectGroupKeys } from '../../Dashboard/PerformanceDashboard/PerformanceGroups';
 import './AbsenteeismReport.css';
 
 const { Title, Text } = Typography;
@@ -58,6 +60,9 @@ const getUnitLabel = (qt: QueryType, count: number) => {
     return count === 1 ? singular : plural;
 };
 
+/** Group totals: the report counts employees only. */
+interface GroupStats { total: number }
+
 const AbsenteeismReport: React.FC = () => {
     usePageTitle('Attendance & Exception Report');
     const navigate = useNavigate();
@@ -97,6 +102,8 @@ const AbsenteeismReport: React.FC = () => {
     const [exportingPdf, setExportingPdf] = useState<boolean>(false);
     const [data, setData] = useState<AbsenteeismRecord[]>([]);
     const [totalRecords, setTotalRecords] = useState<number>(0);
+    const [viewType, setViewType] = useState<ViewType>('grouped');
+    const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [hasSearched, setHasSearched] = useState(false);
 
@@ -125,44 +132,6 @@ const AbsenteeismReport: React.FC = () => {
     }, []);
 
 
-
-    /** Pure data-fetcher: does NOT validate — call only after handleApply has passed. */
-    const fetchReportData = async (page: number, size: number, searchOverride?: string) => {
-        if (!appliedFilters) return; // Guard: never call before a successful Apply
-        setLoading(true);
-        const effectiveSearch = searchOverride !== undefined ? searchOverride : searchTerm;
-        try {
-            const result = await superAdmin.getAbsenteeismReport({
-                queryType: appliedFilters.queryType,
-                startDate: appliedFilters.from.format('YYYY-MM-DD'),
-                endDate:   appliedFilters.to.format('YYYY-MM-DD'),
-                threshold: (appliedFilters.queryType === 'CONTINUOUS' || appliedFilters.queryType === 'TOTAL_IN_PERIOD') ? appliedFilters.threshold : undefined,
-                branchId:      selectedBranch      ?? undefined,
-                divisionId:    selectedDivision    ?? undefined,
-                departmentId:  selectedDept        ?? undefined,
-                designationId: selectedDesignation ?? undefined,
-                categoryId:    selectedCategory    ?? undefined,
-                shiftId:       selectedShift       ?? undefined,
-                searchTerm:    effectiveSearch || undefined,
-                page: page - 1,
-                size: size
-            });
-            if (result && result.content !== undefined) {
-                setData(result.content);
-                setTotalRecords(result.totalElements || result.content.length);
-            } else {
-                const arr = Array.isArray(result) ? result : [];
-                setData(arr);
-                setTotalRecords(arr.length);
-            }
-        } catch (err: any) {
-            toastService.error(typeof err === 'string' ? err : 'Failed to fetch report data');
-            setData([]);
-            setTotalRecords(0);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const handleApply = async () => {
         if (!selectedMonth) { toastService.error('Please select a month'); return; }
@@ -198,9 +167,8 @@ const AbsenteeismReport: React.FC = () => {
                 categoryId:    selectedCategory    ?? undefined,
                 shiftId:       selectedShift       ?? undefined,
                 searchTerm:    searchTerm || undefined,
-                page: 0,
-                size: pageSize
             });
+            setExpandedKeys([]);
             if (result && result.content !== undefined) {
                 setData(result.content);
                 setTotalRecords(result.totalElements || result.content.length);
@@ -340,6 +308,30 @@ const AbsenteeismReport: React.FC = () => {
         },
     ];
 
+    /** Division, then department, the same nesting the Performance Reports use. */
+    const groups = useMemo<ApiGroup<AbsenteeismRecord, GroupStats>[]>(() => {
+        const byDiv = new Map<string, Map<string, AbsenteeismRecord[]>>();
+        data.forEach((r) => {
+            const div = r.divisionName || 'Unknown Division';
+            const dept = r.departmentName || 'Unknown Department';
+            if (!byDiv.has(div)) byDiv.set(div, new Map());
+            const depts = byDiv.get(div)!;
+            if (!depts.has(dept)) depts.set(dept, []);
+            depts.get(dept)!.push(r);
+        });
+        return Array.from(byDiv.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([div, depts]) => {
+            const children: ApiGroup<AbsenteeismRecord, GroupStats>[] = Array.from(depts.entries())
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([dept, rows]) => ({
+                    key: `d:${div}|${dept}`, level: 'DEPARTMENT' as const, label: dept, stats: { total: rows.length }, rows,
+                }));
+            return {
+                key: `d:${div}`, level: 'DIVISION' as const, label: div,
+                stats: { total: children.reduce((n, c) => n + c.stats.total, 0) }, children,
+            };
+        });
+    }, [data]);
+
     return (
         <div className="absenteeism-container">
             <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 24 }}>
@@ -381,31 +373,6 @@ const AbsenteeismReport: React.FC = () => {
                                     ]} />
                                 </div>
                             </Flex>
-                            {hasSearched && (
-                                <Flex gap="small" align="center">
-                                    <Select
-                                        value={selectedReportType}
-                                        onChange={(val: ReportGroupType) => setSelectedReportType(val)}
-                                        style={{ width: 250 }}
-                                        options={[
-                                            { value: 'overall', label: 'Overall' },
-                                            { value: 'division_dept', label: 'Group by Division & Department' },
-                                            { value: 'category', label: 'Group by Salary Category' },
-                                            { value: 'shift', label: 'Group by Shift' }
-                                        ]}
-                                    />
-                                    <Button
-                                        type="primary"
-                                        ghost
-                                        icon={<FilePdfOutlined />}
-                                        onClick={handleDownload}
-                                        loading={exportingPdf}
-                                        disabled={!canExport}
-                                    >
-                                        View / Print PDF
-                                    </Button>
-                                </Flex>
-                            )}
                         </Flex>
                     )}
                 </Col>
@@ -544,52 +511,68 @@ const AbsenteeismReport: React.FC = () => {
                             <Text strong style={{ fontSize: 15 }}>Results</Text>
                             <Tag color={totalRecords > 0 ? 'red' : 'green'}>{totalRecords} employee{totalRecords !== 1 ? 's' : ''}</Tag>
                         </Space>
-                        {isMobile && (
-                            <Flex gap="small" align="center" wrap="wrap">
-                                <Select
-                                    size="small"
-                                    value={selectedReportType}
-                                    onChange={(val: ReportGroupType) => setSelectedReportType(val)}
-                                    style={{ width: 190 }}
-                                    options={[
-                                        { value: 'overall', label: 'Overall' },
-                                        { value: 'division_dept', label: 'Group by Div & Dept' },
-                                        { value: 'category', label: 'Group by Salary Cat' },
-                                        { value: 'shift', label: 'Group by Shift' }
-                                    ]}
-                                />
-                                <Button size="small" type="primary" ghost icon={<FilePdfOutlined />} onClick={handleDownload} loading={exportingPdf} disabled={!canExport}>
-                                    View / Print PDF
-                                </Button>
-                            </Flex>
-                        )}
                     </Flex>
-                    <Table 
-                        columns={columns} 
-                        dataSource={data} 
-                        rowKey="empNo" 
-                        size="middle" 
-                        scroll={{ x: 1220 }}
-                        className="absenteeism-table"
-                        pagination={{
-                            current: currentPage,
-                            pageSize: pageSize,
-                            total: totalRecords,
-                            showSizeChanger: true,
-                            pageSizeOptions: ['10', '20', '50', '100'],
-                            onChange: (page, size) => {
-                                setCurrentPage(page);
-                                if (size) {
-                                    setPageSize(size);
-                                    fetchReportData(page, size);
-                                } else {
-                                    fetchReportData(page, pageSize);
-                                }
-                            },
-                            showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+                    <ReportToolbar
+                        orderBy={{
+                            label: 'PDF grouping',
+                            value: selectedReportType,
+                            onChange: (v) => setSelectedReportType(v as ReportGroupType),
+                            options: [
+                                { value: 'overall', label: 'Overall' },
+                                { value: 'division_dept', label: 'Group by Division & Department' },
+                                { value: 'category', label: 'Group by Salary Category' },
+                                { value: 'shift', label: 'Group by Shift' },
+                            ],
                         }}
-                        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees match the selected criteria." /> }}
+                        viewType={viewType}
+                        onViewTypeChange={setViewType}
+                        onExpandAll={() => setExpandedKeys(collectGroupKeys(groups))}
+                        onCollapseAll={() => setExpandedKeys([])}
+                        onPdf={handleDownload}
+                        pdfLoading={exportingPdf}
+                        exportDisabled={!canExport || data.length === 0}
                     />
+                    {viewType === 'grouped' ? (
+                        groups.length > 0 ? (
+                            <GroupedView<AbsenteeismRecord, GroupStats>
+                                groups={groups}
+                                expandedKeys={expandedKeys}
+                                onExpandedChange={setExpandedKeys}
+                                renderStats={() => null}
+                                renderLeaf={(rows) => (
+                                    <Table
+                                        columns={columns}
+                                        dataSource={rows}
+                                        rowKey="empNo"
+                                        size="small"
+                                        pagination={false}
+                                        scroll={{ x: 'max-content' }}
+                                        bordered
+                                    />
+                                )}
+                            />
+                        ) : (
+                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees match the selected criteria." />
+                        )
+                    ) : (
+                        <Table
+                            columns={columns}
+                            dataSource={data}
+                            rowKey="empNo"
+                            size="middle"
+                            scroll={{ x: 1220 }}
+                            className="absenteeism-table"
+                            pagination={{
+                                current: currentPage,
+                                pageSize: pageSize,
+                                showSizeChanger: true,
+                                pageSizeOptions: ['10', '20', '50', '100'],
+                                onChange: (page, size) => { setCurrentPage(page); if (size) setPageSize(size); },
+                                showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
+                            }}
+                            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees match the selected criteria." /> }}
+                        />
+                    )}
                 </Card>
             )}
 

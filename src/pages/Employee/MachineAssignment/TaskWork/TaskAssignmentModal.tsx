@@ -357,7 +357,10 @@ const TaskAssignmentModal: React.FC<Props> = ({
                 showSearch
                 optionFilterProp="label"
                 placeholder="Select tasks"
-                options={tasks.map((t) => ({
+                options={tasks
+                  .filter((t) => !divisionId || !t.divisionId || t.divisionId === divisionId)
+                  .filter((t) => !departmentId || !t.departmentId || t.departmentId === departmentId)
+                  .map((t) => ({
                   label: `${t.taskName} (${t.minPersons === t.maxPersons ? t.minPersons : `${t.minPersons}-${t.maxPersons}`} persons)`,
                   value: t.taskId,
                 }))}

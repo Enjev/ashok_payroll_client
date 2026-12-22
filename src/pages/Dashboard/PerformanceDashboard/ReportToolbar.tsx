@@ -6,6 +6,8 @@ import "./ReportToolbar.css";
 export type ViewType = "grouped" | "table";
 
 export interface OrderByControl {
+  /** Caption beside the select; "Order by" when left out. */
+  label?: string;
   value: string;
   options: Array<{ value: string; label: string }>;
   onChange: (value: string) => void;
@@ -18,7 +20,8 @@ interface Props {
   onViewTypeChange: (value: ViewType) => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
-  onExcel: () => void;
+  /** Left out where there is no Excel export. */
+  onExcel?: () => void;
   onPdf: () => void;
   excelLoading?: boolean;
   pdfLoading?: boolean;
@@ -33,9 +36,9 @@ const ReportToolbar: React.FC<Props> = ({
     <Flex align="center" wrap="wrap" gap="middle">
       {orderBy && (
         <Flex align="center" gap={8}>
-          <span className="report-toolbar-label">Order by</span>
+          <span className="report-toolbar-label">{orderBy.label ?? "Order by"}</span>
           <Select
-            aria-label="Order by"
+            aria-label={orderBy.label ?? "Order by"}
             value={orderBy.value}
             onChange={orderBy.onChange}
             options={orderBy.options}
@@ -59,14 +62,16 @@ const ReportToolbar: React.FC<Props> = ({
       )}
     </Flex>
     <Flex gap="small">
-      <Button
-        icon={<FileExcelOutlined style={{ color: "#217346" }} />}
-        onClick={onExcel}
-        loading={excelLoading}
-        disabled={exportDisabled}
-      >
-        Excel
-      </Button>
+      {onExcel && (
+        <Button
+          icon={<FileExcelOutlined style={{ color: "#217346" }} />}
+          onClick={onExcel}
+          loading={excelLoading}
+          disabled={exportDisabled}
+        >
+          Excel
+        </Button>
+      )}
       <Button
         icon={<FilePdfOutlined style={{ color: "#cf1322" }} />}
         onClick={onPdf}
