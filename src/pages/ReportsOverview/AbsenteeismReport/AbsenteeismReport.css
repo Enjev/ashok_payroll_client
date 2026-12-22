@@ -83,3 +83,8 @@
 .perf-group-l1 > .ant-collapse-item > .ant-collapse-header { background: #f6f8fb; }
 .perf-group:not(.perf-group-l0) { border: 0; margin-left: 4px; border-left: 2px solid #e6ecf5; border-radius: 0; }
 .perf-group .ant-collapse-content > .ant-collapse-content-box { padding: 8px 0 8px 12px; }
+
+/* Day-by-day exception grid, matching the PDF */
+.exception-day-cell { padding: 4px 2px !important; font-size: 12px; }
+.exception-mark { display: inline-block; width: 18px; height: 18px; line-height: 16px; text-align: center; font-weight: 700; color: #d90000; background: #ffcccc; border: 1px solid #d90000; }
+.exception-none { color: #595959; }
