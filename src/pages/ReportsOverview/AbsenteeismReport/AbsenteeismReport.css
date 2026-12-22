@@ -83,3 +83,25 @@
 .perf-group-l1 > .ant-collapse-item > .ant-collapse-header { background: #f6f8fb; }
 .perf-group:not(.perf-group-l0) { border: 0; margin-left: 4px; border-left: 2px solid #e6ecf5; border-radius: 0; }
 .perf-group .ant-collapse-content > .ant-collapse-content-box { padding: 8px 0 8px 12px; }
+
+/* Day-by-day exception grid, matching the PDF */
+.exception-day-cell { padding: 4px 2px !important; font-size: 12px; }
+.exception-mark { display: inline-block; width: 18px; height: 18px; line-height: 16px; text-align: center; font-weight: 700; color: #d90000; background: #ffcccc; border: 1px solid #d90000; }
+.exception-none { color: #595959; }
+
+/* Lightweight exception grid */
+.eg-wrap { overflow-x: auto; }
+.eg-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.eg-table th, .eg-table td { border: 1px solid #d9d9d9; padding: 3px 2px; text-align: center; background: #fff; }
+.eg-table th { background: #fafafa; font-weight: 600; }
+.eg-day { min-width: 30px; }
+.eg-sticky { position: sticky; z-index: 1; }
+.eg-id { left: 0; min-width: 80px; }
+.eg-name { left: 80px; min-width: 200px; text-align: left !important; }
+.eg-total { min-width: 56px; font-weight: 600; }
+
+.eg-org { min-width: 110px; text-align: left !important; white-space: nowrap; padding: 3px 6px !important; }
+
+/* The app-wide table rules add a top margin and left padding; this grid does not want them */
+.eg-table { margin-top: 0; }
+.eg-table th:first-child, .eg-table td:first-child { padding-left: 2px; }
