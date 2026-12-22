@@ -308,29 +308,38 @@ const AbsenteeismReport: React.FC = () => {
         },
     ];
 
-    /** Division, then department, the same nesting the Performance Reports use. */
+    /** Grouped the way the PDF is, so the screen and the printout agree. */
     const groups = useMemo<ApiGroup<AbsenteeismRecord, GroupStats>[]>(() => {
-        const byDiv = new Map<string, Map<string, AbsenteeismRecord[]>>();
-        data.forEach((r) => {
-            const div = r.divisionName || 'Unknown Division';
-            const dept = r.departmentName || 'Unknown Department';
-            if (!byDiv.has(div)) byDiv.set(div, new Map());
-            const depts = byDiv.get(div)!;
-            if (!depts.has(dept)) depts.set(dept, []);
-            depts.get(dept)!.push(r);
-        });
-        return Array.from(byDiv.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([div, depts]) => {
-            const children: ApiGroup<AbsenteeismRecord, GroupStats>[] = Array.from(depts.entries())
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([dept, rows]) => ({
-                    key: `d:${div}|${dept}`, level: 'DEPARTMENT' as const, label: dept, stats: { total: rows.length }, rows,
-                }));
-            return {
-                key: `d:${div}`, level: 'DIVISION' as const, label: div,
-                stats: { total: children.reduce((n, c) => n + c.stats.total, 0) }, children,
-            };
-        });
-    }, [data]);
+        const byKey = (rows: AbsenteeismRecord[], pick: (r: AbsenteeismRecord) => string) => {
+            const m = new Map<string, AbsenteeismRecord[]>();
+            rows.forEach((r) => {
+                const k = pick(r);
+                if (!m.has(k)) m.set(k, []);
+                m.get(k)!.push(r);
+            });
+            return Array.from(m.entries()).sort(([x], [y]) => x.localeCompare(y));
+        };
+        const flat = (level: ApiGroup<AbsenteeismRecord, GroupStats>['level'], prefix: string, pick: (r: AbsenteeismRecord) => string) =>
+            byKey(data, pick).map(([label, rows]) => ({
+                key: `${prefix}:${label}`, level, label, stats: { total: rows.length }, rows,
+            }));
+
+        switch (selectedReportType) {
+            case 'division_dept':
+                return byKey(data, (r) => r.divisionName || 'Unknown Division').map(([div, divRows]) => {
+                    const children = byKey(divRows, (r) => r.departmentName || 'Unknown Department').map(([dept, rows]) => ({
+                        key: `d:${div}|${dept}`, level: 'DEPARTMENT' as const, label: dept, stats: { total: rows.length }, rows,
+                    }));
+                    return { key: `d:${div}`, level: 'DIVISION' as const, label: div, stats: { total: divRows.length }, children };
+                });
+            case 'category':
+                return flat('CATEGORY', 'c', (r) => r.categoryName || 'Unknown Category');
+            case 'shift':
+                return flat('SHIFT', 's', (r) => r.shiftName || 'Unknown Shift');
+            default:
+                return data.length ? [{ key: 'all', level: 'EMPLOYEE' as const, label: 'All Employees', stats: { total: data.length }, rows: data }] : [];
+        }
+    }, [data, selectedReportType]);
 
     return (
         <div className="absenteeism-container">
@@ -514,9 +523,9 @@ const AbsenteeismReport: React.FC = () => {
                     </Flex>
                     <ReportToolbar
                         orderBy={{
-                            label: 'PDF grouping',
+                            label: 'Group by',
                             value: selectedReportType,
-                            onChange: (v) => setSelectedReportType(v as ReportGroupType),
+                            onChange: (v) => { setSelectedReportType(v as ReportGroupType); setExpandedKeys([]); },
                             options: [
                                 { value: 'overall', label: 'Overall' },
                                 { value: 'division_dept', label: 'Group by Division & Department' },
