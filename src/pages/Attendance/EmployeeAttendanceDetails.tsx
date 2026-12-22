@@ -396,12 +396,11 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                 : null;
 
         return (
-            <div style={{ height: '100%', minHeight: '80px', width: '100%', display: 'flex', flexDirection: 'column', paddingTop: 4, position: 'relative' }}>
+            <div style={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column', paddingTop: 0, position: 'relative' }}>
                 <Tooltip title={tip}>
                     <div style={{ width: '100%', height: '100%' }}>
-                        <Badge color={meta.color} text={<span style={{ fontSize: '13px', fontWeight: 500 }}>{meta.label}</span>} />
-                        {timeText && <div style={{ color: 'rgba(0, 0, 0, 0.65)', fontSize: '12px', marginTop: 2, marginLeft: 12 }}>{timeText}</div>}
-                        {data.overtimeMins > 0 && <div style={{ color: '#722ed1', fontSize: '12px', fontWeight: 500, marginLeft: 12 }}>OT: {(data.overtimeMins / 60).toFixed(1)}h</div>}
+                        <Badge color={meta.color} text={<span style={{ fontSize: '12px', fontWeight: 500 }}>{meta.label}{data.overtimeMins > 0 && <span style={{ color: '#722ed1' }}> · OT {(data.overtimeMins / 60).toFixed(1)}h</span>}</span>} />
+                        {timeText && <div style={{ color: 'rgba(0, 0, 0, 0.65)', fontSize: '11px', marginLeft: 12 }}>{timeText}</div>}
                     </div>
                 </Tooltip>
             </div>
@@ -589,135 +588,95 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                 </Row>
             )}
 
-            <Row gutter={[24, 24]}>
-                {/* Sidebar */}
-                <Col xs={24} lg={6}>
-                    <Card
-                        variant="borderless"
-                        title={isTab ? "Shift Details" : undefined}
-                        style={{ textAlign: isTab ? 'left' : 'center' }}
-                    >
-                        {rosterLoading ? (
-                            <div style={{ textAlign: 'center', padding: '20px 0' }}><Spin /></div>
-                        ) : (
-                            <>
-                                {!isTab && (
-                                    <>
-                                        <div style={{ padding: '24px 0' }}>
-                                            {empJobDetails?.photo ? (
-                                                <img
-                                                    src={empJobDetails.photo}
-                                                    alt="Employee Photo"
-                                                    style={{
-                                                        width: 80, height: 80, borderRadius: '50%',
-                                                        objectFit: 'cover', margin: '0 auto 16px', display: 'block',
-                                                        boxShadow: '0 4px 10px rgba(24, 144, 255, 0.3)',
-                                                    }}
-                                                />
-                                            ) : (
-                                                <div style={{
-                                                    width: 80, height: 80, borderRadius: '50%',
-                                                    background: '#1890ff', display: 'flex', alignItems: 'center',
-                                                    justifyContent: 'center', margin: '0 auto 16px', color: 'white', fontSize: 32,
-                                                    boxShadow: '0 4px 10px rgba(24, 144, 255, 0.3)',
-                                                }}>
-                                                    <UserOutlined />
-                                                </div>
-                                            )}
-                                            <Title level={4} style={{ margin: 0 }}>
-                                                {currentRoster?.empName || empJobDetails?.empName || propEmpName || currentEmpNo}
-                                            </Title>
-                                            <Text type="secondary">{currentEmpNo}</Text>
-                                            {currentRoster && (
-                                                <div style={{ marginTop: 8 }}>
-                                                    <Tag color="blue">{currentRoster.shiftName || 'No Shift'}</Tag>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <Divider style={{ margin: '12px 0' }} />
-                                    </>
-                                )}
-                                <div style={{ textAlign: 'left', padding: isTab ? '4px 0' : '0 12px' }}>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Current Shift</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {currentRoster ? `${currentRoster.shiftName} (${currentRoster.shiftCode})` : 'No shift assigned'}
-                                        </div>
-                                    </div>
-                                    {currentRoster && (
-                                        <div style={{ marginBottom: 12 }}>
-                                            <Text type="secondary" style={{ fontSize: 12 }}>Shift Hours</Text>
-                                            <div style={{ fontWeight: 500 }}>
-                                                {fmt12(currentRoster.shiftStartTime)} – {fmt12(currentRoster.shiftEndTime)}
-                                            </div>
+            <style>{`
+                .att-details-cal .ant-picker-calendar { background: transparent; }
+                .att-details-cal .ant-picker-calendar .ant-picker-content th { height: 26px; padding: 0 8px 2px 0; }
+                .att-details-cal .ant-picker-calendar-full .ant-picker-panel .ant-picker-calendar-date { margin: 0 2px; padding: 2px 6px 0; }
+                .att-details-cal .ant-picker-calendar-full .ant-picker-panel .ant-picker-calendar-date-value { line-height: 18px; font-size: 12px; }
+                .att-details-cal .ant-picker-calendar-full .ant-picker-panel .ant-picker-calendar-date-content { height: 42px; overflow: hidden; }
+            `}</style>
+            <Flex vertical gap={12}>
+                {/* Employee bar: full width, minimum height */}
+                <Card variant="borderless" styles={{ body: { padding: '10px 16px' } }}>
+                    {rosterLoading ? (
+                        <div style={{ textAlign: 'center', padding: '8px 0' }}><Spin /></div>
+                    ) : (
+                        <Flex align="center" gap={isMobile ? 12 : 28} wrap="wrap">
+                            {!isTab && (
+                                <Flex align="center" gap={12} style={{ minWidth: 220 }}>
+                                    {empJobDetails?.photo ? (
+                                        <img
+                                            src={empJobDetails.photo}
+                                            alt="Employee Photo"
+                                            style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                                        />
+                                    ) : (
+                                        <div style={{
+                                            width: 44, height: 44, borderRadius: '50%', flexShrink: 0,
+                                            background: '#1890ff', display: 'flex', alignItems: 'center',
+                                            justifyContent: 'center', color: 'white', fontSize: 20,
+                                        }}>
+                                            <UserOutlined />
                                         </div>
                                     )}
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Branch</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {currentRoster?.branchName || empJobDetails?.branchName || '—'}
-                                        </div>
+                                    <div style={{ lineHeight: 1.3 }}>
+                                        <Title level={5} style={{ margin: 0 }}>
+                                            {currentRoster?.empName || empJobDetails?.empName || propEmpName || currentEmpNo}
+                                        </Title>
+                                        <Text type="secondary" style={{ fontSize: 12 }}>{currentEmpNo}</Text>
                                     </div>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Division</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {empJobDetails?.division || currentRoster?.divisionName || '—'}
-                                        </div>
-                                    </div>
-                                    <div style={{ marginBottom: 12 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>Department</Text>
-                                        <div style={{ fontWeight: 500 }}>
-                                            {empJobDetails?.department || currentRoster?.departmentName || '—'}
-                                        </div>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </Card>
-
-                    {/* Monthly Stats */}
-                    <Card variant="borderless" style={{ marginTop: 24 }} title="Monthly Statistics">
-                        <Row gutter={[10, 10]}>
+                                </Flex>
+                            )}
                             {[
-                                { label: 'Present', value: stats.present, color: '#52c41a' },
-                                { label: 'Absent', value: stats.absent, color: '#f5222d' },
-                                { label: 'Late', value: stats.late, color: '#faad14' },
-                                { label: 'Leave', value: stats.leave, color: '#1890ff' },
-                                { label: 'Half Day', value: stats.halfDay, color: '#fa8c16' },
-                                { label: 'Half Day Leave', value: stats.halfDayLeave, color: '#d48806' },
-                                { label: 'Half Day OD', value: stats.halfDayOnDuty, color: '#13c2c2' },
-                                { label: 'On Duty', value: stats.onDuty, color: '#2f54eb' },
-                                { label: 'Week Off', value: stats.weekOff, color: '#8c8c8c' },
-                                { label: 'Holiday', value: stats.holiday, color: '#722ed1' },
-                                { label: 'Holiday Worked', value: stats.holidayWorked, color: '#eb2f96' },
-                                {
-                                    label: 'Overtime',
-                                    value: stats.overtimeMins > 0 ? `${Math.floor(stats.overtimeMins / 60)}h ${stats.overtimeMins % 60}m` : '0h',
-                                    color: '#722ed1',
-                                },
-                            ].map(({ label, value, color }) => (
-                                <Col span={12} key={label}>
-                                    <div style={{
-                                        padding: '8px 4px',
-                                        borderRadius: '6px',
-                                        background: '#fafafa',
-                                        textAlign: 'center',
-                                        border: '1px solid #f0f0f0'
-                                    }}>
-                                        <Text type="secondary" style={{ fontSize: 11, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={label}>
-                                            {label}
-                                        </Text>
-                                        <div style={{ fontSize: 18, fontWeight: 700, color, marginTop: 2 }}>{value}</div>
-                                    </div>
-                                </Col>
+                                { label: 'Current Shift', value: currentRoster ? `${currentRoster.shiftName} (${currentRoster.shiftCode})` : 'No shift assigned' },
+                                { label: 'Shift Hours', value: currentRoster ? `${fmt12(currentRoster.shiftStartTime)} – ${fmt12(currentRoster.shiftEndTime)}` : '—' },
+                                { label: 'Branch', value: currentRoster?.branchName || empJobDetails?.branchName || '—' },
+                                { label: 'Division', value: empJobDetails?.division || currentRoster?.divisionName || '—' },
+                                { label: 'Department', value: empJobDetails?.department || currentRoster?.departmentName || '—' },
+                            ].map(({ label, value }) => (
+                                <div key={label} style={{ lineHeight: 1.3 }}>
+                                    <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>{label}</Text>
+                                    <div style={{ fontWeight: 500, fontSize: 13 }}>{value}</div>
+                                </div>
                             ))}
-                        </Row>
-                    </Card>
-                </Col>
+                        </Flex>
+                    )}
+                </Card>
 
-                {/* Main Content */}
-                <Col xs={24} lg={18}>
-                    <Card variant="borderless">
+                {/* Monthly Stats: one compact strip */}
+                <Card variant="borderless" styles={{ body: { padding: '10px 12px' } }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 8 }}>
+                        {[
+                            { label: 'Present', value: stats.present, color: '#52c41a' },
+                            { label: 'Absent', value: stats.absent, color: '#f5222d' },
+                            { label: 'Late', value: stats.late, color: '#faad14' },
+                            { label: 'Leave', value: stats.leave, color: '#1890ff' },
+                            { label: 'Half Day', value: stats.halfDay, color: '#fa8c16' },
+                            { label: 'Half Day Leave', value: stats.halfDayLeave, color: '#d48806' },
+                            { label: 'Half Day OD', value: stats.halfDayOnDuty, color: '#13c2c2' },
+                            { label: 'On Duty', value: stats.onDuty, color: '#2f54eb' },
+                            { label: 'Week Off', value: stats.weekOff, color: '#8c8c8c' },
+                            { label: 'Holiday', value: stats.holiday, color: '#722ed1' },
+                            { label: 'Holiday Worked', value: stats.holidayWorked, color: '#eb2f96' },
+                            {
+                                label: 'Overtime',
+                                value: stats.overtimeMins > 0 ? `${Math.floor(stats.overtimeMins / 60)}h ${stats.overtimeMins % 60}m` : '0h',
+                                color: '#722ed1',
+                            },
+                        ].map(({ label, value, color }) => (
+                            <div key={label} style={{ padding: '4px 6px', borderRadius: 6, background: '#fafafa', textAlign: 'center', border: '1px solid #f0f0f0' }}>
+                                <Text type="secondary" style={{ fontSize: 11, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={label}>
+                                    {label}
+                                </Text>
+                                <div style={{ fontSize: 16, fontWeight: 700, color, lineHeight: 1.3 }}>{value}</div>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+
+                {/* Calendar / table */}
+                <div className="att-details-cal">
+                    <Card variant="borderless" styles={{ body: { padding: '4px 16px 12px' } }}>
                         <Tabs
                             activeKey={activeTab}
                             onChange={setActiveTab}
@@ -802,8 +761,8 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                             ]}
                         />
                     </Card>
-                </Col>
-            </Row>
+                </div>
+            </Flex>
         </div>
     );
 };
