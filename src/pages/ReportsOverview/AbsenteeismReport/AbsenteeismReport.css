@@ -88,3 +88,14 @@
 .exception-day-cell { padding: 4px 2px !important; font-size: 12px; }
 .exception-mark { display: inline-block; width: 18px; height: 18px; line-height: 16px; text-align: center; font-weight: 700; color: #d90000; background: #ffcccc; border: 1px solid #d90000; }
 .exception-none { color: #595959; }
+
+/* Lightweight exception grid */
+.eg-wrap { overflow-x: auto; }
+.eg-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.eg-table th, .eg-table td { border: 1px solid #d9d9d9; padding: 3px 2px; text-align: center; background: #fff; }
+.eg-table th { background: #fafafa; font-weight: 600; }
+.eg-day { min-width: 30px; }
+.eg-sticky { position: sticky; z-index: 1; }
+.eg-id { left: 0; min-width: 80px; }
+.eg-name { left: 80px; min-width: 200px; text-align: left !important; }
+.eg-total { min-width: 56px; font-weight: 600; }
