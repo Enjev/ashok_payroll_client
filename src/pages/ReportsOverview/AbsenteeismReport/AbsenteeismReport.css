@@ -101,3 +101,7 @@
 .eg-total { min-width: 56px; font-weight: 600; }
 
 .eg-org { min-width: 110px; text-align: left !important; white-space: nowrap; padding: 3px 6px !important; }
+
+/* The app-wide table rules add a top margin and left padding; this grid does not want them */
+.eg-table { margin-top: 0; }
+.eg-table th:first-child, .eg-table td:first-child { padding-left: 2px; }
