@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-    Row, Col, Card, Table, Button, DatePicker, Select, Input,
+    Row, Col, Card, Pagination, Button, DatePicker, Select, Input,
     Typography, Space, Tag, Breadcrumb, Flex, Grid,
     InputNumber, Form, Spin, Empty, Modal
 } from 'antd';
@@ -15,6 +15,7 @@ import toastService from '../../../utils/toastService';
 import { openDocumentViewer } from '../../../utils/documentViewerStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { usePermissions } from '../../../hooks/usePermission';
+import ExceptionGrid from './ExceptionGrid';
 import ReportToolbar, { ViewType } from '../../Dashboard/PerformanceDashboard/ReportToolbar';
 import { ApiGroup, GroupedView, collectGroupKeys } from '../../Dashboard/PerformanceDashboard/PerformanceGroups';
 import './AbsenteeismReport.css';
@@ -235,37 +236,7 @@ const AbsenteeismReport: React.FC = () => {
         }
     };
 
-    /** Emp ID, name and one cell per day of the month, like the PDF: a red ! where the exception fell, x elsewhere. */
-    const columns = useMemo(() => {
-        const daysInMonth = (appliedFilters?.to ?? selectedMonth ?? dayjs()).daysInMonth();
-        const dayColumns = Array.from({ length: daysInMonth }, (_, i) => {
-            const day = i + 1;
-            return {
-                title: String(day),
-                key: `day-${day}`,
-                width: 34,
-                align: 'center' as const,
-                className: 'exception-day-cell',
-                render: (_: unknown, r: AbsenteeismRecord) =>
-                    r.absentDates?.some((d) => dayjs(d).date() === day)
-                        ? <span className="exception-mark">!</span>
-                        : <span className="exception-none">x</span>,
-            };
-        });
-        return [
-            { title: 'Emp ID', dataIndex: 'empNo', key: 'empNo', width: 80, align: 'center' as const, fixed: 'left' as const },
-            { title: 'Name', dataIndex: 'empName', key: 'empName', width: 200, fixed: 'left' as const },
-            ...dayColumns,
-            {
-                title: 'Total',
-                dataIndex: 'totalAbsentDays',
-                key: 'totalAbsentDays',
-                width: 70,
-                align: 'center' as const,
-                sorter: (a: AbsenteeismRecord, b: AbsenteeismRecord) => a.totalAbsentDays - b.totalAbsentDays,
-            },
-        ];
-    }, [appliedFilters, selectedMonth]);
+    const daysInMonth = (appliedFilters?.to ?? selectedMonth ?? dayjs()).daysInMonth();
 
     /** Grouped the way the PDF is, so the screen and the printout agree. */
     const groups = useMemo<ApiGroup<AbsenteeismRecord, GroupStats>[]>(() => {
@@ -507,39 +478,25 @@ const AbsenteeismReport: React.FC = () => {
                                 expandedKeys={expandedKeys}
                                 onExpandedChange={setExpandedKeys}
                                 renderStats={() => null}
-                                renderLeaf={(rows) => (
-                                    <Table
-                                        columns={columns}
-                                        dataSource={rows}
-                                        rowKey="empNo"
-                                        size="small"
-                                        pagination={false}
-                                        scroll={{ x: 'max-content' }}
-                                        bordered
-                                    />
-                                )}
+                                renderLeaf={(rows) => <ExceptionGrid rows={rows} daysInMonth={daysInMonth} />}
                             />
                         ) : (
                             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees match the selected criteria." />
                         )
                     ) : (
-                        <Table
-                            columns={columns}
-                            dataSource={data}
-                            rowKey="empNo"
-                            size="middle"
-                            scroll={{ x: 'max-content' }}
-                            className="absenteeism-table"
-                            pagination={{
-                                current: currentPage,
-                                pageSize: pageSize,
-                                showSizeChanger: true,
-                                pageSizeOptions: ['10', '20', '50', '100'],
-                                onChange: (page, size) => { setCurrentPage(page); if (size) setPageSize(size); },
-                                showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} employees`,
-                            }}
-                            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees match the selected criteria." /> }}
-                        />
+                        <>
+                            <ExceptionGrid rows={data.slice((currentPage - 1) * pageSize, currentPage * pageSize)} daysInMonth={daysInMonth} />
+                            <Pagination
+                                style={{ marginTop: 16, textAlign: 'right' }}
+                                current={currentPage}
+                                pageSize={pageSize}
+                                total={data.length}
+                                showSizeChanger
+                                pageSizeOptions={['10', '20', '50', '100']}
+                                onChange={(page, size) => { setCurrentPage(page); if (size) setPageSize(size); }}
+                                showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} employees`}
+                            />
+                        </>
                     )}
                 </Card>
             )}
