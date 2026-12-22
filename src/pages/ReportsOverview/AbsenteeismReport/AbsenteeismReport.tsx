@@ -478,14 +478,14 @@ const AbsenteeismReport: React.FC = () => {
                                 expandedKeys={expandedKeys}
                                 onExpandedChange={setExpandedKeys}
                                 renderStats={() => null}
-                                renderLeaf={(rows) => <ExceptionGrid rows={rows} daysInMonth={daysInMonth} />}
+                                renderLeaf={(rows) => <ExceptionGrid rows={rows} daysInMonth={daysInMonth} showOrg={selectedReportType === 'overall'} />}
                             />
                         ) : (
                             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees match the selected criteria." />
                         )
                     ) : (
                         <>
-                            <ExceptionGrid rows={data.slice((currentPage - 1) * pageSize, currentPage * pageSize)} daysInMonth={daysInMonth} />
+                            <ExceptionGrid rows={data.slice((currentPage - 1) * pageSize, currentPage * pageSize)} daysInMonth={daysInMonth} showOrg />
                             <Pagination
                                 style={{ marginTop: 16, textAlign: 'right' }}
                                 current={currentPage}
