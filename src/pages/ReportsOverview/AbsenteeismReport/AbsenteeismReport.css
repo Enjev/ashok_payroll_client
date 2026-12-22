@@ -99,3 +99,5 @@
 .eg-id { left: 0; min-width: 80px; }
 .eg-name { left: 80px; min-width: 200px; text-align: left !important; }
 .eg-total { min-width: 56px; font-weight: 600; }
+
+.eg-org { min-width: 110px; text-align: left !important; white-space: nowrap; padding: 3px 6px !important; }
