@@ -88,7 +88,6 @@ const DeviceManagement: React.FC = () => {
   useEffect(() => {
     fetchDevices(1, pagination.pageSize, searchText.trim(), statusTab);
     fetchSummary();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusTab]);
 
   // Keep the pending/offline counts fresh while the page is open.
