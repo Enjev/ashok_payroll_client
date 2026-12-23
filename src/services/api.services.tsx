@@ -6788,6 +6788,154 @@ const deviceService = {
     }
   },
 
+  // ---- Biometric machines that push punches to the server ----
+  getMachines: async (params: { search?: string; status?: string; kind?: string; page?: number; size?: number }) => {
+    try {
+      const response = await api.get("attendance-devices", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch machines";
+    }
+  },
+
+  getMachineSummary: async () => {
+    try {
+      const response = await api.get("attendance-devices/summary");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch machine summary";
+    }
+  },
+
+  getMachineDetail: async (deviceId: number) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/detail`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch machine";
+    }
+  },
+
+  preRegisterMachine: async (data: {
+    esslSerial: string;
+    deviceName: string;
+    branchId: number;
+    deviceType: string;
+    deviceTimezone?: string;
+    locationId?: string;
+    deviceNo?: number;
+  }) => {
+    try {
+      const response = await api.post("attendance-devices/machines", data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to add machine";
+    }
+  },
+
+  approveMachine: async (deviceId: number, data: {
+    deviceName: string;
+    branchId: number;
+    deviceType: string;
+    deviceTimezone?: string;
+    locationId?: string;
+    deviceNo?: number;
+    serialVerified: boolean;
+  }) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/approve`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to approve machine";
+    }
+  },
+
+  /** action: reject | suspend | archive take a reason; resume | restore | accept-ip take none. */
+  machineAction: async (
+    deviceId: number,
+    action: "reject" | "suspend" | "resume" | "archive" | "restore" | "accept-ip",
+    reason?: string
+  ) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/${action}`, reason ? { reason } : {});
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || `Failed to ${action} machine`;
+    }
+  },
+
+  setMachineProcessing: async (deviceId: number, enabled: boolean) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/processing`, { enabled });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to change processing";
+    }
+  },
+
+  queueMachineCommand: async (deviceId: number, data: { commandType: string; fromTime?: string; toTime?: string }) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/commands`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to queue command";
+    }
+  },
+
+  getMachineCommands: async (deviceId: number) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/commands`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch commands";
+    }
+  },
+
+  getMachineEvents: async (deviceId: number, page: number = 0, size: number = 20) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/events`, { params: { page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch events";
+    }
+  },
+
+  getMachinePunches: async (deviceId: number, status?: string, page: number = 0, size: number = 20) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/punches`, { params: { status, page, size } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch punches";
+    }
+  },
+
+  getMachineHealth: async (deviceId: number, hours: number = 24) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/health`, { params: { hours } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch health";
+    }
+  },
+
+  getPunchesNeedingReview: async (limit: number = 100) => {
+    try {
+      const response = await api.get("attendance-devices/inbox/review", { params: { limit } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch punches needing review";
+    }
+  },
+
+  retryHeldPunch: async (inboxId: number) => {
+    try {
+      const response = await api.post(`attendance-devices/inbox/${inboxId}/retry`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to retry punch";
+    }
+  },
+
 };
 
 const cronJobService = {
