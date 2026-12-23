@@ -17,6 +17,10 @@ import {
   Switch,
   Modal,
   Form,
+  Tabs,
+  Badge,
+  Alert,
+  Popconfirm,
 } from "antd";
 import {
   EditOutlined,
@@ -30,6 +34,9 @@ import {
   LockOutlined,
   DeleteOutlined,
   HistoryOutlined,
+  EyeOutlined,
+  CheckOutlined,
+  CloseOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
@@ -37,6 +44,8 @@ import toastService from "../../utils/toastService";
 import { usePermissions } from "../../hooks/usePermission";
 import AddEditDevice, { DeviceData } from "./Dialog/AddEditDevice";
 import { getErrorMessage } from "../../utils/errorMessage";
+import ApproveMachine, { MachineInfo } from "./Dialog/ApproveMachine";
+import MachineDetailDrawer, { STATE_TAG } from "./Dialog/MachineDetailDrawer";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -48,6 +57,13 @@ const DeviceManagement: React.FC = () => {
   const { hasPermission } = usePermissions();
   const canCreate = hasPermission("ATTENDANCE_DEVICE:CREATE");
   const canUpdate = hasPermission("ATTENDANCE_DEVICE:UPDATE");
+  const canApprove = hasPermission("ATTENDANCE_DEVICE:APPROVE");
+
+  const [statusTab, setStatusTab] = useState<string>("IN_USE");
+  const [summary, setSummary] = useState<any>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [approveTarget, setApproveTarget] = useState<MachineInfo | null>(null);
 
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -70,20 +86,51 @@ const DeviceManagement: React.FC = () => {
   const currentViewMode = isMobile ? "card" : viewMode;
 
   useEffect(() => {
-    fetchDevices();
+    fetchDevices(1, pagination.pageSize, searchText.trim(), statusTab);
+    fetchSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusTab]);
+
+  // Keep the pending/offline counts fresh while the page is open.
+  useEffect(() => {
+    const t = setInterval(fetchSummary, 30000);
+    return () => clearInterval(t);
   }, []);
+
+  const fetchSummary = async () => {
+    try {
+      const r = await deviceService.getMachineSummary();
+      if (r?.status) setSummary(r.data);
+    } catch {
+      /* the counts are a convenience; the list still works */
+    }
+  };
+
+  const refresh = () => {
+    fetchDevices(pagination.current, pagination.pageSize, searchText.trim(), statusTab);
+    fetchSummary();
+  };
 
   const fetchDevices = async (
     page: number = 1,
     size: number = 10,
-    search: string = ""
+    search: string = "",
+    tab: string = statusTab
   ) => {
     setLoading(true);
     try {
-      const response = await deviceService.getDevices(search, page - 1, size);
+      // "IN_USE" is the everyday view: approved and suspended machines (filtered on the server).
+      const response = await deviceService.getMachines({
+        search,
+        status: tab,
+        page: page - 1,
+        size,
+      });
       if (response?.status && response.data) {
         const content = response.data.content || [];
-        const mappedDevices: DeviceData[] = content.map((d: any) => ({
+        const visible = content;
+        const mappedDevices: DeviceData[] = visible.map((d: any) => ({
+          ...d,
           deviceId: d.deviceId,
           deviceNo: d.deviceNo,
           deviceName: d.deviceName,
@@ -116,17 +163,17 @@ const DeviceManagement: React.FC = () => {
   };
 
   const handleSearch = () => {
-    fetchDevices(1, pagination.pageSize, searchText.trim());
+    fetchDevices(1, pagination.pageSize, searchText.trim(), statusTab);
   };
 
   const handleReset = () => {
     setSearchText("");
-    fetchDevices(1, pagination.pageSize);
+    fetchDevices(1, pagination.pageSize, "", statusTab);
   };
 
   const handleTableChange = (page: number, pageSize?: number) => {
     const size = pageSize ?? pagination.pageSize;
-    fetchDevices(page, size, searchText.trim());
+    fetchDevices(page, size, searchText.trim(), statusTab);
   };
 
   const handleAdd = () => {
@@ -146,9 +193,24 @@ const DeviceManagement: React.FC = () => {
       toastService.success(
         `Device ${newStatus ? "activated" : "deactivated"} successfully`
       );
-      fetchDevices(pagination.current, pagination.pageSize, searchText.trim());
+      refresh();
     } catch (error: any) {
       toastService.error(getErrorMessage(error, "Failed to update device status"));
+    }
+  };
+
+  const openApprove = (record: DeviceData) => {
+    setApproveTarget(record as unknown as MachineInfo);
+    setApproveOpen(true);
+  };
+
+  const handleReject = async (record: DeviceData) => {
+    try {
+      await deviceService.machineAction(record.deviceId, "reject");
+      toastService.success("Machine rejected");
+      refresh();
+    } catch (error: any) {
+      toastService.error(getErrorMessage(error, "Failed to reject machine"));
     }
   };
 
@@ -215,30 +277,53 @@ const DeviceManagement: React.FC = () => {
 
     {
       title: "Status",
-      dataIndex: "isActive",
-      key: "isActive",
-      render: (active: boolean) => (
-        <Tag color={active ? "success" : "error"}>
-          {active ? "Active" : "Inactive"}
-        </Tag>
-      ),
+      key: "status",
+      render: (_: any, r: any) => {
+        if (r.deviceKind === "ESSL" || r.status) {
+          const c = r.connectionState ? STATE_TAG[r.connectionState] : undefined;
+          return (
+            <Space size={4} wrap>
+              <Tag color={r.status === "DISCOVERED" ? "gold" : r.status === "SUSPENDED" ? "orange" : r.status === "ARCHIVED" || r.status === "REJECTED" ? "default" : "blue"}>
+                {r.status === "DISCOVERED" ? "Waiting for approval" : r.status}
+              </Tag>
+              {c && <Tag color={c.color}>{c.text}</Tag>}
+              {r.ipChanged && <Tag color="warning">New address</Tag>}
+            </Space>
+          );
+        }
+        return <Tag color={r.isActive ? "success" : "error"}>{r.isActive ? "Active" : "Inactive"}</Tag>;
+      },
     },
     {
-      title: "Last Login",
-      dataIndex: "lastLoginAt",
-      key: "lastLoginAt",
-      render: (val: string) =>
-        val ? new Date(val).toLocaleString() : "Never",
+      title: "Last Contact",
+      key: "lastSeenAt",
+      render: (_: any, r: any) => {
+        const v = r.lastSeenAt || r.lastLoginAt;
+        return v ? new Date(v).toLocaleString() : "Never";
+      },
     },
     {
       title: "Actions",
       key: "actions",
       render: (_, record) => (
         <Space>
-          {canUpdate && (
+          {(record as any).deviceKind === "ESSL" && (
+            <Button type="link" icon={<EyeOutlined />} title="Details" onClick={() => setDetailId(record.deviceId)} />
+          )}
+          {canApprove && (record as any).status === "DISCOVERED" && (
+            <>
+              <Button type="primary" size="small" icon={<CheckOutlined />} onClick={() => openApprove(record)}>
+                Review
+              </Button>
+              <Popconfirm title="Reject this machine? It will be refused until you restore it." onConfirm={() => handleReject(record)}>
+                <Button danger size="small" icon={<CloseOutlined />} />
+              </Popconfirm>
+            </>
+          )}
+          {canUpdate && (record as any).status !== "DISCOVERED" && (
             <Button type="link" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
           )}
-          {canUpdate && (
+          {canUpdate && (record as any).deviceKind !== "ESSL" && (
             <Button
               type="link"
               icon={<LockOutlined />}
@@ -246,12 +331,14 @@ const DeviceManagement: React.FC = () => {
               title="Reset Password"
             />
           )}
-          <Switch
-            size="small"
-            checked={record.isActive}
-            onChange={() => handleToggleStatus(record)}
-            disabled={!canUpdate}
-          />
+          {(record as any).deviceKind !== "ESSL" && (
+            <Switch
+              size="small"
+              checked={record.isActive}
+              onChange={() => handleToggleStatus(record)}
+              disabled={!canUpdate}
+            />
+          )}
         </Space>
       ),
     },
@@ -307,15 +394,52 @@ const DeviceManagement: React.FC = () => {
                 </Space>
               )}
               {canCreate && (
-                <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                  Register Device
-                </Button>
+                <Space>
+                  <Button icon={<PlusOutlined />} onClick={() => { setApproveTarget(null); setApproveOpen(true); }}>
+                    Add machine by serial
+                  </Button>
+                  <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                    Register Device
+                  </Button>
+                </Space>
               )}
             </Flex>
           </Flex>
         </Col>
       </Row>
 
+      {summary && summary.pendingApproval > 0 && canApprove && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`${summary.pendingApproval} machine${summary.pendingApproval > 1 ? "s are" : " is"} waiting for your approval.`}
+          action={<Button size="small" onClick={() => setStatusTab("DISCOVERED")}>Review</Button>}
+        />
+      )}
+      {summary && (summary.offline > 0 || summary.ipChanged > 0 || summary.punchesNeedingReview > 0) && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={[
+            summary.offline > 0 ? `${summary.offline} machine${summary.offline > 1 ? "s" : ""} offline` : null,
+            summary.ipChanged > 0 ? `${summary.ipChanged} with a new address` : null,
+            summary.punchesNeedingReview > 0 ? `${summary.punchesNeedingReview} punch${summary.punchesNeedingReview > 1 ? "es" : ""} need review` : null,
+          ].filter(Boolean).join(" · ")}
+        />
+      )}
+      <Tabs
+        activeKey={statusTab}
+        onChange={(k) => setStatusTab(k)}
+        items={[
+          { key: "IN_USE", label: "In use" },
+          { key: "DISCOVERED", label: <Badge count={summary?.pendingApproval ?? 0} offset={[10, -2]}>Waiting for approval</Badge> },
+          { key: "SUSPENDED", label: "Suspended" },
+          { key: "REJECTED", label: "Rejected" },
+          { key: "ARCHIVED", label: "Archived" },
+        ]}
+      />
       <Flex gap="small" style={{ marginBottom: 16 }}>
         <Input
           placeholder="Search by device name or serial"
@@ -423,6 +547,23 @@ const DeviceManagement: React.FC = () => {
         </Row>
       )}
 
+      <ApproveMachine
+        open={approveOpen}
+        machine={approveTarget}
+        onCancel={() => setApproveOpen(false)}
+        onDone={() => {
+          setApproveOpen(false);
+          refresh();
+        }}
+      />
+      <MachineDetailDrawer
+        deviceId={detailId}
+        canUpdate={canUpdate}
+        canApprove={canApprove}
+        onClose={() => setDetailId(null)}
+        onChanged={refresh}
+      />
+
       {/* Add Device Modal */}
       <AddEditDevice
         open={addModalOpen}
@@ -430,7 +571,7 @@ const DeviceManagement: React.FC = () => {
         mode="add"
         onSave={() => {
           setAddModalOpen(false);
-          fetchDevices(pagination.current, pagination.pageSize, searchText.trim());
+          refresh();
         }}
         onCancel={() => setAddModalOpen(false)}
       />
@@ -442,7 +583,7 @@ const DeviceManagement: React.FC = () => {
         mode="edit"
         onSave={() => {
           setEditModalOpen(false);
-          fetchDevices(pagination.current, pagination.pageSize, searchText.trim());
+          refresh();
         }}
         onCancel={() => setEditModalOpen(false)}
       />
