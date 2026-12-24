@@ -142,7 +142,7 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
               showIcon
               style={{ marginBottom: 12 }}
               message={`This machine is now contacting us from ${d.lastSeenIp}, not ${d.knownIp}.`}
-              description="Punches are still being accepted. Check the machine was not moved, then accept the new address to clear this."
+              description="Punches from the new address are stored but held for review, not counted. Check the machine was not moved, then accept the new address to release them."
               action={
                 canApprove ? (
                   <Button size="small" onClick={() => run(() => deviceService.machineAction(d.deviceId, "accept-ip"), "New address accepted")}>
