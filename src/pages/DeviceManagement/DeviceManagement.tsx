@@ -42,6 +42,7 @@ import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
 import toastService from "../../utils/toastService";
 import { usePermissions } from "../../hooks/usePermission";
+import HeldPunches from "./HeldPunches";
 import AddEditDevice, { DeviceData } from "./Dialog/AddEditDevice";
 import { getErrorMessage } from "../../utils/errorMessage";
 import ApproveMachine, { MachineInfo } from "./Dialog/ApproveMachine";
@@ -86,7 +87,9 @@ const DeviceManagement: React.FC = () => {
   const currentViewMode = isMobile ? "card" : viewMode;
 
   useEffect(() => {
-    fetchDevices(1, pagination.pageSize, searchText.trim(), statusTab);
+    if (statusTab !== "HELD") {
+      fetchDevices(1, pagination.pageSize, searchText.trim(), statusTab);
+    }
     fetchSummary();
   }, [statusTab]);
 
@@ -116,6 +119,7 @@ const DeviceManagement: React.FC = () => {
     search: string = "",
     tab: string = statusTab
   ) => {
+    if (tab === "HELD") return; // the held-punches tab has its own list
     setLoading(true);
     try {
       // "IN_USE" is the everyday view: approved and suspended machines (filtered on the server).
@@ -437,8 +441,13 @@ const DeviceManagement: React.FC = () => {
           { key: "SUSPENDED", label: "Suspended" },
           { key: "REJECTED", label: "Rejected" },
           { key: "ARCHIVED", label: "Archived" },
+          { key: "HELD", label: <Badge count={summary?.punchesNeedingReview ?? 0} offset={[10, -2]}>Held punches</Badge> },
         ]}
       />
+      {statusTab === "HELD" ? (
+        <HeldPunches onChanged={fetchSummary} />
+      ) : (
+      <>
       <Flex gap="small" style={{ marginBottom: 16 }}>
         <Input
           placeholder="Search by device name or serial"
@@ -544,6 +553,8 @@ const DeviceManagement: React.FC = () => {
             </Col>
           ))}
         </Row>
+      )}
+      </>
       )}
 
       <ApproveMachine
