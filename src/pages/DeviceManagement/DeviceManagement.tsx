@@ -441,7 +441,7 @@ const DeviceManagement: React.FC = () => {
           { key: "SUSPENDED", label: "Suspended" },
           { key: "REJECTED", label: "Rejected" },
           { key: "ARCHIVED", label: "Archived" },
-          { key: "HELD", label: <Badge count={summary?.punchesNeedingReview ?? 0} offset={[10, -2]}>Held punches</Badge> },
+          { key: "HELD", label: <Badge count={(summary?.punchesNeedingReview ?? 0) + (summary?.unreadableLines ?? 0)} offset={[10, -2]}>Held punches</Badge> },
         ]}
       />
       {statusTab === "HELD" ? (

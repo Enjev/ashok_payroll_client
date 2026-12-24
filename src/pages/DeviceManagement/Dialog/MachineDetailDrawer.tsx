@@ -17,7 +17,9 @@ import {
   Popconfirm,
   Input,
   Modal,
+  DatePicker,
 } from "antd";
+import dayjs, { Dayjs } from "dayjs";
 import { ReloadOutlined } from "@ant-design/icons";
 import { deviceService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
@@ -48,6 +50,7 @@ const PUNCH_COLOR: Record<string, string> = {
   UNMATCHED: "warning",
   REVIEW: "orange",
   ERROR: "error",
+  SKIPPED: "default",
 };
 
 const COMMANDS = [
@@ -66,6 +69,8 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
   const [health, setHealth] = useState<any[]>([]);
   const [command, setCommand] = useState<string>("SYNC_LOGS");
   const [reasonModal, setReasonModal] = useState<null | "suspend" | "archive">(null);
+  const [countFromOpen, setCountFromOpen] = useState(false);
+  const [countFrom, setCountFrom] = useState<Dayjs | null>(null);
   const [reason, setReason] = useState("");
 
   const load = useCallback(async () => {
@@ -196,12 +201,20 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
                 <Switch
                   checked={Boolean(d.pushProcessingEnabled)}
                   disabled={!canApprove}
-                  onChange={(on) =>
-                    run(() => deviceService.setMachineProcessing(d.deviceId, on),
-                      on ? "Punches from this machine now count in attendance" : "Punches are being received but not counted")
-                  }
+                  onChange={(on) => {
+                    if (on) {
+                      setCountFrom(d.pushCountFrom ? dayjs(d.pushCountFrom) : null);
+                      setCountFromOpen(true);
+                    } else {
+                      run(() => deviceService.setMachineProcessing(d.deviceId, false),
+                        "Punches are being received but not counted");
+                    }
+                  }}
                 />
                 <Text strong>Count this machine's punches in attendance</Text>
+                {d.pushProcessingEnabled && d.pushCountFrom && (
+                  <Tag color="blue">from {d.pushCountFrom}</Tag>
+                )}
               </Space>
               <div><Text type="secondary">
                 Off means punches are stored but attendance still comes from the old sync. Turn on once you have checked the punches match the old sync.
@@ -320,6 +333,34 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
           />
         </>
       )}
+
+      <Modal
+        title="Start counting this machine's punches"
+        open={countFromOpen}
+        okText="Turn on"
+        okButtonProps={{ disabled: !countFrom }}
+        onCancel={() => setCountFromOpen(false)}
+        onOk={async () => {
+          if (!countFrom || !d) return;
+          setCountFromOpen(false);
+          await run(
+            () => deviceService.setMachineProcessing(d.deviceId, true, countFrom.format("YYYY-MM-DD")),
+            "Punches from this machine now count in attendance"
+          );
+        }}
+      >
+        <p>
+          Only punches on or after this date become attendance. Older punches stay stored but are never
+          counted, so corrections already made by hand cannot be undone.
+        </p>
+        <DatePicker
+          value={countFrom}
+          onChange={(v) => setCountFrom(v)}
+          format="DD-MM-YYYY"
+          disabledDate={(c) => c.isAfter(dayjs().add(1, "day"))}
+          style={{ width: "100%" }}
+        />
+      </Modal>
 
       <Modal
         title={reasonModal === "suspend" ? "Suspend machine" : "Archive machine"}

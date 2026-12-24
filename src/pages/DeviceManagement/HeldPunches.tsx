@@ -5,6 +5,14 @@ import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
 import { usePermissions } from "../../hooks/usePermission";
 
+interface UnreadableLine {
+  lineId: number;
+  deviceId: number;
+  deviceName: string;
+  rawLine: string;
+  receivedAt: string;
+}
+
 interface HeldPunch {
   inboxId: number;
   deviceId: number;
@@ -28,12 +36,15 @@ const HeldPunches: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   const [rows, setRows] = useState<HeldPunch[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [lines, setLines] = useState<UnreadableLine[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const r = await deviceService.getPunchesNeedingReview(200);
       setRows(r?.data || []);
+      const u = await deviceService.getUnreadableLines(100);
+      setLines(u?.data || []);
     } catch (e: any) {
       message.error(typeof e === "string" ? e : "Could not load held punches");
     } finally {
@@ -58,6 +69,34 @@ const HeldPunches: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
       setBusyId(null);
     }
   };
+
+  const dismiss = async (id: number) => {
+    setBusyId(id);
+    try {
+      await deviceService.dismissUnreadableLine(id);
+      await load();
+      onChanged?.();
+    } catch (e: any) {
+      message.error(typeof e === "string" ? e : "Could not mark the line as looked at");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const lineColumns: ColumnsType<UnreadableLine> = [
+    { title: "Machine", dataIndex: "deviceName", width: 200 },
+    { title: "Received", dataIndex: "receivedAt", width: 190, render: (v) => (v ? String(v).replace("T", " ").slice(0, 19) : "") },
+    { title: "Line as the machine sent it", dataIndex: "rawLine", render: (v) => <Typography.Text code>{v}</Typography.Text> },
+    {
+      title: "",
+      key: "action",
+      width: 150,
+      render: (_, r) =>
+        canUpdate ? (
+          <Button size="small" loading={busyId === r.lineId} onClick={() => dismiss(r.lineId)}>Mark as looked at</Button>
+        ) : null,
+    },
+  ];
 
   const columns: ColumnsType<HeldPunch> = [
     { title: "Employee no.", dataIndex: "pin", width: 120 },
@@ -108,6 +147,19 @@ const HeldPunches: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
         pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{ emptyText: <Typography.Text type="secondary">No held punches</Typography.Text> }}
       />
+      {lines.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="Lines the server could not read"
+            description="A machine sent these but they are not in a punch format we understand. They are kept exactly as received. If they are real punches, send them to the developer so the format can be supported."
+          />
+          <Table rowKey="lineId" size="small" columns={lineColumns} dataSource={lines}
+                 pagination={{ pageSize: 20, hideOnSinglePage: true }} />
+        </div>
+      )}
     </div>
   );
 };
