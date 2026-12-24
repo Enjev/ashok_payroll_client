@@ -160,7 +160,7 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
               type="warning"
               showIcon
               style={{ marginBottom: 12 }}
-              message={`The machine clock is ${Math.abs(d.clockDriftSeconds)} seconds ${d.clockDriftSeconds > 0 ? "ahead of" : "behind"} the server.`}
+              message={`The machine clock is ${Math.abs(d.clockDriftSeconds)} seconds ${d.clockDriftSeconds > 0 ? "behind" : "ahead of"} the server.`}
               description="Fix the time on the machine so punch times are accurate."
             />
           )}
@@ -204,7 +204,7 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
                 <Text strong>Count this machine's punches in attendance</Text>
               </Space>
               <div><Text type="secondary">
-                Off means punches are stored and compared but attendance still comes from the old sync. Turn on once the two agree.
+                Off means punches are stored but attendance still comes from the old sync. Turn on once you have checked the punches match the old sync.
               </Text></div>
             </div>
           )}
