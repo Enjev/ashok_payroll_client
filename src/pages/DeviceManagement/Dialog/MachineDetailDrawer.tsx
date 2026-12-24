@@ -166,7 +166,7 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
               showIcon
               style={{ marginBottom: 12 }}
               message={`The machine clock is ${Math.abs(d.clockDriftSeconds)} seconds ${d.clockDriftSeconds > 0 ? "behind" : "ahead of"} the server.`}
-              description="Fix the time on the machine so punch times are accurate."
+              description="Fix the time on the machine so punch times are accurate. Punches more than 10 minutes out from the server clock are held for review."
             />
           )}
 
