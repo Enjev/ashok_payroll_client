@@ -6864,9 +6864,9 @@ const deviceService = {
     }
   },
 
-  setMachineProcessing: async (deviceId: number, enabled: boolean) => {
+  setMachineProcessing: async (deviceId: number, enabled: boolean, countFrom?: string) => {
     try {
-      const response = await api.post(`attendance-devices/${deviceId}/processing`, { enabled });
+      const response = await api.post(`attendance-devices/${deviceId}/processing`, { enabled, countFrom });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to change processing";
@@ -6924,6 +6924,24 @@ const deviceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch punches needing review";
+    }
+  },
+
+  getUnreadableLines: async (limit: number = 100) => {
+    try {
+      const response = await api.get("attendance-devices/inbox/unreadable", { params: { limit } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch unreadable lines";
+    }
+  },
+
+  dismissUnreadableLine: async (lineId: number) => {
+    try {
+      const response = await api.post(`attendance-devices/inbox/unreadable/${lineId}/dismiss`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to mark the line as looked at";
     }
   },
 
