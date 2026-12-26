@@ -117,6 +117,7 @@ import BulkManualPunchAdmin from "../pages/Attendance/BulkManualPunchAdmin";
 import ManualPunchApproval from "../pages/Attendance/ManualPunchApproval/ManualPunchApproval";
 import UnregisteredPunches from "../pages/Attendance/UnregisteredPunches/UnregisteredPunches";
 import DeviceManagement from "../pages/DeviceManagement/DeviceManagement";
+import MachineControl from "../pages/DeviceManagement/MachineControl/MachineControl";
 
 // Permission/On-Duty
 import PermissionManagement from "../pages/Permission/PermissionManagement";
@@ -838,6 +839,14 @@ export function AppRoutes() {
               ),
             },
             {
+              path: "payrollsettings/devices/:deviceId",
+              element: (
+                <PermissionRoute page="payrollsettings/devices">
+                  <MachineControl />
+                </PermissionRoute>
+              ),
+            },
+            {
               path: "salary",
               element: (
                 <PermissionRoute page="salary">
@@ -1249,6 +1258,14 @@ export function AppRoutes() {
               element: (
                 <PermissionRoute page="attendance/devices">
                   <DeviceManagement />
+                </PermissionRoute>
+              ),
+            },
+            {
+              path: "attendance/devices/:deviceId",
+              element: (
+                <PermissionRoute page="attendance/devices">
+                  <MachineControl />
                 </PermissionRoute>
               ),
             },

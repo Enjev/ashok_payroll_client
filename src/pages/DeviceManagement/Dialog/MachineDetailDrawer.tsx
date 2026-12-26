@@ -20,7 +20,8 @@ import {
   DatePicker,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
-import { ReloadOutlined } from "@ant-design/icons";
+import { ControlOutlined, ReloadOutlined } from "@ant-design/icons";
+import { useLocation, useNavigate } from "react-router-dom";
 import { deviceService } from "../../../services/api.services";
 import toastService from "../../../utils/toastService";
 import { getErrorMessage } from "../../../utils/errorMessage";
@@ -72,6 +73,8 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
   const [countFromOpen, setCountFromOpen] = useState(false);
   const [countFrom, setCountFrom] = useState<Dayjs | null>(null);
   const [reason, setReason] = useState("");
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const load = useCallback(async () => {
     if (deviceId == null) return;
@@ -132,7 +135,20 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
       onClose={onClose}
       width={760}
       loading={loading && !d}
-      extra={<Button icon={<ReloadOutlined />} onClick={load}>Refresh</Button>}
+      extra={
+        <Space>
+          {detail?.device && ["APPROVED", "SUSPENDED"].includes(detail.device.status) && (
+            <Button
+              type="primary"
+              icon={<ControlOutlined />}
+              onClick={() => navigate(`${location.pathname.replace(/\/$/, "")}/${deviceId}`)}
+            >
+              Open machine control
+            </Button>
+          )}
+          <Button icon={<ReloadOutlined />} onClick={load}>Refresh</Button>
+        </Space>
+      }
     >
       {d && (
         <>
