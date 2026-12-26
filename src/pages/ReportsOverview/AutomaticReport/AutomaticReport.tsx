@@ -13,9 +13,9 @@ import {
     Select,
     Breadcrumb,
     Flex,
-    Spin,
     Grid,
-    Tooltip
+    Dropdown,
+    Modal
 } from 'antd';
 import {
     ReloadOutlined,
@@ -96,25 +96,12 @@ const getDateRange = (
     }
 };
 
-export interface AutomaticReportRow {
-    punchId: number;
-    empNo: string;
-    empName: string;
-    salaryCategory: string;
-    division: string;
-    department: string;
-    designation: string;
-    branchId: number;
-    branchName: string;
-    shiftId: number;
-    shiftName: string;
-    punchTime: string;
-    punchDirection: string; // IN, OUT
-    deviceId: string;
-    deviceName: string;
-    punchLocation: string;
-    punchSource: string;
-}
+import {
+    AutomaticReportRow,
+    ReportDevice,
+    deviceLabel,
+    buildMonthlyRawWorkbook,
+} from './monthlyRawWorkbook';
 
 const AutomaticReport: React.FC = () => {
     usePageTitle('Biometric Report');
@@ -143,6 +130,7 @@ const AutomaticReport: React.FC = () => {
     const [selectedShift, setSelectedShift] = useState<number | undefined>();
     const [selectedDesignation, setSelectedDesignation] = useState<number | undefined>();
     const [selectedCategory, setSelectedCategory] = useState<number | undefined>();
+    const [selectedDevice, setSelectedDevice] = useState<number | undefined>();
     const [searchTerm, setSearchTerm] = useState<string>('');
     // Filters as they were when the user last pressed Apply: the table and the PDF export both read this,
     // never the live dropdown state.
@@ -155,6 +143,7 @@ const AutomaticReport: React.FC = () => {
     const [shifts, setShifts] = useState<{ id: number; name: string }[]>([]);
     const [designations, setDesignations] = useState<{ id: number; name: string }[]>([]);
     const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+    const [devices, setDevices] = useState<ReportDevice[]>([]);
 
     // Data & loading
     const [loading, setLoading] = useState<boolean>(false);
@@ -165,8 +154,11 @@ const AutomaticReport: React.FC = () => {
     const [pageSize, setPageSize] = useState<number>(20);
 
     // Grouping & export
-    const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'shift' | 'category'>('division_dept');
+    const [selectedReportType, setSelectedReportType] = useState<'division_dept' | 'shift' | 'category' | 'device'>('division_dept');
     const [exportingPdf, setExportingPdf] = useState<boolean>(false);
+    const [monthlyOpen, setMonthlyOpen] = useState<boolean>(false);
+    const [monthlyMonth, setMonthlyMonth] = useState<Dayjs>(dayjs());
+    const [exportingMonthly, setExportingMonthly] = useState<boolean>(false);
 
     useEffect(() => {
         fetchLookups();
@@ -192,14 +184,18 @@ const AutomaticReport: React.FC = () => {
 
     const fetchLookups = async () => {
         try {
-            const [deptRes, desigRes, catRes, branchRes, divRes, shiftRes] = await Promise.allSettled([
+            const [deptRes, desigRes, catRes, branchRes, divRes, shiftRes, deviceRes] = await Promise.allSettled([
                 superAdmin.getCommonLookups("DEPT"),
                 superAdmin.getCommonLookups("DESG"),
                 superAdmin.getAllCategories(),
                 superAdmin.getActiveBranches(),
                 superAdmin.getCommonLookups("DIV"),
                 superAdmin.getShifts(),
+                superAdmin.getAutomaticReportDevices(),
             ]);
+            if (deviceRes.status === 'fulfilled') {
+                setDevices(extractApiData(deviceRes.value) as ReportDevice[]);
+            }
 
             if (deptRes.status === 'fulfilled') {
                 setDepartments(processLookup(deptRes.value));
@@ -255,6 +251,7 @@ const AutomaticReport: React.FC = () => {
                 designationId: selectedDesignation,
                 salaryCategoryId: selectedCategory,
                 searchTerm: searchTerm || undefined,
+                deviceId: selectedDevice,
             });
             const records: AutomaticReportRow[] = extractApiData(response);
             setAppliedFilters({ startDate, endDate });
@@ -266,7 +263,7 @@ const AutomaticReport: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [viewMode, selectedDate, dateRange, selectedBranch, selectedDivision, selectedDepartment, selectedShift, selectedDesignation, selectedCategory, searchTerm]);
+    }, [viewMode, selectedDate, dateRange, selectedBranch, selectedDivision, selectedDepartment, selectedShift, selectedDesignation, selectedCategory, searchTerm, selectedDevice]);
 
     useEffect(() => {
         fetchData();
@@ -279,6 +276,7 @@ const AutomaticReport: React.FC = () => {
         setSelectedShift(undefined);
         setSelectedDesignation(undefined);
         setSelectedCategory(undefined);
+        setSelectedDevice(undefined);
         setSearchTerm('');
         setSelectedDate(dayjs());
         setViewMode('daily');
@@ -502,6 +500,8 @@ const AutomaticReport: React.FC = () => {
                     groupKey = curr.salaryCategory || 'Unknown Category';
                 } else if (selectedReportType === 'shift') {
                     groupKey = curr.shiftName || 'Unknown Shift';
+                } else if (selectedReportType === 'device') {
+                    groupKey = curr.deviceName || 'Unknown Machine';
                 }
 
                 if (!acc[groupKey]) {
@@ -543,6 +543,7 @@ const AutomaticReport: React.FC = () => {
                 if (selectedReportType === 'division_dept') labelPrefix = 'Division & Dept: ';
                 else if (selectedReportType === 'category') labelPrefix = 'Salary Category: ';
                 else if (selectedReportType === 'shift') labelPrefix = 'Shift: ';
+                else if (selectedReportType === 'device') labelPrefix = 'Machine: ';
 
                 doc.text(`${labelPrefix}${groupName}`, 14, currentY);
                 currentY += 4;
@@ -674,6 +675,73 @@ const AutomaticReport: React.FC = () => {
         }
     };
 
+    /** The filters chosen above, in words, for the monthly file's heading. */
+    const filterNote = (): string => {
+        const nameOf = (list: { id: number; name: string }[], id?: number) => list.find((x) => x.id === id)?.name;
+        const device = devices.find((d) => d.deviceId === selectedDevice);
+        const parts = [
+            device ? `Machine: ${deviceLabel(device)}` : null,
+            selectedBranch ? `Branch: ${nameOf(branches, selectedBranch) ?? selectedBranch}` : null,
+            selectedDivision ? `Division: ${nameOf(divisions, selectedDivision) ?? selectedDivision}` : null,
+            selectedDepartment ? `Department: ${nameOf(departments, selectedDepartment) ?? selectedDepartment}` : null,
+            selectedShift ? `Shift: ${nameOf(shifts, selectedShift) ?? selectedShift}` : null,
+            selectedDesignation ? `Designation: ${nameOf(designations, selectedDesignation) ?? selectedDesignation}` : null,
+            selectedCategory ? `Salary category: ${nameOf(categories, selectedCategory) ?? selectedCategory}` : null,
+            searchTerm ? `Search: ${searchTerm}` : null,
+        ].filter(Boolean);
+        return parts.length ? parts.join(', ') : 'All machines and employees';
+    };
+
+    // Monthly raw data: the whole month, fetched fresh, with the filters chosen above
+    const handleDownloadMonthlyRaw = async () => {
+        setExportingMonthly(true);
+        try {
+            const response = await superAdmin.getAutomaticReportData({
+                startDate: monthlyMonth.startOf('month').format('YYYY-MM-DD'),
+                endDate: monthlyMonth.endOf('month').format('YYYY-MM-DD'),
+                branchId: selectedBranch,
+                divisionId: selectedDivision,
+                departmentId: selectedDepartment,
+                shiftId: selectedShift,
+                designationId: selectedDesignation,
+                salaryCategoryId: selectedCategory,
+                searchTerm: searchTerm || undefined,
+                deviceId: selectedDevice,
+            });
+            const rows: AutomaticReportRow[] = extractApiData(response);
+            if (rows.length === 0) {
+                toastService.warning(`No punches in ${monthlyMonth.format('MMMM YYYY')} for these filters.`);
+                return;
+            }
+            const workbook = buildMonthlyRawWorkbook(rows, monthlyMonth, filterNote());
+            const buffer = await workbook.xlsx.writeBuffer();
+            const device = devices.find((d) => d.deviceId === selectedDevice);
+            const suffix = device ? `_${device.deviceName.replace(/[^A-Za-z0-9-]+/g, '_')}` : '';
+            saveAs(
+                new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+                `Biometric_Raw_Data_${monthlyMonth.format('YYYY-MM')}${suffix}.xlsx`
+            );
+            toastService.success(`${rows.length} punches downloaded`);
+            setMonthlyOpen(false);
+        } catch (error: any) {
+            console.error('Failed to export monthly raw data:', error);
+            toastService.error(getErrorMessage(error, 'Failed to download the monthly raw data'));
+        } finally {
+            setExportingMonthly(false);
+        }
+    };
+
+    const excelMenu = {
+        items: [
+            { key: 'view', label: 'This view (what is on screen)' },
+            { key: 'monthly', label: 'Monthly raw data…' },
+        ],
+        onClick: ({ key }: { key: string }) => {
+            if (key === 'view') handleDownloadExcel();
+            else setMonthlyOpen(true);
+        },
+    };
+
     return (
         <div className="automatic-report-container">
             {/* Header */}
@@ -713,6 +781,7 @@ const AutomaticReport: React.FC = () => {
                                             { value: 'division_dept', label: 'Group by Div & Dept' },
                                             { value: 'shift', label: 'Group by Shift' },
                                             { value: 'category', label: 'Group by Category' },
+                                            { value: 'device', label: 'Group by Machine' },
                                         ]}
                                     />
                                     <Button
@@ -725,14 +794,11 @@ const AutomaticReport: React.FC = () => {
                                     >
                                         PDF
                                     </Button>
-                                    <Button
-                                        icon={<DownloadOutlined />}
-                                        onClick={handleDownloadExcel}
-                                        disabled={data.length === 0 || !canExport}
-                                        size="small"
-                                    >
-                                        Excel
-                                    </Button>
+                                    <Dropdown menu={excelMenu} disabled={!canExport} trigger={['click']}>
+                                        <Button icon={<DownloadOutlined />} size="small">
+                                            Excel
+                                        </Button>
+                                    </Dropdown>
                                 </Space>
                             </Flex>
                         </Flex>
@@ -768,6 +834,7 @@ const AutomaticReport: React.FC = () => {
                                         { value: 'division_dept', label: 'Group by Division & Department...' },
                                         { value: 'shift', label: 'Group by Shift' },
                                         { value: 'category', label: 'Group by Salary Category' },
+                                        { value: 'device', label: 'Group by Machine' },
                                     ]}
                                 />
                                 <Button
@@ -779,13 +846,11 @@ const AutomaticReport: React.FC = () => {
                                 >
                                     View / Print PDF
                                 </Button>
-                                <Button
-                                    icon={<DownloadOutlined />}
-                                    onClick={handleDownloadExcel}
-                                    disabled={data.length === 0 || !canExport}
-                                >
-                                    Excel
-                                </Button>
+                                <Dropdown menu={excelMenu} disabled={!canExport} trigger={['click']}>
+                                    <Button icon={<DownloadOutlined />}>
+                                        Excel
+                                    </Button>
+                                </Dropdown>
                             </Space>
                         </Flex>
                     )}
@@ -834,6 +899,20 @@ const AutomaticReport: React.FC = () => {
                             value={selectedBranch}
                             onChange={(v) => setSelectedBranch(v ?? undefined)}
                             options={branches.map((b) => ({ label: b.name, value: b.id }))}
+                        />
+                    </div>
+
+                    <div>
+                        <div style={{ marginBottom: 4, fontSize: 12, fontWeight: 500 }}>Machine</div>
+                        <Select
+                            placeholder="All Machines"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: 200 }}
+                            value={selectedDevice}
+                            onChange={(v) => setSelectedDevice(v ?? undefined)}
+                            options={devices.map((d) => ({ label: deviceLabel(d), value: d.deviceId }))}
                         />
                     </div>
 
@@ -1009,6 +1088,29 @@ const AutomaticReport: React.FC = () => {
                     scroll={{ x: 1200 }}
                 />
             </Card>
+
+            <Modal
+                title="Download monthly raw data"
+                open={monthlyOpen}
+                okText="Download Excel"
+                confirmLoading={exportingMonthly}
+                onOk={handleDownloadMonthlyRaw}
+                onCancel={() => setMonthlyOpen(false)}
+            >
+                <p>Every punch in the month, one row each, grouped by employee in time order.</p>
+                <DatePicker
+                    picker="month"
+                    value={monthlyMonth}
+                    onChange={(d) => setMonthlyMonth(d || dayjs())}
+                    allowClear={false}
+                    disabledDate={(d) => d.isAfter(dayjs(), 'month')}
+                    format="MMMM YYYY"
+                    style={{ width: '100%', marginBottom: 12 }}
+                />
+                <div style={{ fontSize: 12, color: '#64748b' }}>
+                    Uses the filters chosen above: {filterNote()}
+                </div>
+            </Modal>
         </div>
     );
 };
