@@ -6963,6 +6963,61 @@ const deviceService = {
     }
   },
 
+  // ---- People on a machine (machine control page) ----
+  getMachinePeople: async (deviceId: number) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/people`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch the people on the machine";
+    }
+  },
+
+  readMachinePeople: async (deviceId: number) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/people/read`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to ask the machine for its list";
+    }
+  },
+
+  addMachinePeople: async (deviceId: number, empNos: string[]) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/people/add`, { empNos });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to add people to the machine";
+    }
+  },
+
+  removeMachinePeople: async (deviceId: number, empNos: string[]) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/people/remove`, { empNos });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to remove people from the machine";
+    }
+  },
+
+  readMachineFingerprints: async (deviceId: number, empNos: string[]) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/people/read-fingerprints`, { empNos });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to ask the machine for fingerprints";
+    }
+  },
+
+  copyMachineFingerprints: async (data: { fromDeviceId: number; toDeviceIds: number[]; empNos: string[] }) => {
+    try {
+      const response = await api.post(`attendance-devices/machine-people/copy-fingerprints`, data);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to copy fingerprints";
+    }
+  },
+
 };
 
 const cronJobService = {

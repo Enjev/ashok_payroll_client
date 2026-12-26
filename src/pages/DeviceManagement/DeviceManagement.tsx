@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Table,
   Button,
@@ -37,6 +37,7 @@ import {
   EyeOutlined,
   CheckOutlined,
   CloseOutlined,
+  ControlOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
@@ -53,6 +54,7 @@ const { useBreakpoint } = Grid;
 
 const DeviceManagement: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { hasPermission } = usePermissions();
@@ -312,6 +314,11 @@ const DeviceManagement: React.FC = () => {
         <Space>
           {(record as any).deviceKind === "ESSL" && (
             <Button type="link" icon={<EyeOutlined />} title="Details" onClick={() => setDetailId(record.deviceId)} />
+          )}
+          {(record as any).deviceKind === "ESSL" && ["APPROVED", "SUSPENDED"].includes((record as any).status) && (
+            <Button size="small" icon={<ControlOutlined />} onClick={() => navigate(`${location.pathname.replace(/\/$/, "")}/${record.deviceId}`)}>
+              Control
+            </Button>
           )}
           {canApprove && (record as any).status === "DISCOVERED" && (
             <>
