@@ -680,12 +680,21 @@ const superAdmin = {
     salaryCategoryId?: number;
     punchDirection?: string;
     searchTerm?: string;
+    deviceId?: number;
   }) => {
     try {
       const response = await api.get('reports/automatic-report', { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch automatic report data";
+    }
+  },
+  getAutomaticReportDevices: async () => {
+    try {
+      const response = await api.get('reports/automatic-report/devices');
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch machines";
     }
   },
   getManualAttendanceReportData: async (params: {
