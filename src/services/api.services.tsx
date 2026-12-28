@@ -7009,12 +7009,27 @@ const deviceService = {
     }
   },
 
-  copyMachineFingerprints: async (data: { fromDeviceId: number; toDeviceIds: number[]; empNos: string[] }) => {
+  copyMachinePeople: async (data: {
+    fromDeviceId: number;
+    toDeviceIds: number[];
+    empNos: string[];
+    copyAdmin: boolean;
+    readFingerprints: boolean;
+  }) => {
     try {
-      const response = await api.post(`attendance-devices/machine-people/copy-fingerprints`, data);
+      const response = await api.post(`attendance-devices/machine-people/copy-people`, data);
       return response.data;
     } catch (error: any) {
-      throw error.response?.data?.message || "Failed to copy fingerprints";
+      throw error.response?.data?.message || "Failed to copy the people";
+    }
+  },
+
+  getMachineCopies: async (deviceId: number) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/copies`);
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to load the copies";
     }
   },
 

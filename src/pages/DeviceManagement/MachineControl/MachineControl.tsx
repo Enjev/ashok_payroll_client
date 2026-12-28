@@ -32,7 +32,7 @@ import { getErrorMessage } from "../../../utils/errorMessage";
 import toastService from "../../../utils/toastService";
 import { STATE_TAG } from "../Dialog/MachineDetailDrawer";
 import PeopleTab from "./PeopleTab";
-import CopyFingerprintsTab from "./CopyFingerprintsTab";
+import CopyPeopleTab from "./CopyPeopleTab";
 import ResendPunchesTab from "./ResendPunchesTab";
 import CommandHistory from "./CommandHistory";
 import { fmtTime, MachineCommand, MachinePeople, somethingPending } from "./controlLogic";
@@ -57,6 +57,7 @@ const MachineControl: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState("people");
+  const [copyPreset, setCopyPreset] = useState<string[]>([]);
   const busy = useRef(false);
 
   const load = useCallback(async (quiet = false) => {
@@ -227,19 +228,22 @@ const MachineControl: React.FC = () => {
                       people={people}
                       canChange={!!usable && canUpdate}
                       act={act}
-                      onCopy={() => setTab("copy")}
+                      onCopy={(pins: string[]) => {
+                        setCopyPreset(pins);
+                        setTab("copy");
+                      }}
                     />
                   ),
                 },
                 {
                   key: "copy",
-                  label: <span><CopyOutlined /> Copy fingerprints</span>,
+                  label: <span><CopyOutlined /> Copy people</span>,
                   children: (
-                    <CopyFingerprintsTab
+                    <CopyPeopleTab
                       device={d}
                       people={people}
                       canChange={canUpdate}
-                      act={act}
+                      preselect={copyPreset}
                     />
                   ),
                 },
