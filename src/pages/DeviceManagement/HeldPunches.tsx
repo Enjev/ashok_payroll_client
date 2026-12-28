@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Popconfirm, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Popconfirm, Space, Table, Tag, Typography, message } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { deviceService } from "../../services/api.services";
@@ -36,6 +36,7 @@ const HeldPunches: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   const [rows, setRows] = useState<HeldPunch[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [retryingFailed, setRetryingFailed] = useState(false);
   const [lines, setLines] = useState<UnreadableLine[]>([]);
 
   const load = useCallback(async () => {
@@ -67,6 +68,20 @@ const HeldPunches: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
       message.error(typeof e === "string" ? e : "Could not retry the punch");
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const retryFailed = async () => {
+    setRetryingFailed(true);
+    try {
+      const r = await deviceService.retryFailedPunches();
+      message.success(`${r?.data ?? 0} failed punches queued again`);
+      await load();
+      onChanged?.();
+    } catch (e: any) {
+      message.error(typeof e === "string" ? e : "Could not retry the punches");
+    } finally {
+      setRetryingFailed(false);
     }
   };
 
@@ -133,10 +148,21 @@ const HeldPunches: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
         showIcon
         style={{ marginBottom: 12 }}
         message="These punches are safe. They are stored, but could not be added to attendance."
-        description="Fix the cause first (for example, reopen the locked month or reactivate the employee), then press Try again."
+        description="Fix the cause first (for example, reopen the locked month or reactivate the employee), then press Try again. Punches marked Failed hit a system problem: they were already retried for about three hours, so give support the reference shown."
       />
       <div style={{ marginBottom: 8, textAlign: "right" }}>
-        <Button icon={<ReloadOutlined />} onClick={load}>Refresh</Button>
+        <Space>
+          {canUpdate && rows.some((r) => r.processingStatus === "ERROR") && (
+            <Popconfirm
+              title="Try every failed punch again?"
+              description="Do this once the system problem is fixed. Held punches are not affected."
+              onConfirm={retryFailed}
+            >
+              <Button loading={retryingFailed}>Try all failed again</Button>
+            </Popconfirm>
+          )}
+          <Button icon={<ReloadOutlined />} onClick={load}>Refresh</Button>
+        </Space>
       </div>
       <Table
         rowKey="inboxId"

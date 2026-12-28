@@ -226,7 +226,7 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
         showIcon
         style={{ marginBottom: 16 }}
         message="Enrol a person once, then copy them to every machine they use."
-        description="Copies the name, card, password, admin rights, every enrolled finger and the face. Works between machines of the same model family; a face is copied only when both machines use the same face system. After copying, ask the person to punch on the new machine once."
+        description="Copies the name, card, password, admin rights, every enrolled finger and the face. Works between machines of the same model family; fingers and faces are copied only when both machines use the same system for them. After copying, ask the person to punch on the new machine once."
       />
 
       <Card size="small" style={{ marginBottom: 12 }} title={step(1, "Copy from", !!source)}>
@@ -457,8 +457,12 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
               title: "Fingers sent",
               dataIndex: "fingerprintsSent",
               width: 110,
-              render: (n: number | null | undefined) =>
-                n == null ? "-" : n === 0 ? <Tooltip title="No finger came from the machine copied from">0</Tooltip> : n,
+              render: (n: number | null | undefined, c: PersonCopy) =>
+                n == null ? "-" : n > 0 ? n : (
+                  <Tooltip title={c.fingerprintsNote || "No finger came from the machine copied from"}>
+                    <Text type="secondary" style={{ borderBottom: "1px dotted" }}>0</Text>
+                  </Tooltip>
+                ),
             },
             {
               title: "Face sent",
