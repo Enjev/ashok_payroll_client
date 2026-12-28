@@ -9,6 +9,8 @@ export interface MachinePerson {
   hasCard: boolean;
   hasPassword: boolean;
   fingerprints: number;
+  /** Faces read from this machine and kept for copying. */
+  faces?: number;
   employeeName?: string | null;
   employeeStatus?: string | null;
   department?: string | null;
@@ -58,6 +60,8 @@ export const PENDING_TEXT: Record<string, string> = {
   REMOVING: "Removing…",
   READING_FINGERPRINTS: "Reading fingerprints…",
   WRITING_FINGERPRINTS: "Writing fingerprints…",
+  READING_FACES: "Reading face…",
+  WRITING_FACES: "Writing face…",
 };
 
 export const COMMAND_STATUS: Record<string, { color: string; text: string }> = {
@@ -104,6 +108,7 @@ export const peopleCounts = (rows: MachinePerson[]) => ({
   inactive: rows.filter((p) => !!p.employeeName && !isActiveEmployee(p)).length,
   admins: rows.filter((p) => p.admin).length,
   withFingerprints: rows.filter((p) => p.fingerprints > 0).length,
+  withFaces: rows.filter((p) => (p.faces ?? 0) > 0).length,
 });
 
 const matches = (search: string, ...values: (string | null | undefined)[]) => {
@@ -185,6 +190,9 @@ export interface PersonCopy {
   copyAdmin: boolean;
   state: "READING" | "WAITING" | "SENDING" | "DONE" | "FAILED";
   fingerprintsSent?: number | null;
+  facesSent?: number | null;
+  /** Why the face was not copied, when it was not. */
+  facesNote?: string | null;
   problem?: string | null;
   createdBy?: string | null;
   createdAt?: string | null;
@@ -192,9 +200,9 @@ export interface PersonCopy {
 }
 
 export const COPY_STATE: Record<PersonCopy["state"], { color: string; text: string; hint: string }> = {
-  READING: { color: "processing", text: "Reading from machine", hint: "Waiting for the machine copied from to send the fingerprints" },
+  READING: { color: "processing", text: "Reading from machine", hint: "Waiting for the machine copied from to send the fingers and face" },
   WAITING: { color: "processing", text: "Ready to send", hint: "Goes to the target machine on its next call, within a minute" },
-  SENDING: { color: "processing", text: "Sending", hint: "The target machine is being given the person and their fingers" },
+  SENDING: { color: "processing", text: "Sending", hint: "The target machine is being given the person, their fingers and face" },
   DONE: { color: "success", text: "Copied", hint: "The target machine confirmed the person" },
   FAILED: { color: "error", text: "Failed", hint: "" },
 };
@@ -212,6 +220,7 @@ export function copyContents(people: MachinePerson[], copyAdmin: boolean): strin
   const admins = people.filter((p) => p.admin).length;
   out.push(people.length === 1 ? "name" : "names");
   out.push("every enrolled finger");
+  out.push(people.length === 1 ? "face" : "faces");
   if (cards) out.push(`${cards === people.length && people.length > 1 ? "all" : cards} card${cards === 1 ? "" : "s"}`);
   if (passwords) out.push(`${passwords === people.length && people.length > 1 ? "all" : passwords} password${passwords === 1 ? "" : "s"}`);
   if (admins && copyAdmin) out.push(`admin rights (${admins})`);

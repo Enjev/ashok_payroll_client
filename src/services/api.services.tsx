@@ -7009,6 +7009,15 @@ const deviceService = {
     }
   },
 
+  readMachineFaces: async (deviceId: number, empNos: string[]) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/people/read-faces`, { empNos });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to ask the machine for faces";
+    }
+  },
+
   copyMachinePeople: async (data: {
     fromDeviceId: number;
     toDeviceIds: number[];
