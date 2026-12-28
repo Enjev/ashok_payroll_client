@@ -6,37 +6,40 @@ import {
   Breadcrumb,
   Button,
   Card,
-  Col,
-  Descriptions,
   Flex,
   Result,
-  Row,
   Skeleton,
   Space,
   Tabs,
   Tag,
-  Tooltip,
   Typography,
 } from "antd";
 import {
   ArrowLeftOutlined,
+  ClockCircleOutlined,
+  CodeOutlined,
   CloudDownloadOutlined,
   CopyOutlined,
   HistoryOutlined,
   HomeOutlined,
+  InfoCircleOutlined,
   ReloadOutlined,
   TeamOutlined,
+  WifiOutlined,
 } from "@ant-design/icons";
 import { deviceService } from "../../../services/api.services";
 import { usePermissions } from "../../../hooks/usePermission";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import toastService from "../../../utils/toastService";
-import { STATE_TAG } from "../Dialog/MachineDetailDrawer";
+import OverviewTab from "./OverviewTab";
+import MachineActions from "./MachineActions";
+import SendCommand from "./SendCommand";
+import { ContactTab, EventsTab, PunchesTab } from "./MachineLogs";
 import PeopleTab from "./PeopleTab";
 import CopyPeopleTab from "./CopyPeopleTab";
 import ResendPunchesTab from "./ResendPunchesTab";
 import CommandHistory from "./CommandHistory";
-import { fmtTime, MachineCommand, MachinePeople, somethingPending } from "./controlLogic";
+import { MachineCommand, MachinePeople, somethingPending, STATE_TAG } from "./controlLogic";
 
 const { Title, Text } = Typography;
 
@@ -51,13 +54,15 @@ const MachineControl: React.FC = () => {
   const listPath = location.pathname.replace(/\/[^/]+\/?$/, "");
   const { hasPermission } = usePermissions();
   const canUpdate = hasPermission("ATTENDANCE_DEVICE:UPDATE");
+  const canApprove = hasPermission("ATTENDANCE_DEVICE:APPROVE");
 
   const [detail, setDetail] = useState<any>(null);
   const [people, setPeople] = useState<MachinePeople | null>(null);
   const [commands, setCommands] = useState<MachineCommand[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState<string | null>(null);
-  const [tab, setTab] = useState("people");
+  const [tab, setTab] = useState("overview");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [copyPreset, setCopyPreset] = useState<string[]>([]);
   const busy = useRef(false);
 
@@ -101,6 +106,7 @@ const MachineControl: React.FC = () => {
       await fn();
       toastService.success(ok);
       await load(true);
+      setRefreshKey((k) => k + 1);
       return true;
     } catch (err: any) {
       toastService.error(getErrorMessage(err, "That did not work"));
@@ -134,7 +140,9 @@ const MachineControl: React.FC = () => {
           <div>
             <Title level={3} style={{ margin: 0 }}>
               {d ? d.deviceName || d.esslSerial : "Machine"}{" "}
-              {d?.deviceNo != null && <Text type="secondary" style={{ fontSize: 16 }}>No {d.deviceNo}</Text>}
+              {d?.deviceNo != null && <Text type="secondary" style={{ fontSize: 16 }}>No {d.deviceNo}</Text>}{" "}
+              {d && <Tag>{d.status}</Tag>}
+              {state && <Tag color={state.color}>{state.text}</Tag>}
             </Title>
             <Breadcrumb
               items={[
@@ -145,13 +153,21 @@ const MachineControl: React.FC = () => {
             />
           </div>
         </Flex>
-        <Space>
+        <Space wrap>
           {waiting && (
             <Text type="secondary">
               <Badge status="processing" /> Waiting for the machine{openCommands ? ` (${openCommands} to go)` : ""}…
             </Text>
           )}
-          <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading && !!d}>
+          {d && canApprove && <MachineActions device={d} act={act} />}
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => {
+              load();
+              setRefreshKey((k) => k + 1);
+            }}
+            loading={loading && !!d}
+          >
             Refresh
           </Button>
         </Space>
@@ -161,51 +177,46 @@ const MachineControl: React.FC = () => {
         <Card><Skeleton active /></Card>
       ) : (
         <>
-          <Card size="small" style={{ marginBottom: 16 }}>
-            <Row gutter={[16, 8]} align="middle">
-              <Col xs={24} lg={16}>
-                <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }}>
-                  <Descriptions.Item label="Status">
-                    <Space size={4}>
-                      <Tag>{d.status}</Tag>
-                      {state && <Tag color={state.color}>{state.text}</Tag>}
-                    </Space>
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Serial"><Text code>{d.esslSerial}</Text></Descriptions.Item>
-                  <Descriptions.Item label="Branch">{d.branchName || "-"}</Descriptions.Item>
-                  <Descriptions.Item label="Last contact">{fmtTime(d.lastSeenAt)}</Descriptions.Item>
-                  <Descriptions.Item label="Firmware">{d.firmware || "-"}</Descriptions.Item>
-                  <Descriptions.Item label="Users / records">
-                    {d.userCount ?? "-"} / {d.logCount ?? "-"}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Fingerprints / faces">
-                    <Tooltip
-                      title={
-                        d.fingerprintAlgorithm || d.faceAlgorithm
-                          ? `Finger system ${d.fingerprintAlgorithm || "-"}, face system ${d.faceAlgorithm || "-"}. A face copies only between machines with the same face system.`
-                          : "Reported by the machine when it restarts"
-                      }
-                    >
-                      <span>{d.fingerprintCount ?? "-"} / {d.faceCount ?? "-"}</span>
-                    </Tooltip>
-                  </Descriptions.Item>
-                </Descriptions>
-              </Col>
-              <Col xs={24} lg={8}>
-                <Text type="secondary">
-                  Everything here is sent on the machine's next call, a few seconds while it is online.
-                  This page updates itself until the machine has answered.
-                </Text>
-              </Col>
-            </Row>
-          </Card>
+          {d.ipChanged && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={`This machine is now contacting us from ${d.lastSeenIp}, not ${d.knownIp}.`}
+              description="Punches from the new address are held, not counted. The machine is sent nothing, and people or fingerprints from it are ignored. If you recognise the address, accept it to release the punches, then read the list of people again."
+              action={
+                canApprove ? (
+                  <Button size="small" onClick={() => act(() => deviceService.acceptMachineAddress(d.deviceId, d.lastSeenIp), "New address accepted")}>
+                    Accept new address
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+          {d.status === "SUSPENDED" && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="Suspended: new punches are held and will be processed when the machine is resumed."
+            />
+          )}
+          {d.clockDriftSeconds != null && Math.abs(d.clockDriftSeconds) > 120 && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={`The machine clock is ${Math.abs(d.clockDriftSeconds)} seconds ${d.clockDriftSeconds > 0 ? "behind" : "ahead of"} the server.`}
+              description="Fix the time on the machine so punch times are accurate. Punches more than 10 minutes out from the server clock are held for review."
+            />
+          )}
 
           {!usable && (
             <Alert
               type="info"
               showIcon
               style={{ marginBottom: 16 }}
-              message="Only an approved machine can be controlled from here."
+              message="Only an approved or suspended machine can be sent anything."
             />
           )}
           {usable && d.connectionState !== "ONLINE" && (
@@ -232,54 +243,82 @@ const MachineControl: React.FC = () => {
               onChange={setTab}
               items={[
                 {
-                  key: "people",
-                  label: <span><TeamOutlined /> People on machine</span>,
-                  children: (
-                    <PeopleTab
-                      device={d}
-                      people={people}
-                      canChange={!!usable && canUpdate}
-                      act={act}
-                      onCopy={(pins: string[]) => {
-                        setCopyPreset(pins);
-                        setTab("copy");
-                      }}
-                    />
-                  ),
+                  key: "overview",
+                  label: <span><InfoCircleOutlined /> Overview</span>,
+                  children: <OverviewTab detail={detail} canApprove={canApprove} act={act} />,
+                },
+                // People can only be read, copied and resent on a machine that is in use.
+                ...(usable ? [
+                  {
+                    key: "people",
+                    label: <span><TeamOutlined /> People on machine</span>,
+                    children: (
+                      <PeopleTab
+                        device={d}
+                        people={people}
+                        canChange={!!usable && canUpdate}
+                        act={act}
+                        onCopy={(pins: string[]) => {
+                          setCopyPreset(pins);
+                          setTab("copy");
+                        }}
+                      />
+                    ),
+                  },
+                  {
+                    key: "copy",
+                    label: <span><CopyOutlined /> Copy people</span>,
+                    children: (
+                      <CopyPeopleTab
+                        device={d}
+                        people={people}
+                        canChange={canUpdate}
+                        preselect={copyPreset}
+                      />
+                    ),
+                  },
+                  {
+                    key: "resend",
+                    label: <span><CloudDownloadOutlined /> Resend punches</span>,
+                    children: (
+                      <ResendPunchesTab
+                        device={d}
+                        commands={commands}
+                        canChange={!!usable && canUpdate}
+                        act={act}
+                      />
+                    ),
+                  },
+                ] : []),
+                {
+                  key: "punches",
+                  label: <span><ClockCircleOutlined /> Recent punches</span>,
+                  children: <PunchesTab deviceId={deviceId} refreshKey={refreshKey} />,
                 },
                 {
-                  key: "copy",
-                  label: <span><CopyOutlined /> Copy people</span>,
-                  children: (
-                    <CopyPeopleTab
-                      device={d}
-                      people={people}
-                      canChange={canUpdate}
-                      preselect={copyPreset}
-                    />
-                  ),
-                },
-                {
-                  key: "resend",
-                  label: <span><CloudDownloadOutlined /> Resend punches</span>,
-                  children: (
-                    <ResendPunchesTab
-                      device={d}
-                      commands={commands}
-                      canChange={!!usable && canUpdate}
-                      act={act}
-                    />
-                  ),
-                },
-                {
-                  key: "history",
+                  key: "commands",
                   label: (
                     <span>
-                      <HistoryOutlined /> Command history{" "}
+                      <CodeOutlined /> Commands{" "}
                       {openCommands > 0 && <Badge count={openCommands} size="small" color="blue" />}
                     </span>
                   ),
-                  children: <CommandHistory commands={commands} />,
+                  children: (
+                    <>
+                      {canUpdate && d.status === "APPROVED" && <SendCommand deviceId={d.deviceId} act={act} />}
+                      <CommandHistory commands={commands} />
+                    </>
+                  ),
+                },
+                {
+                  key: "contact",
+                  label: <span><WifiOutlined /> Contact (24 h)</span>,
+                  children: <ContactTab deviceId={deviceId} refreshKey={refreshKey} />,
+                },
+                {
+                  key: "history",
+                  label: <span><HistoryOutlined /> History</span>,
+                  children: <EventsTab deviceId={deviceId} refreshKey={refreshKey} />,
                 },
               ]}
             />

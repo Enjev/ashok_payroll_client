@@ -64,6 +64,12 @@ export const PENDING_TEXT: Record<string, string> = {
   WRITING_FACES: "Writing face…",
 };
 
+export const STATE_TAG: Record<string, { color: string; text: string }> = {
+  ONLINE: { color: "success", text: "Online" },
+  OFFLINE: { color: "error", text: "Offline" },
+  NEVER_CONNECTED: { color: "default", text: "Never connected" },
+};
+
 export const COMMAND_STATUS: Record<string, { color: string; text: string }> = {
   QUEUED: { color: "blue", text: "Waiting for the machine" },
   SENT: { color: "processing", text: "Sent, waiting for answer" },
