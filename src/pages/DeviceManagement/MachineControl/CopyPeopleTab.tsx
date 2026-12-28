@@ -215,6 +215,7 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
       {r.fingerprints > 0
         ? <Tag color="blue">{r.fingerprints} finger{r.fingerprints > 1 ? "s" : ""} kept</Tag>
         : <Tag>Fingers not read yet</Tag>}
+      {(r.faces ?? 0) > 0 && <Tag color="purple">Face kept</Tag>}
     </Space>
   );
 
@@ -225,7 +226,7 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
         showIcon
         style={{ marginBottom: 16 }}
         message="Enrol a person once, then copy them to every machine they use."
-        description="Copies the name, card, password, admin rights and every enrolled finger. Works between machines of the same model family. Faces are not copied. After copying, ask the person to punch on the new machine once."
+        description="Copies the name, card, password, admin rights, every enrolled finger and the face. Works between machines of the same model family; a face is copied only when both machines use the same face system. After copying, ask the person to punch on the new machine once."
       />
 
       <Card size="small" style={{ marginBottom: 12 }} title={step(1, "Copy from", !!source)}>
@@ -351,7 +352,7 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
         <Space direction="vertical" size={8}>
           <div>
             <Checkbox checked={readFresh} onChange={(e) => setReadFresh(e.target.checked)}>
-              Read the fingers fresh from {source?.deviceName ?? "the machine"} first (recommended)
+              Read the fingers and face fresh from {source?.deviceName ?? "the machine"} first (recommended)
             </Checkbox>
             <div style={{ marginLeft: 24 }}>
               <Text type="secondary">
@@ -460,6 +461,17 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
                 n == null ? "-" : n === 0 ? <Tooltip title="No finger came from the machine copied from">0</Tooltip> : n,
             },
             {
+              title: "Face sent",
+              dataIndex: "facesSent",
+              width: 100,
+              render: (n: number | null | undefined, c: PersonCopy) =>
+                n == null ? "-" : n > 0 ? <Tag color="purple">Yes</Tag> : (
+                  <Tooltip title={c.facesNote || "No face came from the machine copied from"}>
+                    <Text type="secondary" style={{ borderBottom: "1px dotted" }}>No</Text>
+                  </Tooltip>
+                ),
+            },
+            {
               title: "Admin rights",
               dataIndex: "copyAdmin",
               width: 110,
@@ -494,8 +506,8 @@ const CopyPeopleTab: React.FC<Props> = ({ device, people, canChange, preselect }
           />
         )}
         <p>
-          Anyone already on a target machine is updated to match; fingers they already have there are replaced.
-          {readFresh ? " The fingers are read from the machine first, so this takes a few minutes; follow it below." : ""}
+          Anyone already on a target machine is updated to match; fingers and faces they already have there are replaced.
+          {readFresh ? " The fingers and face are read from the machine first, so this takes a few minutes; follow it below." : ""}
         </p>
       </Modal>
     </>

@@ -34,7 +34,7 @@ const rows: MachinePerson[] = [
 describe("machine control logic", () => {
   test("people are counted and filtered the way the page shows them", () => {
     expect(peopleCounts(rows)).toEqual({
-      total: 4, inPayroll: 2, notInPayroll: 1, inactive: 1, admins: 1, withFingerprints: 1,
+      total: 4, inPayroll: 2, notInPayroll: 1, inactive: 1, admins: 1, withFingerprints: 1, withFaces: 0,
     });
     expect(filterPeople(rows, "NOT_IN_PAYROLL", "").map((r) => r.pin)).toEqual(["1"]);
     expect(filterPeople(rows, "INACTIVE", "").map((r) => r.pin)).toEqual(["900"]);
@@ -105,9 +105,9 @@ describe("copying people", () => {
 
   it("says what will be copied", () => {
     const one = [person({ hasCard: true, hasPassword: true, admin: true })];
-    expect(copyContents(one, true)).toEqual(["name", "every enrolled finger", "1 card", "1 password", "admin rights (1)"]);
-    expect(copyContents(one, false)).toEqual(["name", "every enrolled finger", "1 card", "1 password"]);
+    expect(copyContents(one, true)).toEqual(["name", "every enrolled finger", "face", "1 card", "1 password", "admin rights (1)"]);
+    expect(copyContents(one, false)).toEqual(["name", "every enrolled finger", "face", "1 card", "1 password"]);
     const two = [person({ hasCard: true }), person({ pin: "2", hasCard: true })];
-    expect(copyContents(two, true)).toEqual(["names", "every enrolled finger", "all cards"]);
+    expect(copyContents(two, true)).toEqual(["names", "every enrolled finger", "faces", "all cards"]);
   });
 });

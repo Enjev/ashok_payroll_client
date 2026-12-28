@@ -15,6 +15,7 @@ import {
   Space,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
 import {
@@ -176,6 +177,17 @@ const MachineControl: React.FC = () => {
                   <Descriptions.Item label="Firmware">{d.firmware || "-"}</Descriptions.Item>
                   <Descriptions.Item label="Users / records">
                     {d.userCount ?? "-"} / {d.logCount ?? "-"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Fingerprints / faces">
+                    <Tooltip
+                      title={
+                        d.fingerprintAlgorithm || d.faceAlgorithm
+                          ? `Finger system ${d.fingerprintAlgorithm || "-"}, face system ${d.faceAlgorithm || "-"}. A face copies only between machines with the same face system.`
+                          : "Reported by the machine when it restarts"
+                      }
+                    >
+                      <span>{d.fingerprintCount ?? "-"} / {d.faceCount ?? "-"}</span>
+                    </Tooltip>
                   </Descriptions.Item>
                 </Descriptions>
               </Col>

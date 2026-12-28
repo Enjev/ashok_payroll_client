@@ -74,6 +74,14 @@ const PeopleTab: React.FC<Props> = ({ device, people, canChange, act, onCopy }) 
     if (ok) setSelected([]);
   };
 
+  const readFaces = async () => {
+    const ok = await act(
+      () => deviceService.readMachineFaces(device.deviceId, selected),
+      `Asked the machine for the face of ${selected.length} ${selected.length === 1 ? "person" : "people"}.`
+    );
+    if (ok) setSelected([]);
+  };
+
   const remove = async () => {
     setRemoveOpen(false);
     const ok = await act(
@@ -140,6 +148,17 @@ const PeopleTab: React.FC<Props> = ({ device, people, canChange, act, onCopy }) 
       render: (n: number) => (n > 0 ? <Tag color="blue">{n} finger{n > 1 ? "s" : ""}</Tag> : <Text type="secondary">-</Text>),
     },
     {
+      title: (
+        <Tooltip title="Face read from this machine and kept for copying to other machines.">
+          Face kept
+        </Tooltip>
+      ),
+      dataIndex: "faces",
+      width: 100,
+      align: "center",
+      render: (n?: number) => (n && n > 0 ? <Tag color="purple">Face</Tag> : <Text type="secondary">-</Text>),
+    },
+    {
       title: "Card / password",
       key: "access",
       width: 120,
@@ -163,12 +182,13 @@ const PeopleTab: React.FC<Props> = ({ device, people, canChange, act, onCopy }) 
   return (
     <>
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={12} md={4}><Statistic title="On the machine" value={counts.total} /></Col>
-        <Col xs={12} md={4}><Statistic title="Working employees" value={counts.inPayroll} valueStyle={{ color: "#389e0d" }} /></Col>
-        <Col xs={12} md={4}><Statistic title="Not in payroll" value={counts.notInPayroll} valueStyle={counts.notInPayroll ? { color: "#d46b08" } : undefined} /></Col>
-        <Col xs={12} md={4}><Statistic title="Left / inactive" value={counts.inactive} valueStyle={counts.inactive ? { color: "#cf1322" } : undefined} /></Col>
-        <Col xs={12} md={4}><Statistic title="Not on the machine" value={people?.missing?.length ?? 0} /></Col>
-        <Col xs={12} md={4}><Statistic title="Fingerprints kept" value={counts.withFingerprints} suffix={<Text type="secondary" style={{ fontSize: 14 }}>people</Text>} /></Col>
+        <Col xs={12} md={6} lg={3}><Statistic title="On the machine" value={counts.total} /></Col>
+        <Col xs={12} md={6} lg={3}><Statistic title="Working employees" value={counts.inPayroll} valueStyle={{ color: "#389e0d" }} /></Col>
+        <Col xs={12} md={6} lg={3}><Statistic title="Not in payroll" value={counts.notInPayroll} valueStyle={counts.notInPayroll ? { color: "#d46b08" } : undefined} /></Col>
+        <Col xs={12} md={6} lg={3}><Statistic title="Left / inactive" value={counts.inactive} valueStyle={counts.inactive ? { color: "#cf1322" } : undefined} /></Col>
+        <Col xs={12} md={6} lg={4}><Statistic title="Not on the machine" value={people?.missing?.length ?? 0} /></Col>
+        <Col xs={12} md={6} lg={4}><Statistic title="Fingerprints kept" value={counts.withFingerprints} suffix={<Text type="secondary" style={{ fontSize: 14 }}>people</Text>} /></Col>
+        <Col xs={12} md={6} lg={4}><Statistic title="Faces kept" value={counts.withFaces} suffix={<Text type="secondary" style={{ fontSize: 14 }}>people</Text>} /></Col>
       </Row>
 
       {people?.lastReadProblem && (
@@ -199,6 +219,11 @@ const PeopleTab: React.FC<Props> = ({ device, people, canChange, act, onCopy }) 
             <Tooltip title="Read the selected people's fingerprints so they can be copied to other machines">
               <Button icon={<CloudSyncOutlined />} disabled={!canChange || selected.length === 0} onClick={readFingerprints}>
                 Read fingerprints{selected.length ? ` (${selected.length})` : ""}
+              </Button>
+            </Tooltip>
+            <Tooltip title="Read the selected people's faces so they can be copied to other machines">
+              <Button icon={<CloudSyncOutlined />} disabled={!canChange || selected.length === 0} onClick={readFaces}>
+                Read faces{selected.length ? ` (${selected.length})` : ""}
               </Button>
             </Tooltip>
             <Button icon={<CopyOutlined />} onClick={() => onCopy(selected)}>
