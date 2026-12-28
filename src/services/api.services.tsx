@@ -6859,10 +6859,10 @@ const deviceService = {
     }
   },
 
-  /** action: reject | suspend | archive take a reason; resume | restore | accept-ip take none. */
+  /** action: reject | suspend | archive take a reason; resume | restore take none. */
   machineAction: async (
     deviceId: number,
-    action: "reject" | "suspend" | "resume" | "archive" | "restore" | "accept-ip",
+    action: "reject" | "suspend" | "resume" | "archive" | "restore",
     reason?: string
   ) => {
     try {
@@ -6870,6 +6870,16 @@ const deviceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || `Failed to ${action} machine`;
+    }
+  },
+
+  /** Accepts the address that was shown; refused if the machine has moved again since. */
+  acceptMachineAddress: async (deviceId: number, ip: string) => {
+    try {
+      const response = await api.post(`attendance-devices/${deviceId}/accept-ip`, { ip });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to accept the new address";
     }
   },
 
@@ -6960,6 +6970,16 @@ const deviceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to retry punch";
+    }
+  },
+
+  /** Puts back every punch that failed because of a system problem; held ones are left alone. */
+  retryFailedPunches: async () => {
+    try {
+      const response = await api.post("attendance-devices/inbox/retry-failed");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to retry the punches";
     }
   },
 

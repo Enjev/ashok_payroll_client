@@ -158,10 +158,10 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
               showIcon
               style={{ marginBottom: 12 }}
               message={`This machine is now contacting us from ${d.lastSeenIp}, not ${d.knownIp}.`}
-              description="Punches from the new address are stored but held for review, not counted. Check the machine was not moved, then accept the new address to release them."
+              description="Punches from the new address are held, not counted. The machine is sent nothing, and people or fingerprints from it are ignored. If you recognise the address, accept it to release the punches, then read the list of people again."
               action={
                 canApprove ? (
-                  <Button size="small" onClick={() => run(() => deviceService.machineAction(d.deviceId, "accept-ip"), "New address accepted")}>
+                  <Button size="small" onClick={() => run(() => deviceService.acceptMachineAddress(d.deviceId, d.lastSeenIp), "New address accepted")}>
                     Accept new address
                   </Button>
                 ) : undefined
@@ -230,6 +230,18 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
                 <Text strong>Count this machine's punches in attendance</Text>
                 {d.pushProcessingEnabled && d.pushCountFrom && (
                   <Tag color="blue">from {d.pushCountFrom}</Tag>
+                )}
+                {d.pushProcessingEnabled && canApprove && (
+                  <Button
+                    size="small"
+                    type="link"
+                    onClick={() => {
+                      setCountFrom(d.pushCountFrom ? dayjs(d.pushCountFrom) : null);
+                      setCountFromOpen(true);
+                    }}
+                  >
+                    Change date
+                  </Button>
                 )}
               </Space>
               <div><Text type="secondary">
@@ -351,9 +363,9 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
       )}
 
       <Modal
-        title="Start counting this machine's punches"
+        title={d?.pushProcessingEnabled ? "Change the count-from date" : "Start counting this machine's punches"}
         open={countFromOpen}
-        okText="Turn on"
+        okText={d?.pushProcessingEnabled ? "Change date" : "Turn on"}
         okButtonProps={{ disabled: !countFrom }}
         onCancel={() => setCountFromOpen(false)}
         onOk={async () => {
@@ -366,8 +378,9 @@ const MachineDetailDrawer: React.FC<Props> = ({ deviceId, canUpdate, canApprove,
         }}
       >
         <p>
-          Only punches on or after this date become attendance. Older punches stay stored but are never
-          counted, so corrections already made by hand cannot be undone.
+          Only punches on or after this date become attendance. Older punches stay stored but are not
+          counted. If you choose an earlier date than before, the stored punches from that date on are
+          counted too, so check for days already corrected by hand.
         </p>
         <DatePicker
           value={countFrom}

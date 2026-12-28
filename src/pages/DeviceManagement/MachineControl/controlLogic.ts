@@ -190,6 +190,8 @@ export interface PersonCopy {
   copyAdmin: boolean;
   state: "READING" | "WAITING" | "SENDING" | "DONE" | "FAILED";
   fingerprintsSent?: number | null;
+  /** Why fingerprints were not copied, when they were not. */
+  fingerprintsNote?: string | null;
   facesSent?: number | null;
   /** Why the face was not copied, when it was not. */
   facesNote?: string | null;
