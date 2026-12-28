@@ -29,7 +29,6 @@ import {
 import { deviceService } from "../../../services/api.services";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import toastService from "../../../utils/toastService";
-import { STATE_TAG } from "../Dialog/MachineDetailDrawer";
 import PendingTag from "./PendingTag";
 import {
   COPY_STATE,
@@ -40,6 +39,7 @@ import {
   MachinePeople,
   MachinePerson,
   PersonCopy,
+  STATE_TAG,
 } from "./controlLogic";
 
 const { Text, Title } = Typography;

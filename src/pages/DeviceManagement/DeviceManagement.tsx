@@ -34,7 +34,6 @@ import {
   LockOutlined,
   DeleteOutlined,
   HistoryOutlined,
-  EyeOutlined,
   CheckOutlined,
   CloseOutlined,
   ControlOutlined,
@@ -47,7 +46,7 @@ import HeldPunches from "./HeldPunches";
 import AddEditDevice, { DeviceData } from "./Dialog/AddEditDevice";
 import { getErrorMessage } from "../../utils/errorMessage";
 import ApproveMachine, { MachineInfo } from "./Dialog/ApproveMachine";
-import MachineDetailDrawer, { STATE_TAG } from "./Dialog/MachineDetailDrawer";
+import { STATE_TAG } from "./MachineControl/controlLogic";
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -64,7 +63,6 @@ const DeviceManagement: React.FC = () => {
 
   const [statusTab, setStatusTab] = useState<string>("IN_USE");
   const [summary, setSummary] = useState<any>(null);
-  const [detailId, setDetailId] = useState<number | null>(null);
   const [approveOpen, setApproveOpen] = useState(false);
   const [approveTarget, setApproveTarget] = useState<MachineInfo | null>(null);
 
@@ -204,6 +202,9 @@ const DeviceManagement: React.FC = () => {
     }
   };
 
+  const openMachine = (record: DeviceData) =>
+    navigate(`${location.pathname.replace(/\/$/, "")}/${record.deviceId}`);
+
   const openApprove = (record: DeviceData) => {
     setApproveTarget(record as unknown as MachineInfo);
     setApproveOpen(true);
@@ -313,10 +314,7 @@ const DeviceManagement: React.FC = () => {
       render: (_, record) => (
         <Space>
           {(record as any).deviceKind === "ESSL" && (
-            <Button type="link" icon={<EyeOutlined />} title="Details" onClick={() => setDetailId(record.deviceId)} />
-          )}
-          {(record as any).deviceKind === "ESSL" && ["APPROVED", "SUSPENDED"].includes((record as any).status) && (
-            <Button size="small" icon={<ControlOutlined />} onClick={() => navigate(`${location.pathname.replace(/\/$/, "")}/${record.deviceId}`)}>
+            <Button size="small" icon={<ControlOutlined />} onClick={() => openMachine(record)}>
               Control
             </Button>
           )}
@@ -499,6 +497,9 @@ const DeviceManagement: React.FC = () => {
                 size={isMobile ? "default" : "small"}
                 extra={
                   <Space>
+                    {(device as any).deviceKind === "ESSL" && (
+                      <Button type="text" icon={<ControlOutlined />} title="Control" onClick={() => openMachine(device)} />
+                    )}
                     {canUpdate && (
                       <Button type="text" icon={<EditOutlined />} onClick={() => handleEdit(device)} />
                     )}
@@ -573,14 +574,6 @@ const DeviceManagement: React.FC = () => {
           refresh();
         }}
       />
-      <MachineDetailDrawer
-        deviceId={detailId}
-        canUpdate={canUpdate}
-        canApprove={canApprove}
-        onClose={() => setDetailId(null)}
-        onChanged={refresh}
-      />
-
       {/* Add Device Modal */}
       <AddEditDevice
         open={addModalOpen}
