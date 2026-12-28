@@ -172,3 +172,48 @@ export const fmtTime = (v?: string | null) => (v ? dayjs(v).format("DD-MM-YYYY h
 /** Something is still waiting for the machine: the page keeps itself up to date while this is true. */
 export const somethingPending = (commands: MachineCommand[], people?: MachinePeople | null) =>
   commands.some((c) => c.status === "QUEUED" || c.status === "SENT") || !!people?.readPending;
+
+/** One person being copied from one machine to another. */
+export interface PersonCopy {
+  copyId: number;
+  pin: string;
+  personName?: string | null;
+  fromDeviceId: number;
+  fromName?: string | null;
+  toDeviceId: number;
+  toName?: string | null;
+  copyAdmin: boolean;
+  state: "READING" | "WAITING" | "SENDING" | "DONE" | "FAILED";
+  fingerprintsSent?: number | null;
+  problem?: string | null;
+  createdBy?: string | null;
+  createdAt?: string | null;
+  releasedAt?: string | null;
+}
+
+export const COPY_STATE: Record<PersonCopy["state"], { color: string; text: string; hint: string }> = {
+  READING: { color: "processing", text: "Reading from machine", hint: "Waiting for the machine copied from to send the fingerprints" },
+  WAITING: { color: "processing", text: "Ready to send", hint: "Goes to the target machine on its next call, within a minute" },
+  SENDING: { color: "processing", text: "Sending", hint: "The target machine is being given the person and their fingers" },
+  DONE: { color: "success", text: "Copied", hint: "The target machine confirmed the person" },
+  FAILED: { color: "error", text: "Failed", hint: "" },
+};
+
+/** Whether any copy is still on its way, so the page keeps checking. */
+export function copiesActive(copies: PersonCopy[]): boolean {
+  return copies.some((c) => c.state !== "DONE" && c.state !== "FAILED");
+}
+
+/** What the selected people will carry to the target machine, in words. */
+export function copyContents(people: MachinePerson[], copyAdmin: boolean): string[] {
+  const out: string[] = [];
+  const cards = people.filter((p) => p.hasCard).length;
+  const passwords = people.filter((p) => p.hasPassword).length;
+  const admins = people.filter((p) => p.admin).length;
+  out.push(people.length === 1 ? "name" : "names");
+  out.push("every enrolled finger");
+  if (cards) out.push(`${cards === people.length && people.length > 1 ? "all" : cards} card${cards === 1 ? "" : "s"}`);
+  if (passwords) out.push(`${passwords === people.length && people.length > 1 ? "all" : passwords} password${passwords === 1 ? "" : "s"}`);
+  if (admins && copyAdmin) out.push(`admin rights (${admins})`);
+  return out;
+}

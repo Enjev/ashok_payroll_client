@@ -45,7 +45,8 @@ interface Props {
   people: MachinePeople | null;
   canChange: boolean;
   act: (fn: () => Promise<any>, ok: string) => Promise<boolean>;
-  onCopy: () => void;
+  /** Open the copy tab with these people already chosen. */
+  onCopy: (pins: string[]) => void;
 }
 
 const PeopleTab: React.FC<Props> = ({ device, people, canChange, act, onCopy }) => {
@@ -200,8 +201,8 @@ const PeopleTab: React.FC<Props> = ({ device, people, canChange, act, onCopy }) 
                 Read fingerprints{selected.length ? ` (${selected.length})` : ""}
               </Button>
             </Tooltip>
-            <Button icon={<CopyOutlined />} onClick={onCopy}>
-              Copy fingerprints…
+            <Button icon={<CopyOutlined />} onClick={() => onCopy(selected)}>
+              {selected.length ? `Copy ${selected.length} to other machines…` : "Copy to other machines…"}
             </Button>
             <Button
               danger

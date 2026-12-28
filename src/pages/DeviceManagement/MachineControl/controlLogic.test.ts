@@ -1,6 +1,9 @@
 import dayjs from "dayjs";
 import {
   commandResult,
+  copiesActive,
+  copyContents,
+  PersonCopy,
   filterMissing,
   filterPeople,
   MachinePerson,
@@ -85,5 +88,26 @@ describe("machine control logic", () => {
     expect(somethingPending([{ commandId: 1, commandType: "INFO", status: "DONE" }], null)).toBe(false);
     expect(somethingPending([{ commandId: 1, commandType: "INFO", status: "SENT" }], null)).toBe(true);
     expect(somethingPending([], { readPending: true, users: [], missing: [] })).toBe(true);
+  });
+});
+
+describe("copying people", () => {
+  const person = (over: Partial<MachinePerson>): MachinePerson => ({
+    pin: "1", admin: false, hasCard: false, hasPassword: false, fingerprints: 0, ...over,
+  });
+
+  it("keeps checking while any copy is on its way", () => {
+    const c = (state: PersonCopy["state"]) => ({ copyId: 1, pin: "1", fromDeviceId: 1, toDeviceId: 2, copyAdmin: true, state });
+    expect(copiesActive([])).toBe(false);
+    expect(copiesActive([c("DONE"), c("FAILED")])).toBe(false);
+    expect(copiesActive([c("DONE"), c("READING")])).toBe(true);
+  });
+
+  it("says what will be copied", () => {
+    const one = [person({ hasCard: true, hasPassword: true, admin: true })];
+    expect(copyContents(one, true)).toEqual(["name", "every enrolled finger", "1 card", "1 password", "admin rights (1)"]);
+    expect(copyContents(one, false)).toEqual(["name", "every enrolled finger", "1 card", "1 password"]);
+    const two = [person({ hasCard: true }), person({ pin: "2", hasCard: true })];
+    expect(copyContents(two, true)).toEqual(["names", "every enrolled finger", "all cards"]);
   });
 });
