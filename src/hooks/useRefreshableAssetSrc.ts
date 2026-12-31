@@ -51,7 +51,9 @@ export const useRefreshableAssetSrc = (
 
     // A blob:/data: value is already local — nothing to fetch (a freshly picked file
     // preview, before it has been uploaded).
-    if (src.startsWith("blob:") || src.startsWith("data:")) {
+    // So is a picture shipped with the app, such as the "/images/user-profile.png" placeholder:
+    // storage has never heard of it.
+    if (src.startsWith("blob:") || src.startsWith("data:") || src.startsWith("/images/")) {
       revoke();
       setCurrentSrc(src);
       return;

@@ -20,6 +20,7 @@ import {
   CodeOutlined,
   CloudDownloadOutlined,
   CopyOutlined,
+  DisconnectOutlined,
   HistoryOutlined,
   HomeOutlined,
   InfoCircleOutlined,
@@ -39,6 +40,7 @@ import PeopleTab from "./PeopleTab";
 import CopyPeopleTab from "./CopyPeopleTab";
 import ResendPunchesTab from "./ResendPunchesTab";
 import CommandHistory from "./CommandHistory";
+import ConnectivityTab from "./ConnectivityTab";
 import { MachineCommand, MachinePeople, somethingPending, STATE_TAG } from "./controlLogic";
 
 const { Title, Text } = Typography;
@@ -314,6 +316,11 @@ const MachineControl: React.FC = () => {
                   key: "contact",
                   label: <span><WifiOutlined /> Contact (24 h)</span>,
                   children: <ContactTab deviceId={deviceId} refreshKey={refreshKey} />,
+                },
+                {
+                  key: "connectivity",
+                  label: <span><DisconnectOutlined /> Online / offline</span>,
+                  children: <ConnectivityTab deviceId={deviceId} refreshKey={refreshKey} />,
                 },
                 {
                   key: "history",
