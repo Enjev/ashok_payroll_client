@@ -4218,6 +4218,10 @@ const Salary = {
   },
 };
 
+/** Keys storage answered 404 for, and when. */
+const missingAssets = new Map<string, number>();
+const MISSING_ASSET_RETRY_MS = 5 * 60 * 1000;
+
 /**
  * File Upload Service
  * Dedicated service for handling file uploads (photos, documents, etc.)
@@ -4356,6 +4360,8 @@ const fileUploadService = {
    * @returns a blob: URL the caller must revoke when done, or null on failure
    */
   fetchAssetObjectUrl: async (value: string): Promise<string | null> => {
+    // A file storage does not have stays missing: don't ask again on every render.
+    if (Date.now() - (missingAssets.get(value) ?? 0) < MISSING_ASSET_RETRY_MS) return null;
     try {
       const response = await api.get("assets/content", {
         params: { key: value },
@@ -4363,7 +4369,8 @@ const fileUploadService = {
       });
       if (!response.data) return null;
       return URL.createObjectURL(response.data as Blob);
-    } catch {
+    } catch (error: any) {
+      if (error?.response?.status === 404) missingAssets.set(value, Date.now());
       return null; // fail open — the caller falls back to its placeholder
     }
   },
@@ -6958,6 +6965,15 @@ const deviceService = {
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch health";
+    }
+  },
+
+  getMachineConnectivity: async (deviceId: number, days: number = 30) => {
+    try {
+      const response = await api.get(`attendance-devices/${deviceId}/connectivity`, { params: { days } });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch the online and offline history";
     }
   },
 
