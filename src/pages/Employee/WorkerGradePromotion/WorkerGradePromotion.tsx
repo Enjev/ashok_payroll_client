@@ -51,6 +51,7 @@ import dayjs from 'dayjs';
 import { Link, useNavigate } from 'react-router-dom';
 import toastService from '../../../utils/toastService';
 import { usePermissions } from '../../../hooks/usePermission';
+import { MdRevision, MdRevisionFields, initialRevision, revisedWage, revisionError, revisionPayload } from './mdRevision';
 import './WorkerGradePromotion.css';
 import { fetchAllPages } from '../../../utils/fetchAllPages';
 import PagedSelect from '../../../components/PagedSelect';
@@ -218,6 +219,7 @@ const WorkerGradePromotion: React.FC = () => {
   const [signoffNotes, setSignoffNotes] = useState('');
   const [signoffRejectReason, setSignoffRejectReason] = useState('');
   const [isRejectMode, setIsRejectMode] = useState(false);
+  const [mdRevision, setMdRevision] = useState<MdRevision>({ increment: null });
 
   // Optimistic overrides — persists across fetchPromotions refetches until the
   // backend list response confirms the new status.
@@ -264,7 +266,8 @@ const WorkerGradePromotion: React.FC = () => {
         superAdmin.getActiveBranches(),
         superAdmin.getCommonLookups('DEPT'),
         superAdmin.getDivisions(),
-        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s)),
+        // The full list needs the payroll settings permission, which an approver may not hold.
+        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s)).catch(() => superAdmin.getActiveWorkGrades()),
         superAdmin.getCommonLookups('DESG'),
         superAdmin.getAllCategories(),
         superAdmin.getCommonLookups('GENDER'),
@@ -511,6 +514,7 @@ const WorkerGradePromotion: React.FC = () => {
     setSignoffNotes('');
     setSignoffRejectReason('');
     setIsRejectMode(false);
+    setMdRevision(initialRevision(record));
     setIsSignoffModalOpen(true);
   };
 
@@ -520,6 +524,14 @@ const WorkerGradePromotion: React.FC = () => {
       toastService.warning('Please enter a rejection reason.');
       return;
     }
+
+    const canRevise = action === 'APPROVE' && signoffRecord.currentLevel === 4;
+    const problem = canRevise ? revisionError(signoffRecord, mdRevision) : null;
+    if (problem) {
+      toastService.warning(problem);
+      return;
+    }
+    const revision = canRevise ? revisionPayload(signoffRecord, mdRevision) : {};
 
     // Capture all needed values BEFORE clearing state
     const recordId = signoffRecord.id;
@@ -545,6 +557,15 @@ const WorkerGradePromotion: React.FC = () => {
         patch = { status: 'PENDING_MD', currentLevel: 4, gmActionAt: now, gmNotes: capturedNotes || undefined };
       } else {
         patch = { status: 'APPROVED', mdActionAt: now, mdNotes: capturedNotes || undefined };
+        if (Object.keys(revision).length > 0) {
+          const wage = revisedWage(signoffRecord, mdRevision, workGrades);
+          const grade = workGrades.find((g: any) => (g.workGradeId || g.id) === mdRevision.gradeId);
+          patch.proposedGradeId = mdRevision.gradeId;
+          patch.proposedGradeName = grade?.grade || grade?.gradeName || signoffRecord.proposedGradeName;
+          patch.proposedBaseSalary = wage.base;
+          patch.proposedIncrement = wage.increment;
+          patch.proposedTotalSalary = wage.total;
+        }
       }
     } else {
       patch = { status: 'REJECTED' };
@@ -568,6 +589,7 @@ const WorkerGradePromotion: React.FC = () => {
         // Asserted so the server refuses the action outright if this screen is stale and the
         // request has moved on, rather than filing the note under the wrong level.
         level: capturedLevel,
+        ...revision,
       });
       toastService.success(
         `Promotion request ${
@@ -1640,6 +1662,15 @@ const WorkerGradePromotion: React.FC = () => {
                 </div>
               );
             })}
+
+            {signoffRecord.currentLevel === 4 && !isRejectMode && (
+              <MdRevisionFields
+                promotion={signoffRecord}
+                workGrades={workGrades}
+                value={mdRevision}
+                onChange={setMdRevision}
+              />
+            )}
 
             {/* Sign-off Comments / Notes */}
             <div style={{ marginBottom: 14 }}>

@@ -402,6 +402,15 @@ const superAdmin = {
       throw error.response?.data?.message || "Failed to fetch work grades";
     }
   },
+  // Active grades, readable by any signed-in user (the search above needs payroll settings access).
+  getActiveWorkGrades: async () => {
+    try {
+      const response = await api.get("master/work-grade/active");
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch work grades";
+    }
+  },
   getWorkGradeById: async (id: number) => {
     try {
       const response = await api.get(`master/work-grade/${id}`);
@@ -3931,12 +3940,27 @@ const Salary = {
     accommodationId?: number | null;
     variableId: number;
     payMonth: string;
+    minWorkingDays?: number;
+    maxWorkingDays?: number;
+    minSalary?: number;
+    maxSalary?: number;
   }) => {
     try {
       const response = await api.get("salary/allowance-deduction/assign-preview", { params });
       return response.data;
     } catch (error: any) {
       throw error.response?.data?.message || "Failed to fetch assign preview";
+    }
+  },
+
+  // Employees for a deduction whose amount is typed in, with their working days since joining and
+  // contracted salary. Takes the same filters as the preview above.
+  getAssignCandidates: async (params: Record<string, unknown>) => {
+    try {
+      const response = await api.get("salary/allowance-deduction/assign-candidates", { params });
+      return response.data;
+    } catch (error: any) {
+      throw error.response?.data?.message || "Failed to fetch employees";
     }
   },
 

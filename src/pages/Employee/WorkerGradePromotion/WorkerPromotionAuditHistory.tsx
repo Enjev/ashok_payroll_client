@@ -28,6 +28,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import toastService from '../../../utils/toastService';
+import { mdChangeText } from './mdRevision';
 import './WorkerGradePromotion.css';
 
 const { Title, Text } = Typography;
@@ -180,6 +181,11 @@ const WorkerPromotionAuditHistory: React.FC = () => {
           <Tag color="cyan">{record.currentGradeName || 'Unassigned'}</Tag>
           <span style={{ color: '#94a3b8' }}>→</span>
           <Tag color="blue">{record.proposedGradeName || '-'}</Tag>
+          {mdChangeText(record) && (
+            <Tooltip title={mdChangeText(record)}>
+              <Tag color="gold">Changed by MD</Tag>
+            </Tooltip>
+          )}
         </Flex>
       )
     },

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
+  Alert,
   Card,
   Table,
   Select,
@@ -77,6 +78,10 @@ export interface ShiftManpowerItem {
   present: number;
   presentCount?: number;
   presentHours?: number;
+  extra?: number;
+  halfDayExtra?: number;
+  weekOffExtra?: number;
+  /** Total extra: the three above. */
   ot: number;
   otCount?: number;
   otHours?: number;
@@ -110,6 +115,7 @@ export interface ShiftManpowerData {
   shifts: ShiftManpowerItem[];
   departmentGroups?: DepartmentManpowerGroup[];
   total: ShiftManpowerItem | null;
+  waitingForApproval?: number;
 }
 
 export interface ShiftTableRow extends ShiftManpowerItem {
@@ -328,6 +334,9 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           present: group.total?.present ?? 0,
           presentCount: group.total?.presentCount ?? 0,
           presentHours: group.total?.presentHours ?? 0,
+          extra: group.total?.extra ?? 0,
+          halfDayExtra: group.total?.halfDayExtra ?? 0,
+          weekOffExtra: group.total?.weekOffExtra ?? 0,
           ot: group.total?.ot ?? 0,
           otCount: group.total?.otCount ?? 0,
           otHours: group.total?.otHours ?? 0,
@@ -382,6 +391,8 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
         const deptPres = Math.round(shifts.reduce((acc, curr) => acc + curr.present, 0) * 10) / 10;
         const deptPresCount = shifts.reduce((acc, curr) => acc + (curr.presentCount || 0), 0);
         const deptPresHours = Math.round(shifts.reduce((acc, curr) => acc + (curr.presentHours || 0), 0) * 10) / 10;
+        const sumOf = (key: "extra" | "halfDayExtra" | "weekOffExtra") =>
+          Math.round(shifts.reduce((acc, curr) => acc + (curr[key] || 0), 0) * 10) / 10;
         const deptOt = Math.round(shifts.reduce((acc, curr) => acc + curr.ot, 0) * 10) / 10;
         const deptOtCount = shifts.reduce((acc, curr) => acc + (curr.otCount || 0), 0);
         const deptOtHours = Math.round(shifts.reduce((acc, curr) => acc + (curr.otHours || 0), 0) * 10) / 10;
@@ -398,6 +409,9 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
           present: deptPres,
           presentCount: deptPresCount,
           presentHours: deptPresHours,
+          extra: sumOf("extra"),
+          halfDayExtra: sumOf("halfDayExtra"),
+          weekOffExtra: sumOf("weekOffExtra"),
           ot: deptOt,
           otCount: deptOtCount,
           otHours: deptOtHours,
@@ -452,7 +466,8 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
     const diffText = (status: string, val: number) =>
       status === "SHORTAGE" ? `${val} Shortage` : status === "EXCESS" ? `+${val} Excess` : "0 Met";
 
-    const head = ["Division", "Department", "Shift", "Timing", "Required", "Present", "OT", "Total", "Difference"];
+    const head = ["Division", "Department", "Shift", "Timing", "Required", "Present",
+      "Extra", "Half-day extra", "Week-off extra", "Total extra", "Grand total", "Difference"];
     const emphasisRows: number[] = [];
     const body = rows.map((r, i) => {
       if (r.isDepartmentHeader) emphasisRows.push(i);
@@ -461,11 +476,13 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
         r.departmentName || "",
         r.isDepartmentHeader ? "Department total" : r.shiftName,
         r.isDepartmentHeader ? "" : (r.timing || ""),
-        r.required, r.present, r.ot, r.total, diffText(r.status, r.difference),
+        r.required, r.present, r.extra || 0, r.halfDayExtra || 0, r.weekOffExtra || 0, r.ot, r.total,
+        diffText(r.status, r.difference),
       ];
     });
     const foot = totalSummary
-      ? ["Total", "", "", "", totalSummary.required, totalSummary.present, totalSummary.ot,
+      ? ["Total", "", "", "", totalSummary.required, totalSummary.present, totalSummary.extra || 0,
+         totalSummary.halfDayExtra || 0, totalSummary.weekOffExtra || 0, totalSummary.ot,
          totalSummary.total, diffText(totalSummary.status, totalSummary.difference)]
       : undefined;
     const file = `Man-Power-Engaged_${range.startDate}${
@@ -559,36 +576,38 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
         </Tooltip>
       ),
     },
-    {
-      title: "OT",
-      dataIndex: "ot",
-      key: "ot",
+    ...(
+      [
+        ["EXTRA", "extra"],
+        ["HALF-DAY EXTRA", "halfDayExtra"],
+        ["WEEK-OFF EXTRA", "weekOffExtra"],
+        ["TOTAL EXTRA", "ot"],
+        ["GRAND TOTAL", "total"],
+      ] as const
+    ).map(([title, key]) => ({
+      title,
+      dataIndex: key,
+      key,
       align: "center" as const,
       onCell: (record: ShiftTableRow) => {
         if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
         return {};
       },
-      render: (val: number, record: ShiftTableRow) => (
-        <Tooltip
-          title={`${record.otCount || 0} employees worked OT (${record.otHours || 0} hrs)`}
-        >
-          <span className="manpower-val-bold ot-val">{val > 0 ? val : "0"}</span>
-        </Tooltip>
-      ),
-    },
-    {
-      title: "TOTAL",
-      dataIndex: "total",
-      key: "total",
-      align: "center" as const,
-      onCell: (record: ShiftTableRow) => {
-        if (record.isDepartmentHeader) return { className: "dept-heading-cell" };
-        return {};
+      render: (val: number, record: ShiftTableRow) => {
+        const value = (
+          <span className={`manpower-val-bold ${key === "total" ? "total-val" : "ot-val"}`}>
+            {val > 0 ? val : "0"}
+          </span>
+        );
+        return key === "ot" ? (
+          <Tooltip title={`${record.otCount || 0} employees with approved extra (${record.otHours || 0} hrs)`}>
+            {value}
+          </Tooltip>
+        ) : (
+          value
+        );
       },
-      render: (val: number) => (
-        <span className="manpower-val-bold total-val">{val > 0 ? val : "0"}</span>
-      ),
-    },
+    })),
     {
       title: "DIFFERENCE",
       dataIndex: "difference",
@@ -749,13 +768,13 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
                     className="attendance-style-stat-card"
                     styles={{ body: { padding: "16px 24px" } }}
                   >
-                    <div className="stat-card-label">Overtime (OT)</div>
+                    <div className="stat-card-label">Total Extra</div>
                     <div className="stat-card-value">
                       <ClockCircleOutlined style={{ color: "#faad14", fontSize: 20 }} />
                       <span>{totalSummary.ot}</span>
                     </div>
                     <div className="stat-card-desc">
-                      {totalSummary.otHours || 0}h Extra ({totalSummary.otCount || 0} Workers)
+                      {totalSummary.otHours || 0}h approved ({totalSummary.otCount || 0} Workers)
                     </div>
                   </Card>
                 </Col>
@@ -766,12 +785,12 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
                     className="attendance-style-stat-card"
                     styles={{ body: { padding: "16px 24px" } }}
                   >
-                    <div className="stat-card-label">Total Engaged</div>
+                    <div className="stat-card-label">Grand Total</div>
                     <div className="stat-card-value">
                       <UsergroupAddOutlined style={{ color: "#722ed1", fontSize: 20 }} />
                       <span>{totalSummary.total}</span>
                     </div>
-                    <div className="stat-card-desc">Present + OT</div>
+                    <div className="stat-card-desc">Present + Total extra</div>
                   </Card>
                 </Col>
 
@@ -816,6 +835,15 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
                 </Col>
               </Row>
             )}
+
+        {!!data?.waitingForApproval && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`${data.waitingForApproval} ${data.waitingForApproval === 1 ? "person is" : "people are"} waiting for approval. Their extra or week-off work is not counted yet.`}
+          />
+        )}
 
         {/* The Manpower Table with Department Headings & Available Values Only */}
         <div className="manpower-table-wrapper">
@@ -872,19 +900,24 @@ const ShiftManpowerSection: React.FC<ShiftManpowerSectionProps> = ({ enabled = t
                           </span>
                         </Tooltip>
                       </Table.Summary.Cell>
-                      <Table.Summary.Cell index={3} align="center">
+                      {[totalSummary.extra, totalSummary.halfDayExtra, totalSummary.weekOffExtra].map((val, i) => (
+                        <Table.Summary.Cell key={i} index={3 + i} align="center">
+                          <span className="manpower-val-bold ot-val">{val || 0}</span>
+                        </Table.Summary.Cell>
+                      ))}
+                      <Table.Summary.Cell index={6} align="center">
                         <Tooltip
                           title={`${totalSummary.otCount || 0} employees (${totalSummary.otHours || 0} hrs)`}
                         >
                           <span className="manpower-val-bold ot-val">{totalSummary.ot}</span>
                         </Tooltip>
                       </Table.Summary.Cell>
-                      <Table.Summary.Cell index={4} align="center">
+                      <Table.Summary.Cell index={7} align="center">
                         <span className="manpower-val-bold total-val">
                           {totalSummary.total}
                         </span>
                       </Table.Summary.Cell>
-                      <Table.Summary.Cell index={5} align="center">
+                      <Table.Summary.Cell index={8} align="center">
                         {totalSummary.status === "SHORTAGE" ? (
                           <Tag color="error" className="diff-tag shortage-tag">
                             <ArrowDownOutlined style={{ marginRight: 4 }} />

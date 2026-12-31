@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Col, Flex, Input, Row, Radio, Table, Tag, Typography, Modal, Form, Select, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
+import { Button, Card, Col, Flex, Input, Row, Radio, Table, Tag, Typography, Modal, Form, Select, InputNumber, Breadcrumb, Tabs, DatePicker, Space, Statistic, Grid } from 'antd';
 import { MachineIcon, LabourerIcon } from './workModeIcons';
 import { TeamOutlined, SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, DeleteOutlined, HomeOutlined, ArrowLeftOutlined, CheckOutlined, UserOutlined, CheckCircleOutlined, ExclamationCircleOutlined, FormOutlined } from '@ant-design/icons';
 import { useNavigate } from "react-router-dom";
@@ -381,7 +381,8 @@ const MachineAssignment: React.FC = () => {
     if (record.efficiencyText || record.workHours || record.performance) {
       performanceForm.setFieldsValue({
         efficiencyText: record.efficiencyText,
-        workHours: record.workHours,
+        // Older entries may hold free text; those are typed again.
+        workHours: Number(record.workHours) > 0 ? Number(record.workHours) : undefined,
         performance: record.performance,
         remarks: record.remarks
       });
@@ -446,7 +447,7 @@ const MachineAssignment: React.FC = () => {
       if (selectedEmp) {
         await superAdmin.updateMachinePerformance(selectedEmp.id, {
           efficiencyText: values.efficiencyText,
-          workHours: values.workHours,
+          workHours: String(values.workHours),
           performance: values.performance,
           remarks: values.remarks
         });
@@ -1118,8 +1119,9 @@ const MachineAssignment: React.FC = () => {
             <Form.Item name="efficiencyText" label="Efficiency (Text)" rules={[{ required: true }]}>
                 <Input placeholder="Enter Efficiency" />
             </Form.Item>
-            <Form.Item name="workHours" label="Work Hours" rules={[{ required: true }]}>
-                <Input placeholder="Enter Work Hours" />
+            <Form.Item name="workHours" label="Work Hours" rules={[{ required: true }]}
+                extra="Hours worked, for example 8.5.">
+                <InputNumber min={0.25} max={23.75} step={0.25} precision={2} style={{ width: "100%" }} />
             </Form.Item>
             <Form.Item name="performance" label="Performance Metrics" rules={[{ required: true }]}>
                 <Select placeholder="Select Performance">
