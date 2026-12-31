@@ -615,10 +615,6 @@ const OvertimeApprovals: React.FC = () => {
                     <Tooltip title="Raised by the Attendance Correction page. Approving it writes these minutes onto the attendance register, which is what the OT payout bills.">
                         <Tag color="purple">Attendance correction</Tag>
                     </Tooltip>
-                ) : source === "WORK_MANAGEMENT" ? (
-                    <Tooltip title="Raised from task and machine work beyond shift hours. Approved time is paid; time the punches already show is paid once.">
-                        <Tag color="geekblue">Work beyond shift</Tag>
-                    </Tooltip>
                 ) : (
                     <Tag>Employee request</Tag>
                 ),
