@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { superAdmin } from '../../../services/api.services';
 import { usePermissions } from '../../../hooks/usePermission';
 import toastService from '../../../utils/toastService';
+import { MdChangeNote, MdRevision, MdRevisionFields, initialRevision, revisionError, revisionPayload } from './mdRevision';
 import './WorkerGradePromotion.css';
 import '../../Shift/Shift.css';
 import { fetchAllPages } from '../../../utils/fetchAllPages';
@@ -75,6 +76,7 @@ const WorkerPromotionDossier: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionNotes, setActionNotes] = useState('');
   const [processingAction, setProcessingAction] = useState(false);
+  const [mdRevision, setMdRevision] = useState<MdRevision>({ increment: null });
 
   // The approve / reject controls belong to the role whose stage the request stands at, each
   // stage owning its permission (V2_121): L1 APPROVE, L2 APPROVE_HOD, L3 APPROVE_GM,
@@ -98,7 +100,8 @@ const WorkerPromotionDossier: React.FC = () => {
     try {
       const [res, gradeRes] = await Promise.allSettled([
         superAdmin.getWorkerPromotionById(Number(id)),
-        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s))
+        // The full list needs the payroll settings permission, which an approver may not hold.
+        fetchAllPages((p, s) => superAdmin.searchWorkGrade('', p, s)).catch(() => superAdmin.getActiveWorkGrades())
       ]);
 
       if (gradeRes.status === 'fulfilled' && gradeRes.value) {
@@ -108,6 +111,7 @@ const WorkerPromotionDossier: React.FC = () => {
 
       if (res.status === 'fulfilled' && res.value && res.value.data) {
         setPromotion(res.value.data);
+        setMdRevision(initialRevision(res.value.data));
         
         // Fetch detailed analytics using the empNo from the promotion
         try {
@@ -149,12 +153,21 @@ const WorkerPromotionDossier: React.FC = () => {
       return;
     }
 
+    const canRevise = action === 'APPROVE' && promotion.currentLevel === 4;
+    const problem = canRevise ? revisionError(promotion, mdRevision) : null;
+    if (problem) {
+      toastService.warning(problem);
+      return;
+    }
+
     setProcessingAction(true);
     try {
       const payload = {
         action,
         notes: actionNotes,
-        rejectionReason: action === 'REJECT' ? rejectionReason : undefined
+        rejectionReason: action === 'REJECT' ? rejectionReason : undefined,
+        level: promotion.currentLevel,
+        ...(canRevise && revisionPayload(promotion, mdRevision)),
       };
 
       await superAdmin.processWorkerPromotionAction(promotion.id, payload);
@@ -169,7 +182,7 @@ const WorkerPromotionDossier: React.FC = () => {
       }
       navigate(-1);
     } catch (err: any) {
-      toastService.error(err.response?.data?.message || `Failed to ${action.toLowerCase()} promotion.`);
+      toastService.error(typeof err === 'string' ? err : `Failed to ${action.toLowerCase()} promotion.`);
     } finally {
       setProcessingAction(false);
     }
@@ -526,6 +539,8 @@ const WorkerPromotionDossier: React.FC = () => {
           />
         )}
 
+        <MdChangeNote promotion={promotion} />
+
         {/* 90-Day Evidence Metrics */}
         <Title level={5} style={{ marginBottom: 16 }}>
           <LineChartOutlined style={{ color: '#2563eb', marginRight: 6 }} />
@@ -728,6 +743,9 @@ const WorkerPromotionDossier: React.FC = () => {
         {/* Review Action Input if Pending — only for the role owning the current stage */}
         {promotion.status.startsWith('PENDING') && canSignOffAtLevel(promotion.currentLevel) && (
           <div style={{ background: '#f8fafc', padding: 20, borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 24 }}>
+            {promotion.currentLevel === 4 && (
+              <MdRevisionFields promotion={promotion} workGrades={workGrades} value={mdRevision} onChange={setMdRevision} />
+            )}
             <Title level={5} style={{ margin: '0 0 12px 0' }}>Reviewer Comments / Sign-off Notes</Title>
             <TextArea
               rows={3}

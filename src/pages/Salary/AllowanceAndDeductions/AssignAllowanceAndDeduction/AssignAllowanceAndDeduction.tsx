@@ -26,6 +26,8 @@ import toastService from "../../../../utils/toastService";
 import "../../Salary/ViewSalaryAssignment/SalaryAssignment.css";
 import "./AssignAllowanceAndDeduction.css";
 import { fetchAllPages } from '../../../../utils/fetchAllPages';
+import { formatMoney } from '../../../../utils/formatMoney';
+import RangeFilter, { rangeError, rangeLimits } from './RangeFilter';
 
 const { Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -106,6 +108,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
   const gender = Form.useWatch("gender", filterForm);
   const accommodation = Form.useWatch("accommodation", filterForm);
   const searchTerm = Form.useWatch("searchTerm", filterForm);
+  const isDeduction = selectedVariableType === "Deduction";
   
   // Mandatory filters: Branch, Salary Category, Variable Type, Variable Name
   const isMandatoryFiltersSelected = !!(
@@ -244,9 +247,42 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       return;
     }
 
+    const values = filterForm.getFieldsValue();
+    const forDeduction = values.variableType === "Deduction";
+    const days = forDeduction ? rangeLimits(values.workingDaysRange) : {};
+    const salary = forDeduction ? rangeLimits(values.salaryRange) : {};
+    const problem = forDeduction
+      ? rangeError("Working Days", values.workingDaysRange) || rangeError("Salary", values.salaryRange)
+      : null;
+    if (problem) {
+      toastService.error(problem);
+      return;
+    }
+    if ([days.min, days.max, salary.min, salary.max].some((v) => v !== undefined) && !values.payMonth) {
+      toastService.error("Select a Pay Month to filter by working days or salary.");
+      return;
+    }
+
     setLoading(true);
     try {
-      const values = filterForm.getFieldsValue();
+      const employeeFilters = {
+        page: page - 1,
+        size: pageSize,
+        sortBy: "empNo",
+        sortDir: "asc",
+        searchTerm: values.searchTerm || undefined,
+        departmentId: values.departmentId,
+        designationId: values.designationId,
+        divisionId: values.divisionId,
+        branchId: values.branchId,
+        categoryId: values.salaryCategoryId,
+        gender: values.gender,
+        accommodationId: values.accommodation,
+        minWorkingDays: days.min,
+        maxWorkingDays: days.max,
+        minSalary: salary.min,
+        maxSalary: salary.max,
+      };
       const selectedVar =
         categoryVariables.find((v: any) => (v.variableId || v.id) === values.variableName) ||
         allVariables.find((v) => v.id === values.variableName);
@@ -260,18 +296,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       // only eligible employees (amount > 0), already paginated.
       if (isMasterVariable) {
         const response = await Salary.getAssignPreview({
-          page: page - 1,
-          size: pageSize,
-          sortBy: "empNo",
-          sortDir: "asc",
-          searchTerm: values.searchTerm || undefined,
-          departmentId: values.departmentId,
-          designationId: values.designationId,
-          divisionId: values.divisionId,
-          branchId: values.branchId,
-          categoryId: values.salaryCategoryId,
-          gender: values.gender,
-          accommodationId: values.accommodation,
+          ...employeeFilters,
           variableId: Number(selectedVariableId),
           payMonth: payMonthStr,
         });
@@ -300,7 +325,11 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       }
 
       // ── Other variables: manual amount, plain employee list ─────────────────
-      const response = await superAdmin.getAllEmployees({
+      const response = forDeduction ? await Salary.getAssignCandidates({
+        ...employeeFilters,
+        variableId: Number(selectedVar?.variableId ?? selectedVar?.id ?? values.variableName),
+        payMonth: payMonthStr,
+      }) : await superAdmin.getAllEmployees({
         gridProperties: { pageNumber: page, pageSize },
         search: { searchTerm: values.searchTerm || "" },
         departmentId: values.departmentId,
@@ -461,7 +490,7 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       const payload = {
         variableType,
         variableName: selectedVariable.variableName,
-        variableId: selectedVariable.id,
+        variableId: selectedVariable.variableId ?? selectedVariable.id,
         amount: fallbackAmount,
         effectiveFromDate,
         payMonth,
@@ -609,6 +638,26 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
       width: "20%",
       render: (dept: any, record: any) => dept || record.jobDetail?.department || "-",
     },
+    ...(appliedFilters?.variableType === "Deduction" ? [
+      {
+        title: "Working Days",
+        dataIndex: "workingDays",
+        key: "workingDays",
+        width: 120,
+        render: (v: any) => v ?? "-",
+      },
+      {
+        title: "Salary",
+        dataIndex: "salary",
+        key: "salary",
+        width: 170,
+        render: (v: any, record: any) => {
+          if (v === null || v === undefined) return "-";
+          const unit = ({ MONTHLY: " / month", DAILY: " / day", WEEKLY: " / week" } as Record<string, string>)[record.salaryType];
+          return `₹${formatMoney(v)}${unit || ""}`;
+        },
+      },
+    ] : []),
     {
       title: "Variable Name",
       dataIndex: "variableName",
@@ -856,6 +905,26 @@ const AssignAllowanceAndDeduction: React.FC<AssignAllowanceAndDeductionProps> = 
                   style={{ width: "100%", height: "32px" }}
                 />
               </Form.Item>
+              {isDeduction && (
+                <>
+                  <Form.Item
+                    name="workingDaysRange"
+                    label="Working Days"
+                    tooltip="Days present plus holidays worked, from the joining date to the end of the pay month"
+                    style={{ marginBottom: 0, gridColumn: isMobile ? undefined : "span 2" }}
+                  >
+                    <RangeFilter step={0.5} onPressEnter={() => fetchEmployees(1, pagination.pageSize)} />
+                  </Form.Item>
+                  <Form.Item
+                    name="salaryRange"
+                    label="Salary (₹)"
+                    tooltip="Fixed salary: per month for monthly staff, per day for daily workers"
+                    style={{ marginBottom: 0, gridColumn: isMobile ? undefined : "span 2" }}
+                  >
+                    <RangeFilter onPressEnter={() => fetchEmployees(1, pagination.pageSize)} />
+                  </Form.Item>
+                </>
+              )}
               <Form.Item name="payMonth" label="Pay Month" style={{ marginBottom: 0 }}>
                 <DatePicker
                   picker="month"
