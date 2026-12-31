@@ -1120,7 +1120,7 @@ const MachineAssignment: React.FC = () => {
                 <Input placeholder="Enter Efficiency" />
             </Form.Item>
             <Form.Item name="workHours" label="Work Hours" rules={[{ required: true }]}
-                extra="Hours worked, for example 8.5. Time beyond the shift is sent for approval as extra.">
+                extra="Hours worked, for example 8.5.">
                 <InputNumber min={0.25} max={23.75} step={0.25} precision={2} style={{ width: "100%" }} />
             </Form.Item>
             <Form.Item name="performance" label="Performance Metrics" rules={[{ required: true }]}>
