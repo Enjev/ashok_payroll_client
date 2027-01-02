@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Calendar, Badge, Spin, Empty, Tooltip, Select, Row, Col, Card, Typography } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
+import { formatWireTime } from "../../../utils/timeFormat";
+import { shownStints, Stint } from "../../../utils/stints";
 import { attendanceService } from "../../../services/api.services";
 
 const { Text } = Typography;
@@ -10,6 +12,7 @@ interface DaySummary {
     attendDate: string;
     status: string;        // PRESENT | ABSENT | LATE | ON_DUTY | HALF_DAY | etc.
     firstInTime: string | null;
+    stints?: Stint[] | null;
     lastOutTime: string | null;
     totalWorkHours: number | null;
     isLateEntry: boolean;
@@ -115,6 +118,9 @@ const AttendanceCalendar: React.FC = () => {
                 <div><strong>{data.status}</strong></div>
                 {data.firstInTime && <div>In: {fmt12(data.firstInTime)}</div>}
                 {data.lastOutTime && <div>Out: {fmt12(data.lastOutTime)}</div>}
+                {shownStints(data.stints).map((s, i) => (
+                    <div key={i}>Stint {i + 1}: {formatWireTime(s.inTime)} – {formatWireTime(s.outTime)}</div>
+                ))}
                 {data.totalWorkHours != null && (
                     <div>Hours: {data.totalWorkHours.toFixed(1)} h</div>
                 )}

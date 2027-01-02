@@ -55,7 +55,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatWireTime } from "../../utils/timeFormat";
+import { stintTimes } from "../../utils/stints";
 import { viewJsPdf } from "../../utils/viewJsPdf";
 
 dayjs.extend(quarterOfYear);
@@ -345,8 +345,8 @@ const AttendanceRegister: React.FC = () => {
         empId: item.empNo,
         empName: item.empName || item.empNo,
         shift: item.shiftName || "—",
-        inTime: formatWireTime(item.firstInTime),
-        outTime: formatWireTime(item.lastOutTime),
+        inTime: stintTimes(item, "inTime"),
+        outTime: stintTimes(item, "outTime"),
         totalHours:
             item.totalWorkHours != null ? `${item.totalWorkHours.toFixed(1)} h` : "0 h",
         status: item.isLateEntry && item.status === "PRESENT" ? "LATE" : item.status,
@@ -479,8 +479,8 @@ const AttendanceRegister: React.FC = () => {
             ),
         },
         { title: "Shift", dataIndex: "shift", key: "shift", width: 140 },
-        { title: "In Time", dataIndex: "inTime", key: "inTime", width: 100, align: "center" },
-        { title: "Out Time", dataIndex: "outTime", key: "outTime", width: 100, align: "center" },
+        { title: "In Time", dataIndex: "inTime", key: "inTime", width: 100, align: "center", render: (t: string) => <span style={{ whiteSpace: "pre-line" }}>{t}</span> },
+        { title: "Out Time", dataIndex: "outTime", key: "outTime", width: 100, align: "center", render: (t: string) => <span style={{ whiteSpace: "pre-line" }}>{t}</span> },
         { title: "Work Hours", dataIndex: "totalHours", key: "totalHours", width: 110, align: "center" },
         {
             title: (

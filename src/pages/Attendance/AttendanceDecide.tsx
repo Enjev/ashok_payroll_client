@@ -48,6 +48,8 @@ import toastService from "../../utils/toastService";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { formatWireTime } from "../../utils/timeFormat";
 import WorkSessionsPanel from "./components/WorkSessionsPanel";
+import StintEditor from "./components/StintEditor";
+import { rowsWorkedMins, shownStints, StintRow, stintProblem, stintRows, toWireStints } from "../../utils/stints";
 import IrregularityRanking from "./components/IrregularityRanking";
 import MissingCorrectionsCheck from "./components/MissingCorrectionsCheck";
 import { formatMins } from "../../utils/workSessions";
@@ -77,7 +79,11 @@ const deriveStatusFromPunches = (inT: any, outT: any, record: any): string | nul
   let mins = outT.hour() * 60 + outT.minute() - (inT.hour() * 60 + inT.minute());
   if (mins < 0) mins += 24 * 60; // crosses midnight
   if (mins === 0) return null;
-  const attended = Math.max(0, mins - (record?.breakMins || 0));
+  return statusForMinutes(Math.max(0, mins - (record?.breakMins || 0)), record);
+};
+
+/** The status that many worked minutes, after the break, earn on this day. */
+const statusForMinutes = (attended: number, record: any): string => {
   const expected = record?.expectedWorkMins || 0;
   const clearsFull = expected > 0 ? attended >= expected : attended >= 8 * 60;
   const clearsHalf = attended >= HALF_DAY_MIN_ATTENDED_MINS && (expected > 0 ? attended / expected >= 0.5 : true);
@@ -87,6 +93,15 @@ const deriveStatusFromPunches = (inT: any, outT: any, record: any): string | nul
   if (clearsHalf) return "HALF_DAY";
   return "ABSENT";
 };
+
+// The ticked stints decide the status; null while one of them is still incomplete.
+const deriveStatusFromStints = (rows: StintRow[], record: any): string | null =>
+  !rows.some((r) => r.counted) || stintProblem(rows, true)
+    ? null
+    : statusForMinutes(rowsWorkedMins(rows, record?.breakMins || 0), record);
+
+/** A day with more than one stint, on a date HR settles stint by stint and enters the OT by hand. */
+const isSplitDay = (r: any) => !!r?.stintCorrection && (r?.sessions || []).length > 1;
 
 // A day marked as worked cannot be approved with a punch missing.
 const punchRule = (label: string) => ({ getFieldValue }: any) => ({
@@ -221,10 +236,13 @@ export const AttendanceDecide: React.FC = () => {
   // Worked minutes the reviewer took from the work-sessions panel; sent so the day's hours are the
   // stints, not first-in to last-out.
   const [settledWorkMins, setSettledWorkMins] = useState<number | null>(null);
+  // The day's stints while HR edits them; null when the day is decided by one in and one out.
+  const [stints, setStints] = useState<StintRow[] | null>(null);
   const [form] = Form.useForm();
   const [bulkForm] = Form.useForm();
   const watchedStatus = Form.useWatch("decidedStatus", form);
   const otBlocked = overtimeNotApplicable(editingRecord, watchedStatus);
+  const stintsWrong = stints ? stintProblem(stints, WORKED_STATUSES.includes(watchedStatus)) : null;
 
   // Moving a Staff day off a weekly-off status takes its overtime with it.
   useEffect(() => {
@@ -471,6 +489,12 @@ export const AttendanceDecide: React.FC = () => {
       return;
     }
 
+    const unconfirmed = selectedGroups().filter(g => g.decision === "PENDING" && isSplitDay(g));
+    if (unconfirmed.length > 0) {
+      toastService.error(`Cannot bulk approve ${unconfirmed.length} day(s) with more than one stint. Please open them and confirm the stints.`);
+      return;
+    }
+
     try {
       await attendanceService.bulkApproveDecide({ decideIds: selectedDecideIds() });
       toastService.success(`Bulk approved ${selectedRowKeys.length} day(s)`);
@@ -520,14 +544,22 @@ export const AttendanceDecide: React.FC = () => {
       outTime ? dayjs(outTime, "HH:mm:ss") : null,
       record,
     );
-    const status = storedStatus === "ANOMALY" || storedStatus === "HALF_DAY_LEAVE"
+    const savedStints = record.decision !== "PENDING" && record.decidedStints?.length > 0;
+    const byStint = !!record.stintCorrection && (savedStints || isSplitDay(record));
+    const rows = byStint ? stintRows(record) : null;
+    setStints(rows);
+    // Worked-day statuses follow the ticked stints; leave and the like stay as recorded.
+    const followsStints = rows && record.decision === "PENDING"
+      && ["ANOMALY", "HALF_DAY_LEAVE", ...WORKED_STATUSES, ...CALENDAR_DAY_STATUSES].includes(storedStatus);
+    const status = followsStints ? (deriveStatusFromStints(rows, record) || undefined)
+      : storedStatus === "ANOMALY" || storedStatus === "HALF_DAY_LEAVE"
       ? (derivedStatus || undefined)
       : storedStatus;
     const otMins = overtimeNotApplicable(record, status)
       ? 0
       : record.decidedOtMins !== null && record.decidedOtMins !== undefined
         ? record.decidedOtMins
-        : (record.originalOtMins || 0);
+        : byStint ? null : (record.originalOtMins || 0);
     form.setFieldsValue({
       decidedInTime: inTime ? dayjs(inTime, "HH:mm:ss") : null,
       decidedOutTime: outTime ? dayjs(outTime, "HH:mm:ss") : null,
@@ -538,9 +570,32 @@ export const AttendanceDecide: React.FC = () => {
     setIsModalVisible(true);
   };
 
+  const onStintsChanged = (rows: StintRow[]) => {
+    setStints(rows);
+    form.setFieldsValue({ decidedStatus: deriveStatusFromStints(rows, editingRecord) || undefined });
+  };
+
+  // An ordinary day with a stint the machine missed: carry its times over and leave room for another.
+  const splitIntoStints = () => {
+    const rows = stintRows({ sessions: editingRecord.sessions, decision: "PENDING" });
+    const day = dayjs(editingRecord.attendDate);
+    const onDay = (t: any) => (t ? day.hour(t.hour()).minute(t.minute()).second(0) : null);
+    const inTime = onDay(form.getFieldValue("decidedInTime"));
+    let outTime = onDay(form.getFieldValue("decidedOutTime"));
+    if (inTime && outTime && !outTime.isAfter(inTime)) outTime = outTime.add(1, "day");
+    // Keep the punches' own dates unless HR has already changed the times.
+    const same = (a: any, b: any) => (a?.format("HH:mm") ?? "") === (b?.format("HH:mm") ?? "");
+    if (!rows.length || !same(rows[0].inTime, inTime) || !same(rows[0].outTime, outTime)) {
+      rows[0] = { inTime, outTime, counted: true };
+    }
+    form.setFieldsValue({ decidedOtMins: null });
+    onStintsChanged([...rows, { inTime: null, outTime: null, counted: true }]);
+  };
+
   // The status follows the punches: once both are filled it is worked out from the hours against
   // the shift. The reviewer can still pick a different status afterwards.
   const onPunchChanged = () => {
+    setSettledWorkMins(null); // figures taken from the panel belonged to the old times
     const derived = deriveStatusFromPunches(
       form.getFieldValue("decidedInTime"),
       form.getFieldValue("decidedOutTime"),
@@ -574,11 +629,20 @@ export const AttendanceDecide: React.FC = () => {
         toastService.error("Status is still ANOMALY. Choose a status before saving.");
         return;
       }
+      const problem = stints ? stintProblem(stints, WORKED_STATUSES.includes(values.decidedStatus)) : null;
+      if (problem) {
+        toastService.error(problem);
+        return;
+      }
       setModalLoading(true);
       const payload = {
-        decidedInTime: values.decidedInTime ? values.decidedInTime.format("HH:mm:ss") : null,
-        decidedOutTime: values.decidedOutTime ? values.decidedOutTime.format("HH:mm:ss") : null,
-        decidedOtMins: values.decidedOtMins,
+        ...(stints
+          ? { decidedStints: toWireStints(stints) }
+          : {
+              decidedInTime: values.decidedInTime ? values.decidedInTime.format("HH:mm:ss") : null,
+              decidedOutTime: values.decidedOutTime ? values.decidedOutTime.format("HH:mm:ss") : null,
+            }),
+        decidedOtMins: stints ? values.decidedOtMins ?? 0 : values.decidedOtMins,
         decidedStatus: values.decidedStatus,
         adminRemarks: values.adminRemarks,
         ...(settledWorkMins !== null ? { decidedWorkMins: settledWorkMins } : {}),
@@ -868,7 +932,8 @@ export const AttendanceDecide: React.FC = () => {
         const inTime = r.decision === "PENDING" ? r.originalInTime : r.decidedInTime || r.originalInTime;
         const outTime = r.decision === "PENDING" ? r.originalOutTime : r.decidedOutTime || r.originalOutTime;
         
-        const stints: any[] = r.sessions || [];
+        const settled = r.decision !== "PENDING" && r.decidedStints?.length > 0;
+        const stints: any[] = settled ? shownStints(r.decidedStints) : r.sessions || [];
         return (
           <>
             <div>IN: {formatWireTime(inTime)}</div>
@@ -883,7 +948,7 @@ export const AttendanceDecide: React.FC = () => {
                         {s.outTime ? dayjs(s.outTime).format("DD MMM hh:mm A") : "No punch-out"}
                       </div>
                     ))}
-                    <div>At work {formatMins(r.workedMins)} of {formatMins(r.spanMins)}</div>
+                    {!settled && <div>At work {formatMins(r.workedMins)} of {formatMins(r.spanMins)}</div>}
                   </>
                 }
               >
@@ -916,7 +981,7 @@ export const AttendanceDecide: React.FC = () => {
         const status: string | null = r.otApprovalStatus || null;
         if (!status) {
           const ot = r.decision === "PENDING" ? r.originalOtMins : (r.decidedOtMins ?? r.originalOtMins);
-          return ot > 0 && r.decision === "PENDING"
+          return ot > 0 && r.decision === "PENDING" && !isSplitDay(r)
             ? <Tooltip title="Approving this correction will send the OT to Overtime Approvals"><Tag>NOT RAISED</Tag></Tooltip>
             : <span style={{ color: "#bfbfbf" }}>—</span>;
         }
@@ -1516,7 +1581,19 @@ export const AttendanceDecide: React.FC = () => {
               )}
             </div>
 
-            {editingRecord.sessions && editingRecord.sessions.length > 1 && (
+            {stints && (
+              <StintEditor
+                rows={stints}
+                onChange={onStintsChanged}
+                punches={editingRecord.sessions || []}
+                attendDate={editingRecord.attendDate}
+                breakMins={editingRecord.breakMins || 0}
+                expectedMins={editingRecord.expectedWorkMins || 480}
+                problem={stintsWrong}
+              />
+            )}
+
+            {!stints && editingRecord.sessions && editingRecord.sessions.length > 1 && (
               <WorkSessionsPanel
                 sessions={editingRecord.sessions}
                 spanMins={editingRecord.spanMins}
@@ -1543,6 +1620,8 @@ export const AttendanceDecide: React.FC = () => {
                 if ("decidedInTime" in changed || "decidedOutTime" in changed) onPunchChanged();
               }}
             >
+              {!stints && (
+              <>
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Item
@@ -1575,6 +1654,13 @@ export const AttendanceDecide: React.FC = () => {
                   </Form.Item>
                 </Col>
               </Row>
+              {editingRecord.stintCorrection && (
+                <Button type="link" size="small" style={{ padding: 0, marginBottom: 12 }} onClick={splitIntoStints}>
+                  Worked another stint this day? Add it
+                </Button>
+              )}
+              </>
+              )}
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Item
@@ -1584,14 +1670,17 @@ export const AttendanceDecide: React.FC = () => {
                       ? overtimeNotApplicableText(editingRecord)
                       : "Sent to Overtime Approvals — not payable until approved there."}
                   >
-                    <InputNumber min={0} style={{ width: "100%" }} disabled={otBlocked} />
+                    <InputNumber min={0} style={{ width: "100%" }} disabled={otBlocked}
+                                 placeholder={stints ? "Empty means no OT" : undefined} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
                   <Form.Item
                     name="decidedStatus"
                     label="Status"
-                    extra="Worked out from the punch in and out; change it only if needed."
+                    extra={stints
+                      ? "One status for the day, suggested from the ticked stints; change it if needed."
+                      : "Worked out from the punch in and out; change it only if needed."}
                     rules={[{ required: true, message: "Enter the punch in and out, or choose a status" }]}
                   >
                     <Select
