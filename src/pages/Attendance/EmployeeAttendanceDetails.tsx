@@ -38,6 +38,7 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { attendanceService, superAdmin } from '../../services/api.services';
 import { formatWireTime } from "../../utils/timeFormat";
+import { shownStints, stintTimes } from "../../utils/stints";
 import { readLinkedContext } from "../../utils/linkedContext";
 import '../Shift/Shift.css';
 
@@ -384,6 +385,9 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
                 <div><strong>{meta.label.toUpperCase()}</strong></div>
                 {data.firstInTime && <div>In: {fmt12(data.firstInTime)}</div>}
                 {data.lastOutTime && <div>Out: {fmt12(data.lastOutTime)}</div>}
+                {shownStints(data.stints).map((s, i) => (
+                    <div key={i}>Stint {i + 1}: {formatWireTime(s.inTime)} – {formatWireTime(s.outTime)}</div>
+                ))}
                 {data.totalWorkHours != null && <div>Hours: {data.totalWorkHours.toFixed(1)} h</div>}
                 {data.permissionMins > 0 && <div>Permission: {data.permissionMins}m</div>}
                 {data.onDutyMins > 0 && <div>On Duty: {data.onDutyMins}m {data.onDutyLocation ? `(${data.onDutyLocation})` : ""}</div>}
@@ -416,8 +420,8 @@ const EmployeeAttendanceDetails: React.FC<EmployeeAttendanceDetailsProps> = ({
             render: (d: string) => dayjs(d).format('DD MMM YYYY'),
         },
         { title: 'Shift', dataIndex: 'shiftName', key: 'shift', render: (v: string) => v || '—' },
-        { title: 'In Time', dataIndex: 'firstInTime', key: 'inTime', render: fmt12 },
-        { title: 'Out Time', dataIndex: 'lastOutTime', key: 'outTime', render: fmt12 },
+        { title: 'In Time', key: 'inTime', render: (_: any, r: any) => <span style={{ whiteSpace: 'pre-line' }}>{stintTimes(r, 'inTime')}</span> },
+        { title: 'Out Time', key: 'outTime', render: (_: any, r: any) => <span style={{ whiteSpace: 'pre-line' }}>{stintTimes(r, 'outTime')}</span> },
         {
             title: 'Work Hours',
             dataIndex: 'totalWorkHours',

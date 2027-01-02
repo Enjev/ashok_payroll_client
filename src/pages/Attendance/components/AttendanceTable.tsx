@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Table, Tag, Spin, Empty } from "antd";
 import dayjs from "dayjs";
 import { attendanceService } from "../../../services/api.services";
-import { formatWireTime } from "../../../utils/timeFormat";
+import { stintTimes } from "../../../utils/stints";
 
 interface AttendanceTableProps {
     empNo?: string;
@@ -47,8 +47,8 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                 key: item.summaryId || idx,
                 date: item.attendDate,
                 shift: item.shiftName || "—",
-                inTime: formatWireTime(item.firstInTime),
-                outTime: formatWireTime(item.lastOutTime),
+                inTime: stintTimes(item, "inTime"),
+                outTime: stintTimes(item, "outTime"),
                 totalHours: item.totalWorkHours != null ? `${item.totalWorkHours.toFixed(1)} h` : "—",
                 status: item.status,
                 isLate: item.isLateEntry,
@@ -80,8 +80,8 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
             render: (d: string) => dayjs(d).format("DD MMM YYYY"),
         },
         { title: "Shift", dataIndex: "shift", key: "shift" },
-        { title: "In Time", dataIndex: "inTime", key: "inTime" },
-        { title: "Out Time", dataIndex: "outTime", key: "outTime" },
+        { title: "In Time", dataIndex: "inTime", key: "inTime", render: (t: string) => <span style={{ whiteSpace: "pre-line" }}>{t}</span> },
+        { title: "Out Time", dataIndex: "outTime", key: "outTime", render: (t: string) => <span style={{ whiteSpace: "pre-line" }}>{t}</span> },
         { title: "Work Hours", dataIndex: "totalHours", key: "totalHours" },
         {
             title: "Status",
